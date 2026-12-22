@@ -8,12 +8,12 @@ import { Effects } from '../art/effects';
 import { ViewModel } from '../art/viewmodel';
 import { holdOf, worldGun } from '../art/armory';
 import { DOCKYARD } from '../sim/dockyard';
-import { Match, type GameEvent, type Rules } from '../sim/match';
-import type { Weapon } from '../sim/weapons';
+import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
+import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
 import { Nav } from '../sim/nav';
 import { Bot, EASY, NORMAL } from '../sim/bot';
 import { TICK, HEALTH } from '../sim/tuning';
-import { aimOf, eyeOf, forwardOf, idle, type Command, type Player } from '../sim/player';
+import { aimOf, forwardOf, idle, type Command, type Player } from '../sim/player';
 import { wrap } from '../sim/solid';
 import { Input } from './input';
 import { Assist } from './assist';
@@ -38,24 +38,27 @@ let match = new Match(DOCKYARD), me: Player = match.add('You', 0, false), bots: 
 
 /* ---------- people on screen ---------- */
 interface Ghost { fig: Figure; gun: T.Group; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number }
-const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse; gun: T.Group }[] = [];
-const makeGun = (id: string) => { const g = worldGun(id); g.traverse((o) => { o.castShadow = Q.level > 1; }); scene.add(g); return g; };
+const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>();
+const makeGun = (w: { id: string; camo: Camo }) => { const g = worldGun(w.id, w.camo); g.traverse((o) => { o.castShadow = Q.level > 1; }); scene.add(g); return g; };
 const dropGun = (g: T.Group) => { scene.remove(g); };
-const ghostOf = (p: Player): Ghost => ({ fig: new Figure(), gun: makeGun(p.weapon.id), gunId: p.weapon.id, px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
+const ghostOf = (p: Player): Ghost => ({ fig: new Figure(), gun: makeGun(p.weapon), gunId: p.weapon.id + p.weapon.camo, px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
 
 /** who is playing, on which side, and by which rules */
 export interface Setup { rules: Rules; you: { name: string; team: number; carry: Weapon[] }; others: { name: string; team: number }[]; skill: 'easy' | 'normal'; targets: boolean }
 export let onOver: (m: Match, me: Player) => void = () => {}; export const whenOver = (f: typeof onOver) => { onOver = f; };
 export let onPause: () => void = () => {}; export const whenPaused = (f: () => void) => { onPause = f; };
 
+/** bots each bring a random gun in a random camo. They leave the launcher alone: it needs arcs and corners. */
+const botCarry = (): Weapon[] => [withCamo(PRIMARIES[Math.floor(Math.random() * 4)], CAMOS[Math.floor(Math.random() * CAMOS.length)][0]), PISTOL];
+
 export function begin(s: Setup) {
   end(); match = new Match(DOCKYARD, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.carry); bots = [];
-  for (const o of s.others) { const p = match.add(o.name, o.team, true); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p)); }
-  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.draw(); resume(); hud.title(DOCKYARD.name, s.rules.mode === 'tdm' ? `Team Deathmatch. First to ${s.rules.limit}.` : 'Practice');
+  for (const o of s.others) { const p = match.add(o.name, o.team, true, botCarry()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p)); }
+  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.carry); hands.draw(); resume(); hud.title(DOCKYARD.name, s.rules.mode === 'tdm' ? `Team Deathmatch. First to ${s.rules.limit}.` : 'Practice');
 }
-export function end() { playing = false; paused = true; input.active = false; input.release(); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); while (corpses.length) dropGun(corpses.shift()!.gun); }
+export function end() { playing = false; paused = true; input.active = false; input.release(); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); fx.rounds([], 0); }
 /** a loadout picked mid-match arrives with your next life */
-export function carryNext(c: Weapon[]) { me.nextCarry = c; }
+export function carryNext(c: Weapon[]) { me.nextCarry = c; hands.ready(c); hands.hold(me.weapon.id, me.weapon.camo); }
 export const state = () => ({ match, me, bots, playing, paused });
 
 /* ---------- practice targets: steel plates that drop and swing back up ---------- */
@@ -66,7 +69,7 @@ const plates = DOCKYARD.targets.map((t) => {
 });
 
 /* ---------- state for this device ---------- */
-let playing = false, shownOver = false, swapPress = false;
+let playing = false, shownOver = false, swapPress = false, meleePress = false;
 let yaw = me.yaw, pitch = 0, acc = 0, hurt = 0, hurtX = 0, hurtY = 0, lift = 0, shake = 0, stepped = 0, killer: Player | null = null, deathT = 0, auto = false, crouchPress = false, reloadPress = false, wasAim = false, clock = 0, paused = true;
 const prev = { x: me.x, y: me.y, z: me.z, eye: me.eye };
 const remember = () => { Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: me.eye }); for (const p of match.players) { const g = ghosts.get(p.id); if (g) Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: p.pitch }); } };
@@ -74,21 +77,32 @@ const remember = () => { Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: m
 function handle(e: GameEvent) {
   if (e.type === 'move') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, at = mine ? undefined : p;
-    if (e.what === 'jump') sound.jump(at); else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'reload') sound.reload(p.weapon.reload, at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
+    if (e.what === 'jump') sound.jump(at); else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'reload') sound.reload(p.weapon.reload, at, holdOf(p.weapon.id).reload); else if (e.what === 'knife') sound.knife(at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
   } else if (e.type === 'shot') {
-    const p = match.get(e.who); if (!p) return; const mine = p === me; const wall = e.hit === 'world', near = wall ? match.space.ray(eyeOf(p), dirTo(eyeOf(p), e.to)).solid?.kind ?? 'ground' : '';
-    if (mine) { sound.shot(p.weapon.id); hands.fire(); shake = Math.min(1, shake + 0.32); fx.tracer({ x: hands.muzzle.x, y: hands.muzzle.y, z: hands.muzzle.z }, e.to); const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); }
-    else { const g = ghosts.get(p.id), m = g ? new T.Vector3(...(holdOf(p.weapon.id).muzzle as [number, number, number])).applyQuaternion(g.fig.gunQuat).add(g.fig.gunPos) : new T.Vector3(e.from.x, e.from.y, e.from.z); sound.shot(p.weapon.id, m); fx.tracer(m, e.to); fx.smoke(m, 0.12, 0.3, 0.05, '#ffd9a0', 1, 0); if (p.team !== me.team) hud.ping(p, match.time); if (me.alive && e.hit !== 'player' && passes(e.from, e.to, cam.position) < 1.3) sound.whiz(); }
-    if (wall) { fx.impact(e.to, e.normal, near); sound.impact(e.to, near); } else if (e.hit === 'player' || e.hit === 'target') fx.body(e.to, dirTo(e.from, e.to), false); if (e.hit === 'target') sound.target(e.to);
-  } else if (e.type === 'hit' && e.by === me.id) { hud.hit(e.kill && !e.target); if (e.kill && !e.target) sound.kill(); else sound.hit(e.head); }
+    const p = match.get(e.who); if (!p) return; const mine = p === me, w = p.weapon, H = holdOf(w.id); sound.shoot(w.id, mine ? undefined : p); let whiz = false;
+    if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.3 * H.kick); if (H.reload !== 'break') { const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); } }
+    const g = ghosts.get(p.id), m = mine ? hands.muzzle.clone() : g ? new T.Vector3(...(H.muzzle as [number, number, number])).applyQuaternion(g.fig.gunQuat).add(g.fig.gunPos) : new T.Vector3(e.from.x, e.from.y, e.from.z);
+    if (!mine) { if (!w.silenced) { fx.smoke(m, 0.12, w.pellets ? 0.5 : 0.3, 0.05, '#ffd9a0', 1, 0); if (p.team !== me.team) hud.ping(p, match.time); } }
+    e.impacts.forEach((q, i) => {
+      // silenced guns leave no tracer to follow back, and a shell only needs a few
+      if ((!w.silenced || mine) && (!w.pellets || i % 3 === 0)) fx.tracer({ x: m.x, y: m.y, z: m.z }, q.to);
+      if (q.hit === 'world') { fx.impact(q.to, q.normal, q.kind); if (i < 2) sound.impact(q.to, q.kind); } else if (q.hit !== 'sky' && (i % 3 === 0 || !w.pellets)) { fx.body(q.to, dirTo(e.from, q.to), false); if (q.hit === 'target') sound.target(q.to); }
+      if (!mine && me.alive && q.hit !== 'player' && !whiz && passes(e.from, q.to, cam.position) < 1.3) { whiz = true; sound.whiz(); }
+    });
+  } else if (e.type === 'round') {
+    const p = match.get(e.who); if (!p) return; const mine = p === me; sound.shoot('bucker', mine ? undefined : p); if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.5); } else if (p.team !== me.team) hud.ping(p, match.time);
+  } else if (e.type === 'bounce') sound.bounce(e.at, e.speed);
+  else if (e.type === 'boom') { fx.boom(e.at); sound.boom(e.at); const d = Math.hypot(e.at.x - me.x, e.at.y - me.y - 1, e.at.z - me.z); shake = Math.min(2.4, shake + Math.max(0, 2.4 - d * 0.2)); }
+  else if (e.type === 'pickup') { if (e.who === me.id) { sound.ammo(); hud.say('Ammo', 0.9); }
+  } else if (e.type === 'hit' && e.by === me.id) { hud.hit(e.kill && !e.target); if (me.knife > 0) sound.stab(); if (e.kill && !e.target) sound.kill(); else sound.hit(e.head); }
   else if (e.type === 'hurt' && e.who === me.id) { sound.hurt(); hurt = Math.min(1, hurt + 0.3 + e.amount / 90); const a = Math.atan2(-(e.from.x - me.x), -(e.from.z - me.z)) - yaw; hurtX = -Math.sin(a); hurtY = Math.cos(a) * 0.75; shake = Math.min(1, shake + 0.35); }
   else if (e.type === 'hurt') ghosts.get(e.who)?.fig.flinch();
   else if (e.type === 'kill') {
     const who = match.get(e.who), by = match.get(e.by); if (!who || !by) return; hud.kill(by, who, e.weapon, e.head, me);
-    if (who === me) { killer = by; deathT = 0; sound.died(); input.stopAiming(); hud.say(`${by.name} got you`, HEALTH.respawn - 0.3); }
-    else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head), gun: makeGun(who.weapon.id) }); g.gun.visible = false; while (corpses.length > 6) dropGun(corpses.shift()!.gun); } }
+    if (who === me) { killer = by; deathT = 0; sound.died(); input.stopAiming(); hud.say(by === me ? 'You got yourself' : `${by.name} got you`, HEALTH.respawn - 0.3); }
+    else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head) }); g.gun.visible = false; while (corpses.length > 6) corpses.shift(); } }
   } else if (e.type === 'spawn') {
-    const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; lift = 0; killer = null; input.stopAiming(); assist.reset(); hands.draw(); Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: me.eye }); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; g.fig = new Figure(); if (g.gunId !== p.weapon.id) { dropGun(g.gun); g.gun = makeGun(p.weapon.id); g.gunId = p.weapon.id; } Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
+    const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; lift = 0; killer = null; input.stopAiming(); assist.reset(); hands.draw(); Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: me.eye }); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; g.fig = new Figure(); Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
   } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
 }
 const dirTo = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(d.x, d.y, d.z) || 1; return { x: d.x / l, y: d.y / l, z: d.z / l }; };
@@ -106,14 +120,14 @@ function tick(cmd: Command) {
 export function advance(dt: number) {
   clock += dt; const zoom = 1 + (Math.tan((me.weapon.aimFov * Math.PI) / 360) / Math.tan((baseFov() * Math.PI) / 360) - 1) * me.aim, wish = input.poll(dt, zoom);
   if (input.take('pause') && !paused && match.phase !== 'over') pause();
-  if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('gear')) { hud.empty('gear'); sound.nope(); } if (input.take('equipment')) { hud.empty('equipment'); sound.nope(); }
+  if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('melee')) meleePress = true; if (input.take('gear')) { hud.empty('gear'); sound.nope(); } if (input.take('equipment')) { hud.empty('equipment'); sound.nope(); }
   auto = assist.apply(wish, input.device, match, me, dt, settings.autoFire);
   if (me.alive) { yaw = wrap(yaw - wish.lookX); pitch = Math.max(-1.45, Math.min(1.45, pitch - wish.lookY)); }
   if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) { yaw = me.yaw; pitch = 0; }
   if (!paused) {
     acc = Math.min(acc + dt, 0.12); // a phone's auto-fire taps a semi-automatic instead of holding it
-    const tap = auto && (me.weapon.auto || me.fireWait < -0.05), cmd: Command = { ...idle(yaw, pitch), forward: wish.forward, right: wish.right, jump: wish.jump, sprint: wish.sprint, aim: wish.aim, fire: wish.fire || (tap && !(me.triggerHeld && !me.weapon.auto)), assisted: auto && !wish.fire, reload: reloadPress, crouch: crouchPress, swap: swapPress };
-    while (acc >= TICK) { acc -= TICK; tick(cmd); cmd.crouch = cmd.reload = cmd.swap = false; crouchPress = reloadPress = swapPress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
+    const tap = auto && !me.weapon.blast && (!me.weapon.scope || me.aim > 0.97) && (me.weapon.auto || me.fireWait < -0.05), cmd: Command = { ...idle(yaw, pitch), forward: wish.forward, right: wish.right, jump: wish.jump, sprint: wish.sprint, aim: wish.aim, fire: wish.fire || (tap && !(me.triggerHeld && !me.weapon.auto)), assisted: auto && !wish.fire, reload: reloadPress, crouch: crouchPress, swap: swapPress, melee: meleePress };
+    while (acc >= TICK) { acc -= TICK; tick(cmd); cmd.crouch = cmd.reload = cmd.swap = cmd.melee = false; crouchPress = reloadPress = swapPress = meleePress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
   }
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
   if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); draw(dt, wish.lookX, wish.lookY);
@@ -133,17 +147,20 @@ function draw(dt: number, lookX: number, lookY: number) {
   crowd.begin();
   for (const p of match.players) {
     const g = ghosts.get(p.id); if (!g || !p.alive) continue; const px = g.px + (p.x - g.px) * f, py = g.py + (p.y - g.py) * f, pz = g.pz + (p.z - g.pz) * f, pw = g.pyaw + wrap(p.yaw - g.pyaw) * f, pp = g.ppitch + (p.pitch - g.ppitch) * f;
-    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw))); g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat);
+    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw))); const key = p.weapon.id + p.weapon.camo; if (g.gunId !== key) { dropGun(g.gun); g.gun = makeGun(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat);
     if (p.grounded && p.slide <= 0 && !p.crouching && !paused) { g.step += Math.hypot(p.vx, p.vz) * dt; if (g.step > (p.sprinting ? 2.35 : 1.75)) { g.step = 0; sound.step(p.sprinting, p.y > 1, p); } }
   }
-  for (const c of corpses) { crowd.draw(c.body.joints, c.body.accent); const h = c.body.joints[8], e = c.body.joints[6]; c.gun.position.copy(h); c.gun.lookAt(h.x * 2 - e.x, h.y * 2 - e.y, h.z * 2 - e.z); c.gun.rotateY(Math.PI); }
-  while (corpses.length && corpses[0].body.age > 9) dropGun(corpses.shift()!.gun);
+  for (const c of corpses) crowd.draw(c.body.joints, c.body.accent);
+  while (corpses.length && corpses[0].body.age > 9) corpses.shift();
+  // guns on the ground: walk over one for ammo
+  for (const d of match.drops) { let g = lying.get(d.id); if (!g) { g = makeGun({ id: d.weapon, camo: d.camo as Camo }); g.position.set(d.x, d.y + 0.05, d.z); g.rotation.set(0, d.id * 2.4, Math.PI / 2 - 0.08, 'YXZ'); lying.set(d.id, g); } g.visible = d.age < DROP_LIFE - 3 || Math.sin(d.age * 14) > -0.2; }
+  for (const [id, g] of lying) if (!match.drops.some((d) => d.id === id)) { dropGun(g); lying.delete(id); }
   crowd.end();
   plates.forEach((p, i) => { const t = match.targets[i]; p.g.visible = !!t; const to = t && t.down > 0 ? Math.PI / 2 - 0.06 : 0; p.angle += (to - p.angle) * Math.min(1, dt * (to ? 16 : 7)); p.hinge.rotation.x = p.angle; });
 
-  fx.update(paused ? 0 : dt); yard.update(clock); setEar(eyeAt, yaw);
+  fx.rounds(match.rounds, paused ? 0 : dt); fx.update(paused ? 0 : dt); yard.update(clock); setEar(eyeAt, yaw);
   const low = me.alive ? Math.max(0, 1 - me.health / 60) : 0.6, lowOn = Math.min(1, low);
-  hud.names(match, me, cam, view.w, view.h); hud.board(match, me, input.board); hud.update(match, me, x, z, yaw, dt, input.device, assist.charge, view.h / 2 / Math.tan((cam.fov * Math.PI) / 360), Q.lite ? Math.min(0.8, hurt + lowOn * 0.4) : 0);
+  hud.names(match, me, cam, view.w, view.h); hud.board(match, me, input.board); hud.scope(!!me.weapon.scope && me.aim > 0.86 && me.alive); hud.update(match, me, x, z, yaw, dt, input.device, assist.charge, view.h / 2 / Math.tan((cam.fov * Math.PI) / 360), Q.lite ? Math.min(0.8, hurt + lowOn * 0.4) : 0);
   cine(scene, cam, 0, 0, view.w, view.h, { time: clock, hurt, low: lowOn, fromX: hurtX, fromY: hurtY, expo: 1.12 });
 }
 

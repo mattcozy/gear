@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Space } from '../src/sim/solid';
-import { AMX27, PISTOL, damageAt } from '../src/sim/weapons';
+import { AMX27, BUCKER, PISTOL, PRIMARIES, RIPPER, S769, SNPR67, damageAt, withCamo, type Weapon } from '../src/sim/weapons';
 import { HEALTH, MOVE, TICK } from '../src/sim/tuning';
 import { idle, makePlayer, spawn, stepPlayer, type Command, type MoveEvent, type Player } from '../src/sim/player';
 import { DOCKYARD } from '../src/sim/dockyard';
@@ -116,4 +116,36 @@ describe('lobby', () => {
   it('fills with bots into even teams, and reshuffles keep them even', () => { const l = new Lobby('Matt', maps, rng(8)); l.setBots(7); const seen = new Set<string>(); for (let i = 0; i < 20; i++) { const t = l.members.map((m) => m.team); expect(t.filter((x) => x === 0).length).toBe(4); seen.add(t.join('')); l.shuffle(); } expect(seen.size).toBeGreaterThan(5); expect(new Set(l.members.map((m) => m.name)).size).toBe(8); l.setBots(4); expect(Math.abs(l.members.filter((m) => m.team === 0).length - 2.5)).toBe(0.5); });
   it('counts down only between matches and then starts the voted map', () => { const l = new Lobby('Matt', maps, rng(3)); l.setBots(3); expect(l.tick(60)).toBe(false); l.intermission('a'); expect(l.choices).not.toContain('a'); expect(l.choices.length).toBe(2); l.vote(l.members[0].id, 1); const want = l.choices[1]; l.members.slice(1).forEach((m) => l.vote(m.id, 1)); expect(l.tick(19)).toBe(false); expect(l.tick(1.1)).toBe(true); expect(l.pickMap()).toBe(want); });
   it('works with a single map', () => { const l = new Lobby('Matt', maps.slice(0, 1), rng(3)); l.intermission('a'); expect(l.choices).toEqual(['a']); expect(l.pickMap()).toBe('a'); });
+});
+
+describe('the five guns', () => {
+  /** two people facing each other across open ground on the south quay */
+  const duel = (w: Weapon, gap: number, seed = 5) => { const m = new Match(DOCKYARD, rng(seed), { ...TDM, warmup: 0 }), a = m.add('a', 0, false, [w, PISTOL]), b = m.add('b', 1, false); Object.assign(a, { x: -4, y: 0, z: 5.6, yaw: -Math.PI / 2 }); Object.assign(b, { x: -4 + gap, y: 0, z: 5.6, protection: 0 }); a.protection = 0; m.events = []; return { m, a, b }; };
+  const fire = (w: Weapon, gap: number, pitch: number, seconds: number, aim = true, seed = 5) => { const { m, a, b } = duel(w, gap, seed); let shots = 0, at = -1; for (let i = 0; i < 60 * (0.6 + seconds); i++) { const on = i > 30 && b.alive; m.step(new Map([[a.id, { ...idle(-Math.PI / 2, pitch), aim, fire: on && (w.auto || (a.fireWait <= 0 && !a.triggerHeld)) }]])); for (const e of m.events) if (e.type === 'shot' || e.type === 'round') { shots++; if (at < 0) at = m.time; } else if (e.type === 'kill') return { shots, time: m.time - at, m, a, b }; m.events = []; } return { shots, time: Infinity, m, a, b }; };
+  it('Sonic Ripper: five shots up close, and it never shows on radar', () => { const r = fire(RIPPER, 6, -0.07, 1); expect(r.shots).toBe(5); expect(r.time).toBeLessThan(0.26); expect(r.a.pinged).toBeLessThan(0); });
+  it('769: one shell in a doorway, more than two at long range', () => { let one = 0; for (let s = 1; s < 30; s++) if (fire(S769, 3.5, -0.12, 0.3, true, s * 77).shots === 1) one++; expect(one).toBeGreaterThan(24); expect(damageAt(S769, 20, false) * 10).toBeLessThan(50); });
+  it('SN-PR67: one body shot when scoped, wild from the hip', () => { expect(fire(SNPR67, 8, -0.05, 1.5).shots).toBe(1); let hip = 0; for (let s = 1; s < 40; s++) if (fire(SNPR67, 8.5, -0.05, 0.2, false, s * 31).time < 9) hip++; expect(hip).toBeLessThan(26); });
+  it('Virtual Bucker: rounds bounce, then kill by blast; a wall stops it', () => {
+    const { m, a, b } = duel(BUCKER, 7); let bounced = 0, boom = 0, kill = 0; for (let i = 0; i < 200; i++) { m.step(new Map([[a.id, { ...idle(-Math.PI / 2, -0.22), fire: i === 30 }]])); for (const e of m.events) { if (e.type === 'bounce') bounced++; if (e.type === 'boom') boom++; if (e.type === 'kill') kill++; } m.events = []; } expect(bounced).toBeGreaterThan(0); expect(boom).toBe(1); expect(kill).toBe(1); expect(b.deaths).toBe(1); expect(m.rounds.length).toBe(0);
+  });
+  it('blowing yourself up gives the other side the point', () => { const { m, a, b } = duel(BUCKER, 12); Object.assign(a, { x: -1.7, z: 13.4 }); Object.assign(b, { x: 20, z: -20 }); for (let i = 0; i < 900 && !a.deaths; i++) m.step(new Map([[a.id, { ...idle(0, -0.3), fire: a.fireWait <= 0 && !a.triggerHeld }]])); expect(a.deaths).toBe(1); expect(a.kills).toBe(0); expect(m.scores).toEqual([0, 1]); });
+  it('camo changes the look and nothing else', () => { const g = withCamo(AMX27, 'gold'); expect({ ...g, camo: 'silver' }).toEqual(AMX27); expect(withCamo(AMX27, 'gold')).toBe(g); expect(AMX27.camo).toBe('silver'); });
+});
+
+describe('ammo and knife', () => {
+  it('runs dry, and a dropped gun tops you up without going over the start', () => {
+    const m = new Match(DOCKYARD, rng(6), { ...TDM, warmup: 0 }), p = m.add('a', 0, false); p.ammo = 0; p.spare[0] = 10; for (let i = 0; i < 160; i++) m.step(new Map()); expect(p.ammo).toBe(10); expect(p.spare[0]).toBe(0); p.ammo = 0; for (let i = 0; i < 160; i++) m.step(new Map()); expect(p.ammo).toBe(0); expect(p.reload).toBe(0);
+    m.drops.push({ id: 99, x: p.x, y: p.y, z: p.z, weapon: 'ripper', camo: 'red', age: 0 }); m.step(new Map()); expect(p.spare[0]).toBe(30); expect(p.spare[1]).toBe(36); expect(m.drops.length).toBe(0);
+    p.spare = [90, 36]; m.drops.push({ id: 100, x: p.x, y: p.y, z: p.z, weapon: 'ripper', camo: 'red', age: 0 }); m.step(new Map()); expect(m.drops.length).toBe(1);
+  });
+  it('practice never runs out', () => { const m = new Match(DOCKYARD, rng(6)), p = m.add('a', 0, false); p.ammo = 0; for (let i = 0; i < 160; i++) m.step(new Map()); expect(p.ammo).toBe(30); m.respawn(p); expect(p.spare[0]).toBe(Infinity); });
+  it('one stab kills, but only within reach, in front, and not through a wall', () => {
+    const stab = (x: number, z: number, yaw: number, from = { x: -4, z: 5.6 }) => { const m = new Match(DOCKYARD, rng(8), { ...TDM, warmup: 0 }), a = m.add('a', 0, false), b = m.add('b', 1, false); Object.assign(a, { ...from, y: 0, yaw, protection: 0 }); Object.assign(b, { x, y: 0, z, protection: 0 }); for (let i = 0; i < 50; i++) m.step(new Map([[a.id, { ...idle(yaw, 0), melee: i === 2 }]])); return b.deaths; };
+    expect(stab(-2.3, 5.6, -Math.PI / 2)).toBe(1); expect(stab(-1.4, 5.6, -Math.PI / 2)).toBe(1); expect(stab(0.2, 5.6, -Math.PI / 2)).toBe(0); expect(stab(-2.3, 5.6, Math.PI / 2)).toBe(0); expect(stab(-1.7, 6.7, 0, { x: -1.7, z: 13 })).toBe(0);
+  });
+  it('bots play a full match with every gun', () => {
+    const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1)), tally: Record<string, number> = {}; let secs = 0;
+    for (let g = 0; g < 3; g++) { const r = rng(300 + g * 7), m = new Match(DOCKYARD, r, { ...TDM, limit: 60 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true, [PRIMARIES[(i >> 1) % 4], PISTOL]), m, nav, NORMAL, r)); while (m.phase !== 'over') { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') tally[e.weapon] = (tally[e.weapon] ?? 0) + 1; m.events = []; for (const p of m.players) if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); } secs += m.time; }
+    console.log('KILLS BY GUN', JSON.stringify(tally), 'avg match', (secs / 3).toFixed(0), 's'); for (const w of PRIMARIES.slice(0, 4)) expect(tally[w.name], w.name).toBeGreaterThan(8);
+  });
 });

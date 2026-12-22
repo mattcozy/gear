@@ -30,6 +30,8 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 
 .ammo { right: calc(22px + var(--r)); bottom: calc(20px + var(--b)); text-align: right; text-shadow: 0 1px 3px #000b; }
 .ammo b { font: 700 52px/1 'Saira Condensed'; font-variant-numeric: tabular-nums; } .ammo b.low { color: var(--foe); }
+.ammo i { font: 500 25px/1 'Saira Condensed'; margin-left: 7px; color: #d3d0c5; font-variant-numeric: tabular-nums; } .ammo i:empty { display: none; } .ammo i.low { color: var(--foe); }
+.lens { inset: 0; display: none; background: radial-gradient(circle at center, #0000 0, #0000 38vmin, #000 39.4vmin); } .lens.on { display: block; } .lens i { position: absolute; background: #0b0d0ee0; } .lens i:first-child { left: 50%; top: calc(50% - 39vmin); width: 1.5px; height: 78vmin; margin-left: -.75px; } .lens i:last-child { top: 50%; left: calc(50% - 39vmin); height: 1.5px; width: 78vmin; margin-top: -.75px; }
 .ammo span { display: block; font-size: 17px; line-height: 1.1; }
 .slots { right: calc(118px + var(--r)); bottom: calc(24px + var(--b)); display: flex; gap: 8px; }
 .slot { width: 58px; height: 50px; border: 1.5px dashed #e9e6dc70; border-radius: 4px; background: #14181a80; display: grid; place-content: center; text-align: center; font-size: 14px; line-height: 1.05; color: #d8d5ca; } .slot kbd { font: 700 13px 'Saira Condensed'; color: var(--hazard); }
@@ -57,10 +59,10 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 .tb { position: absolute; border: 2px solid #e9e6dc70; background: #14181a73; color: var(--paper); border-radius: 50%; font: 700 14px/1 'Saira Condensed'; width: 58px; height: 58px; touch-action: none; padding: 0; right: calc(var(--x) + var(--r)); bottom: calc(var(--y) + var(--b)); }
 .tb.down { background: #e9e6dc55; } .tb.on { border-color: var(--hazard); color: var(--hazard); }
 .tb.fire { width: 84px; height: 84px; font-size: 18px; border-color: #ff5a2ecc; --x: 62px; --y: 62px; } .tb.aim { width: 64px; height: 64px; --x: 152px; --y: 96px; } .tb.jump { --x: 12px; --y: 150px; } .tb.crouch { --x: 154px; --y: 26px; } .tb.reload { --x: 84px; --y: 158px; width: 52px; height: 52px; }
-.tb.swap { --x: 148px; --y: 172px; width: 52px; height: 52px; } .tb.gear, .tb.equip { width: 52px; height: 52px; border-style: dashed; font-size: 13px; } .tb.gear { --x: 12px; --y: 222px; } .tb.equip { --x: 76px; --y: 222px; }
+.tb.knife { --x: 141px; --y: 237px; width: 52px; height: 52px; font-size: 13px; } .tb.swap { --x: 148px; --y: 172px; width: 52px; height: 52px; } .tb.gear, .tb.equip { width: 52px; height: 52px; border-style: dashed; font-size: 13px; } .tb.gear { --x: 12px; --y: 222px; } .tb.equip { --x: 76px; --y: 222px; }
 .tb.pause { left: auto; right: calc(14px + var(--r)); top: calc(12px + var(--t)); bottom: auto; width: 44px; height: 44px; border-radius: 4px; border: 0; display: flex; gap: 6px; align-items: center; justify-content: center; } .tb.pause span { width: 5px; height: 18px; background: var(--paper); }
 #hud.touching .slots { display: none; } #hud.touching .map { width: 116px; height: 116px; left: calc(10px + var(--l)); top: calc(10px + var(--t)); } #hud.touching .feed { top: calc(66px + var(--t)); right: calc(12px + var(--r)); font-size: 15px; } #hud.touching .score { font-size: 21px; } #hud.touching .score b { min-width: 38px; } #hud.touching .score time { font-size: 17px; min-width: 46px; }
-#hud.touching .ammo { right: auto; left: 50%; transform: translateX(-50%); text-align: center; bottom: calc(14px + var(--b)); } #hud.touching .ammo b { font-size: 38px; } #hud.touching .ammo span { font-size: 14px; }
+#hud.touching .ammo { right: auto; left: 50%; transform: translateX(-50%); text-align: center; bottom: calc(14px + var(--b)); } #hud.touching .ammo b { font-size: 38px; } #hud.touching .ammo i { font-size: 20px; } #hud.touching .ammo span { font-size: 14px; }
 @media (orientation: portrait) { #hud.touching .ammo { bottom: calc(296px + var(--b)); left: auto; right: calc(18px + var(--r)); transform: none; text-align: right; } #hud.touching .stick:not(.held) { top: calc(100% - 128px - var(--b)); } .note { bottom: 40%; } #hud.touching .score { left: calc(136px + var(--l)); transform: none; } .table { grid-template-columns: 1fr; gap: 6px; } .table header, .table section div { padding: 3px 12px 4px; } }
 
 

@@ -8,8 +8,8 @@ import { view } from '../art/renderer';
 import { DOCKYARD } from '../sim/dockyard';
 import { LOBBY, Lobby } from '../sim/lobby';
 import { PRACTICE, TDM, type Rules } from '../sim/match';
-import { PRIMARIES, SECONDARIES, WEAPONS, type Weapon } from '../sim/weapons';
-import { CUSTOM, READY, active, addMatch, carry, cleanName, clearRecord, profile, saveProfile } from '../client/profile';
+import { CAMOS, PRIMARIES, SECONDARIES, type Weapon } from '../sim/weapons';
+import { CUSTOM, READY, active, addMatch, carry, cleanName, clearRecord, gunOf, profile, saveProfile } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
 import { TOUCH } from '../client/input';
@@ -40,7 +40,7 @@ function modal(title: string, body: (HTMLElement | null)[], close: () => void = 
 const settingsSheet = () => modal('Settings', [
   range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05),
   seg('Graphics', () => settings.graphics, (v) => set('graphics', v), [['auto', 'Auto'], ['0', 'Low'], ['1', 'Med'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])]), TOUCH ? seg('Auto-fire', () => settings.autoFire, (v) => set('autoFire', v), [[true, 'On'], [false, 'Off']]) : null,
-  h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide.'),
+  h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, V knife, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide, B for the knife.'),
 ]);
 function nameSheet(then: () => void = () => {}) {
   const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
@@ -50,18 +50,22 @@ const mapCard = (extra: HTMLElement | null = null) => h('div', { class: 'map-car
 
 /* ---------- loadouts: used by the tab, the lobby and the pause menu ---------- */
 function gunFacts(w: Weapon) {
-  const bar = (label: string, v: number) => h('div', { class: 'bar' }, h('span', {}, label), h('i', { style: `--v:${Math.round(Math.min(1, v) * 100)}%` }));
-  return h('div', { class: 'facts' }, bar('Damage', w.damage / 60), bar('Fire rate', 0.05 / w.interval), bar('Range', w.range / 40), bar('Control', 0.008 / (w.recoil[0][0] + 0.002)), bar('Mobility', (w.moveScale - 0.8) / 0.35), h('p', {}, `${w.category}, ${w.magazine} rounds`));
+  const bar = (label: string, v: number) => h('div', { class: 'bar' }, h('span', {}, label), h('i', { style: `--v:${Math.round(Math.max(0.05, Math.min(1, v)) * 100)}%` }));
+  const hit = w.blast ? w.blast.damage : w.damage * (w.pellets ?? 1); return h('div', { class: 'facts' }, bar('Damage', Math.sqrt(hit / 190)), bar('Fire rate', Math.sqrt(0.058 / w.interval)), bar('Range', w.blast ? 0.4 : w.range / 60), bar('Control', 1 - Math.sqrt(w.recoil[0][0] / 0.075)), bar('Mobility', (w.moveScale - 0.88) / 0.23), h('p', {}, `${w.category}, ${w.magazine} rounds, ${w.reserve} spare${w.silenced ? '. Silenced: stays off the radar' : ''}`));
 }
 function loadouts(changed: () => void) {
   const custom = profile.active < CUSTOM, L = active(), pick = (i: number) => { profile.active = i; slot = null; saveProfile(); changed(); };
-  const list = h('div', { class: 'list' }, ...profile.loadouts.map((l, i) => h('button', { class: 'item' + (profile.active === i ? ' on' : ''), 'data-first': profile.active === i, onclick: tap(() => pick(i)) }, h('span', {}, l.name))), h('h3', {}, 'Ready-made'), ...READY.map((l, i) => h('button', { class: 'item' + (profile.active === CUSTOM + i ? ' on' : ''), disabled: !l.primary, onclick: tap(() => pick(CUSTOM + i)) }, h('span', {}, l.name), l.soon && h('small', {}, `Needs the ${l.soon}, coming soon`))));
+  const list = h('div', { class: 'list' }, ...profile.loadouts.map((l, i) => h('button', { class: 'item' + (profile.active === i ? ' on' : ''), 'data-first': profile.active === i, onclick: tap(() => pick(i)) }, h('span', {}, l.name), h('small', {}, gunOf(l, 'primary').name))), h('h3', {}, 'Ready-made'), ...READY.map((l, i) => h('button', { class: 'item' + (profile.active === CUSTOM + i ? ' on' : ''), onclick: tap(() => pick(CUSTOM + i)) }, h('span', {}, l.name), h('small', {}, gunOf(l, 'primary').name))));
   const name: HTMLElement = custom ? h('input', { type: 'text', class: 'rename', maxLength: 16, value: L.name, 'aria-label': 'Loadout name', spellcheck: false, onchange: (e: Event) => { L.name = cleanName((e.target as HTMLInputElement).value, `Loadout ${profile.active + 1}`, 16); saveProfile(); changed(); } }) : h('b', { class: 'rename' }, L.name);
-  const gun = (k: 'primary' | 'secondary', label: string, all: Weapon[]) => { const open = slot === k; return [h('button', { class: 'slot-row' + (open ? ' on' : ''), 'aria-expanded': String(open), onclick: tap(() => { slot = open ? null : k; changed(); }) }, h('small', {}, label), h('span', {}, WEAPONS[L[k]].name)), open && h('div', { class: 'options' }, custom && all.length > 1 ? h('div', { class: 'choices' }, ...all.map((w) => h('button', { class: w.id === L[k] ? 'on' : '', onclick: tap(() => { L[k] = w.id; saveProfile(); changed(); }) }, w.name))) : h('p', {}, custom ? `More ${k === 'primary' ? 'primaries' : 'secondaries'} are on the way.` : 'Ready-made loadouts can’t be changed. Pick one of your own to edit.'), gunFacts(WEAPONS[L[k]]))]; };
+  const gun = (k: 'primary' | 'secondary', label: string, all: Weapon[]) => {
+    const open = slot === k, w = gunOf(L, k), c = k === 'primary' ? 'camo1' : 'camo2', keep = () => { saveProfile(); changed(); };
+    return [h('button', { class: 'slot-row' + (open ? ' on' : ''), 'aria-expanded': String(open), onclick: tap(() => { slot = open ? null : k; changed(); }) }, h('small', {}, label), h('span', {}, w.name)), open && h('div', { class: 'options' },
+      custom ? [all.length > 1 && h('div', { class: 'choices' }, ...all.map((g) => h('button', { class: g.id === w.id ? 'on' : '', 'aria-pressed': String(g.id === w.id), onclick: tap(() => { L[k] = g.id; L[c] = undefined; keep(); }) }, g.name))), h('div', { class: 'camos', role: 'group', 'aria-label': 'Camo' }, ...CAMOS.map(([id, name]) => h('button', { class: `${id}${w.camo === id ? ' on' : ''}`, 'aria-pressed': String(w.camo === id), onclick: tap(() => { L[c] = id; keep(); }) }, name)))] : h('p', {}, 'Ready-made loadouts can’t be changed. Pick one of your own to edit.'), gunFacts(w))];
+  };
   const soon = (label: string, text = 'Coming soon') => h('div', { class: 'slot-row soon' }, h('small', {}, label), h('span', {}, text));
   return [list, h('div', { class: 'detail' }, name, ...gun('primary', 'Primary', PRIMARIES), ...gun('secondary', 'Secondary', SECONDARIES), soon('Equipment'), soon('GEAR'), h('div', { class: 'augs' }, soon('Augment 1'), soon('Augment 2'), soon('Augment 3')))];
 }
-const subject = () => { studio.carry(active().primary); studio.show(slot ? active()[slot] : 'operator'); };
+const subject = () => { studio.carry(gunOf(active(), 'primary')); studio.show(slot ? gunOf(active(), slot) : null); };
 
 /* ---------- screens ---------- */
 function frame(left: (HTMLElement | null)[], right: (HTMLElement | null)[], cls = '') {
@@ -155,4 +159,6 @@ export function step(dt: number) {
   nav.poll(dt, screen !== 'match'); if (lobby && screen === 'lobby') { const n = lobby.countdown; if (lobby.tick(root.querySelector('.modal') ? 0 : dt)) { startMatch(); return; } if (n !== null && lobby.countdown !== null && Math.ceil(n) !== Math.ceil(lobby.countdown) && lobby.countdown < 3) sound.tick(); paintPlayers(); }
   if (screen === 'match' || screen === 'paused') game.advance(dt); else if (screen === 'title') game.flyover((titleT += dt), dt); else studio.render(dt);
 }
+/** tests only: show a match that was started directly */
+export const asMatch = () => { screen = 'match'; root.replaceChildren(); root.className = ''; };
 export const peek = () => ({ screen, tab, lobby, studio });

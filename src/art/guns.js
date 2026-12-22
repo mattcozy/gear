@@ -235,7 +235,8 @@ export function kit() {
   return K;
 }
 
-export function sketchGun(i) {
+/** `camo` swaps the painted parts; each gun has its own by default */
+export function sketchGun(i, camo) {
   const K = kit(),
     { b, P, F, B, C, X, U, L } = K,
     gm = flat('#3b3f43', 0.46, 0.45),
@@ -534,9 +535,10 @@ export function sketchGun(i) {
   };
 
   /* ---- 0: AMX 27, silver. Rail-covered handguard, stamped receiver plate, left charging handle, ribbed curved mag, skeleton stock. No dot sight. ---- */
-  const mag = kit();
+  const mag = kit(),
+    bolt = kit(); // parts that move
   if (i === 0) {
-    const m = CAMO('silver');
+    const m = CAMO(camo || 'silver');
     C(gm, 0.0105, 0.36, 0.56, 0.012);
     C(gm, 0.0165, 0.535, 0.605, 0.012, 0.0145);
     C(hole, 0.0085, 0.604, 0.606, 0.012);
@@ -721,7 +723,7 @@ export function sketchGun(i) {
 
   /* ---- 1: Sonic Ripper, red. Stepped shell, slotted muzzle, side rail, folding grip, mag through the grip, tall ridged butt pulled right in. ---- */
   if (i === 1) {
-    const m = CAMO('red');
+    const m = CAMO(camo || 'red');
     C(gm, 0.0105, 0.16, 0.225, 0.022);
     C(gm, 0.015, 0.215, 0.285, 0.022, 0.0135);
     C(hole, 0.008, 0.284, 0.286, 0.022);
@@ -840,29 +842,32 @@ export function sketchGun(i) {
       0.042,
       { r: 0.005, b: 0.005 },
     );
-    P(
-      an,
-      [
-        [-0.056, -0.14],
-        [-0.1, -0.14],
-        [-0.122, -0.236],
-        [-0.078, -0.24],
-      ],
-      0.026,
-      { r: 0.003, b: 0.003 },
-    );
-    P(
-      gm,
-      [
-        [-0.075, -0.236],
-        [-0.126, -0.231],
-        [-0.129, -0.244],
-        [-0.076, -0.25],
-      ],
-      0.032,
-      { r: 0.003 },
-    );
-    for (const q of [-1, 1]) for (let k = 0; k < 3; k++) X(lt, 0.003, 0.002, q * 0.0132, -0.175 - k * 0.02, -0.083 - k * 0.0046, 8);
+    {
+      const { P, X } = mag;
+      P(
+        an,
+        [
+          [-0.056, -0.14],
+          [-0.1, -0.14],
+          [-0.122, -0.236],
+          [-0.078, -0.24],
+        ],
+        0.026,
+        { r: 0.003, b: 0.003 },
+      );
+      P(
+        gm,
+        [
+          [-0.075, -0.236],
+          [-0.126, -0.231],
+          [-0.129, -0.244],
+          [-0.076, -0.25],
+        ],
+        0.032,
+        { r: 0.003 },
+      );
+      for (const q of [-1, 1]) for (let k = 0; k < 3; k++) X(lt, 0.003, 0.002, q * 0.0132, -0.175 - k * 0.02, -0.083 - k * 0.0046, 8);
+    }
     B(bk, 0.05, 0.022, 0.02, 0, 0.044, -0.146, 0.003);
     for (const q of [-1, 1]) B(bk, 0.012, 0.03, 0.018, q * 0.026, 0.042, -0.15, 0.003);
     for (const q of [-1, 1]) C(lt, 0.0055, -0.14, -0.18, 0.012, 0.0055, q * 0.016, 8);
@@ -912,66 +917,69 @@ export function sketchGun(i) {
 
   /* ---- 2: 769, walnut. Over-under barrels, vented rib with bead, rounded forend, metal receiver with a pin, thumb lever, swept stock with checkering. ---- */
   if (i === 2) {
-    const m = CAMO('walnut'),
+    const m = CAMO(camo || 'walnut'),
       st = flat('#5d636a', 0.32, 0.5),
       ch = flat('#3a2013', 0.8);
-    for (const y of [0.036, 0.001]) {
-      C(an, 0.0168, 0.055, 0.63, y, 0.0175, 0, 24);
-      C(hole, 0.0125, 0.629, 0.631, y, 0.0125, 0, 20);
-      C(st, 0.0174, 0.612, 0.624, y, 0.0174, 0, 24);
-    }
-    P(
-      an,
-      [
-        [0.62, 0.03],
-        [0.62, 0.008],
-        [0.06, 0.008],
-        [0.06, 0.03],
-      ],
-      0.012,
-      { b: 0.001 },
-    );
-    for (let k = 0; k < 11; k++) B(an, 0.007, 0.009, 0.012, 0, 0.056, 0.59 - k * 0.05, 0.001);
-    P(
-      st,
-      [
-        [0.622, 0.0595],
-        [0.622, 0.0635],
-        [-0.01, 0.0645],
-        [-0.01, 0.0595],
-      ],
-      0.0095,
-      { r: 0.001, b: 0.001 },
-    );
-    b.add(glow('#ffe0a0', 0.7), new T.SphereGeometry(0.0034, 8, 8), 0, 0.067, -0.614);
-    U(brass, 0.002, 0.005, 0, 0.064, 0.614);
-    P(
-      m,
-      [
-        [0.365, 0.004, 0.01],
-        [0.374, -0.014, 0.014],
-        [0.345, -0.036, 0.03],
-        [0.22, -0.046, 0.06],
-        [0.074, -0.044],
-        [0.074, 0.016],
-        [0.2, 0.014],
-        [0.34, 0.012],
-      ],
-      0.058,
-      { r: 0.006, b: 0.017 },
-    );
-    for (const q of [-1, 1])
+    {
+      const { P, C, B, U } = mag; // barrels and forend swing open together
+      for (const y of [0.036, 0.001]) {
+        C(an, 0.0168, 0.055, 0.63, y, 0.0175, 0, 24);
+        C(hole, 0.0125, 0.629, 0.631, y, 0.0125, 0, 20);
+        C(st, 0.0174, 0.612, 0.624, y, 0.0174, 0, 24);
+      }
       P(
-        ch,
+        an,
         [
-          [0.33, -0.004, 0.008],
-          [0.18, -0.004, 0.008],
-          [0.18, -0.018, 0.008],
-          [0.33, -0.016, 0.008],
+          [0.62, 0.03],
+          [0.62, 0.008],
+          [0.06, 0.008],
+          [0.06, 0.03],
         ],
-        0.002,
-        { b: 0.0005, x: q * 0.0285 },
+        0.012,
+        { b: 0.001 },
       );
+      for (let k = 0; k < 11; k++) B(an, 0.007, 0.009, 0.012, 0, 0.056, 0.59 - k * 0.05, 0.001);
+      P(
+        st,
+        [
+          [0.622, 0.0595],
+          [0.622, 0.0635],
+          [-0.01, 0.0645],
+          [-0.01, 0.0595],
+        ],
+        0.0095,
+        { r: 0.001, b: 0.001 },
+      );
+      mag.b.add(glow('#ffe0a0', 0.7), new T.SphereGeometry(0.0034, 8, 8), 0, 0.067, -0.614);
+      U(brass, 0.002, 0.005, 0, 0.064, 0.614);
+      P(
+        m,
+        [
+          [0.365, 0.004, 0.01],
+          [0.374, -0.014, 0.014],
+          [0.345, -0.036, 0.03],
+          [0.22, -0.046, 0.06],
+          [0.074, -0.044],
+          [0.074, 0.016],
+          [0.2, 0.014],
+          [0.34, 0.012],
+        ],
+        0.058,
+        { r: 0.006, b: 0.017 },
+      );
+      for (const q of [-1, 1])
+        P(
+          ch,
+          [
+            [0.33, -0.004, 0.008],
+            [0.18, -0.004, 0.008],
+            [0.18, -0.018, 0.008],
+            [0.33, -0.016, 0.008],
+          ],
+          0.002,
+          { b: 0.0005, x: q * 0.0285 },
+        );
+    }
     P(
       st,
       [
@@ -1106,7 +1114,7 @@ export function sketchGun(i) {
 
   /* ---- 3: SN-PR67, obsidian. Heavy plain barrel, one-piece stock, round action, raised bolt, box mag, big scope with two turrets. ---- */
   if (i === 3) {
-    const m = CAMO('obsidian');
+    const m = CAMO(camo || 'obsidian');
     C(gm, 0.0165, 0.1, 0.64, 0.042, 0.0205, 0, 24);
     C(gm, 0.0185, 0.62, 0.652, 0.042, 0.0185, 0, 24);
     C(hole, 0.008, 0.651, 0.653, 0.042);
@@ -1169,10 +1177,14 @@ export function sketchGun(i) {
     C(gm, 0.0175, -0.19, -0.158, 0.048, 0.0165, 0, 22);
     C(lt, 0.0125, -0.194, -0.19, 0.048, 0.0125, 0, 18);
     K.put(hole, rbox(0.024, 0.012, 0.072, 0.003), 0.012, 0.063, -0.0, 0, 0, -0.55);
-    C(lt, 0.012, -0.034, 0.034, 0.052, 0.012, 0.006, 14);
-    L(lt, 0.0062, [0.014, 0.054, 0.15], [0.056, 0.094, 0.176], 0.0052);
-    L(lt, 0.0088, [0.053, 0.091, 0.174], [0.076, 0.113, 0.189], 0.0128, 14);
-    K.put(lt, new T.SphereGeometry(0.0128, 14, 8).scale(1, 0.5, 1), 0.076, 0.113, 0.189, 0.45, 0, -0.8);
+    {
+      const { C, L, put } = bolt,
+        K = { put };
+      C(lt, 0.012, -0.034, 0.034, 0.052, 0.012, 0.006, 14);
+      L(lt, 0.0062, [0.014, 0.054, 0.15], [0.056, 0.094, 0.176], 0.0052);
+      L(lt, 0.0088, [0.053, 0.091, 0.174], [0.076, 0.113, 0.189], 0.0128, 14);
+      K.put(lt, new T.SphereGeometry(0.0128, 14, 8).scale(1, 0.5, 1), 0.076, 0.113, 0.189, 0.45, 0, -0.8);
+    }
     P(
       gm,
       [
@@ -1235,40 +1247,43 @@ export function sketchGun(i) {
       for (const q of [-1, 1]) for (const e of [-0.005, 0.005]) U(lt, 0.0028, 0.015, q * 0.0245, y, u + e, 0.0028, 8);
       bolts([[u, 0.088]], 0.0185, 0.005);
     }
-    P(
-      gm,
-      [
-        [0.098, -0.046],
-        [0.092, -0.122],
-        [0.0, -0.128],
-        [0.004, -0.046],
-      ],
-      0.036,
-      { r: 0.003, b: 0.004 },
-    );
-    P(
-      gm,
-      [
-        [0.096, -0.118],
-        [0.095, -0.13],
-        [-0.004, -0.136],
-        [-0.004, -0.123],
-      ],
-      0.04,
-      { r: 0.003 },
-    );
-    for (const q of [-1, 1])
+    {
+      const { P } = mag;
       P(
-        an,
+        gm,
         [
-          [0.084, -0.06],
-          [0.08, -0.11],
-          [0.014, -0.115],
-          [0.017, -0.06],
+          [0.098, -0.046],
+          [0.092, -0.122],
+          [0.0, -0.128],
+          [0.004, -0.046],
         ],
-        0.002,
-        { r: 0.003, b: 0.0005, x: q * 0.0185 },
+        0.036,
+        { r: 0.003, b: 0.004 },
       );
+      P(
+        gm,
+        [
+          [0.096, -0.118],
+          [0.095, -0.13],
+          [-0.004, -0.136],
+          [-0.004, -0.123],
+        ],
+        0.04,
+        { r: 0.003 },
+      );
+      for (const q of [-1, 1])
+        P(
+          an,
+          [
+            [0.084, -0.06],
+            [0.08, -0.11],
+            [0.014, -0.115],
+            [0.017, -0.06],
+          ],
+          0.002,
+          { r: 0.003, b: 0.0005, x: q * 0.0185 },
+        );
+    }
     guard(-0.012, -0.1, -0.05, -0.104);
     sy = y;
     dot = 0.2;
@@ -1282,7 +1297,7 @@ export function sketchGun(i) {
 
   /* ---- 4: Virtual Bucker, engraved gold. Railed handguard, six-chamber fluted drum between two plates, top strap with the sight, angular frame, stock hinge. ---- */
   if (i === 4) {
-    const m = CAMO('gold'),
+    const m = CAMO(camo || 'gold'),
       y = 0.048;
     C(m, 0.03, 0.34, 0.5, y, 0.03, 0, 26);
     C(gm, 0.034, 0.455, 0.5, y, 0.034, 0, 26);
@@ -1367,11 +1382,14 @@ export function sketchGun(i) {
       h.absarc(Math.cos(a) * 0.0505, cy + Math.sin(a) * 0.0505, 0.0195, 0, TAU);
       chm.push(h);
     }
-    F(m, D, -0.078, 0.058, { b: 0.004, holes: chm });
-    for (let k = 0; k < 6; k++) {
-      const a = Math.PI / 6 + (k / 6) * TAU;
-      C(k % 2 ? brass : lt, 0.0185, -0.052, 0.05, cy + Math.sin(a) * 0.0505, 0.0185, Math.cos(a) * 0.0505, 16);
-      C(hole, 0.007, -0.053, -0.05, cy + Math.sin(a) * 0.0505, 0.007, Math.cos(a) * 0.0505, 10);
+    {
+      const { F, C } = mag; // the drum turns
+      F(m, D, -0.078, 0.058, { b: 0.004, holes: chm });
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 6 + (k / 6) * TAU;
+        C(k % 2 ? brass : lt, 0.0185, -0.052, 0.05, cy + Math.sin(a) * 0.0505, 0.0185, Math.cos(a) * 0.0505, 16);
+        C(hole, 0.007, -0.053, -0.05, cy + Math.sin(a) * 0.0505, 0.007, Math.cos(a) * 0.0505, 10);
+      }
     }
     C(m, 0.09, 0.058, 0.07, cy, 0.09, 0, 40);
     C(gm, 0.092, 0.062, 0.066, cy, 0.092, 0, 40);
@@ -1519,11 +1537,14 @@ export function sketchGun(i) {
     az = -0.36;
   }
 
-  const g = new T.Group(), m = new T.Group();
+  const g = new T.Group(),
+    m = new T.Group();
   b.build(g);
   if (mag.b.m.size) mag.b.build(m);
-  g.add(m);
-  Object.assign(g.userData, { sy, mz, lh, rh, lm, hz, az, dot , mag: m });
+  const bo = new T.Group();
+  if (bolt.b.m.size) bolt.b.build(bo);
+  g.add(m, bo);
+  Object.assign(g.userData, { sy, mz, lh, rh, lm, hz, az, dot, mag: m, bolt: bo });
   return g;
 }
 

@@ -44,6 +44,20 @@ const vary = (v: number, k = 0.06) => v * (1 + (Math.random() - 0.5) * 2 * k);
 const clack = (o: Out, when: number, f: number, g: number) => { noise(o, when, 0.03, g, 'bandpass', vary(f), f * 0.7, 3); tone(o, when, 0.035, g * 0.35, 'square', vary(f * 0.42), f * 0.3); };
 
 export const sound = {
+  /** Sonic Ripper: a silenced chatter, all bolt and air */
+  ripper(at?: Vec3) { const o = place(at, 30, 0.05); if (!o) return; const k = at ? 0.7 : 0.8; noise(o, 0, 0.045, 0.5 * k, 'bandpass', vary(1100), 380, 0.8); noise(o, 0.004, 0.018, 0.34 * k, 'bandpass', vary(5200), 3800, 3); tone(o, 0, 0.05, 0.34 * k, 'triangle', vary(210), 75); clack(o, 0.026, 3300, 0.12 * k); },
+  /** 769: a slab of a boom with the pellets spitting on top */
+  shotgun(at?: Vec3) { const o = place(at, 100, at ? 0.75 : 0.6); if (!o) return; const k = at ? 0.85 : 1; noise(o, 0, 0.03, 1.2 * k, 'highpass', vary(2300), 1100, 0.4); noise(o, 0.001, 0.26, 1.25 * k, 'lowpass', vary(1900), 170, 0.7); tone(o, 0, 0.24, 1.25 * k, 'triangle', vary(120), 34); tone(o, 0, 0.3, 0.8 * k, 'sine', 70, 28); },
+  /** SN-PR67: a whip crack that hangs over the yard */
+  sniper(at?: Vec3) { const o = place(at, 130, 1.1); if (!o) return; const k = at ? 0.9 : 1; noise(o, 0, 0.014, 1.5 * k, 'highpass', 5200, 3000, 0.3); noise(o, 0.002, 0.13, 1.15 * k, 'bandpass', vary(1300), 300, 0.6); noise(o, 0.01, 0.5, 0.45 * k, 'lowpass', 1500, 120); tone(o, 0, 0.2, 1.15 * k, 'triangle', vary(150), 38); if (!at) { clack(o, 0.42, 1700, 0.3); clack(o, 0.6, 1300, 0.26); clack(o, 0.78, 2100, 0.34); } },
+  /** Virtual Bucker: a hollow thump, like a mortar in a pipe */
+  thump(at?: Vec3) { const o = place(at, 60, 0.35); if (!o) return; const k = at ? 0.8 : 1; tone(o, 0, 0.19, 1.15 * k, 'sine', vary(230), 62); tone(o, 0, 0.09, 0.4 * k, 'triangle', 520, 170); noise(o, 0, 0.06, 0.6 * k, 'bandpass', 900, 380, 1.2); clack(o, 0.12, 1500, 0.2 * k); },
+  boom(at: Vec3) { const o = place(at, 130, 1); if (!o) return; noise(o, 0, 0.05, 1.4, 'highpass', 1600, 700, 0.4); noise(o, 0, 0.75, 1.5, 'lowpass', 1300, 60, 0.6); tone(o, 0, 0.55, 1.6, 'sine', 95, 24); tone(o, 0, 0.18, 0.9, 'triangle', 190, 40); for (let i = 0; i < 6; i++) noise(o, 0.25 + Math.random() * 0.7, 0.04, 0.13, 'bandpass', 1500 + Math.random() * 2500, 1200, 3); },
+  bounce(at: Vec3, speed: number) { const o = place(at, 24, 0.1); if (!o) return; const g = Math.min(0.4, speed / 40); tone(o, 0, 0.09, g, 'triangle', vary(640, 0.15), 420); noise(o, 0, 0.03, g, 'bandpass', 2200, 1200, 2); },
+  knife(at?: Vec3) { const o = place(at, 14, 0.03); if (!o) return; noise(o, 0.03, 0.14, 0.34, 'bandpass', 1400, 5200, 1.6); noise(o, 0.1, 0.1, 0.12, 'highpass', 5200, 7400, 0.6); },
+  stab() { const o = place(undefined, 1, 0.03); if (!o) return; noise(o, 0, 0.07, 0.8, 'lowpass', 1100, 170); tone(o, 0, 0.08, 0.5, 'sine', 160, 60); noise(o, 0.01, 0.05, 0.3, 'bandpass', 3600, 1800, 2); },
+  ammo() { const o = place(undefined, 1, 0.02); if (!o) return; clack(o, 0, 1800, 0.26); clack(o, 0.08, 2500, 0.22); clack(o, 0.15, 2100, 0.18); },
+  shoot(gun: string, at?: Vec3) { if (gun === 'ripper') this.ripper(at); else if (gun === '769') this.shotgun(at); else if (gun === 'snpr67') this.sniper(at); else if (gun === 'bucker') this.thump(at); else this.shot(gun, at); },
   /** AMX 27: a hard crack, a short chest thump, the bolt cycling, then the yard answering */
   shot(gun: string, at?: Vec3) {
     if (gun === 'pistol') { const o = place(at, 80, at ? 0.5 : 0.34); if (!o) return; const k = at ? 0.8 : 1; noise(o, 0, 0.018, 1 * k, 'highpass', vary(3800), 2400, 0.4); noise(o, 0.001, 0.06, 0.85 * k, 'bandpass', vary(2100), 700, 0.9); tone(o, 0, 0.07, 0.7 * k, 'triangle', vary(260), 80); if (!at) noise(o, 0.045, 0.018, 0.14, 'bandpass', vary(4800), 4000, 4); return; }
@@ -66,7 +80,8 @@ export const sound = {
   slide(at?: Vec3) { const o = place(at, 24, 0.06); if (!o) return; noise(o, 0, 0.5, 0.34, 'bandpass', 1500, 480, 0.6); noise(o, 0, 0.07, 0.3, 'lowpass', 600, 140); },
   mantle(at?: Vec3) { const o = place(at, 16, 0.05); if (!o) return; noise(o, 0, 0.1, 0.25, 'bandpass', 700, 380, 0.9); noise(o, 0.17, 0.09, 0.22, 'lowpass', 800, 160); },
   winded() { const o = place(undefined, 1, 0); if (!o) return; for (let i = 0; i < 3; i++) { noise(o, i * 0.62, 0.26, 0.055, 'bandpass', 900, 1500, 1.2); noise(o, i * 0.62 + 0.3, 0.3, 0.075, 'bandpass', 1300, 600, 1); } },
-  reload(total: number, at?: Vec3) { const o = place(at, 16, 0.05); if (!o) return; const g = at ? 0.5 : 0.36; noise(o, total * 0.08, 0.1, g * 0.4, 'bandpass', 700, 1200, 0.8); clack(o, total * 0.16, 1900, g); clack(o, total * 0.6, 1500, g * 1.1); tone(o, total * 0.61, 0.06, g * 0.5, 'sine', 170, 90); clack(o, total * 0.8, 2300, g); clack(o, total * 0.88, 2700, g * 1.15); },
+  reload(total: number, at?: Vec3, style = 'mag') {
+    if (style === 'break' || style === 'drum') { const o = place(at, 16, 0.05); if (!o) return; const g = at ? 0.5 : 0.36; clack(o, total * 0.12, 1300, g * 1.2); for (let i = 0, n = style === 'drum' ? 6 : 2; i < n; i++) { clack(o, total * (style === 'drum' ? 0.26 + i * 0.077 : 0.46 + i * 0.07), 1700 + i * 60, g * 0.8); tone(o, total * (style === 'drum' ? 0.27 + i * 0.077 : 0.47 + i * 0.07), 0.05, g * 0.3, 'sine', 240, 130); } clack(o, total * 0.86, 1100, g * 1.5); tone(o, total * 0.86, 0.08, g * 0.6, 'sine', 150, 70); return; } const o = place(at, 16, 0.05); if (!o) return; const g = at ? 0.5 : 0.36; noise(o, total * 0.08, 0.1, g * 0.4, 'bandpass', 700, 1200, 0.8); clack(o, total * 0.16, 1900, g); clack(o, total * 0.6, 1500, g * 1.1); tone(o, total * 0.61, 0.06, g * 0.5, 'sine', 170, 90); clack(o, total * 0.8, 2300, g); clack(o, total * 0.88, 2700, g * 1.15); },
   swap() { const o = place(undefined, 1, 0.03); if (!o) return; noise(o, 0, 0.09, 0.12, 'bandpass', 800, 1500, 0.8); clack(o, 0.2, 2100, 0.2); },
   tick() { const o = place(undefined, 1, 0); if (o) tone(o, 0, 0.06, 0.16, 'triangle', 620, 600); },
   go() { const o = place(undefined, 1, 0.2); if (!o) return; tone(o, 0, 0.32, 0.26, 'triangle', 930, 920); tone(o, 0, 0.3, 0.4, 'sine', 120, 50); },

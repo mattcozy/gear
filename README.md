@@ -1,6 +1,6 @@
 # GEAR
 
-A near-future arcade military shooter that runs in the browser. So far: title screen, menus, loadouts, stats, and a private lobby that runs 4v4 Team Deathmatch with bots on Dockyard Grid. Online play comes later.
+A near-future arcade military shooter that runs in the browser. So far: title screen, menus, loadouts, stats, and a private lobby that runs 4v4 Team Deathmatch with bots on Dockyard Grid, with five primary guns, a sidearm, a knife and limited ammo. Online play comes later.
 
 ```
 npm install

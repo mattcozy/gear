@@ -15,6 +15,8 @@ export interface Weapon {
   falloff: number;
   minDamage: number;
   magazine: number;
+  /** rounds carried on top of the first magazine */
+  reserve: number;
   /** seconds between shots */
   interval: number;
   reload: number;
@@ -29,7 +31,18 @@ export interface Weapon {
   /** [up, right] kick per shot in radians. The same every time, so it can be learned. The last entries repeat. */
   recoil: [number, number][];
   recoilLoop: number;
+  /** shotgun: pellets per shell */
+  pellets?: number;
+  /** full scope: hides the gun when aimed */
+  scope?: boolean;
+  /** launcher: fires a bouncing round instead of a bullet */
+  blast?: { damage: number; radius: number; speed: number; fuse: number; self: number };
+  /** the look it comes with */
+  camo: Camo;
 }
+
+export type Camo = 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold';
+export const CAMOS: [Camo, string][] = [['silver', 'Silver'], ['red', 'Red'], ['walnut', 'Wood'], ['obsidian', 'Obsidian'], ['gold', 'Gold']];
 
 export const AMX27: Weapon = {
   id: 'amx27',
@@ -43,6 +56,7 @@ export const AMX27: Weapon = {
   falloff: 0.025,
   minDamage: 0.6,
   magazine: 30,
+  reserve: 90,
   interval: 0.095,
   reload: 2.2,
   aimTime: 0.2,
@@ -59,11 +73,12 @@ export const AMX27: Weapon = {
     [0.0046, -0.0024], [0.0046, -0.003], [0.0046, -0.002],
   ],
   recoilLoop: 8,
+  camo: 'silver',
 };
 
 export const PISTOL: Weapon = {
   id: 'pistol',
-  name: 'Pistol',
+  name: 'Sidearm',
   category: 'Pistol',
   auto: false,
   silenced: false,
@@ -73,6 +88,7 @@ export const PISTOL: Weapon = {
   falloff: 0.035,
   minDamage: 0.5,
   magazine: 12,
+  reserve: 36,
   interval: 0.14,
   reload: 1.3,
   aimTime: 0.15,
@@ -84,13 +100,47 @@ export const PISTOL: Weapon = {
   aimSpread: 0.002,
   recoil: [[0.016, 0.001], [0.016, -0.0015], [0.016, 0.002]],
   recoilLoop: 2,
+  camo: 'obsidian',
 };
 
-export const WEAPONS: Record<string, Weapon> = { [AMX27.id]: AMX27, [PISTOL.id]: PISTOL };
-export const PRIMARIES = [AMX27];
+/** A buzz saw up close, silent on the radar, weak past a room's length. Climbs fast, then swings left and right. */
+export const RIPPER: Weapon = {
+  id: 'ripper', name: 'Sonic Ripper', category: 'SMG', auto: true, silenced: true, damage: 24, headMultiplier: 1.35, range: 13, falloff: 0.04, minDamage: 0.5,
+  magazine: 40, reserve: 120, interval: 0.058, reload: 1.8, aimTime: 0.16, aimFov: 58, moveScale: 1.1, hipSpread: 0.026, hipSpreadMoving: 0.008, hipSpreadMax: 0.06, aimSpread: 0.006,
+  recoil: [[0.0055, 0.001], [0.0052, 0.002], [0.005, 0.003], [0.0045, 0.0034], [0.004, 0.002], [0.0036, -0.001], [0.0034, -0.0034], [0.0032, -0.0044], [0.003, -0.004], [0.003, -0.0016], [0.003, 0.0016], [0.003, 0.004], [0.003, 0.0044], [0.003, 0.003]], recoilLoop: 10, camo: 'red',
+};
+/** Two shells and a huge shove. One shot kills in a doorway. */
+export const S769: Weapon = {
+  id: '769', name: '769', category: 'Shotgun', auto: false, silenced: false, damage: 18, headMultiplier: 1.2, range: 7, falloff: 0.075, minDamage: 0.15, pellets: 10,
+  magazine: 2, reserve: 24, interval: 0.2, reload: 1.5, aimTime: 0.22, aimFov: 60, moveScale: 1.03, hipSpread: 0.062, hipSpreadMoving: 0.004, hipSpreadMax: 0.075, aimSpread: 0.042,
+  recoil: [[0.05, 0.004], [0.055, -0.006]], recoilLoop: 2, camo: 'walnut',
+};
+/** One round, one kill to the body or head. Slow, heavy, useless from the hip. */
+export const SNPR67: Weapon = {
+  id: 'snpr67', name: 'SN-PR67', category: 'Sniper', auto: false, silenced: false, damage: 100, headMultiplier: 1.5, range: 80, falloff: 0.01, minDamage: 0.8, scope: true,
+  magazine: 5, reserve: 20, interval: 1.15, reload: 2.7, aimTime: 0.34, aimFov: 17, moveScale: 0.94, hipSpread: 0.1, hipSpreadMoving: 0.03, hipSpreadMax: 0.14, aimSpread: 0,
+  recoil: [[0.06, 0.006]], recoilLoop: 1, camo: 'obsidian',
+};
+/** Six rounds that bounce, then go off. Watch your own feet. */
+export const BUCKER: Weapon = {
+  id: 'bucker', name: 'Virtual Bucker', category: 'Launcher', auto: false, silenced: false, damage: 0, headMultiplier: 1, range: 0, falloff: 0, minDamage: 1, blast: { damage: 190, radius: 4.8, speed: 23, fuse: 1.5, self: 0.6 },
+  magazine: 6, reserve: 6, interval: 0.55, reload: 3.4, aimTime: 0.26, aimFov: 60, moveScale: 0.95, hipSpread: 0.012, hipSpreadMoving: 0.006, hipSpreadMax: 0.03, aimSpread: 0.004,
+  recoil: [[0.034, 0.003], [0.034, -0.004]], recoilLoop: 2, camo: 'gold',
+};
+
+export const PRIMARIES = [AMX27, RIPPER, S769, SNPR67, BUCKER];
 export const SECONDARIES = [PISTOL];
+export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));
 /** seconds to put one gun away and bring the other up */
 export const SWAP_TIME = 0.42;
+
+const painted = new Map<string, Weapon>();
+/** the same gun wearing another camo */
+export function withCamo(w: Weapon, camo: Camo): Weapon {
+  if (w.camo === camo) return w; const k = w.id + camo; let p = painted.get(k); if (!p) painted.set(k, (p = { ...w, camo })); return p;
+}
+
+export const KNIFE = { reach: 2.1, lunge: 2.9, windup: 0.11, time: 0.62, cone: 0.6 } as const;
 
 export function damageAt(w: Weapon, distance: number, head: boolean): number {
   const scale = Math.max(w.minDamage, 1 - Math.max(0, distance - w.range) * w.falloff);

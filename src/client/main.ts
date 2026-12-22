@@ -6,6 +6,7 @@ import * as game from './game';
 import * as app from '../ui/app';
 import { settings } from './settings';
 import { setVolume } from './audio';
+import { WEAPONS } from '../sim/weapons';
 
 setVolume(settings.volume); app.open();
 let last = performance.now(), running = true;
@@ -16,4 +17,4 @@ addEventListener('resize', refit); addEventListener('orientationchange', () => s
 document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
 
 // ?debug opens a door for the automated tests: stop the clock and step it by hand
-if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: { ...game.tools, Q, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, stop: () => { running = false; } } });
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: { ...game.tools, Q, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, weapons: WEAPONS, appMatch: app.asMatch, stop: () => { running = false; } } });
