@@ -4,6 +4,7 @@ import * as T from 'three';
 import { rbox, skin } from './materials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Player } from '../sim/player';
+import { holdOf } from './armory';
 import type { Space, Vec3 } from '../sim/solid';
 
 const V = T.Vector3;
@@ -23,6 +24,8 @@ export class Figure {
   joints = newJoints();
   gunPos = new V(); gunQuat = new T.Quaternion();
   private phase = 0; private crouch = 0; private slide = 0; private run = 0; private air = 0; private speed = 0; private mx = 0; private mz = 0; private hurt = 0;
+  /** 1 = rifle held across the chest, standing easy (the menu) */
+  ready = 0;
   flinch() { this.hurt = 1; }
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
@@ -33,12 +36,12 @@ export class Figure {
     const lx = p.vx * cos - p.vz * sin, lz = p.vx * sin + p.vz * cos; if (sp > 0.3) { this.mx += (lx / sp - this.mx) * k(12); this.mz += (lz / sp - this.mz) * k(12); }
     const stride = 0.55 + this.speed * 0.13; this.phase += (this.speed * dt * Math.PI) / (stride * 1.25);
 
-    const c = this.crouch, s = this.slide, rn = this.run, m = Math.min(1, this.speed / 3), bob = Math.abs(Math.sin(this.phase)) * 0.045 * m;
-    const headY = p.height > 1.5 && c < 0.5 ? 1.63 : 0, hy = (headY || 1.63) * (1 - Math.max(c, s)) + 1.05 * c * (1 - s) + 0.85 * s - bob * 0.5, lean = 0.05 + rn * 0.2 + this.speed * 0.012 - s * 0.32 + this.hurt * -0.08;
+    const c = this.crouch, s = this.slide, run = this.run, m = Math.min(1, this.speed / 3), bob = Math.abs(Math.sin(this.phase)) * 0.045 * m;
+    const headY = p.height > 1.5 && c < 0.5 ? 1.63 : 0, hy = (headY || 1.63) * (1 - Math.max(c, s)) + 1.05 * c * (1 - s) + 0.85 * s - bob * 0.5, lean = 0.05 + run * 0.2 + this.speed * 0.012 - s * 0.32 + this.hurt * -0.08;
     const j = this.joints, L = (i: number, X: number, Y: number, Z: number) => j[i].set(x + X * cos + Z * sin, y + Y, z - X * sin + Z * cos);
-    const pelvisY = 0.97 * (1 - Math.max(c, s)) + 0.52 * c * (1 - s) + 0.3 * s - bob, tw = 0.35 * (1 - rn * 0.6), sway = Math.sin(this.phase) * 0.05 * m;
-    L(J.pelvis, 0, pelvisY, 0.03 + c * 0.1 + s * 0.05); L(J.neck, 0, hy - 0.21, -lean + 0.02); L(J.head, 0, hy, -lean - 0.05);
-    const shY = hy - 0.25, shZ = -lean + 0.03; L(J.shL, -0.2 * Math.cos(tw), shY - sway * 0.3, shZ - 0.2 * Math.sin(tw)); L(J.shR, 0.2 * Math.cos(tw), shY + sway * 0.3, shZ + 0.2 * Math.sin(tw));
+    const pelvisY = 1.0 * (1 - Math.max(c, s)) + 0.52 * c * (1 - s) + 0.3 * s - bob, tw = 0.35 * (1 - Math.max(run, this.ready) * 0.6), sway = Math.sin(this.phase) * 0.05 * m;
+    L(J.pelvis, 0, pelvisY, 0.03 + c * 0.1 + s * 0.05); L(J.neck, 0, hy - 0.19, -lean + 0.02); L(J.head, 0, hy, -lean - 0.05);
+    const shY = hy - 0.225, shZ = -lean + 0.03; L(J.shL, -0.2 * Math.cos(tw), shY - sway * 0.3, shZ - 0.2 * Math.sin(tw)); L(J.shR, 0.2 * Math.cos(tw), shY + sway * 0.3, shZ + 0.2 * Math.sin(tw));
     L(J.hipL, -0.1, pelvisY - 0.06, 0.03 + c * 0.1); L(J.hipR, 0.1, pelvisY - 0.06, 0.03 + c * 0.1);
 
     const fwd = new V(-sin, 0, -cos), right = new V(cos, 0, -sin), foot = new V();
@@ -51,12 +54,12 @@ export class Figure {
     }
 
     // the rifle: shouldered, or carried across the chest while sprinting
-    const rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.weapon.reload) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * 0.75;
+    const rn = Math.max(this.run, this.ready), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.weapon.reload) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * 0.75;
     this.gunQuat.setFromEuler(new T.Euler(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
-    const ahead = 0.26 - rn * 0.03, gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
+    const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => new V(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = new V(0, -1, 0);
-    bend(j[J.shR], grip([0, -0.086, 0.098]), UPPER_ARM, FOREARM, down.clone().addScaledVector(right, 0.7), j[J.elR], j[J.haR]);
-    const hand = grip([0, -0.092, -0.262]); hand.y -= rl * 0.12; bend(j[J.shL], hand, UPPER_ARM, FOREARM, down.clone().addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
+    bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, down.clone().addScaledVector(right, 0.7), j[J.elR], j[J.haR]);
+    const hand = grip(hold.lh); hand.y -= rl * 0.12; bend(j[J.shL], hand, UPPER_ARM, FOREARM, down.clone().addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
   }
 }
 
@@ -105,7 +108,7 @@ export class Crowd {
     };
     // +y runs along the bone, -z faces forward
     part('head', 1, [slab(0.19, 0.24, 0.23, 0, 0.02, 0, 0.085), slab(0.2, 0.09, 0.24, 0, 0.075, 0.004, 0.04, '#6f777a'), slab(0.165, 0.075, 0.03, 0, 0.012, -0.108, 0.014, dark), slab(0.1, 0.07, 0.05, 0, -0.07, -0.095, 0.02, dark), tube(0.05, 0.05, -0.2, -0.08, dark)], [rbox(0.13, 0.012, 0.012, 0.004).translate(0, 0.018, -0.124)]);
-    part('chest', 1, [slab(0.4, 0.36, 0.22, 0, 0.3, 0, 0.07), slab(0.36, 0.26, 0.1, 0, 0.3, -0.1, 0.03, '#565d5f'), slab(0.28, 0.32, 0.12, 0, 0.3, 0.14, 0.03, '#4a5052'), slab(0.29, 0.2, 0.19, 0, 0.1, 0, 0.06, dark), ...[-0.11, 0, 0.11].map((x) => slab(0.09, 0.11, 0.06, x, 0.14, -0.13, 0.015, '#3d4345'))], [rbox(0.2, 0.022, 0.01, 0.004).translate(0, 0.38, -0.152), rbox(0.05, 0.2, 0.01, 0.004).translate(0, 0.3, 0.203)]);
+    part('chest', 1, [slab(0.4, 0.37, 0.22, 0, 0.305, 0, 0.07), slab(0.36, 0.26, 0.1, 0, 0.3, -0.1, 0.03, '#565d5f'), slab(0.28, 0.32, 0.12, 0, 0.3, 0.14, 0.03, '#4a5052'), slab(0.29, 0.2, 0.19, 0, 0.1, 0, 0.06, dark), ...[-0.11, 0, 0.11].map((x) => slab(0.09, 0.11, 0.06, x, 0.14, -0.13, 0.015, '#3d4345'))], [rbox(0.2, 0.022, 0.01, 0.004).translate(0, 0.38, -0.152), rbox(0.05, 0.2, 0.01, 0.004).translate(0, 0.3, 0.203)]);
     part('pelvis', 1, [slab(0.3, 0.2, 0.2, 0, -0.02, 0, 0.06), slab(0.33, 0.06, 0.23, 0, 0.06, 0, 0.02, dark), slab(0.08, 0.13, 0.1, 0.17, -0.04, 0, 0.02, dark)]);
     part('upperArm', 2, [ball(0.075, 0), tube(0.062, 0.05, 0.02, 0.27)], [new T.CylinderGeometry(0.0625, 0.064, 0.035, 14).translate(0, 0.09, 0)]);
     part('foreArm', 2, [ball(0.052, 0), tube(0.05, 0.036, 0.03, 0.24), slab(0.075, 0.12, 0.045, 0, 0.31, 0, 0.02, dark)]);

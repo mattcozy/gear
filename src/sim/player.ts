@@ -1,7 +1,7 @@
 // One player, one tick at a time. The same function runs for you, for bots, and later on the server.
 import { MOVE, HEALTH, TICK } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
-import { recoilAt, type Weapon } from './weapons';
+import { SWAP_TIME, recoilAt, type Weapon } from './weapons';
 
 /** What a player is asking for this tick. `forward` and `right` run from -1 to 1. */
 export interface Command {
@@ -11,10 +11,12 @@ export interface Command {
   /** true only on the tick it was pressed */
   crouch: boolean;
   sprint: boolean; aim: boolean; fire: boolean; reload: boolean;
+  /** true only on the tick it was pressed */
+  swap: boolean;
   /** the phone's auto-fire pulled the trigger. These shots never count as headshots. */
   assisted: boolean;
 }
-export const idle = (yaw = 0, pitch = 0): Command => ({ forward: 0, right: 0, yaw, pitch, jump: false, crouch: false, sprint: false, aim: false, fire: false, reload: false, assisted: false });
+export const idle = (yaw = 0, pitch = 0): Command => ({ forward: 0, right: 0, yaw, pitch, jump: false, crouch: false, sprint: false, aim: false, fire: false, reload: false, swap: false, assisted: false });
 
 export interface Player {
   id: number; name: string; team: number; bot: boolean;
@@ -28,32 +30,36 @@ export interface Player {
   height: number; eye: number;
   /** 0 from the hip, 1 fully aimed */
   aim: number;
+  /** what you carry, the rounds in each, and which one is out */
+  carry: Weapon[]; mags: number[]; slot: number; swap: number;
+  /** a loadout picked mid-life, handed over at the next spawn */
+  nextCarry: Weapon[] | null;
   weapon: Weapon; ammo: number; reload: number; fireWait: number; triggerHeld: boolean;
   shots: number; sinceShot: number; bloom: number;
   /** recoil: where the view is being pushed, and where it is now */
   kickUp: number; kickRight: number; punchUp: number; punchRight: number;
   health: number; sinceHurt: number; alive: boolean; respawn: number; protection: number;
-  kills: number; deaths: number;
+  kills: number; deaths: number; headshots: number; shotsFired: number; shotsHit: number;
   /** last time (match clock) this player showed on radar by firing */
   pinged: number;
 }
 
-export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry';
+export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap';
 
-export function makePlayer(id: number, name: string, team: number, bot: boolean, weapon: Weapon): Player {
+export function makePlayer(id: number, name: string, team: number, bot: boolean, carry: Weapon[]): Player {
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0,
-    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, weapon, ammo: weapon.magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), slot: 0, swap: 0, nextCarry: null, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
-    health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, pinged: -99,
+    health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99,
   };
 }
 
 /** A new life starts clean: nothing held, toggled or half-finished carries over. */
 export function spawn(p: Player, x: number, y: number, z: number, yaw: number) {
-  const fresh = makePlayer(p.id, p.name, p.team, p.bot, p.weapon);
-  Object.assign(p, fresh, { kills: p.kills, deaths: p.deaths, x, y, z, yaw, alive: true, protection: HEALTH.protection, triggerHeld: true, jumpHeld: true });
+  const fresh = makePlayer(p.id, p.name, p.team, p.bot, p.nextCarry ?? p.carry);
+  Object.assign(p, fresh, { kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, x, y, z, yaw, alive: true, protection: HEALTH.protection, triggerHeld: true, jumpHeld: true });
 }
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -166,7 +172,12 @@ function stepMantle(p: Player, dt: number) {
 
 /** aiming, reloading and recoil. Firing itself is decided by the match. */
 function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void, busy: boolean) {
-  const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && !p.sprinting;
+  if (p.swap > 0) p.swap -= dt;
+  if (c.swap && p.carry.length > 1 && !busy) {
+    p.mags[p.slot] = p.ammo; p.slot = (p.slot + 1) % p.carry.length; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
+    p.swap = SWAP_TIME; p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.fireWait = 0; p.triggerHeld = true; on('swap');
+  }
+  const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && p.swap <= 0 && !p.sprinting;
   p.aim = clamp(p.aim + (aiming ? dt : -dt * 1.25) / w.aimTime, 0, 1);
   p.fireWait -= dt; p.sinceShot += dt;
   if (p.sinceShot > 0.2) p.shots = 0;
@@ -174,16 +185,16 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   const settle = ease(p.sinceShot > w.interval * 1.6 ? 7 : 0.9, dt); p.kickUp -= p.kickUp * settle; p.kickRight -= p.kickRight * settle;
   const push = ease(34, dt); p.punchUp += (p.kickUp - p.punchUp) * push; p.punchRight += (p.kickRight - p.punchRight) * push;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; p.ammo = w.magazine; on('reloaded'); } }
-  else if (!busy && p.ammo < w.magazine && (c.reload || (p.ammo === 0 && p.sinceShot > 0.25))) { p.reload = w.reload; on('reload'); }
+  else if (!busy && p.swap <= 0 && p.ammo < w.magazine && (c.reload || (p.ammo === 0 && p.sinceShot > 0.25))) { p.reload = w.reload; on('reload'); }
   if (c.fire && p.ammo === 0 && !p.triggerHeld) on('dry');
 }
 
 /** Should a shot leave the gun this tick? If so, spend the round and apply recoil. */
 export function tryFire(p: Player, c: Command): boolean {
   const w = p.weapon, held = p.triggerHeld; if (!c.fire) p.triggerHeld = false;
-  if (!c.fire || !p.alive || p.mantle || p.reload > 0 || p.ammo <= 0 || p.fireWait > 0 || p.sprinting || p.sprintOut > 0) return false;
+  if (!c.fire || !p.alive || p.mantle || p.swap > 0 || p.reload > 0 || p.ammo <= 0 || p.fireWait > 0 || p.sprinting || p.sprintOut > 0) return false;
   if (held && !w.auto) return false;
-  p.triggerHeld = true; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; return true;
+  p.triggerHeld = true; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; return true;
 }
 export function kick(p: Player) {
   const [u, r] = recoilAt(p.weapon, p.shots), s = 1 - p.aim * 0.15;

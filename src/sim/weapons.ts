@@ -61,7 +61,36 @@ export const AMX27: Weapon = {
   recoilLoop: 8,
 };
 
-export const WEAPONS: Record<string, Weapon> = { [AMX27.id]: AMX27 };
+export const PISTOL: Weapon = {
+  id: 'pistol',
+  name: 'Pistol',
+  category: 'Pistol',
+  auto: false,
+  silenced: false,
+  damage: 34,
+  headMultiplier: 1.5,
+  range: 14,
+  falloff: 0.035,
+  minDamage: 0.5,
+  magazine: 12,
+  interval: 0.14,
+  reload: 1.3,
+  aimTime: 0.15,
+  aimFov: 60,
+  moveScale: 1.08,
+  hipSpread: 0.018,
+  hipSpreadMoving: 0.01,
+  hipSpreadMax: 0.05,
+  aimSpread: 0.002,
+  recoil: [[0.016, 0.001], [0.016, -0.0015], [0.016, 0.002]],
+  recoilLoop: 2,
+};
+
+export const WEAPONS: Record<string, Weapon> = { [AMX27.id]: AMX27, [PISTOL.id]: PISTOL };
+export const PRIMARIES = [AMX27];
+export const SECONDARIES = [PISTOL];
+/** seconds to put one gun away and bring the other up */
+export const SWAP_TIME = 0.42;
 
 export function damageAt(w: Weapon, distance: number, head: boolean): number {
   const scale = Math.max(w.minDamage, 1 - Math.max(0, distance - w.range) * w.falloff);

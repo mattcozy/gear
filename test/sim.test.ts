@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Space } from '../src/sim/solid';
-import { AMX27, damageAt } from '../src/sim/weapons';
+import { AMX27, PISTOL, damageAt } from '../src/sim/weapons';
 import { HEALTH, MOVE, TICK } from '../src/sim/tuning';
 import { idle, makePlayer, spawn, stepPlayer, type Command, type MoveEvent, type Player } from '../src/sim/player';
 import { DOCKYARD } from '../src/sim/dockyard';
-import { Match } from '../src/sim/match';
+import { Match, TDM } from '../src/sim/match';
+import { Lobby } from '../src/sim/lobby';
 import { Nav } from '../src/sim/nav';
 import { Bot, NORMAL } from '../src/sim/bot';
 
 const rng = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
-const fresh = (space: Space, x = 0, y = 0, z = 0) => { const p = makePlayer(0, 'a', 0, false, AMX27); spawn(p, x, y, z, 0); return { p, space }; };
+const fresh = (space: Space, x = 0, y = 0, z = 0) => { const p = makePlayer(0, 'a', 0, false, [AMX27, PISTOL]); spawn(p, x, y, z, 0); return { p, space }; };
 const run = (p: Player, space: Space, seconds: number, c: Partial<Command>, log: MoveEvent[] = []) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { stepPlayer(p, { ...idle(p.yaw, p.pitch), ...c }, space, TICK, (e) => log.push(e)); if (c.crouch) c = { ...c, crouch: false }; } return log; };
 
 describe('movement', () => {
@@ -91,4 +92,28 @@ describe('Dockyard Grid', () => {
     }
     console.log('bot match: kills', kills, 'nodes', nav.nodes.length, 'still windows', still.join(' ')); expect(far).toBe(0); expect(kills).toBeGreaterThan(20); expect(Math.max(...still)).toBeLessThan(5);
   });
+});
+
+describe('weapon swap', () => {
+  it('remembers the rounds in each gun, blocks firing while swapping, and cancels a reload', () => {
+    const { p, space } = fresh(new Space([])); p.ammo = 7; run(p, space, TICK, { swap: true }); expect(p.weapon.id).toBe('pistol'); expect(p.ammo).toBe(12); expect(p.swap).toBeGreaterThan(0.3);
+    run(p, space, 0.5, {}); run(p, space, TICK, { swap: true }); expect(p.ammo).toBe(7); run(p, space, 0.5, {}); run(p, space, 0.1, { reload: true }); expect(p.reload).toBeGreaterThan(0); run(p, space, TICK, { swap: true }); expect(p.reload).toBe(0);
+  });
+  it('a new loadout arrives at the next spawn, not mid-life', () => { const { p } = fresh(new Space([])); p.nextCarry = [PISTOL]; expect(p.weapon.id).toBe('amx27'); spawn(p, 0, 0, 0, 0); expect(p.weapon.id).toBe('pistol'); });
+});
+
+describe('Team Deathmatch', () => {
+  const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1));
+  const play = (rules: typeof TDM, seed: number) => { const r = rng(seed), m = new Match(DOCKYARD, r, rules), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true), m, nav, NORMAL, r)); let n = 0; while (m.phase !== 'over' && n++ < 60 * 900) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); m.events = []; } return { m, seconds: n / 60 }; };
+  it('holds everyone still for the countdown', () => { const r = rng(4), m = new Match(DOCKYARD, r, TDM), p = m.add('a', 0, false), x = p.x, z = p.z; for (let i = 0; i < 60; i++) m.step(new Map([[p.id, { ...idle(p.yaw, 0), forward: 1, fire: true }]])); expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.01); expect(p.ammo).toBe(30); });
+  it('ends on the kill limit, and scores match the kills', () => { const { m, seconds } = play({ ...TDM, limit: 20 }, 11); console.log('4v4 to 20 took', seconds.toFixed(0), 's', m.scores.join('-')); expect(Math.max(...m.scores)).toBe(20); for (const t of [0, 1]) expect(m.players.filter((p) => p.team === t).reduce((a, p) => a + p.kills, 0)).toBe(m.scores[t]); expect(m.winner).toBe(m.scores[0] > m.scores[1] ? 0 : 1); });
+  it('ends on time, and calls an equal score a draw', () => { const m = new Match(DOCKYARD, rng(2), { ...TDM, seconds: 1, warmup: 1 }); m.add('a', 0, false); for (let i = 0; i < 130; i++) m.step(new Map()); expect(m.phase).toBe('over'); expect(m.winner).toBe(-1); });
+  it('four players of a team start apart from each other and on their own side', () => { for (let s = 1; s < 12; s++) { const m = new Match(DOCKYARD, rng(s * 91), TDM); for (let i = 0; i < 8; i++) m.add('p', i % 2, true); for (const a of m.players) { expect(a.team === 0 ? a.x : -a.x).toBeLessThan(-10); for (const b of m.players) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1); } } });
+});
+
+describe('lobby', () => {
+  const maps = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
+  it('fills with bots into even teams, and reshuffles keep them even', () => { const l = new Lobby('Matt', maps, rng(8)); l.setBots(7); const seen = new Set<string>(); for (let i = 0; i < 20; i++) { const t = l.members.map((m) => m.team); expect(t.filter((x) => x === 0).length).toBe(4); seen.add(t.join('')); l.shuffle(); } expect(seen.size).toBeGreaterThan(5); expect(new Set(l.members.map((m) => m.name)).size).toBe(8); l.setBots(4); expect(Math.abs(l.members.filter((m) => m.team === 0).length - 2.5)).toBe(0.5); });
+  it('counts down only between matches and then starts the voted map', () => { const l = new Lobby('Matt', maps, rng(3)); l.setBots(3); expect(l.tick(60)).toBe(false); l.intermission('a'); expect(l.choices).not.toContain('a'); expect(l.choices.length).toBe(2); l.vote(l.members[0].id, 1); const want = l.choices[1]; l.members.slice(1).forEach((m) => l.vote(m.id, 1)); expect(l.tick(19)).toBe(false); expect(l.tick(1.1)).toBe(true); expect(l.pickMap()).toBe(want); });
+  it('works with a single map', () => { const l = new Lobby('Matt', maps.slice(0, 1), rng(3)); l.intermission('a'); expect(l.choices).toEqual(['a']); expect(l.pickMap()).toBe('a'); });
 });

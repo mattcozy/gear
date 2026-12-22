@@ -2,7 +2,7 @@
 import { HEALTH, MOVE, TICK } from './tuning';
 import { Space, type Vec3 } from './solid';
 import { aimOf, eyeOf, forwardOf, idle, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
-import { AMX27, damageAt } from './weapons';
+import { AMX27, PISTOL, damageAt, type Weapon } from './weapons';
 import type { GameMap } from './dockyard';
 
 export type GameEvent =
@@ -12,7 +12,13 @@ export type GameEvent =
   | { type: 'hit'; by: number; head: boolean; kill: boolean; target: boolean; distance: number }
   | { type: 'kill'; who: number; by: number; head: boolean; weapon: string; dir: Vec3; at: Vec3 }
   | { type: 'spawn'; who: number }
-  | { type: 'target'; index: number; up: boolean };
+  | { type: 'target'; index: number; up: boolean }
+  | { type: 'phase'; phase: Phase };
+
+export type Phase = 'warmup' | 'live' | 'over';
+export interface Rules { mode: 'tdm' | 'practice'; limit: number; seconds: number; warmup: number }
+export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 5 };
+export const PRACTICE: Rules = { mode: 'practice', limit: Infinity, seconds: Infinity, warmup: 0 };
 
 export interface Target { x: number; y: number; z: number; yaw: number; health: number; down: number }
 
@@ -22,10 +28,16 @@ export class Match {
   readonly targets: Target[] = [];
   time = 0;
   events: GameEvent[] = [];
-  constructor(readonly map: GameMap, private random: () => number = Math.random) { this.space = new Space(map.solids); }
+  phase: Phase;
+  /** seconds left in the current phase */
+  clock: number;
+  scores: [number, number] = [0, 0];
+  constructor(readonly map: GameMap, private random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.space = new Space(map.solids); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }
+  /** team that won, or -1 for a draw */
+  get winner(): number { const [a, b] = this.scores; return a === b ? -1 : a > b ? 0 : 1; }
 
-  add(name: string, team: number, bot: boolean): Player {
-    const p = makePlayer(this.players.length, name, team, bot, AMX27); this.players.push(p); this.respawn(p); return p;
+  add(name: string, team: number, bot: boolean, carry: Weapon[] = [AMX27, PISTOL]): Player {
+    const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, carry); this.players.push(p); this.respawn(p); return p;
   }
   remove(p: Player) { const i = this.players.indexOf(p); if (i >= 0) this.players.splice(i, 1); }
   get(id: number) { return this.players.find((p) => p.id === id); }
@@ -53,14 +65,18 @@ export class Match {
   }
 
   step(commands: Map<number, Command>) {
-    this.time += TICK;
+    this.time += TICK; if (this.phase === 'over') return; this.clock -= TICK;
+    if (this.phase === 'warmup' && this.clock <= 0) { this.phase = 'live'; this.clock = this.rules.seconds; this.events.push({ type: 'phase', phase: 'live' }); }
+    const frozen = this.phase === 'warmup';
     for (const p of this.players) {
       if (!p.alive) { p.respawn -= TICK; if (p.respawn <= 0) this.respawn(p); continue; }
-      const c = commands.get(p.id) ?? idle(p.yaw, p.pitch);
+      let c = commands.get(p.id) ?? idle(p.yaw, p.pitch);
+      if (frozen) { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
       stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }));
       if (tryFire(p, c)) this.shoot(p, c.assisted);
     }
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
+    if (this.phase === 'live' && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) { this.phase = 'over'; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
   }
 
   private shoot(p: Player, assisted: boolean) {
@@ -70,7 +86,7 @@ export class Match {
     const wall = this.space.ray(from, dir); let t = Math.min(wall.t, 150), victim: Player | null = null, target = -1, head = false;
     for (const q of this.players) { if (q === p || !q.alive || q.team === p.team) continue; const h = hitPlayer(from, dir, q); if (h && h.t < t) { t = h.t; victim = q; head = h.head; } }
     this.targets.forEach((q, i) => { if (q.down > 0) return; const h = hitTarget(from, dir, q); if (h && h.t < t) { t = h.t; victim = null; target = i; head = h.head; } });
-    if (assisted) head = false;
+    if (assisted) head = false; if (victim || target >= 0) p.shotsHit++;
     const to = { x: from.x + dir.x * t, y: from.y + dir.y * t, z: from.z + dir.z * t }, amount = damageAt(w, t, head);
     this.events.push({ type: 'shot', who: p.id, from, to, normal: wall.normal, hit: victim ? 'player' : target >= 0 ? 'target' : wall.t < 150 ? 'world' : 'sky' });
     if (victim) this.damage(victim, p, amount, head, dir, to, t);
@@ -85,7 +101,7 @@ export class Match {
     q.health -= amount; q.sinceHurt = 0; const kill = q.health <= 0.01;
     this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: eyeOf(by) }, { type: 'hit', by: by.id, head, kill, target: false, distance });
     if (!kill) return;
-    q.health = 0; q.alive = false; q.respawn = HEALTH.respawn; q.deaths++; by.kills++;
+    q.health = 0; q.alive = false; q.respawn = HEALTH.respawn; q.deaths++; by.kills++; if (head) by.headshots++; if (this.phase === 'live') this.scores[by.team]++;
     this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon: by.weapon.name, dir, at });
   }
 }

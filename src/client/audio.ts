@@ -45,7 +45,8 @@ const clack = (o: Out, when: number, f: number, g: number) => { noise(o, when, 0
 
 export const sound = {
   /** AMX 27: a hard crack, a short chest thump, the bolt cycling, then the yard answering */
-  shot(at?: Vec3) {
+  shot(gun: string, at?: Vec3) {
+    if (gun === 'pistol') { const o = place(at, 80, at ? 0.5 : 0.34); if (!o) return; const k = at ? 0.8 : 1; noise(o, 0, 0.018, 1 * k, 'highpass', vary(3800), 2400, 0.4); noise(o, 0.001, 0.06, 0.85 * k, 'bandpass', vary(2100), 700, 0.9); tone(o, 0, 0.07, 0.7 * k, 'triangle', vary(260), 80); if (!at) noise(o, 0.045, 0.018, 0.14, 'bandpass', vary(4800), 4000, 4); return; }
     const o = place(at, 95, at ? 0.55 : 0.4); if (!o) return; const k = at ? 0.8 : 1;
     noise(o, 0, 0.022, 1.15 * k, 'highpass', vary(3200), 1800, 0.4); noise(o, 0.001, 0.085, 0.95 * k, 'bandpass', vary(1500), 420, 0.8); noise(o, 0.004, 0.2, 0.36 * k, 'lowpass', 2300, 260);
     tone(o, 0, 0.095, 0.95 * k, 'triangle', vary(185), 52); tone(o, 0, 0.045, 0.32 * k, 'square', vary(420), 120);
@@ -66,6 +67,10 @@ export const sound = {
   mantle(at?: Vec3) { const o = place(at, 16, 0.05); if (!o) return; noise(o, 0, 0.1, 0.25, 'bandpass', 700, 380, 0.9); noise(o, 0.17, 0.09, 0.22, 'lowpass', 800, 160); },
   winded() { const o = place(undefined, 1, 0); if (!o) return; for (let i = 0; i < 3; i++) { noise(o, i * 0.62, 0.26, 0.055, 'bandpass', 900, 1500, 1.2); noise(o, i * 0.62 + 0.3, 0.3, 0.075, 'bandpass', 1300, 600, 1); } },
   reload(total: number, at?: Vec3) { const o = place(at, 16, 0.05); if (!o) return; const g = at ? 0.5 : 0.36; noise(o, total * 0.08, 0.1, g * 0.4, 'bandpass', 700, 1200, 0.8); clack(o, total * 0.16, 1900, g); clack(o, total * 0.6, 1500, g * 1.1); tone(o, total * 0.61, 0.06, g * 0.5, 'sine', 170, 90); clack(o, total * 0.8, 2300, g); clack(o, total * 0.88, 2700, g * 1.15); },
+  swap() { const o = place(undefined, 1, 0.03); if (!o) return; noise(o, 0, 0.09, 0.12, 'bandpass', 800, 1500, 0.8); clack(o, 0.2, 2100, 0.2); },
+  tick() { const o = place(undefined, 1, 0); if (o) tone(o, 0, 0.06, 0.16, 'triangle', 620, 600); },
+  go() { const o = place(undefined, 1, 0.2); if (!o) return; tone(o, 0, 0.32, 0.26, 'triangle', 930, 920); tone(o, 0, 0.3, 0.4, 'sine', 120, 50); },
+  over(won: boolean) { const o = place(undefined, 1, 0.35); if (!o) return; (won ? [294, 370, 440, 587] : [294, 277, 233, 196]).forEach((f, i) => { tone(o, i * 0.16, 0.7, 0.2, 'triangle', f, f); tone(o, i * 0.16, 0.5, 0.1, 'sine', f / 2, f / 2); }); tone(o, 0, 0.6, 0.55, 'sine', 95, 38); },
   dry() { const o = place(undefined, 1, 0); if (o) clack(o, 0, 3100, 0.24); },
   aim() { const o = place(undefined, 1, 0); if (o) noise(o, 0, 0.06, 0.05, 'bandpass', 1500, 2300, 1); },
   ui() { const o = place(undefined, 1, 0); if (o) tone(o, 0, 0.05, 0.12, 'triangle', 900, 700); },

@@ -1,6 +1,6 @@
 # GEAR
 
-A near-future arcade military shooter that runs in the browser. Build 1: movement, the AMX 27 and Dockyard Grid, offline against bots.
+A near-future arcade military shooter that runs in the browser. So far: title screen, menus, loadouts, stats, and a private lobby that runs 4v4 Team Deathmatch with bots on Dockyard Grid. Online play comes later.
 
 ```
 npm install
@@ -13,7 +13,8 @@ npm run build    # type check and build into dist/
 |---|---|
 | `src/sim` | The rules: movement, shooting, collision, map layout, spawns, bots. No graphics, so a server can run the same code |
 | `src/art` | Materials, models, the yard, stand-in soldiers, effects. Everything is generated in code |
-| `src/client` | Controls, sound, screen, menu and the main loop |
+| `src/client` | One match on this device: controls, sound, HUD, saved settings and profile |
+| `src/ui` | Everything outside a match: title, tabs, loadouts, lobby, stats, pause |
 | `test` | Automated checks |
 
 - Movement numbers: `src/sim/tuning.ts`. Air control is `airGrip`.
