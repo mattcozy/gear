@@ -1,0 +1,135 @@
+// Collision. A solid is an upright box: x/z centre, w/d footprint, h top, b bottom, r turn about the vertical.
+import { MOVE } from './tuning';
+
+export interface Solid {
+  x: number; z: number; w: number; d: number; h: number;
+  b?: number;
+  r?: number;
+  /** stops people but not bullets (rails, chain link) */
+  soft?: boolean;
+  kind: string;
+  color?: string;
+  label?: string;
+}
+export interface Vec3 { x: number; y: number; z: number }
+export interface RayHit { t: number; normal: Vec3; solid: Solid | null }
+
+const CELL = 4;
+interface Entry extends Solid { cos: number; sin: number; bottom: number }
+
+export class Space {
+  readonly solids: Entry[];
+  private grid = new Map<number, Entry[]>();
+
+  constructor(solids: Solid[]) {
+    this.solids = solids.map((s) => ({ ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }));
+    for (const s of this.solids) {
+      const ex = (Math.abs(s.w * s.cos) + Math.abs(s.d * s.sin)) / 2 + 0.7;
+      const ez = (Math.abs(s.w * s.sin) + Math.abs(s.d * s.cos)) / 2 + 0.7;
+      for (let i = Math.floor((s.x - ex) / CELL); i <= Math.floor((s.x + ex) / CELL); i++)
+        for (let j = Math.floor((s.z - ez) / CELL); j <= Math.floor((s.z + ez) / CELL); j++) {
+          const k = this.key(i, j);
+          (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(s);
+        }
+    }
+  }
+  private key(i: number, j: number) { return (i + 512) * 1024 + (j + 512); }
+  private near(x: number, z: number): Entry[] {
+    return this.grid.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? EMPTY;
+  }
+
+  /** distance the circle sinks into the box, with the way out. Null when they don't touch. */
+  private overlap(s: Entry, x: number, z: number, r: number): { nx: number; nz: number; depth: number } | null {
+    const dx = x - s.x, dz = z - s.z;
+    const u = dx * s.cos - dz * s.sin, v = dx * s.sin + dz * s.cos, W = s.w / 2, D = s.d / 2;
+    if (Math.abs(u) >= W + r || Math.abs(v) >= D + r) return null;
+    const eu = u - clamp(u, -W, W), ev = v - clamp(v, -D, D), len = Math.hypot(eu, ev);
+    let nu: number, nv: number, depth: number;
+    if (len > 1e-6) {
+      if (len >= r) return null;
+      nu = eu / len; nv = ev / len; depth = r - len;
+    } else {
+      const pu = W - Math.abs(u), pv = D - Math.abs(v);
+      if (pu < pv) { nu = Math.sign(u) || 1; nv = 0; depth = pu + r; } else { nu = 0; nv = Math.sign(v) || 1; depth = pv + r; }
+    }
+    return { nx: nu * s.cos + nv * s.sin, nz: -nu * s.sin + nv * s.cos, depth };
+  }
+
+  /** push a body out of every wall it touches. Returns true if it ended up clear. */
+  resolve(p: Vec3, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
+    for (let pass = 0; pass < 4; pass++) {
+      let worst = 0, bx = 0, bz = 0;
+      for (const s of this.near(p.x, p.z)) {
+        if (p.y >= s.h - step || p.y + height <= s.bottom) continue;
+        const o = this.overlap(s, p.x, p.z, r);
+        if (o && o.depth > worst) { worst = o.depth; bx = o.nx; bz = o.nz; }
+      }
+      if (worst < 1e-5) return true;
+      p.x += bx * (worst + 1e-4); p.z += bz * (worst + 1e-4);
+    }
+    return !this.blocked(p.x, p.y, p.z, height, step, r - 0.02);
+  }
+
+  blocked(x: number, y: number, z: number, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
+    for (const s of this.near(x, z)) {
+      if (y >= s.h - step || y + height <= s.bottom) continue;
+      if (this.overlap(s, x, z, r)) return true;
+    }
+    return false;
+  }
+
+  /** highest thing under your feet that you could be standing on */
+  floor(x: number, y: number, z: number, step: number = MOVE.step, r = 0.24): number {
+    let top = 0;
+    for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.overlap(s, x, z, r)) top = s.h;
+    return top;
+  }
+  /** lowest underside above `y` */
+  roof(x: number, y: number, z: number, r = 0.2): number {
+    let low = Infinity;
+    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && this.overlap(s, x, z, r)) low = s.bottom;
+    return low;
+  }
+
+  /** first thing a bullet hits. `d` must be a unit vector. */
+  ray(o: Vec3, d: Vec3, max = 120): RayHit {
+    let best = max, hit: Entry | null = null, axis = 1, sign = 1;
+    if (d.y < -1e-9) { const t = -o.y / d.y; if (t >= 0 && t < best) { best = t; axis = 1; sign = 1; } }
+    const ground = best < max;
+    for (const s of this.solids) {
+      if (s.soft) continue;
+      const dx = o.x - s.x, dz = o.z - s.z;
+      const ox = dx * s.cos - dz * s.sin, oz = dx * s.sin + dz * s.cos;
+      const vx = d.x * s.cos - d.z * s.sin, vz = d.x * s.sin + d.z * s.cos;
+      let t0 = 0, t1 = best, ax = -1, sg = 0, miss = false;
+      for (let a = 0; a < 3; a++) {
+        const p = a === 0 ? ox : a === 1 ? o.y : oz, v = a === 0 ? vx : a === 1 ? d.y : vz;
+        const lo = a === 0 ? -s.w / 2 : a === 1 ? s.bottom : -s.d / 2, hi = a === 0 ? s.w / 2 : a === 1 ? s.h : s.d / 2;
+        if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) { miss = true; break; } continue; }
+        let a0 = (lo - p) / v, a1 = (hi - p) / v, g = -1;
+        if (a0 > a1) { [a0, a1] = [a1, a0]; g = 1; }
+        if (a0 > t0) { t0 = a0; ax = a; sg = g; }
+        if (a1 < t1) t1 = a1;
+        if (t0 > t1) { miss = true; break; }
+      }
+      if (miss || ax < 0 || t0 >= best) continue;
+      best = t0; hit = s; axis = ax; sign = sg;
+    }
+    let normal: Vec3 = { x: 0, y: 1, z: 0 };
+    if (hit) {
+      if (axis === 1) normal = { x: 0, y: sign, z: 0 };
+      else { const nu = axis === 0 ? sign : 0, nv = axis === 2 ? sign : 0; normal = { x: nu * hit.cos + nv * hit.sin, y: 0, z: -nu * hit.sin + nv * hit.cos }; }
+    }
+    return { t: hit || ground ? best : Infinity, normal, solid: hit };
+  }
+
+  /** can a bullet travel from a to b? */
+  clear(a: Vec3, b: Vec3): boolean {
+    const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(d.x, d.y, d.z);
+    if (l < 1e-4) return true;
+    return this.ray(a, { x: d.x / l, y: d.y / l, z: d.z / l }, l).t >= l - 1e-3;
+  }
+}
+const EMPTY: Entry[] = [];
+export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

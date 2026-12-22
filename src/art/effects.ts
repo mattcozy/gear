@@ -1,0 +1,51 @@
+// Sparks, smoke, bullet holes, tracers and shell casings. Everything is made up front so nothing stalls mid-fight.
+import * as T from 'three';
+import { Q, gunmetal, puff } from './materials.js';
+import type { Vec3 } from '../sim/solid';
+
+const HOLES = 60, TRACERS = 14, SHELLS = 14, PUFFS = 40;
+interface Bit { life: number; max: number; vx: number; vy: number; vz: number; r: number; g: number; b: number; drag: number }
+interface Puff { s: T.Sprite; t: number; life: number; a: number; b: number; o: number; vy: number; vx: number; vz: number }
+interface Tracer { m: T.Mesh; from: Vec3; dir: Vec3; len: number; at: number; size: number }
+interface Shell { m: T.Mesh; v: T.Vector3; life: number; floor: number }
+
+export class Effects {
+  private n: number; private bits: Bit[]; private pos: Float32Array; private col: Float32Array; private geo = new T.BufferGeometry(); private next = 0;
+  private puffs: Puff[] = []; private pi = 0; private holes: T.InstancedMesh; private hi = 0; private tracers: Tracer[] = []; private ti = 0; private shells: Shell[] = []; private si = 0; private c = new T.Color(); private o = new T.Object3D();
+  constructor(scene: T.Scene) {
+    this.n = Math.round(360 * Q.parts); this.pos = new Float32Array(this.n * 3).fill(-99); this.col = new Float32Array(this.n * 3);
+    this.bits = Array.from({ length: this.n }, () => ({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, r: 0, g: 0, b: 0, drag: 0 }));
+    this.geo.setAttribute('position', new T.BufferAttribute(this.pos, 3)); this.geo.setAttribute('color', new T.BufferAttribute(this.col, 3));
+    const pts = new T.Points(this.geo, new T.PointsMaterial({ map: puff('dot'), size: 0.05, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); pts.frustumCulled = false; scene.add(pts);
+    for (let i = 0; i < PUFFS; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: puff('smoke'), transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; scene.add(s); this.puffs.push({ s, t: 1, life: 1, a: 0, b: 0, o: 0, vy: 0, vx: 0, vz: 0 }); }
+    const hm = new T.MeshBasicMaterial({ map: puff('dot'), color: '#0a0908', transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); this.holes = new T.InstancedMesh(new T.PlaneGeometry(0.11, 0.11), hm, HOLES); this.holes.frustumCulled = false; this.o.position.y = -99; this.o.updateMatrix(); for (let i = 0; i < HOLES; i++) this.holes.setMatrixAt(i, this.o.matrix); scene.add(this.holes);
+    const tm = new T.MeshBasicMaterial({ color: new T.Color('#ffd089').multiplyScalar(3.5), transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }), tg = new T.BoxGeometry(0.012, 0.012, 1);
+    for (let i = 0; i < TRACERS; i++) { const m = new T.Mesh(tg, tm); m.visible = false; m.frustumCulled = false; scene.add(m); this.tracers.push({ m, from: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 }, len: 0, at: 1, size: 1 }); }
+    const sg = new T.CylinderGeometry(0.0055, 0.006, 0.036, 8), sm = gunmetal('#b08a3c', 0.25); for (let i = 0; i < SHELLS; i++) { const m = new T.Mesh(sg, sm); m.visible = false; scene.add(m); this.shells.push({ m, v: new T.Vector3(), life: 0, floor: 0 }); }
+  }
+  spray(at: Vec3, n: number, color: string, speed: number, life: number, dir: Vec3, gravity = 9) {
+    this.c.set(color); const r = () => Math.random() * 2 - 1;
+    for (let i = 0; i < n * Q.parts; i++) { const k = (this.next = (this.next + 1) % this.n), l = life * (0.5 + Math.random() * 0.7); this.bits[k] = { life: l, max: l, vx: (dir.x + r() * 0.7) * speed, vy: (dir.y + r() * 0.7) * speed, vz: (dir.z + r() * 0.7) * speed, r: this.c.r, g: this.c.g, b: this.c.b, drag: gravity }; this.pos.set([at.x, at.y, at.z], k * 3); }
+  }
+  smoke(at: Vec3, from: number, to: number, life: number, color: string, opacity: number, vy = 0.4, dir: Vec3 = { x: 0, y: 0, z: 0 }) {
+    const p = this.puffs[(this.pi = (this.pi + 1) % PUFFS)]; p.s.material.color.set(color); p.s.material.rotation = Math.random() * 6.3; p.s.position.set(at.x, at.y, at.z); p.s.visible = true; Object.assign(p, { t: 0, life, a: from, b: to, o: opacity, vy, vx: dir.x, vz: dir.z });
+  }
+  impact(at: Vec3, n: Vec3, kind: string) {
+    const off = { x: at.x + n.x * 0.05, y: at.y + n.y * 0.05, z: at.z + n.z * 0.05 }, wood = kind === 'crate' || kind === 'pallets', stone = kind === 'ground' || kind === 'barrier';
+    if (wood) { this.spray(at, 8, '#5f452c', 2.4, 0.5, { x: n.x, y: n.y + 0.4, z: n.z }); this.smoke(off, 0.06, 0.4, 0.5, '#8a745a', 0.45, 0.3, n); }
+    else if (stone) { this.spray(at, 5, '#8a867c', 2.6, 0.4, { x: n.x, y: n.y + 0.5, z: n.z }); this.smoke(off, 0.08, 0.6, 0.65, '#8f8c84', 0.5, 0.5, n); }
+    else { this.spray(at, 11, '#ffb454', 4, 0.32, { x: n.x, y: n.y + 0.3, z: n.z }); this.smoke(off, 0.05, 0.32, 0.4, '#8f8a7e', 0.3, 0.3, n); }
+    this.o.position.set(at.x + n.x * 0.006, at.y + n.y * 0.006, at.z + n.z * 0.006); this.o.lookAt(at.x + n.x, at.y + n.y, at.z + n.z); this.o.rotateZ(Math.random() * 6); this.o.updateMatrix(); this.holes.setMatrixAt((this.hi = (this.hi + 1) % HOLES), this.o.matrix); this.holes.instanceMatrix.needsUpdate = true;
+  }
+  /** hits on a training dummy: sparks and grey dust, no blood */
+  body(at: Vec3, dir: Vec3, head: boolean) { this.spray(at, head ? 16 : 9, '#ffd9a0', 3.4, 0.3, { x: -dir.x * 0.6, y: 0.4, z: -dir.z * 0.6 }); this.smoke(at, 0.06, 0.4, 0.4, '#b9bdbd', 0.55, 0, { x: dir.x, y: 0, z: dir.z }); }
+  tracer(from: Vec3, to: Vec3) { const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, len = Math.hypot(dx, dy, dz); if (len < 3) return; const t = this.tracers[(this.ti = (this.ti + 1) % TRACERS)]; Object.assign(t, { from, dir: { x: dx / len, y: dy / len, z: dz / len }, len, at: 0, size: Math.min(3.6, len * 0.4) }); t.m.scale.z = t.size; t.m.position.set(from.x, from.y, from.z); t.m.lookAt(to.x, to.y, to.z); t.m.visible = true; }
+  shell(at: Vec3, yaw: number, floor: number) { if (Q.level < 1) return; const s = this.shells[(this.si = (this.si + 1) % SHELLS)], v = 1.6 + Math.random(); s.m.position.set(at.x, at.y, at.z); s.v.set(Math.cos(yaw) * v, 1.7 + Math.random(), -Math.sin(yaw) * v); s.life = 1.6; s.floor = floor + 0.01; s.m.visible = true; }
+  update(dt: number) {
+    for (let k = 0; k < this.n; k++) { const b = this.bits[k], i = k * 3; if (b.life <= 0) { this.pos[i + 1] = -99; continue; } b.life -= dt; b.vy -= b.drag * dt; this.pos[i] += b.vx * dt; this.pos[i + 1] += b.vy * dt; this.pos[i + 2] += b.vz * dt; const f = Math.max(0, b.life / b.max) * 2.3; this.col[i] = b.r * f; this.col[i + 1] = b.g * f; this.col[i + 2] = b.b * f; }
+    this.geo.attributes.position.needsUpdate = this.geo.attributes.color.needsUpdate = true;
+    for (const p of this.puffs) { if (p.t >= 1) continue; p.t = Math.min(1, p.t + dt / p.life); const e = 1 - (1 - p.t) ** 2; p.s.scale.setScalar(p.a + (p.b - p.a) * e); p.s.material.opacity = p.o * (1 - p.t) * Math.min(1, p.t * 12 + 0.3); p.s.position.y += p.vy * dt; p.s.position.x += p.vx * dt * (1 - e); p.s.position.z += p.vz * dt * (1 - e); if (p.t >= 1) p.s.visible = false; }
+    for (const t of this.tracers) { if (!t.m.visible) continue; t.at += dt * 190; if (t.at > t.len - t.size / 2) { t.m.visible = false; continue; } t.m.position.set(t.from.x + t.dir.x * t.at, t.from.y + t.dir.y * t.at, t.from.z + t.dir.z * t.at); }
+    for (const s of this.shells) { if (s.life <= 0) continue; s.life -= dt; s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += dt * 19; s.m.rotation.z += dt * 13; if (s.m.position.y < s.floor) { s.m.position.y = s.floor; s.v.set(s.v.x * 0.4, -s.v.y * 0.35, s.v.z * 0.4); } if (s.life <= 0) s.m.visible = false; }
+  }
+}

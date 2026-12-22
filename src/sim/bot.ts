@@ -1,0 +1,87 @@
+// Simple bots. They press the same buttons you do, see only what is in front of them, and need time to react and aim.
+import { TICK } from './tuning';
+import { clamp, wrap, type Vec3 } from './solid';
+import { eyeOf, idle, type Command, type Player } from './player';
+import type { Match } from './match';
+import type { Nav } from './nav';
+
+export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number] }
+export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6] };
+export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4] };
+
+export class Bot {
+  private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
+  private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
+  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false;
+  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
+  private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
+
+  command(): Command {
+    const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
+    if (!p.alive) { this.wasAlive = false; return c; }
+    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; }
+
+    if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
+    let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7;
+    const f = this.foe;
+    if (f) {
+      this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
+      // the aim error shrinks the longer they track you, and grows again when you move across them
+      const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (0.28 + shrink) * (1 + across * 0.09);
+      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * 0.6; turn = S.turn;
+      const off = Math.abs(wrap(wantYaw - p.yaw));
+      if (this.seen > this.react) {
+        c.aim = flat > 7;
+        if (this.rest > 0) this.rest -= TICK;
+        else if (off < 0.12) { c.fire = true; if ((this.burst -= TICK / p.weapon.interval) <= 0) { this.burst = this.between(S.burst); this.rest = this.between(S.rest); this.errYaw = this.random() * 2 - 1; this.errPitch = this.random() * 2 - 1; } }
+      }
+      if ((this.strafeT -= TICK) <= 0) { this.strafeT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
+      c.right = this.strafe * 0.85; c.forward = flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0;
+      this.path = [];
+    } else {
+      this.seen = 0;
+      if (p.ammo < p.weapon.magazine * 0.4) c.reload = true;
+      const next = this.steer();
+      if (next) {
+        const a = Math.atan2(-(next.x - p.x), -(next.z - p.z)), rel = wrap(a - p.yaw); wantYaw = a;
+        c.forward = Math.cos(rel); c.right = -Math.sin(rel);
+        c.sprint = Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
+        // pushing against something for a while: hop, then give up on this route
+        if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < 0.012) this.stuck += TICK; else this.stuck = Math.max(0, this.stuck - TICK * 2);
+        if (this.stuck > 0.4) c.jump = true;
+        if (this.stuck > 1) { this.path = []; this.goal = null; this.stuck = 0; }
+      }
+    }
+    this.last = { x: p.x, z: p.z };
+    c.yaw = p.yaw + clamp(wrap(wantYaw - p.yaw), -turn * TICK, turn * TICK); c.pitch = p.pitch + clamp(wantPitch - p.pitch, -turn * 0.6 * TICK, turn * 0.6 * TICK);
+    return c;
+  }
+
+  private look() {
+    const p = this.me, eye = eyeOf(p); let best: Player | null = null, bd = Infinity;
+    for (const q of this.match.players) {
+      if (q === p || !q.alive || q.team === p.team || q.protection > 0.2) continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z), off = Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw));
+      const sees = off < 1.05 || q === this.foe || (d < 5 && off < 1.8);
+      if (sees && d < bd && (this.match.space.clear(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.space.clear(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
+      // gunfire nearby gives away roughly where you are
+      else if (!best && d < 28 && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = { x: q.x, y: q.y, z: q.z }; this.path = []; }
+    }
+    if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
+    if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z };
+    this.foe = best;
+  }
+
+  private steer(): Vec3 | null {
+    const p = this.me;
+    if (!this.path.length) {
+      const spots = this.nav.nodes;
+      this.goal = this.lastSeen ?? spots[Math.floor(this.random() * spots.length)]; this.lastSeen = null;
+      this.path = this.nav.path(p, this.goal);
+    }
+    while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < 0.4 && Math.abs(this.path[0].y - p.y) < 1.2) this.path.shift();
+    // cut corners where the straight line is clear
+    if (this.path.length > 1) { const k = Math.min(this.path.length - 1, 5); if (this.nav.straight(p, this.path[k])) this.path.splice(0, k); }
+    return this.path[0] ?? null;
+  }
+}
