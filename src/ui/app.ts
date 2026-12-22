@@ -43,7 +43,7 @@ const settingsSheet = () => modal('Settings', [
   h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide.'),
 ]);
 function nameSheet(then: () => void = () => {}) {
-  const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') done(); } });
+  const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
   const done = modal('Your name', [i], () => { profile.name = cleanName(i.value, profile.name); profile.named = true; saveProfile(); if (lobby) lobby.me.name = profile.name; draw(); then(); }); setTimeout(() => i.focus(), 30);
 }
 const mapCard = (extra: HTMLElement | null = null) => h('div', { class: 'map-card' }, h('img', { src: shot, alt: '' }), h('div', {}, h('b', {}, DOCKYARD.name), h('span', {}, 'Team Deathmatch')), extra);
