@@ -15,6 +15,18 @@
 <canvas id="view"></canvas>
 <div id="hud"></div>
 <div id="menu"></div>
+<div id="boot" role="status" style="position:fixed;inset:0;display:grid;place-content:center;gap:10px;padding:28px;background:#14181a;color:#e9e6dc;font:500 18px/1.4 'Saira Condensed',system-ui,sans-serif;text-align:center"><b style="font-size:72px;line-height:.9">GEAR</b><span>Loading the yard</span></div>
+<script>
+// Never leave anyone looking at a blank screen: say what went wrong instead.
+(function () {
+  function fail(e) {
+    var b = document.getElementById('boot'); if (!b) return;
+    var m = String((e && (e.message || (e.reason && e.reason.message) || e.reason)) || (e && e.target && e.target.src ? 'a file did not load' : 'unknown'));
+    b.lastChild.textContent = /webgl|context/i.test(m) ? 'This browser can\u2019t draw 3D graphics. Try Safari or Chrome with hardware acceleration on.' : 'GEAR couldn\u2019t start. Reload the page to try again. (' + m.slice(0, 140) + ')';
+  }
+  addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+})();
+</script>
 <script type="module" src="/src/client/main.ts"></script>
 </body>
 </html>

@@ -148,7 +148,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault()); document.a
 setVolume(settings.volume); setBots(settings.bots); match.setTargets(settings.targets); match.events = []; yaw = me.yaw; remember(); menu.show(false); if (TOUCH) hud.root.classList.add('touching');
 warm(scene, cam);
 function frame(now: number) { const raw = (now - last) / 1000; last = now; perf(raw); advance(Math.min(0.05, Math.max(0, raw))); if (running) requestAnimationFrame(frame); }
-let running = true; requestAnimationFrame((t) => { last = t; frame(t); });
+let running = true; requestAnimationFrame((t) => { last = t; frame(t); document.getElementById('boot')?.remove(); });
 
 // ?debug opens a door for the automated tests: stop the clock, step it by hand, look anywhere
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: { match, me, bots, ghosts, cam, scene, Q, R, input, start, pause, stop: () => { running = false; }, advance, view: (y: number, p: number) => { yaw = y; pitch = p; }, corpses, crowd, hud, T, cine: (c: T.Camera, w: number, h: number) => cine(scene, c, 0, 0, w, h, { time: 1, expo: 1.12 }) } });
