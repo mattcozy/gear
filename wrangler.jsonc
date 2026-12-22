@@ -2,5 +2,6 @@
   // GEAR's own worker. Never rename this to "paranoia": that is a live game.
   "name": "gear",
   "compatibility_date": "2026-12-01",
+  "workers_dev": true,
   "assets": { "directory": "./dist" }
 }
