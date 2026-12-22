@@ -5,6 +5,7 @@ import { spreadOf } from '../sim/player';
 import type { GameMap } from '../sim/dockyard';
 import type { Device } from './input';
 import { sound } from './audio';
+import { equipOf } from '../sim/kit';
 
 const add = (cls: string, html = '') => { const e = document.createElement('div'); e.className = 'abs ' + cls; e.innerHTML = html; return e; };
 interface Blip { x: number; z: number; t: number }
@@ -12,21 +13,25 @@ interface Blip { x: number; z: number; t: number }
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
-  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot">EQUIP<kbd></kbd></div><div class="slot">GEAR<kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; private tdm = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot"><b></b><kbd></kbd></div><div class="slot">GEAR<kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; private tdm = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  equipBtn: HTMLElement | null = null;
   /** a tap on the score opens the scoreboard on phones */
   onScoreTap: () => void = () => {}; private fade = add('fade'); private cheap = add('cheap');
   private map = document.createElement('canvas'); private g = this.map.getContext('2d')!; private plan: HTMLCanvasElement; private blips = new Map<number, Blip>(); private shown = ''; private gap = -1; private noteT = 0;
 
+  private white = add('white');
   constructor(private gm: GameMap, touch: HTMLElement) {
-    this.map.className = 'abs map'; this.root.append(this.lens, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.score, this.table, this.final); this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
+    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.score, this.table, this.final); this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
   }
   private drawPlan() {
     const S = 8, c = document.createElement('canvas'); c.width = (this.gm.halfX * 2 + 4) * S; c.height = (this.gm.halfZ * 2 + 4) * S; const g = c.getContext('2d')!; g.scale(S, S); g.translate(this.gm.halfX + 2, this.gm.halfZ + 2);
     g.fillStyle = '#3a4245'; g.fillRect(-this.gm.halfX, -this.gm.halfZ, this.gm.halfX * 2, this.gm.halfZ * 2); g.strokeStyle = '#c9c6bb'; g.lineWidth = 0.35; g.strokeRect(-this.gm.halfX, -this.gm.halfZ, this.gm.halfX * 2, this.gm.halfZ * 2);
-    const tone: Record<string, string> = { container: '#a7a79d', crate: '#8b8a80', barrier: '#8b8a80', hut: '#a7a79d', power: '#a7a79d', forklift: '#8b8a80', pallets: '#8b8a80', deck: '#68757a', stair: '#7d898d', tunnel: '#59656a', 'tunnel-part': '#a7a79d', 'crane-leg': '#a7a79d' };
+    const tone: Record<string, string> = { container: '#a7a79d', crate: '#8b8a80', barrier: '#8b8a80', hut: '#a7a79d', power: '#a7a79d', forklift: '#8b8a80', pallets: '#8b8a80', deck: '#68757a', stair: '#7d898d', tunnel: '#59656a', 'tunnel-part': '#a7a79d', 'crane-leg': '#a7a79d', wall: '#a7a79d', part: '#a7a79d', jag: '#a7a79d', sill: '#a7a79d', glass: '#7fa6ad', coolL: '#8b8a80', coolB: '#8b8a80', shelf: '#8b8a80', rack: '#8b8a80', till: '#8b8a80', stock: '#8b8a80', stock2: '#8b8a80', stock3: '#8b8a80', ice: '#8b8a80', vend: '#8b8a80', dump: '#8b8a80', pump: '#8b8a80', can: '#8b8a80', isl: '#59656a', post: '#a7a79d', tw: '#a7a79d', slab: '#a7a79d', pil: '#a7a79d', broke: '#8b8a80', sink: '#8b8a80', wc: '#8b8a80', base: '#68757a', base2: '#68757a', topr: '#a7a79d', ramp: '#7d898d', ply: '#a7a79d', aframe: '#a7a79d', jersey: '#8b8a80', low: '#8b8a80', wing: '#a7a79d', tyre: '#8b8a80', cont: '#a7a79d', rubble: '#8b8a80', tree: '#6f8464', mast: '#8b8a80', gpost: '#a7a79d', bench: '#68757a' };
+    if (this.gm.wet) { g.fillStyle = '#3f8f86'; for (let x = -this.gm.halfX; x < this.gm.halfX; x += 0.25) for (let z = -this.gm.halfZ; z < this.gm.halfZ; z += 0.25) if (this.gm.wet(x, z)) g.fillRect(x, z, 0.27, 0.27); }
     for (const s of [...this.gm.solids].sort((a, b) => a.h - b.h)) { const f = tone[s.kind]; if (!f) continue; g.save(); g.translate(s.x, s.z); g.rotate(-(s.r ?? 0)); g.fillStyle = f; g.fillRect(-s.w / 2, -s.d / 2, s.w, s.d); g.restore(); } return c;
   }
 
+  setMap(gm: GameMap) { if (gm === this.gm) return; this.gm = gm; this.plan = this.drawPlan(); }
   show(on: boolean) { this.root.classList.toggle('on', on); }
   title(t: string, sub = '') { this.name.children[0].textContent = t; this.name.children[1].textContent = sub; this.name.classList.remove('on'); void this.name.offsetWidth; this.name.classList.add('on'); }
   say(t: string, seconds: number) { this.note.textContent = t; this.noteT = seconds; }
@@ -35,7 +40,7 @@ export class Hud {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
     if (by === who) w.textContent = 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
-  empty(slot: 'gear' | 'equipment') { const s = this.slots.children[slot === 'gear' ? 1 : 0] as HTMLElement; s.classList.remove('no'); void s.offsetWidth; s.classList.add('no'); this.say(slot === 'gear' ? 'GEAR abilities arrive in a later build' : 'Equipment arrives in a later build', 1.6); }
+empty() { const s = this.slots.children[1] as HTMLElement; s.classList.remove('no'); void s.offsetWidth; s.classList.add('no'); this.say('GEAR abilities arrive in a later build', 1.6); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number) { this.blips.set(p.id, { x: p.x, z: p.z, t: now }); }
 reset(team: number, rules: Rules) { this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode === 'tdm'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
@@ -59,11 +64,11 @@ reset(team: number, rules: Rules) { this.blips.clear(); this.feed.replaceChildre
   update(match: Match, me: Player, x: number, z: number, yaw: number, dt: number, device: Device, charge: number, fovScale: number, cheapHurt: number) {
     this.root.classList.toggle('touching', device === 'touch');
     const gap = Math.round(3 + spreadOf(me) * fovScale); if (gap !== this.gap) { this.gap = gap; this.cross.style.setProperty('--g', gap + 'px'); }
-    this.cross.style.opacity = me.alive && me.knife <= 0 && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
-    const text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && me.spare[me.slot] === 0 ? 'Out of ammo' : me.weapon.name, left = me.spare[me.slot], s = me.ammo + '/' + left + text + device; if (s !== this.shown) { this.shown = s; const b = this.ammo.children[0], n = this.ammo.children[2]; b.textContent = String(me.ammo); b.className = me.ammo <= me.weapon.magazine * 0.27 ? 'low' : ''; this.ammo.children[1].textContent = left === Infinity ? '' : String(left); (this.ammo.children[1] as HTMLElement).className = left === 0 ? 'low' : ''; n.textContent = text; const k = this.slots.querySelectorAll('kbd'); k[0].textContent = device === 'pad' ? 'RB' : 'G'; k[1].textContent = device === 'pad' ? 'LB' : 'Q'; }
+    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (me.slide <= 0 || me.kit.augments.includes('evasion')) && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
+    const text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && me.spare[me.slot] === 0 ? 'Out of ammo' : me.weapon.name, left = me.spare[me.slot], s = me.ammo + '/' + left + text + device + me.gear + me.kit.equipment; if (s !== this.shown) { this.shown = s; const b = this.ammo.children[0], n = this.ammo.children[2]; b.textContent = String(me.ammo); b.className = me.ammo <= me.weapon.magazine * 0.27 ? 'low' : ''; this.ammo.children[1].textContent = left === Infinity ? '' : String(left); (this.ammo.children[1] as HTMLElement).className = left === 0 ? 'low' : ''; n.textContent = text; const k = this.slots.querySelectorAll('kbd'); k[0].textContent = device === 'pad' ? 'RB' : 'G'; const e = equipOf(me.kit.equipment), q = this.slots.children[0] as HTMLElement; q.children[0].textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' x2' : ''); q.classList.toggle('have', me.gear > 0); q.classList.toggle('spent', me.gear <= 0); if (this.equipBtn) { this.equipBtn.textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' 2' : ''); this.equipBtn.classList.toggle('have', me.gear > 0); this.equipBtn.classList.toggle('spent', me.gear <= 0); } k[1].textContent = device === 'pad' ? 'LB' : 'Q'; }
     if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}|${match.scores[1 - this.team]}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { this.score.children[i].textContent = x; }); this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.textContent = '';
-    this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt);
+    this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';
     this.radar(match, me, x, z, yaw);
   }
   private radar(match: Match, me: Player, x: number, z: number, yaw: number) {

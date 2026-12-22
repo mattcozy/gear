@@ -54,7 +54,7 @@ export class Figure {
     }
 
     // the rifle: shouldered, or carried across the chest while sprinting
-    const rn = Math.max(this.run, this.ready), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.weapon.reload) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * 0.75;
+    const rn = Math.max(this.run, this.ready), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * 0.75;
     this.gunQuat.setFromEuler(new T.Euler(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
     const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => new V(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = new V(0, -1, 0);
@@ -94,7 +94,7 @@ export class Corpse {
 type Part = { shell: T.InstancedMesh; accent?: T.InstancedMesh; n: number };
 export class Crowd {
   private parts: Record<string, Part> = {}; private m = new T.Matrix4(); private c = new T.Color();
-  constructor(scene: T.Scene) {
+  constructor(scene: T.Object3D) {
     const shell = skin('#8f9698', 0.62, 0.1), dark = '#2a2e31';
     // a cheap second colour: dark joints are part of the same mesh, painted through vertex colours
     const mat = shell.clone(); mat.vertexColors = true; const glowing = new T.MeshBasicMaterial({ color: '#ffffff' });

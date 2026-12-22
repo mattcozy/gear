@@ -10,6 +10,14 @@ export interface TargetSpot { x: number; y: number; z: number; yaw: number }
 export interface GameMap {
   id: string; name: string; halfX: number; halfZ: number;
   solids: Solid[]; spawns: Spawn[]; targets: TargetSpot[];
+  /** the two teams start at opposite ends of this axis */
+  side: 'x' | 'z';
+  /** the first this-many spawns are team 0's end, the next this-many team 1's */
+  home: number;
+  /** height of the bare floor, where it isn't 0 */
+  ground?: (x: number, z: number) => number;
+  /** standing in water here? */
+  wet?: (x: number, z: number) => boolean;
 }
 
 const box = (x: number, z: number, r: number, color: string, label: string, o: Partial<Solid> = {}): Solid => ({ x, z, w: CW, d: CL, h: CH, r, kind: 'container', color, label, ...o });
@@ -80,7 +88,7 @@ const outer: Solid[] = [
 const W = -PI / 2, E = PI / 2, N = 0, S = PI;
 const at = (x: number, z: number, yaw: number): Spawn => ({ x, y: 0, z, yaw });
 export const DOCKYARD: GameMap = {
-  id: 'dockyard', name: 'Dockyard Grid', halfX: HX, halfZ: HZ, solids: [...centre, ...outer],
+  id: 'dockyard', name: 'Dockyard Grid', halfX: HX, halfZ: HZ, side: 'x', home: 6, solids: [...centre, ...outer],
   spawns: [
     at(-23, -12.5, W), at(-23.2, -7.5, W), at(-23, -3.4, W), at(-23.2, 0.8, W), at(-23, 8.5, W), at(-23, 13, W),
     at(23, 12, E), at(23.2, 7, E), at(23, 1.5, E), at(23.2, -3, E), at(23, -8.5, E), at(23, -13, E),

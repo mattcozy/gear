@@ -1,19 +1,21 @@
 // One match on this device: draws it, plays its sound, and feeds it your controls. The screens around it live in ui/.
 import * as T from 'three';
-import { canvas, resize, view } from '../art/renderer';
+import { R, canvas, resize, view } from '../art/renderer';
 import { Q, cine, envMap, poly, metal, uvBox, setQuality, settle, warm } from '../art/materials.js';
-import { buildYard } from '../art/yard';
+import { buildWorld, dropWorld, type World } from '../art/worlds';
+import { itemModel, shards } from '../art/items';
 import { Corpse, Crowd, Figure } from '../art/figures';
 import { Effects } from '../art/effects';
 import { ViewModel } from '../art/viewmodel';
 import { holdOf, worldGun } from '../art/armory';
-import { DOCKYARD } from '../sim/dockyard';
+import { MAPS, mapOf, type GameMap } from '../sim/maps';
+import { kitOf, type EquipId, type Kit } from '../sim/kit';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
-import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
+import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo } from '../sim/weapons';
 import { Nav } from '../sim/nav';
 import { Bot, EASY, NORMAL } from '../sim/bot';
 import { TICK, HEALTH } from '../sim/tuning';
-import { aimOf, forwardOf, idle, type Command, type Player } from '../sim/player';
+import { aimOf, forwardOf, has, idle, type Command, type Player } from '../sim/player';
 import { wrap } from '../sim/solid';
 import { Input } from './input';
 import { Assist } from './assist';
@@ -28,45 +30,56 @@ const FOE = 0xff5a2e, MATE = 0x6fb9d6;
 await Promise.race([Promise.all(['500 20px "Saira Condensed"', '700 20px "Saira Condensed"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
 
 resize(); setQuality(settings.graphics === 'auto' || settings.graphics === 'lite' ? settings.graphics : +settings.graphics);
-const yard = buildYard(), scene = yard.scene; scene.environment = envMap(); scene.environmentIntensity = 0.4;
-const cam = new T.PerspectiveCamera(80, 1, 0.02, 400); cam.rotation.order = 'YXZ'; scene.add(cam);
-const crowd = new Crowd(scene), fx = new Effects(scene), hands = new ViewModel(cam);
+let gm: GameMap = MAPS[0], world: World = buildWorld(gm.id), scene = world.scene;
+/** people, effects and your hands: this moves from map to map */
+const stage = new T.Group(), cam = new T.PerspectiveCamera(80, 1, 0.02, 400); cam.rotation.order = 'YXZ'; stage.add(cam);
+const crowd = new Crowd(stage), fx = new Effects(stage), hands = new ViewModel(cam);
+const settle_ = () => { scene.environment = envMap(); scene.environmentIntensity = world.env; scene.add(stage); }; settle_();
 
-const nav = new Nav(new Match(DOCKYARD).space, DOCKYARD.spawns.slice(0, 1));
-export const input = new Input(canvas); const assist = new Assist(); export const hud = new Hud(DOCKYARD, input.pad);
-let match = new Match(DOCKYARD), me: Player = match.add('You', 0, false), bots: Bot[] = [];
+const navs = new Map<string, Nav>(), navFor = (m: GameMap) => { let n = navs.get(m.id); if (!n) navs.set(m.id, (n = new Nav(new Match(m).space, m.spawns.slice(0, 1)))); return n; };
+export const input = new Input(canvas); const assist = new Assist(); export const hud = new Hud(gm, input.pad); hud.equipBtn = input.equipBtn;
+let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] = [];
 
 /* ---------- people on screen ---------- */
 interface Ghost { fig: Figure; gun: T.Group; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number }
-const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>();
-const makeGun = (w: { id: string; camo: Camo }) => { const g = worldGun(w.id, w.camo); g.traverse((o) => { o.castShadow = Q.level > 1; }); scene.add(g); return g; };
-const dropGun = (g: T.Group) => { scene.remove(g); };
+const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>(), litter = new Map<number, T.Object3D>();
+const makeGun = (w: { id: string; camo: Camo }) => { const g = worldGun(w.id, w.camo); g.traverse((o) => { o.castShadow = Q.level > 1; }); stage.add(g); return g; };
+const dropGun = (g: T.Group) => { stage.remove(g); };
 const ghostOf = (p: Player): Ghost => ({ fig: new Figure(), gun: makeGun(p.weapon), gunId: p.weapon.id + p.weapon.camo, px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
 
 /** who is playing, on which side, and by which rules */
-export interface Setup { rules: Rules; you: { name: string; team: number; carry: Weapon[] }; others: { name: string; team: number }[]; skill: 'easy' | 'normal'; targets: boolean }
+export interface Setup { map: string; rules: Rules; you: { name: string; team: number; kit: Kit }; others: { name: string; team: number }[]; skill: 'easy' | 'normal'; targets: boolean }
 export let onOver: (m: Match, me: Player) => void = () => {}; export const whenOver = (f: typeof onOver) => { onOver = f; };
 export let onPause: () => void = () => {}; export const whenPaused = (f: () => void) => { onPause = f; };
 
-/** bots each bring a random gun in a random camo. They leave the launcher alone: it needs arcs and corners. */
-const botCarry = (): Weapon[] => [withCamo(PRIMARIES[Math.floor(Math.random() * 4)], CAMOS[Math.floor(Math.random() * CAMOS.length)][0]), PISTOL];
+/** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
+const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
+const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]));
+
+/** swap the world. Slow (a second or so), so show a loading screen first. */
+export function loadMap(id: string) {
+  if (gm.id === id) return; end(); const old = world; scene.remove(stage); gm = mapOf(id); world = buildWorld(id); scene = world.scene; settle_(); dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
+}
+export const mapNow = () => gm.id;
 
 export function begin(s: Setup) {
-  end(); match = new Match(DOCKYARD, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.carry); bots = [];
-  for (const o of s.others) { const p = match.add(o.name, o.team, true, botCarry()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p)); }
-  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.carry); hands.draw(); resume(); hud.title(DOCKYARD.name, s.rules.mode === 'tdm' ? `Team Deathmatch. First to ${s.rules.limit}.` : 'Practice');
+  loadMap(s.map); end(); const nav = navFor(gm); match = new Match(gm, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.kit); bots = [];
+  for (const o of s.others) { const p = match.add(o.name, o.team, true, botKit()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p)); }
+  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.kit.guns); hands.draw(); resume(); hud.title(gm.name, s.rules.mode === 'tdm' ? `Team Deathmatch. First to ${s.rules.limit}.` : 'Practice');
 }
-export function end() { playing = false; paused = true; input.active = false; input.release(); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); fx.rounds([], 0); }
+export function end() { playing = false; paused = true; input.active = false; input.release(); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); fx.rounds([], 0); }
 /** a loadout picked mid-match arrives with your next life */
-export function carryNext(c: Weapon[]) { me.nextCarry = c; hands.ready(c); hands.hold(me.weapon.id, me.weapon.camo); }
+export function kitNext(k: Kit) { me.nextKit = k; hands.ready(k.guns); hands.hold(me.weapon.id, me.weapon.camo); }
 export const state = () => ({ match, me, bots, playing, paused });
 
 /* ---------- practice targets: steel plates that drop and swing back up ---------- */
 const plateShape = (() => { const sh = new T.Shape(); sh.moveTo(-0.23, 0.12); sh.lineTo(0.23, 0.12); sh.lineTo(0.25, 1.1); sh.quadraticCurveTo(0.25, 1.4, 0.09, 1.43); sh.absarc(0, 1.6, 0.15, -0.95, Math.PI + 0.95, false); sh.quadraticCurveTo(-0.25, 1.4, -0.25, 1.1); sh.closePath(); return new T.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }); })();
 const plateSteel = metal('#c9b9a0', 0.25), plateDark = poly('#22262a', 0.7), stripeShape = new T.PlaneGeometry(0.3, 0.05), stripePaint = new T.MeshBasicMaterial({ color: FOE }), baseShape = uvBox(0.6, 0.1, 0.4);
-const plates = DOCKYARD.targets.map((t) => {
-  const g = new T.Group(), hinge = new T.Group(), plate = new T.Mesh(plateShape, plateSteel), stripe = new T.Mesh(stripeShape, stripePaint); stripe.position.set(0, 1.02, -0.004); stripe.rotation.y = Math.PI; const base = new T.Mesh(baseShape, plateDark); base.position.y = 0.05; plate.castShadow = plate.receiveShadow = true; hinge.position.y = 0.1; plate.position.y = stripe.position.y - 1.12; stripe.position.y -= 0.1; hinge.add(plate, stripe); g.add(hinge, base); g.position.set(t.x, t.y, t.z); g.rotation.y = t.yaw; scene.add(g); return { g, hinge, angle: 0 };
+const plates = Array.from({ length: Math.max(...MAPS.map((m) => m.targets.length)) }, () => {
+  const g = new T.Group(), hinge = new T.Group(), plate = new T.Mesh(plateShape, plateSteel), stripe = new T.Mesh(stripeShape, stripePaint); stripe.position.set(0, 1.02, -0.004); stripe.rotation.y = Math.PI; const base = new T.Mesh(baseShape, plateDark); base.position.y = 0.05; plate.castShadow = plate.receiveShadow = true; hinge.position.y = 0.1; plate.position.y = stripe.position.y - 1.12; stripe.position.y -= 0.1; hinge.add(plate, stripe); g.add(hinge, base); stage.add(g); return { g, hinge, angle: 0 };
 });
+
+const placePlates = () => plates.forEach((p, i) => { const t = gm.targets[i]; if (t) { p.g.position.set(t.x, t.y, t.z); p.g.rotation.y = t.yaw; } }); placePlates();
 
 /* ---------- state for this device ---------- */
 let playing = false, shownOver = false, swapPress = false, meleePress = false;
@@ -77,7 +90,7 @@ const remember = () => { Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: m
 function handle(e: GameEvent) {
   if (e.type === 'move') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, at = mine ? undefined : p;
-    if (e.what === 'jump') sound.jump(at); else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'reload') sound.reload(p.weapon.reload, at, holdOf(p.weapon.id).reload); else if (e.what === 'knife') sound.knife(at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
+    if (e.what === 'jump') sound.jump(at); else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'ready') { if (mine) sound.pin(); } else if (e.what === 'reload') sound.reload(p.reloadAll, at, holdOf(p.weapon.id).reload); else if (e.what === 'knife') sound.knife(at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
   } else if (e.type === 'shot') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, w = p.weapon, H = holdOf(w.id); sound.shoot(w.id, mine ? undefined : p); let whiz = false;
     if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.3 * H.kick); if (H.reload !== 'break') { const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); } }
@@ -93,7 +106,12 @@ function handle(e: GameEvent) {
     const p = match.get(e.who); if (!p) return; const mine = p === me; sound.shoot('bucker', mine ? undefined : p); if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.5); } else if (p.team !== me.team) hud.ping(p, match.time);
   } else if (e.type === 'bounce') sound.bounce(e.at, e.speed);
   else if (e.type === 'boom') { fx.boom(e.at); sound.boom(e.at); const d = Math.hypot(e.at.x - me.x, e.at.y - me.y - 1, e.at.z - me.z); shake = Math.min(2.4, shake + Math.max(0, 2.4 - d * 0.2)); }
-  else if (e.type === 'pickup') { if (e.who === me.id) { sound.ammo(); hud.say('Ammo', 0.9); }
+  else if (e.type === 'pickup') { if (e.who === me.id) { sound.ammo(); hud.say(e.what === 'knife' ? 'Knife back' : 'Ammo', 0.9); } }
+  else if (e.type === 'toss') { if (e.who === me.id) { hands.threw(); sound.toss(); } else sound.toss(match.get(e.who)); }
+  else if (e.type === 'land') { sound.land_(e.kind, e.at, e.speed); if (e.kind === 'glass') fx.spray(e.at, 16, '#d6f0ea', 2.6, 0.5, { x: 0, y: 0.9, z: 0 }); }
+  else if (e.type === 'flash') { fx.burst(e.at); sound.bang(e.at); if (me.blind > 0.7) sound.ring(me.blind); }
+  else if (e.type === 'crunch') sound.crunch(e.who === me.id ? undefined : e.at);
+  else if (e.type === 'beep') { sound.beep(e.at);
   } else if (e.type === 'hit' && e.by === me.id) { hud.hit(e.kill && !e.target); if (me.knife > 0) sound.stab(); if (e.kill && !e.target) sound.kill(); else sound.hit(e.head); }
   else if (e.type === 'hurt' && e.who === me.id) { sound.hurt(); hurt = Math.min(1, hurt + 0.3 + e.amount / 90); const a = Math.atan2(-(e.from.x - me.x), -(e.from.z - me.z)) - yaw; hurtX = -Math.sin(a); hurtY = Math.cos(a) * 0.75; shake = Math.min(1, shake + 0.35); }
   else if (e.type === 'hurt') ghosts.get(e.who)?.fig.flinch();
@@ -120,24 +138,39 @@ function tick(cmd: Command) {
 export function advance(dt: number) {
   clock += dt; const zoom = 1 + (Math.tan((me.weapon.aimFov * Math.PI) / 360) / Math.tan((baseFov() * Math.PI) / 360) - 1) * me.aim, wish = input.poll(dt, zoom);
   if (input.take('pause') && !paused && match.phase !== 'over') pause();
-  if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('melee')) meleePress = true; if (input.take('gear')) { hud.empty('gear'); sound.nope(); } if (input.take('equipment')) { hud.empty('equipment'); sound.nope(); }
+  if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('melee')) meleePress = true; if (input.take('gear')) { hud.empty(); sound.nope(); }
   auto = assist.apply(wish, input.device, match, me, dt, settings.autoFire);
   if (me.alive) { yaw = wrap(yaw - wish.lookX); pitch = Math.max(-1.45, Math.min(1.45, pitch - wish.lookY)); }
   if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) { yaw = me.yaw; pitch = 0; }
   if (!paused) {
     acc = Math.min(acc + dt, 0.12); // a phone's auto-fire taps a semi-automatic instead of holding it
-    const tap = auto && !me.weapon.blast && (!me.weapon.scope || me.aim > 0.97) && (me.weapon.auto || me.fireWait < -0.05), cmd: Command = { ...idle(yaw, pitch), forward: wish.forward, right: wish.right, jump: wish.jump, sprint: wish.sprint, aim: wish.aim, fire: wish.fire || (tap && !(me.triggerHeld && !me.weapon.auto)), assisted: auto && !wish.fire, reload: reloadPress, crouch: crouchPress, swap: swapPress, melee: meleePress };
+    const tap = auto && !me.weapon.blast && (!me.weapon.scope || me.aim > 0.97) && (me.weapon.auto || me.fireWait < -0.05), cmd: Command = { ...idle(yaw, pitch), forward: wish.forward, right: wish.right, jump: wish.jump, sprint: wish.sprint, aim: wish.aim, fire: wish.fire || (tap && !(me.triggerHeld && !me.weapon.auto)), assisted: auto && !wish.fire, reload: reloadPress, crouch: crouchPress, swap: swapPress, melee: meleePress, equip: wish.equip };
     while (acc >= TICK) { acc -= TICK; tick(cmd); cmd.crouch = cmd.reload = cmd.swap = cmd.melee = false; crouchPress = reloadPress = swapPress = meleePress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
   }
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
   if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); draw(dt, wish.lookX, wish.lookY);
 }
 
+const splash = (p: Player) => { world.ripple?.(p.x, p.z, p.sprinting ? 1.2 : 0.7); fx.spray({ x: p.x, y: -0.12, z: p.z }, p.sprinting ? 9 : 5, '#b9d4d8', 1.8, 0.4, { x: 0, y: 1, z: 0 }); };
+let hissT = 0;
+/** equipment lying about, flying or burning */
+function drawThings(dt: number) {
+  for (const t of match.things) {
+    let o = litter.get(t.id); if (!o) { o = itemModel(t.kind); o.castShadow = true; stage.add(o); litter.set(t.id, o); }
+    if (t.kind === 'glass' && t.stuck >= 0 && !o.userData.down) { stage.remove(o); o = shards(); o.userData.down = true; stage.add(o); litter.set(t.id, o); }
+    o.position.set(t.x, t.y - (t.stuck >= 0 ? (t.kind === 'mine' ? 0.03 : t.kind === 'glass' ? 0.05 : 0) : 0), t.z);
+    if (t.stuck < 0) { if (t.kind === 'tknife') { o.rotation.set(t.pitch - t.age * 26, t.yaw, 0, 'YXZ'); } else o.rotation.set(t.age * 9, t.yaw, t.age * 5, 'YXZ'); } else if (t.kind === 'tknife') o.rotation.set(t.pitch, t.yaw, 0, 'YXZ'); else o.rotation.set(t.kind === 'thermite' ? Math.PI / 2 : 0, t.yaw, 0, 'YXZ');
+    if (t.kind === 'thermite' && t.stuck >= 0 && !paused) { fx.fire(t, dt); if ((hissT -= dt) <= 0) { hissT = 0.24; sound.burning(t); } }
+    if (t.kind === 'mine' && t.stuck > 1.2 && !paused && Math.floor(t.stuck * 1.2) !== Math.floor((t.stuck - dt) * 1.2)) fx.spray({ x: t.x, y: t.y + 0.05, z: t.z }, 2, '#ff3a1e', 0.2, 0.3, { x: 0, y: 1, z: 0 }, 0);
+  }
+  for (const [id, o] of litter) if (!match.things.some((t) => t.id === id)) { stage.remove(o); litter.delete(id); }
+}
+
 function draw(dt: number, lookX: number, lookY: number) {
   const f = paused ? 1 : acc / TICK, L = (a: number, b: number) => a + (b - a) * f, x = L(prev.x, me.x), y = L(prev.y, me.y), z = L(prev.z, me.z), eye = L(prev.eye, me.eye), speed = Math.hypot(me.vx, me.vz);
   lift *= Math.exp(-dt * 13); shake *= Math.exp(-dt * 9); hurt = Math.max(0, hurt - dt * 1.9); const j = () => (Math.random() - 0.5) * shake * 0.006;
   // footsteps, yours and theirs
-  if (me.alive && me.grounded && me.slide <= 0 && !paused) { stepped += speed * dt; if (stepped > (me.sprinting ? 2.35 : 1.75)) { stepped = 0; if (!me.crouching) sound.step(me.sprinting, me.y > 1); } }
+  if (me.alive && me.grounded && me.slide <= 0 && !paused) { stepped += speed * dt; if (stepped > (me.sprinting ? 2.35 : 1.75)) { stepped = 0; if (gm.wet?.(me.x, me.z)) { sound.splash(me.sprinting); splash(me); } else if (!me.crouching) sound.step(me.sprinting, me.y > 1); } }
   const a = aimOf(me), dead = me.alive ? 0 : Math.min(1, deathT * 3.2);
   if (killer && !me.alive) { const w = Math.atan2(-(killer.x - x), -(killer.z - z)); yaw += wrap(w - yaw) * Math.min(1, dt * 5); }
   cam.position.set(x, y + lift + eye * (1 - dead) + 0.32 * dead, z); cam.rotation.set((me.alive ? pitch + me.punchUp : pitch * (1 - dead) + 0.1) + j(), (me.alive ? yaw - me.punchRight : yaw) + j(), dead * 0.7 + j() * 2 - (me.alive ? ((me.vx * Math.cos(yaw) - me.vz * Math.sin(yaw)) / 4.5) * 0.011 : 0) + (me.slide > 0 ? 0.03 : 0));
@@ -148,7 +181,7 @@ function draw(dt: number, lookX: number, lookY: number) {
   for (const p of match.players) {
     const g = ghosts.get(p.id); if (!g || !p.alive) continue; const px = g.px + (p.x - g.px) * f, py = g.py + (p.y - g.py) * f, pz = g.pz + (p.z - g.pz) * f, pw = g.pyaw + wrap(p.yaw - g.pyaw) * f, pp = g.ppitch + (p.pitch - g.ppitch) * f;
     g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw))); const key = p.weapon.id + p.weapon.camo; if (g.gunId !== key) { dropGun(g.gun); g.gun = makeGun(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat);
-    if (p.grounded && p.slide <= 0 && !p.crouching && !paused) { g.step += Math.hypot(p.vx, p.vz) * dt; if (g.step > (p.sprinting ? 2.35 : 1.75)) { g.step = 0; sound.step(p.sprinting, p.y > 1, p); } }
+    if (p.grounded && p.slide <= 0 && !p.crouching && !paused) { const far = p.sprinting ? 2.35 : 1.75, was = g.step, heel = (l: boolean) => { if (p.team !== me.team && has(me, 'tracking')) fx.print(p.x, p.y, p.z, Math.atan2(-p.vx, -p.vz), l); }; g.step += Math.hypot(p.vx, p.vz) * dt; if (was < far / 2 && g.step >= far / 2) heel(true); if (g.step > far) { g.step = 0; if (gm.wet?.(p.x, p.z)) { sound.splash(p.sprinting, p); splash(p); } else sound.step(p.sprinting, p.y > 1, p); heel(false); } }
   }
   for (const c of corpses) crowd.draw(c.body.joints, c.body.accent);
   while (corpses.length && corpses[0].body.age > 9) corpses.shift();
@@ -158,10 +191,10 @@ function draw(dt: number, lookX: number, lookY: number) {
   crowd.end();
   plates.forEach((p, i) => { const t = match.targets[i]; p.g.visible = !!t; const to = t && t.down > 0 ? Math.PI / 2 - 0.06 : 0; p.angle += (to - p.angle) * Math.min(1, dt * (to ? 16 : 7)); p.hinge.rotation.x = p.angle; });
 
-  fx.rounds(match.rounds, paused ? 0 : dt); fx.update(paused ? 0 : dt); yard.update(clock); setEar(eyeAt, yaw);
+  drawThings(dt); fx.rounds(match.rounds, paused ? 0 : dt); fx.update(paused ? 0 : dt); world.update(clock, paused ? 0 : dt); setEar(eyeAt, yaw);
   const low = me.alive ? Math.max(0, 1 - me.health / 60) : 0.6, lowOn = Math.min(1, low);
   hud.names(match, me, cam, view.w, view.h); hud.board(match, me, input.board); hud.scope(!!me.weapon.scope && me.aim > 0.86 && me.alive); hud.update(match, me, x, z, yaw, dt, input.device, assist.charge, view.h / 2 / Math.tan((cam.fov * Math.PI) / 360), Q.lite ? Math.min(0.8, hurt + lowOn * 0.4) : 0);
-  cine(scene, cam, 0, 0, view.w, view.h, { time: clock, hurt, low: lowOn, fromX: hurtX, fromY: hurtY, expo: 1.12 });
+  cine(scene, cam, 0, 0, view.w, view.h, { time: clock, hurt, low: lowOn, fromX: hurtX, fromY: hurtY, expo: world.expo });
 }
 
 /* ---------- pause and resume ---------- */
@@ -170,18 +203,18 @@ export function pause() { if (paused || !playing || match.phase === 'over') retu
 input.onLockLost = pause; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 /* ---------- pictures of the map for the title screen and previews ---------- */
-const tour = new T.PerspectiveCamera(52, 1, 0.1, 400); scene.add(tour);
-const PATH: [number, number, number, number, number, number][] = [[-9, 6.8, 21.5, 0, 1.8, -1], [8, 8.5, 21, 0, 1.5, -2], [21, 4.2, 6, -4, 2.5, -3], [14, 7.5, -19, -2, 1.5, 0], [-13, 4.6, -10.5, 2, 2.6, 0]];
-/** a slow camera move round the yard, behind the title */
+const tour = new T.PerspectiveCamera(52, 1, 0.1, 400);
+const PATHS: Record<string, [number, number, number, number, number, number][]> = {
+  dockyard: [[-9, 6.8, 21.5, 0, 1.8, -1], [8, 8.5, 21, 0, 1.5, -2], [21, 4.2, 6, -4, 2.5, -3], [14, 7.5, -19, -2, 1.5, 0], [-13, 4.6, -10.5, 2, 2.6, 0]],
+  stack: [[-13, 5, 7, 0, 1.6, -1], [0, 4.4, 11.5, 0, 2, 0], [12, 4.4, 9, 0, 1.8, 0], [0, 4.4, 11.5, 0, 2, 0]],
+  baths: [[-3.5, 2.4, 6.2, 1, 0, -2], [-2.2, 2.2, 5.3, 1, 0, -2]],
+  store: [[-8, 2.2, 10, 0, 1.8, 0], [-2, 2.6, 13.6, 0, 1.8, 0]],
+};
+/** a slow camera move round the map, behind the title */
 export function flyover(t: number, dt: number) {
-  clock += dt; const u = (t / 14) % PATH.length, i = Math.floor(u), f = u - i, k = f * f * (3 - 2 * f), a = PATH[i], b = PATH[(i + 1) % PATH.length], L = (n: number) => a[n] + (b[n] - a[n]) * k;
-  tour.position.set(L(0), L(1), L(2)); tour.lookAt(L(3), L(4), L(5)); clearPeople(); yard.update(clock); cine(scene, tour, 0, 0, view.w, view.h, { time: clock % 10, expo: 1.08 });
+  clock += dt; const P = PATHS[gm.id], u = (t / 14) % P.length, i = Math.floor(u), f = u - i, k = f * f * (3 - 2 * f), a = P[i], b = P[(i + 1) % P.length], L = (n: number) => a[n] + (b[n] - a[n]) * k;
+  tour.position.set(L(0), L(1), L(2)); tour.lookAt(L(3), L(4), L(5)); clearPeople(); world.update(clock, dt); cine(scene, tour, 0, 0, view.w, view.h, { time: clock % 10, expo: world.expo });
 }
 const clearPeople = () => { crowd.begin(); crowd.end(); plates.forEach((p) => { p.g.visible = false; }); hands.root.visible = false; };
-/** a still of the map, taken from the game itself */
-export function snapshot(w: number, h: number): string {
-  tour.position.set(-10, 7.6, 20.5); tour.lookAt(0, 1.4, -2); clearPeople(); const keep = { ...view }, out = { w, h }; if (w > keep.w) { h = Math.round((h * keep.w) / w); w = keep.w; } cine(scene, tour, 0, 0, w, h, { time: 1, expo: 1.1 });
-  const c = document.createElement('canvas'), r = canvas.width / keep.w; c.width = out.w; c.height = out.h; c.getContext('2d')!.drawImage(canvas, 0, 0, Math.round(w * r), Math.round(h * r), 0, 0, out.w, out.h); return c.toDataURL('image/jpeg', 0.82);
-}
-warm(scene, cam);
-export const tools = { cam, scene, corpses, crowd, ghosts, T, view: (y: number, p: number) => { yaw = y; pitch = p; }, cine: (c: T.PerspectiveCamera, w: number, h: number) => cine(scene, c, 0, 0, w, h, { time: 1, expo: 1.12 }) };
+warm(scene, cam); navFor(gm);
+export const tools = { memory: () => ({ ...R.info.memory }), cam, get scene() { return scene; }, loadMap, clearPeople, tour, corpses, crowd, ghosts, T, view: (y: number, p: number) => { yaw = y; pitch = p; }, cine: (c: T.PerspectiveCamera, w: number, h: number) => cine(scene, c, 0, 0, w, h, { time: 1, expo: world.expo }) };

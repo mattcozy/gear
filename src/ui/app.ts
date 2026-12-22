@@ -5,20 +5,23 @@ import * as game from '../client/game';
 import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
 import { view } from '../art/renderer';
-import { DOCKYARD } from '../sim/dockyard';
+import { MAPS, mapOf } from '../sim/maps';
+import { AUGMENTS, EQUIPMENT, equipOf } from '../sim/kit';
 import { LOBBY, Lobby } from '../sim/lobby';
 import { PRACTICE, TDM, type Rules } from '../sim/match';
 import { CAMOS, PRIMARIES, SECONDARIES, type Weapon } from '../sim/weapons';
-import { CUSTOM, READY, active, addMatch, carry, cleanName, clearRecord, gunOf, profile, saveProfile } from '../client/profile';
+import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
 import { TOUCH } from '../client/input';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
-type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused';
+type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading';
+type Slot = 'primary' | 'secondary' | 'equipment' | 0 | 1 | 2;
+const PICS: Record<string, string> = { dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
-let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, slot: 'primary' | 'secondary' | null = null, shot = '', titleT = 0, limit = TDM.limit, back: () => void = () => {}, lastMap = DOCKYARD.id, listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
+let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, slot: Slot | null = null, titleT = 0, limit = TDM.limit, back: () => void = () => {}, lastMap = '', fixed = '', drill = 'dockyard', listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
 
 const tap = (f: () => void) => () => { unlock(); sound.ui(); f(); };
 const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; slot = null; draw(); };
@@ -46,7 +49,9 @@ function nameSheet(then: () => void = () => {}) {
   const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
   const done = modal('Your name', [i], () => { profile.name = cleanName(i.value, profile.name); profile.named = true; saveProfile(); if (lobby) lobby.me.name = profile.name; draw(); then(); }); setTimeout(() => i.focus(), 30);
 }
-const mapCard = (extra: HTMLElement | null = null) => h('div', { class: 'map-card' }, h('img', { src: shot, alt: '' }), h('div', {}, h('b', {}, DOCKYARD.name), h('span', {}, 'Team Deathmatch')), extra);
+const mapCard = (id: string, note = 'Team Deathmatch') => h('div', { class: 'map-card' }, h('img', { src: PICS[id], alt: '' }), h('div', {}, h('b', {}, mapOf(id).name), h('span', {}, note)));
+/** a row of small pictures to pick from */
+const mapPick = (get: () => string, set: (id: string) => void, any = '') => { const box = h('div', { class: 'map-pick', role: 'group', 'aria-label': 'Map' }), ids = [...(any ? [''] : []), ...MAPS.map((m) => m.id)], paint = () => [...box.children].forEach((c, i) => { const on = ids[i] === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); for (const id of ids) box.append(h('button', { class: id ? '' : 'any', onclick: tap(() => { set(id); paint(); }) }, id ? h('img', { src: PICS[id], alt: '' }) : null, h('span', {}, id ? mapOf(id).name : any))); paint(); return box; };
 
 /* ---------- loadouts: used by the tab, the lobby and the pause menu ---------- */
 function gunFacts(w: Weapon) {
@@ -62,10 +67,16 @@ function loadouts(changed: () => void) {
     return [h('button', { class: 'slot-row' + (open ? ' on' : ''), 'aria-expanded': String(open), onclick: tap(() => { slot = open ? null : k; changed(); }) }, h('small', {}, label), h('span', {}, w.name)), open && h('div', { class: 'options' },
       custom ? [all.length > 1 && h('div', { class: 'choices' }, ...all.map((g) => h('button', { class: g.id === w.id ? 'on' : '', 'aria-pressed': String(g.id === w.id), onclick: tap(() => { L[k] = g.id; L[c] = undefined; keep(); }) }, g.name))), h('div', { class: 'camos', role: 'group', 'aria-label': 'Camo' }, ...CAMOS.map(([id, name]) => h('button', { class: `${id}${w.camo === id ? ' on' : ''}`, 'aria-pressed': String(w.camo === id), onclick: tap(() => { L[c] = id; keep(); }) }, name)))] : h('p', {}, 'Ready-made loadouts can’t be changed. Pick one of your own to edit.'), gunFacts(w))];
   };
+  const about = (name: string, text: string, on: boolean, f: () => void) => h('button', { class: 'about' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: tap(f) }, h('b', {}, name), h('small', {}, text));
+  const opener = (k: Slot, label: string, value: string, body: () => (HTMLElement | null)[]) => { const open = slot === k; return [h('button', { class: 'slot-row' + (open ? ' on' : ''), 'aria-expanded': String(open), onclick: tap(() => { slot = open ? null : k; changed(); }) }, h('small', {}, label), h('span', { class: value === 'Empty' ? 'none' : '' }, value)), open && h('div', { class: 'options' }, ...body())]; };
+  const keep = () => { saveProfile(); changed(); }, locked = 'Ready-made loadouts can’t be changed. Pick one of your own to edit.';
+  const equip = opener('equipment', 'Equipment', equipOf(L.equipment).name, () => (custom ? EQUIPMENT.map((e) => about(e.name, e.about, e.id === L.equipment, () => { L.equipment = e.id; keep(); })) : [h('p', {}, equipOf(L.equipment).about), h('p', {}, locked)]));
+  // one already used in another slot trades places with this one; tapping the chosen one takes it out
+  const aug = (n: 0 | 1 | 2) => { const cur = AUGMENTS.find((a) => a.id === L.augments[n]); return opener(n, `Augment ${n + 1}`, cur?.name ?? 'Empty', () => (custom ? (['Peripheral', 'Field Craft'] as const).flatMap((g) => [h('h4', {}, g), ...AUGMENTS.filter((a) => a.group === g).map((a) => { const at = L.augments.indexOf(a.id); return about(a.name + (at >= 0 && at !== n ? ` (in slot ${at + 1})` : ''), a.about, at === n, () => { if (at === n) L.augments[n] = null; else { if (at >= 0) L.augments[at] = L.augments[n]; L.augments[n] = a.id; } keep(); }); })]) : [cur ? h('p', {}, cur.about) : null, h('p', {}, locked)])); };
   const soon = (label: string, text = 'Coming soon') => h('div', { class: 'slot-row soon' }, h('small', {}, label), h('span', {}, text));
-  return [list, h('div', { class: 'detail' }, name, ...gun('primary', 'Primary', PRIMARIES), ...gun('secondary', 'Secondary', SECONDARIES), soon('Equipment'), soon('GEAR'), h('div', { class: 'augs' }, soon('Augment 1'), soon('Augment 2'), soon('Augment 3')))];
+  return [list, h('div', { class: 'detail' }, name, ...gun('primary', 'Primary', PRIMARIES), ...gun('secondary', 'Secondary', SECONDARIES), ...equip, soon('GEAR'), ...aug(0), ...aug(1), ...aug(2))];
 }
-const subject = () => { studio.carry(gunOf(active(), 'primary')); studio.show(slot ? gunOf(active(), slot) : null); };
+const subject = () => { studio.carry(gunOf(active(), 'primary')); studio.show(slot === 'primary' || slot === 'secondary' ? gunOf(active(), slot) : null); };
 
 /* ---------- screens ---------- */
 function frame(left: (HTMLElement | null)[], right: (HTMLElement | null)[], cls = '') {
@@ -74,12 +85,13 @@ function frame(left: (HTMLElement | null)[], right: (HTMLElement | null)[], cls 
 }
 function spin(e: Event) { const s = e as PointerEvent, n = s.currentTarget as HTMLElement; let x = s.clientX; n.setPointerCapture(s.pointerId); const mv = (q: PointerEvent) => { studio.drag(q.clientX - x); x = q.clientX; }, up = () => { n.removeEventListener('pointermove', mv); n.removeEventListener('pointerup', up); n.removeEventListener('pointercancel', up); }; n.addEventListener('pointermove', mv); n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); }
 
+let newest = 1; const mapPreview = () => mapCard(MAPS[newest++ % MAPS.length].id, `One of ${MAPS.length} maps`);
 function playTab() {
   back = () => go('title');
-  return frame([h('div', { class: 'menu-list' }, item('Private match', () => openLobby(), '4v4 Team Deathmatch with bots', true), item('Public match', null, 'Coming with online play'), item('Practice', () => practiceSheet(), 'Targets, bots, or an empty yard'))], [mapCard()]);
+  return frame([h('div', { class: 'menu-list' }, item('Private match', () => openLobby(), '4v4 Team Deathmatch with bots', true), item('Public match', null, 'Coming with online play'), item('Practice', () => practiceSheet(), 'Any map, with targets or bots'))], [mapPreview()]);
 }
 function practiceSheet() {
-  let bots = 0, targets = true; const done = modal('Practice', [seg('Targets', () => targets, (v) => { targets = v; }, [[true, 'On'], [false, 'Off']]), seg('Enemy bots', () => bots, (v) => { bots = v; }, [[0, 'None'], [1, '1'], [3, '3'], [5, '5']]), seg('Bot skill', () => settings.skill, (v) => set('skill', v), [['easy', 'Easy'], ['normal', 'Normal']]), h('button', { class: 'go second', onclick: tap(() => { done(); start(PRACTICE, bots, targets); }) }, 'Drop in')]);
+  let bots = 0, targets = true; const done = modal('Practice', [mapPick(() => drill, (id) => { drill = id; }), seg('Targets', () => targets, (v) => { targets = v; }, [[true, 'On'], [false, 'Off']]), seg('Enemy bots', () => bots, (v) => { bots = v; }, [[0, 'None'], [1, '1'], [3, '3'], [5, '5']]), seg('Bot skill', () => settings.skill, (v) => set('skill', v), [['easy', 'Easy'], ['normal', 'Normal']]), h('button', { class: 'go second', onclick: tap(() => { done(); start(PRACTICE, bots, targets, drill); }) }, 'Drop in')]);
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : 'None yet'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -89,27 +101,33 @@ function operatorTab() { back = () => go('menu', 'play'); return frame([h('h2', 
 function loadoutTab() { back = () => (slot ? ((slot = null), draw()) : go('menu', 'play')); const [a, b] = loadouts(draw); return frame([a], [b]); }
 
 /* ---------- lobby ---------- */
-function openLobby() { lobby = new Lobby(profile.name, [{ id: DOCKYARD.id, name: DOCKYARD.name }]); lobby.setBots(settings.bots); go('lobby'); }
+function openLobby() { lobby = new Lobby(profile.name, MAPS.map((m) => ({ id: m.id, name: m.name }))); lobby.setBots(settings.bots); go('lobby'); }
 function leaveAsk(then: () => void) { const done = modal('Leave the lobby?', [h('button', { class: 'go second', onclick: tap(() => { done(); lobby = null; then(); }) }, 'Leave')]); }
 function lobbyScreen() {
   const L = lobby!; back = () => leaveAsk(() => go('menu', 'play')); listKey = ''; listEl = h('div', { class: 'players' });
-  const vote = L.choices.length > 1 ? h('div', { class: 'votes' }, ...L.choices.map((id, i) => h('button', { class: L.choiceOf(0) === i ? 'on' : '', onclick: tap(() => { L.vote(0, i); draw(); }) }, L.maps.find((m) => m.id === id)!.name, h('small', {}, `${L.tally()[i]} votes`)))) : null;
+  const votes = L.tally(), mapBox = fixed ? mapCard(fixed, 'Team Deathmatch') : h('div', { class: 'vote' }, h('h3', {}, 'Vote for the next map'), h('div', { class: 'votes' }, ...L.choices.map((id, i) => h('button', { class: L.choiceOf(0) === i ? 'on' : '', 'aria-pressed': String(L.choiceOf(0) === i), onclick: tap(() => { L.vote(0, i); draw(); }) }, h('img', { src: PICS[id], alt: '' }), h('span', {}, mapOf(id).name), h('small', {}, votes[i] === 1 ? '1 vote' : `${votes[i]} votes`)))));
   return frame([
-    h('div', { class: 'menu-list' }, item(L.countdown === null ? 'Start match' : 'Start now', () => startMatch(), '', true), L.countdown !== null ? item(L.held ? 'Resume countdown' : 'Hold countdown', () => { L.held = !L.held; draw(); }) : null, item('Edit loadout', () => loadoutSheet(), active().name), item('Match settings', () => matchSheet()), item('Invite friends', null, 'Coming with online play'), item('Leave lobby', () => leaveAsk(() => go('menu', 'play')))), mapCard(vote),
+    h('div', { class: 'menu-list' }, item(L.countdown === null ? 'Start match' : 'Start now', () => startMatch(), '', true), L.countdown !== null ? item(L.held ? 'Resume countdown' : 'Hold countdown', () => { L.held = !L.held; draw(); }) : null, item('Edit loadout', () => loadoutSheet(), active().name), item('Match settings', () => matchSheet()), item('Invite friends', null, 'Coming with online play'), item('Leave lobby', () => leaveAsk(() => go('menu', 'play')))), mapBox,
   ], [listEl], 'in-lobby');
 }
 function paintPlayers() {
   if (!listEl || !lobby) return; const L = lobby, head = L.countdown === null ? 'Waiting to start' : L.held ? 'Countdown held' : `Intermission: ${Math.ceil(L.countdown)}s`, key = head + JSON.stringify(L.members) + profile.name; if (key === listKey) return; listKey = key;
   const mine = L.me.team; listEl.replaceChildren(h('div', { class: 'top' }, h('span', {}, head), h('span', {}, 'Score')), ...L.sorted().map((m) => h('div', { class: 'p ' + (m === L.me ? 'self ' : '') + (m.team === mine ? 'mate' : 'foe') }, h('i'), h('span', {}, m.name), m.bot && h('small', {}, 'Bot'), h('b', {}, String(m.score)))), ...Array.from({ length: Math.max(0, LOBBY.seats - L.members.length) }, () => h('div', { class: 'p open' }, h('i'), h('span', {}, 'Open slot'))));
 }
-const loadoutSheet = () => { const box = h('div', { class: 'two' }), paint = () => { box.replaceChildren(...(loadouts(paint) as HTMLElement[])); if (screen === 'lobby') subject(); }; paint(); modal('Loadouts', [box], () => { slot = null; if (screen === 'paused') game.carryNext(carry()); draw(); }); };
-const matchSheet = () => modal('Match settings', [seg('Bots', () => settings.bots, (v) => { set('bots', v); lobby?.setBots(v); }, [[1, '1'], [3, '3'], [5, '5'], [7, '7']]), seg('Bot skill', () => settings.skill, (v) => set('skill', v), [['easy', 'Easy'], ['normal', 'Normal']]), seg('Kills to win', () => limit, (v) => { limit = v; }, [[25, '25'], [50, '50'], [75, '75']])], draw);
+const loadoutSheet = () => { const box = h('div', { class: 'two' }), paint = () => { box.replaceChildren(...(loadouts(paint) as HTMLElement[])); if (screen === 'lobby') subject(); }; paint(); modal('Loadouts', [box], () => { slot = null; if (screen === 'paused') game.kitNext(kit()); draw(); }); };
+const matchSheet = () => modal('Match settings', [seg('Bots', () => settings.bots, (v) => { set('bots', v); lobby?.setBots(v); }, [[1, '1'], [3, '3'], [5, '5'], [7, '7']]), seg('Bot skill', () => settings.skill, (v) => set('skill', v), [['easy', 'Easy'], ['normal', 'Normal']]), seg('Kills to win', () => limit, (v) => { limit = v; }, [[25, '25'], [50, '50'], [75, '75']]), h('h3', { class: 'flat' }, 'Map'), mapPick(() => fixed, (id) => { fixed = id; }, 'Vote')], draw);
 
 /* ---------- into and out of a match ---------- */
-function startMatch() { const L = lobby!; L.countdown = null; lastMap = L.pickMap(); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; }); start({ ...TDM, limit }, 0, false); }
-function start(rules: Rules, practiceBots: number, targets: boolean) {
-  screen = 'match'; root.replaceChildren(); root.className = ''; const L = rules.mode === 'tdm' ? lobby! : null;
-  game.begin({ rules, you: { name: profile.name, team: L ? L.me.team : 0, carry: carry() }, others: L ? L.members.slice(1) : ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka'].slice(0, practiceBots).map((name) => ({ name, team: 1 })), skill: settings.skill, targets });
+function startMatch() { const L = lobby!; L.countdown = null; lastMap = fixed || L.pickMap(); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; }); start({ ...TDM, limit }, 0, false, lastMap); }
+function start(rules: Rules, practiceBots: number, targets: boolean, map: string) {
+  const L = rules.mode === 'tdm' ? lobby! : null, begin = () => {
+    screen = 'match'; root.replaceChildren(); root.className = '';
+    game.begin({ map, rules, you: { name: profile.name, team: L ? L.me.team : 0, kit: kit() }, others: L ? L.members.slice(1) : ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka'].slice(0, practiceBots).map((name) => ({ name, team: 1 })), skill: settings.skill, targets });
+  };
+  if (game.mapNow() === map) return begin();
+  // building a map takes a moment, so put its picture up first and let the screen draw it
+  screen = 'loading'; root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {};
+  setTimeout(begin, 120);
 }
 game.whenOver((m, me) => {
   const L = lobby; if (!L) return; m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = p.kills * 100; });
@@ -146,18 +164,18 @@ function place() {
 /* ---------- running it ---------- */
 const nav = new PadNav({ back: () => { const m = root.querySelector('.modal'); if (m) m.dispatchEvent(new Event('close')); else back(); }, tab: (d) => { if (screen !== 'menu' || root.querySelector('.modal')) return; const i = TABS.findIndex(([t]) => t === tab); go('menu', TABS[(i + d + TABS.length) % TABS.length][0]); }, any: () => { if (screen !== 'title') return false; root.querySelector<HTMLElement>('.title')?.click(); return true; } });
 addEventListener('keydown', (e) => {
-  if (screen === 'match' || (e.target as HTMLElement).matches?.('input[type=text]')) return;
+  if (screen === 'match' || screen === 'loading' || (e.target as HTMLElement).matches?.('input[type=text]')) return;
   if (screen === 'title') { if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) { e.preventDefault(); root.querySelector<HTMLElement>('.title')?.click(); } return; }
   const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; if (d) { if (e.target instanceof HTMLInputElement && d[0]) return; e.preventDefault(); document.documentElement.classList.add('keys'); move(...d); } else if (e.key === 'Escape' && !e.repeat) { const m = root.querySelector('.modal'); if (m) m.dispatchEvent(new Event('close')); else back(); }
 });
 addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
-export function open() { shot = game.snapshot(480, 270); draw(); }
+export function open() { draw(); for (const src of Object.values(PICS)) new Image().src = src; }
 export function resized() { if (screen === 'menu' || screen === 'lobby') place(); }
 export function step(dt: number) {
   nav.poll(dt, screen !== 'match'); if (lobby && screen === 'lobby') { const n = lobby.countdown; if (lobby.tick(root.querySelector('.modal') ? 0 : dt)) { startMatch(); return; } if (n !== null && lobby.countdown !== null && Math.ceil(n) !== Math.ceil(lobby.countdown) && lobby.countdown < 3) sound.tick(); paintPlayers(); }
-  if (screen === 'match' || screen === 'paused') game.advance(dt); else if (screen === 'title') game.flyover((titleT += dt), dt); else studio.render(dt);
+  if (screen === 'match' || screen === 'paused') game.advance(dt); else if (screen === 'title') game.flyover((titleT += dt), dt); else if (screen !== 'loading') studio.render(dt);
 }
 /** tests only: show a match that was started directly */
 export const asMatch = () => { screen = 'match'; root.replaceChildren(); root.className = ''; };

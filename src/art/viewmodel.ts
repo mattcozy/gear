@@ -3,7 +3,9 @@ import * as T from 'three';
 import { puff } from './materials.js';
 import { arm } from './guns.js';
 import { buildGun, holdOf, type Hold } from './armory';
-import type { Player } from '../sim/player';
+import { has, type Player } from '../sim/player';
+import { itemModel } from './items';
+import type { EquipId } from '../sim/kit';
 
 const HAND_FOV = 58;
 interface Held { gun: T.Group; mag: T.Group; bolt: T.Group; left: T.Group; right: T.Group; sy: number; mz: number[]; hold: Hold; pistol: boolean }
@@ -20,7 +22,7 @@ export class ViewModel {
   muzzle = new T.Vector3();
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
-    this.light.position.set(0, 0.05, -0.7); this.root.add(this.light); cam.add(this.root); this.buildKnife();
+    this.light.position.set(0, 0.05, -0.7); this.root.add(this.light); cam.add(this.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
   ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo); }
@@ -33,6 +35,9 @@ export class ViewModel {
     }
     if (this.now === h) return; for (const o of this.guns.values()) o.gun.visible = o === h; this.now = h; h.gun.add(this.flash); this.flash.position.set(h.mz[0], h.mz[1], h.mz[2]); this.raise = 1; this.drum = this.drumTo = 0;
   }
+  private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;
+  /** the hand that just let go */
+  threw() { this.away = 1; if (this.item) this.item.visible = false; }
   private blade = new T.Group(); private drum = 0; private drumTo = 0;
   private buildKnife() {
     const steel = flatMetal('#9aa1a6', 0.28, 0.75), dark = flatMetal('#1f2325', 0.8, 0), sh = new T.Shape(); sh.moveTo(-0.013, 0); sh.lineTo(0.014, 0); sh.lineTo(0.015, 0.1); sh.quadraticCurveTo(0.013, 0.15, -0.012, 0.178); sh.closePath();
@@ -52,7 +57,7 @@ export class ViewModel {
     this.flashT -= dt; this.flash.visible = this.flashT > 0; this.light.intensity = this.flashT > 0 ? (H.kick < 0.7 ? 2 : 6) : 0;
 
     // reload, as a story: tip the gun, pull the magazine, bring up a fresh one, seat it, rack the handle
-    const r = p.reload > 0 ? 1 - p.reload / p.weapon.reload : 0, tip = hump(0, 0.14, 0.72, 0.98, r), out = r < 0.42 ? ramp(0.14, 0.34, r) : 1 - ramp(0.44, 0.62, r), hand = hump(0.04, 0.14, 0.64, 0.74, r), seat = hump(0.6, 0.63, 0.64, 0.7, r), rack = hump(0.76, 0.82, 0.86, 0.93, r);
+    const r = p.reload > 0 ? 1 - p.reload / p.reloadAll : 0, tip = hump(0, 0.14, 0.72, 0.98, r), out = r < 0.42 ? ramp(0.14, 0.34, r) : 1 - ramp(0.44, 0.62, r), hand = hump(0.04, 0.14, 0.64, 0.74, r), seat = hump(0.6, 0.63, 0.64, 0.7, r), rack = hump(0.76, 0.82, 0.86, 0.93, r);
     const style = H.reload; let dipOpen = 0; N.mag.visible = out < 0.93; N.bolt.position.z = 0; N.bolt.rotation.z = 0; N.right.position.set(0, 0, 0);
     if (style === 'pistol') { N.mag.position.set(0, -out * 0.3, out * 0.05); N.left.position.set(-out * 0.04, -out * 0.3 - hand * 0.05 + rack * 0.1, hand * 0.03 + rack * 0.02); N.left.rotation.set(0, 0, -out * 0.3); }
     else if (style === 'break') {
@@ -70,13 +75,19 @@ export class ViewModel {
     let work = 0; if (style === 'bolt') { const f = p.sinceShot, b = Math.max(p.ammo > 0 || p.reload > 0 ? hump(0.28, 0.42, 0.62, 0.8, f) : 0, rack); work = b; N.bolt.rotation.z = Math.min(1, b * 2) * 0.75; N.bolt.position.z = b * 0.075; N.bolt.position.y = Math.min(1, b * 2) * -0.004; N.right.position.set(b * 0.03, b * 0.075, -b * 0.03); }
     if (style === 'drum') { this.drum += (this.drumTo - this.drum) * k(16); const cy = -0.002, q = this.drum; N.mag.rotation.z = q; N.mag.position.set(0 + cy * Math.sin(q), cy - cy * Math.cos(q), 0); }
 
+    // equipment: the left hand brings it up, then whips it forward
+    if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
+    if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
+    if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
+    this.slung += ((p.slide > 0 && !has(p, 'evasion') ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung);
+
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;
 if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
 
     const tall = this.cam.aspect < 1 ? 0.62 : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a);
-    g.position.set(m(H.hip[0] * tall, 0) + bx - this.sx * 0.45 - rn * 0.035 - this.wall * 0.03, m(H.hip[1], -N.sy) + by + this.sy * 0.35 - rn * 0.04 - this.raise * 0.3 + tip * (N.pistol ? 0.03 : 0.075) - this.climb * 0.2 - this.dip * 0.035 - this.wall * 0.05 + seat * 0.012 - this.slide * 0.012 - cut * 0.24 + work * 0.012 - dipOpen * 0.03, m(H.hip[2], H.aimZ) + Math.min(0.16, this.kick * (0.034 + 0.012 * (1 - a))) + this.wall * 0.16 - tip * 0.05 + rack * 0.02);
-    g.rotation.set(this.kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 + work * 0.03 + dipOpen * 0.12, this.sx * 1.1 + rn * 0.66 + tip * 0.36 + this.climb * 0.5 + this.wall * 0.5 + 0.02 * (1 - a), this.sx * 1.4 + this.twist * 0.012 - tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 - work * 0.1, 'YXZ');
+    g.position.set(m(H.hip[0] * tall, 0) + bx - this.sx * 0.45 - rn * 0.035 - this.wall * 0.03, m(H.hip[1], -N.sy) + by + this.sy * 0.35 - rn * 0.04 - this.raise * 0.3 + tip * (N.pistol ? 0.03 : 0.075) - this.climb * 0.2 - this.dip * 0.035 - this.wall * 0.05 + seat * 0.012 - this.slide * 0.012 - cut * 0.24 - low * 0.17 + work * 0.012 - dipOpen * 0.03, m(H.hip[2], H.aimZ) + Math.min(0.16, this.kick * (0.034 + 0.012 * (1 - a))) + this.wall * 0.16 - tip * 0.05 + rack * 0.02);
+    g.rotation.set(this.kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 - low * 0.42 + work * 0.03 + dipOpen * 0.12, this.sx * 1.1 + rn * 0.66 + tip * 0.36 + this.climb * 0.5 + this.wall * 0.5 + 0.02 * (1 - a), this.sx * 1.4 + this.twist * 0.012 - tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 + low * 0.2 - work * 0.1, 'YXZ');
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
     const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.cam.fov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4(g.matrixWorld);

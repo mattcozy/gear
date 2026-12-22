@@ -3,7 +3,8 @@ import { HEALTH, MOVE, TICK } from './tuning';
 import { Space, type Vec3 } from './solid';
 import { wrap } from './solid';
 import { aimOf, eyeOf, forwardOf, idle, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
-import { AMX27, KNIFE, PISTOL, damageAt, type Weapon } from './weapons';
+import { KNIFE, damageAt } from './weapons';
+import { FX, equipOf, kitOf, type EquipId, type Kit } from './kit';
 import type { GameMap } from './dockyard';
 
 export type GameEvent =
@@ -12,7 +13,12 @@ export type GameEvent =
   | { type: 'round'; who: number; from: Vec3 }
   | { type: 'bounce'; at: Vec3; speed: number }
   | { type: 'boom'; at: Vec3 }
-  | { type: 'pickup'; who: number }
+  | { type: 'pickup'; who: number; what: 'ammo' | 'knife' }
+  | { type: 'toss'; who: number; kind: EquipId }
+  | { type: 'land'; kind: EquipId; at: Vec3; speed: number }
+  | { type: 'flash'; at: Vec3 }
+  | { type: 'crunch'; who: number; at: Vec3 }
+  | { type: 'beep'; at: Vec3 }
   | { type: 'hurt'; who: number; by: number; amount: number; from: Vec3 }
   | { type: 'hit'; by: number; head: boolean; kill: boolean; target: boolean; distance: number }
   | { type: 'kill'; who: number; by: number; head: boolean; weapon: string; dir: Vec3; at: Vec3 }
@@ -24,6 +30,8 @@ export type GameEvent =
 export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky'; kind: string }
 /** a launcher round in flight */
 export interface Round { id: number; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; bounces: number }
+/** a piece of equipment out in the world */
+export interface Thing { id: number; kind: EquipId; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; stuck: number; /** which way a stuck knife points */ yaw: number; pitch: number; tick: number }
 /** ammo left by someone who died */
 export interface Drop { id: number; x: number; y: number; z: number; weapon: string; camo: string; age: number }
 export const DROP_LIFE = 20;
@@ -41,6 +49,7 @@ export class Match {
   readonly targets: Target[] = [];
   rounds: Round[] = [];
   drops: Drop[] = [];
+  things: Thing[] = [];
   private nextId = 1;
   time = 0;
   events: GameEvent[] = [];
@@ -48,12 +57,12 @@ export class Match {
   /** seconds left in the current phase */
   clock: number;
   scores: [number, number] = [0, 0];
-  constructor(readonly map: GameMap, private random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.space = new Space(map.solids); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }
+  constructor(readonly map: GameMap, private random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }
   /** team that won, or -1 for a draw */
   get winner(): number { const [a, b] = this.scores; return a === b ? -1 : a > b ? 0 : 1; }
 
-  add(name: string, team: number, bot: boolean, carry: Weapon[] = [AMX27, PISTOL]): Player {
-    const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, carry); if (this.rules.mode === 'practice') p.spare = p.spare.map(() => Infinity); this.players.push(p); this.respawn(p); return p;
+  add(name: string, team: number, bot: boolean, kit: Kit = kitOf()): Player {
+    const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, kit); if (this.rules.mode === 'practice') { p.spare = p.spare.map(() => Infinity); p.gear = Infinity; } this.players.push(p); this.respawn(p); return p;
   }
   remove(p: Player) { const i = this.players.indexOf(p); if (i >= 0) this.players.splice(i, 1); }
   get(id: number) { return this.players.find((p) => p.id === id); }
@@ -67,7 +76,7 @@ export class Match {
     let best = this.map.spawns[0], score = -Infinity;
     for (const s of this.map.spawns) {
       let v = this.random() * 5; const eye = { x: s.x, y: s.y + MOVE.eye, z: s.z };
-      if (this.time < 1) v += (p.team === 0 ? -s.x : s.x) * 2;
+      if (this.time < 1) v += (p.team === 0 ? -s[this.map.side] : s[this.map.side]) * 2;
       for (const f of foes) {
         const d = Math.hypot(f.x - s.x, f.z - s.z);
         if (d < 12) v -= (12 - d) * 5;
@@ -90,9 +99,10 @@ export class Match {
       if (frozen) { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
       stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }));
       if (p.knife > 0) this.stab(p);
+      if (p.ready >= 0) this.hold(p, c.equip);
       if (tryFire(p, c)) p.weapon.blast ? this.launch(p) : this.shoot(p, c.assisted);
     }
-    this.flyRounds(); this.gather();
+    this.flyRounds(); this.runThings(); this.gather();
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
     if (this.phase === 'live' && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) { this.phase = 'over'; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
   }
@@ -129,15 +139,8 @@ export class Match {
   }
   private flyRounds() {
     for (const r of this.rounds) {
-      r.age += TICK; r.vy -= 13 * TICK; let left = TICK;
-      for (let n = 0; n < 3 && left > 1e-5; n++) {
-        const sp = Math.hypot(r.vx, r.vy, r.vz); if (sp < 0.05) break; const d = { x: r.vx / sp, y: r.vy / sp, z: r.vz / sp }, far = sp * left, h = this.space.ray(r, d, far + 0.06);
-        if (h.t >= far + 0.06) { r.x += d.x * far; r.y += d.y * far; r.z += d.z * far; break; }
-        const go = Math.max(0, h.t - 0.06); r.x += d.x * go; r.y += d.y * go; r.z += d.z * go; left -= go / sp; r.bounces++;
-        const into = r.vx * h.normal.x + r.vy * h.normal.y + r.vz * h.normal.z; if (sp > 2) this.events.push({ type: 'bounce', at: { x: r.x, y: r.y, z: r.z }, speed: sp });
-        r.vx = (r.vx - h.normal.x * into * 1.5) * 0.72; r.vy = (r.vy - h.normal.y * into * 1.5) * 0.72; r.vz = (r.vz - h.normal.z * into * 1.5) * 0.72;
-      }
-      if (r.y < 0.05) { r.y = 0.05; r.vy = Math.abs(r.vy) * 0.4; }
+      r.age += TICK; r.vy -= 13 * TICK; this.fly(r, 1.5, 0.72, (speed) => { r.bounces++; if (speed > 2) this.events.push({ type: 'bounce', at: { x: r.x, y: r.y, z: r.z }, speed }); return false; });
+      const low = this.space.ground(r.x, r.z) + 0.05; if (r.y < low) { r.y = low; r.vy = Math.abs(r.vy) * 0.4; }
     }
     this.rounds = this.rounds.filter((r) => {
       const by = this.get(r.who); if (!by) return false; const armed = r.bounces > 0 || r.age > 0.2;
@@ -145,14 +148,84 @@ export class Match {
       if (!touch && r.age < 1.5) return true; this.explode({ x: r.x, y: r.y + 0.12, z: r.z }, by); return false;
     });
   }
-  private explode(at: Vec3, by: Player) {
-    const b = (by.carry.find((w) => w.blast) ?? { blast: { damage: 190, radius: 4.8, self: 0.6 }, name: 'Virtual Bucker' }), { damage, radius, self } = b.blast!; this.events.push({ type: 'boom', at }); let any = false;
+  /** move something thrown for one tick. `hit` says whether it stops dead where it touched. */
+  private fly(r: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, bounce: number, keep: number, hit: (speed: number, n: Vec3, d: Vec3) => boolean) {
+    let left = TICK;
+    for (let n = 0; n < 3 && left > 1e-5; n++) {
+      const sp = Math.hypot(r.vx, r.vy, r.vz); if (sp < 0.05) return; const d = { x: r.vx / sp, y: r.vy / sp, z: r.vz / sp }, far = sp * left, h = this.space.ray(r, d, far + 0.06);
+      if (h.t >= far + 0.06) { r.x += d.x * far; r.y += d.y * far; r.z += d.z * far; return; }
+      const go = Math.max(0, h.t - 0.06); r.x += d.x * go; r.y += d.y * go; r.z += d.z * go; left -= go / sp; if (hit(sp, h.normal, d)) { r.vx = r.vy = r.vz = 0; return; }
+      const into = r.vx * h.normal.x + r.vy * h.normal.y + r.vz * h.normal.z; r.vx = (r.vx - h.normal.x * into * bounce) * keep; r.vy = (r.vy - h.normal.y * into * bounce) * keep; r.vz = (r.vz - h.normal.z * into * bounce) * keep;
+    }
+  }
+  private explode(at: Vec3, by: Player, b = { damage: 190, radius: 4.8, self: 0.6, name: 'Virtual Bucker' }) {
+    const { damage, radius, self } = b; this.events.push({ type: 'boom', at }); let any = false;
     const reach = (x: number, y: number, z: number) => { const d = Math.hypot(x - at.x, y - at.y, z - at.z); return d < radius && this.space.clear(at, { x, y, z }) ? Math.max(0, damage * (1 - d / (radius + 0.8))) : 0; };
     for (const q of [...this.players]) {
       if (!q.alive || (q.team === by.team && q !== by)) continue; const amount = Math.max(reach(q.x, q.y + q.height * 0.6, q.z), reach(q.x, q.y + 0.25, q.z)) * (q === by ? self : 1); if (amount < 1) continue;
       const dx = q.x - at.x, dy = q.y + 0.9 - at.y, dz = q.z - at.z, l = Math.hypot(dx, dy, dz) || 1; if (q !== by) any = true; this.damage(q, by, amount, false, { x: (dx / l) * 1.9, y: 0.9, z: (dz / l) * 1.9 }, { x: q.x, y: q.y + 1, z: q.z }, l, b.name);
     }
-    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any) by.shotsHit++;
+    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && b.name === 'Virtual Bucker') by.shotsHit++;
+  }
+
+  /* ---------- equipment ---------- */
+  private hold(p: Player, held: boolean) {
+    const e = equipOf(p.kit.equipment);
+    // cooked too long
+    if (e.id === 'frag' && p.ready >= FX.frag.fuse) { p.ready = -1; p.tossed = 0.4; p.gear--; const a = eyeOf(p); this.explode({ x: a.x, y: a.y - 0.3, z: a.z }, p, { ...FX.frag, self: 1, name: 'Frag' }); return; }
+    if (held || p.ready < 0.12) return;
+    const a = aimOf(p), d = forwardOf(a.yaw, a.pitch), eye = eyeOf(p), c = Math.cos(a.yaw), s = Math.sin(a.yaw), cooked = e.id === 'frag' ? p.ready : 0; p.ready = -1; p.tossed = 0.42; p.gear--; p.protection = 0;
+    let from = { x: eye.x + d.x * 0.4 - c * 0.12, y: eye.y + d.y * 0.4 - 0.02, z: eye.z + d.z * 0.4 + s * 0.12 }; if (!this.space.clear(eye, from)) from = { ...eye };
+    // two mines at once is the limit: the oldest goes
+    if (e.id === 'mine') { const mine = this.things.filter((t) => t.kind === 'mine' && t.who === p.id); if (mine.length > 1) this.things.splice(this.things.indexOf(mine[0]), 1); }
+    this.things.push({ id: this.nextId++, kind: e.id, who: p.id, ...from, vx: d.x * e.throw + p.vx * 0.35, vy: d.y * e.throw + e.lift, vz: d.z * e.throw + p.vz * 0.35, age: cooked, stuck: -1, yaw: a.yaw, pitch: a.pitch, tick: 0 }); this.events.push({ type: 'toss', who: p.id, kind: e.id });
+  }
+  private runThings() {
+    this.things = this.things.filter((t) => {
+      const by = this.get(t.who); if (!by) return false; t.age += TICK; const at = { x: t.x, y: t.y, z: t.z }, foe = (q: Player) => q.alive && q !== by && q.team !== by.team, near = (q: Player, r: number) => Math.hypot(q.x - t.x, q.z - t.z) < r && t.y > q.y - 0.4 && t.y < q.y + q.height + 0.2;
+      if (t.stuck < 0) {
+        t.vy -= equipOf(t.kind).gravity * TICK; const sticks = t.kind !== 'frag' && t.kind !== 'flash';
+        this.fly(t, 1.42, 0.62, (speed, n, d) => {
+          if (speed > 1.5) this.events.push({ type: 'land', kind: t.kind, at: { x: t.x, y: t.y, z: t.z }, speed }); if (!sticks) return false;
+          if (t.kind === 'tknife') { t.yaw = Math.atan2(-d.x, -d.z); t.pitch = Math.asin(clampOne(d.y)); t.stuck = 0; return true; }
+          // everything else has to end up on a floor: off a wall it drops straight down
+          if (n.y < 0.6) { t.vx *= 0.05; t.vz *= 0.05; return false; } t.stuck = 0; return true;
+        });
+        const low = this.space.ground(t.x, t.z) + 0.05; if (t.y < low) { t.y = low; if (sticks) t.stuck = Math.max(0, t.stuck); else t.vy = Math.abs(t.vy) * 0.3; }
+        if (t.kind === 'tknife') {
+          const q = this.players.find((q) => foe(q) && Math.hypot(q.x - t.x, q.z - t.z) < 0.46 && t.y > q.y && t.y < q.y + q.height + 0.05), sp = Math.hypot(t.vx, t.vz) || 1; if (q && t.stuck < 0) { this.damage(q, by, 1000, false, { x: t.vx / sp, y: 0.2, z: t.vz / sp }, at, Math.hypot(by.x - q.x, by.z - q.z), 'Throwing knife'); if (q.protection <= 0) { t.vx = t.vz = 0; } }
+          const i = this.targets.findIndex((g) => g.down <= 0 && Math.hypot(g.x - t.x, g.z - t.z) < 0.4 && t.y > g.y && t.y < g.y + 1.8); if (i >= 0 && t.stuck < 0) { this.dent(i, by, 1000, false, 0); t.vx *= -0.1; t.vz *= -0.1; }
+        }
+      } else t.stuck += TICK;
+      switch (t.kind) {
+        case 'frag': if (t.age < FX.frag.fuse) return true; this.explode({ ...at, y: t.y + 0.12 }, by, { ...FX.frag, self: 1, name: 'Frag' }); return false;
+        case 'flash': if (t.age < FX.flash.fuse) return true; this.dazzle({ ...at, y: t.y + 0.1 }, by); return false;
+        case 'tknife': if (t.stuck >= 0 && by.alive && near(by, 1) && t.stuck > 0.3 && by.gear < (by.kit.augments.includes('harness') ? 2 : 1) && by.kit.equipment === 'tknife') { by.gear++; this.events.push({ type: 'pickup', who: by.id, what: 'knife' }); return false; } return t.stuck < FX.tknife.life;
+        case 'thermite': {
+          if (t.stuck < 0) return true; const F = FX.thermite; for (const q of [...this.players]) if (q.alive && (q === by || q.team !== by.team) && near(q, F.radius) && this.space.clear({ ...at, y: t.y + 0.25 }, { x: q.x, y: q.y + 0.5, z: q.z })) this.burn(q, by, F.perSecond * TICK, 'Thermite', at, t);
+          this.targets.forEach((g, i) => { if (g.down <= 0 && Math.hypot(g.x - t.x, g.z - t.z) < F.radius && Math.abs(g.y - t.y) < 1 && (g.health -= F.perSecond * TICK) <= 0) this.dent(i, by, 1, false, 0); }); return t.stuck < F.time;
+        }
+        case 'mine': {
+          const M = FX.mine; if (t.stuck < 0) return true; if (t.stuck < M.arm) { if (t.stuck + TICK >= M.arm) this.events.push({ type: 'beep', at }); return true; }
+          if (!this.players.some((q) => foe(q) && q.protection <= 0 && near(q, M.trigger) && this.space.clear({ ...at, y: t.y + 0.2 }, { x: q.x, y: q.y + 0.5, z: q.z }))) return t.stuck < M.life; this.explode({ ...at, y: t.y + 0.15 }, by, { damage: M.damage, radius: M.radius, self: 1, name: 'Landmine' }); return false;
+        }
+        case 'glass': {
+          const G = FX.glass; if (t.stuck < 0) return true; t.tick -= TICK; const cut = t.tick <= 0; let any = false; for (const q of [...this.players]) { if (!q.alive || !q.grounded || q.team === by.team || !near(q, G.radius)) continue; q.slowed = 0.3; any = true; if (cut) { this.events.push({ type: 'crunch', who: q.id, at: { x: q.x, y: q.y, z: q.z } }); this.burn(q, by, G.cut, 'Broken glass', at, t); } } if (cut && any) t.tick = G.every; return t.stuck < G.time;
+        }
+      }
+    });
+  }
+  /** slow damage that shouldn't flash a hitmarker every tick */
+  private burn(q: Player, by: Player, amount: number, name: string, at: Vec3, t: Thing) {
+    if (q.protection > 0) return; if (q.health - amount <= 0.01) { const dx = q.x - at.x, dz = q.z - at.z, l = Math.hypot(dx, dz) || 1; this.damage(q, by, amount, false, { x: (dx / l) * 0.4, y: 0.1, z: (dz / l) * 0.4 }, at, l, name); return; }
+    q.health -= amount; q.sinceHurt = 0; const k = Math.floor(t.age / 0.3) !== Math.floor((t.age - TICK) / 0.3); if (k || name !== 'Thermite') { this.events.push({ type: 'hurt', who: q.id, by: by.id, amount: 9, from: at }); if (q !== by) this.events.push({ type: 'hit', by: by.id, head: false, kill: false, target: false, distance: 0 }); }
+  }
+  private dazzle(at: Vec3, by: Player) {
+    this.events.push({ type: 'flash', at });
+    for (const q of this.players) {
+      if (!q.alive || (q.team === by.team && q !== by) || q.protection > 0) continue; const e = eyeOf(q), dx = at.x - e.x, dy = at.y - e.y, dz = at.z - e.z, d = Math.hypot(dx, dy, dz); if (d > FX.flash.radius || !this.space.clear(at, e)) continue;
+      const f = forwardOf(q.yaw, q.pitch), facing = (f.x * dx + f.y * dy + f.z * dz) / (d || 1), k = Math.max(0.25, 1 - d / FX.flash.radius) * (facing > 0 ? 1 : 0.3); q.blind = Math.max(q.blind, 0.8 + k * 2.6); if (q !== by) this.events.push({ type: 'hit', by: by.id, head: false, kill: false, target: false, distance: d });
+    }
   }
 
   /* ---------- knife ---------- */
@@ -174,7 +247,7 @@ export class Match {
         if (!p.alive || Math.hypot(p.x - d.x, p.z - d.z) > 0.95 || Math.abs(p.y - d.y) > 1.2) continue;
         // one magazine for each gun you carry, never more than you started with
         if (!p.carry.some((w, i) => p.spare[i] < w.reserve)) continue;
-        p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(w.reserve, p.spare[i] + Math.max(2, Math.ceil(w.magazine * (w.blast ? 0.34 : w.pellets ? 3 : 1))))); }); this.events.push({ type: 'pickup', who: p.id }); return false;
+        p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(w.reserve, p.spare[i] + Math.max(2, Math.ceil(w.magazine * (w.blast ? 0.34 : w.pellets ? 3 : 1))))); }); this.events.push({ type: 'pickup', who: p.id, what: 'ammo' }); return false;
       }
       return true;
     });
@@ -193,6 +266,8 @@ export class Match {
     this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at });
   }
 }
+
+const clampOne = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** body is an upright cylinder, head is a ball on top */
 export function hitPlayer(o: Vec3, d: Vec3, p: Player): { t: number; head: boolean } | null {

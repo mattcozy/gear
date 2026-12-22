@@ -4,6 +4,7 @@ import { Q, envMap, cine } from './materials.js';
 import { view } from './renderer';
 import { Crowd, Figure } from './figures';
 import { buildGun, worldGun } from './armory';
+import { kitOf } from '../sim/kit';
 import { makePlayer, type Player } from '../sim/player';
 import { WEAPONS, type Weapon } from '../sim/weapons';
 
@@ -16,7 +17,7 @@ export class Studio {
   /** share of its height the operator should fill */
   fit = 0.81; private ox = 0; private oy = 0;
   constructor() {
-    const s = this.scene; s.background = new T.Color('#0d1012'); s.fog = new T.Fog('#0d1012', 16, 40); s.environment = envMap(); s.environmentIntensity = 0.32; this.crowd = new Crowd(s); this.man = makePlayer(0, '', 0, false, [WEAPONS.amx27]); this.fig.ready = 1;
+    const s = this.scene; s.background = new T.Color('#0d1012'); s.fog = new T.Fog('#0d1012', 16, 40); s.environment = envMap(); s.environmentIntensity = 0.32; this.crowd = new Crowd(s); this.man = makePlayer(0, '', 0, false, kitOf()); this.fig.ready = 1;
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, g = x.createRadialGradient(128, 128, 8, 128, 128, 126); g.addColorStop(0, '#8f8a7c'); g.addColorStop(0.35, '#4b4b47'); g.addColorStop(1, '#0d1012'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
     // a painted pool of light, with a second sheet that only catches the shadow
     const pool = document.createElement('canvas'); pool.width = pool.height = 256; const y = pool.getContext('2d')!, f = y.createRadialGradient(128, 128, 4, 128, 128, 127); f.addColorStop(0, '#6d6757ff'); f.addColorStop(0.3, '#3e3c35ee'); f.addColorStop(0.7, '#1b1e1f99'); f.addColorStop(1, '#0d101200'); y.fillStyle = f; y.fillRect(0, 0, 256, 256); const pm = new T.CanvasTexture(pool); pm.colorSpace = T.SRGBColorSpace;

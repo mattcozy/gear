@@ -35,6 +35,9 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 .ammo span { display: block; font-size: 17px; line-height: 1.1; }
 .slots { right: calc(118px + var(--r)); bottom: calc(24px + var(--b)); display: flex; gap: 8px; }
 .slot { width: 58px; height: 50px; border: 1.5px dashed #e9e6dc70; border-radius: 4px; background: #14181a80; display: grid; place-content: center; text-align: center; font-size: 14px; line-height: 1.05; color: #d8d5ca; } .slot kbd { font: 700 13px 'Saira Condensed'; color: var(--hazard); }
+.slot b { font-weight: 700; } .slot.have { border-style: solid; border-color: #e9e6dcb0; background: #14181ab8; color: var(--paper); } .slot.spent { opacity: .45; }
+.white { inset: 0; background: #fbfaf4; opacity: 0; }
+.tb.equip.have { border-style: solid; } .tb.equip.spent { opacity: .4; }
 .slot.no { animation: no .3s; } @keyframes no { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .note { left: 50%; bottom: 25%; transform: translateX(-50%); font-size: 21px; text-shadow: 0 1px 4px #000c; text-align: center; width: max-content; max-width: 86vw; }
 .name { left: 50%; top: 24%; transform: translateX(-50%); font: 700 clamp(34px, 6vw, 62px)/1 'Saira Condensed'; text-shadow: 0 2px 10px #0009; opacity: 0; white-space: nowrap; }
@@ -66,6 +69,6 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 @media (orientation: portrait) { #hud.touching .ammo { bottom: calc(296px + var(--b)); left: auto; right: calc(18px + var(--r)); transform: none; text-align: right; } #hud.touching .stick:not(.held) { top: calc(100% - 128px - var(--b)); } .note { bottom: 40%; } #hud.touching .score { left: calc(136px + var(--l)); transform: none; } .table { grid-template-columns: 1fr; gap: 6px; } .table header, .table section div { padding: 3px 12px 4px; } }
 
 
-@media (max-height: 480px) { .final { padding-top: 5vh; } .final b { font-size: 60px; } .table.low { top: 64%; } .table header, .table section div { padding: 3px 12px 4px; } }
+@media (max-height: 480px) { .name { top: 17%; } .timer { top: 47%; font-size: 76px; } .final { padding-top: 5vh; } .final b { font-size: 60px; } .table.low { top: 64%; } .table header, .table section div { padding: 3px 12px 4px; } }
 @media (prefers-reduced-motion: reduce) { .name.on, .feed div, .final.on { animation-duration: .01s; } .name.on { animation-duration: 2.6s; } }
 #hud:has(.final.on) :is(.name, .score, .feed, .map, .ammo, .slots, .cross, .timer, .cheap) { opacity: 0 !important; }

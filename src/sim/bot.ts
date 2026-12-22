@@ -4,6 +4,7 @@ import { clamp, wrap, type Vec3 } from './solid';
 import { eyeOf, idle, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
+import { equipOf } from './kit';
 
 export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number] }
 export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6] };
@@ -12,17 +13,20 @@ export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, sett
 export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
-  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0;
+  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6;
   constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
   command(): Command {
     const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
     if (!p.alive) { this.wasAlive = false; return c; }
-    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; }
+    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; }
 
     if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
-    let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7;
+    let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7; this.lobWait -= TICK;
+    // blinded: stumble about and spray
+    if (p.blind > 0.5) { c.right = this.strafe; c.forward = -0.4; c.fire = p.weapon.auto && this.random() < 0.3; this.foe = null; c.yaw = p.yaw + (this.random() - 0.5) * 0.12; return c; }
+    if (this.lob) { const L = this.lob; L.t += TICK; const near = Math.abs(wrap(L.yaw - p.yaw)) < 0.06 && Math.abs(L.pitch - p.pitch) < 0.06; c.equip = L.t < 0.25 || !near || L.t < L.hold; if (!c.equip || L.t > 1.6) this.lob = null; c.yaw = p.yaw + clamp(wrap(L.yaw - p.yaw), -9 * TICK, 9 * TICK); c.pitch = p.pitch + clamp(L.pitch - p.pitch, -6 * TICK, 6 * TICK); return c; }
     const f = this.foe;
     if (f) {
       this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
@@ -61,6 +65,12 @@ export class Bot {
     return c;
   }
 
+  /** they just ducked out of sight: put something where they went */
+  private tryLob(at: Vec3) {
+    const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
+    this.lobWait = 9; let best = 0, miss = Infinity; for (let a = -0.1; a < 0.9; a += 0.05) { const vx = Math.cos(a) * e.throw, vy = Math.sin(a) * e.throw + e.lift, t = (vy + Math.sqrt(vy * vy + 2 * e.gravity * 1.6)) / e.gravity, m = Math.abs(vx * t - d * 0.85); if (m < miss) { miss = m; best = a; } }
+    this.lob = { yaw: Math.atan2(-(at.x - p.x), -(at.z - p.z)), pitch: best, t: 0, hold: e.id === 'frag' ? 0.9 : 0.3 };
+  }
   private pause(rest?: number) { const S = this.skill; this.burst = this.between(S.burst); this.rest = rest ?? this.between(S.rest); this.errYaw = this.random() * 2 - 1; this.errPitch = this.random() * 2 - 1; }
 
   private look() {
@@ -74,7 +84,7 @@ export class Bot {
       else if (!best && d < 28 && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = { x: q.x, y: q.y, z: q.z }; this.path = []; }
     }
     if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
-    if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z };
+    if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z }; else if (this.foe && this.foe.alive && this.lastSeen && this.random() < 0.5) this.tryLob(this.lastSeen);
     this.foe = best;
   }
 

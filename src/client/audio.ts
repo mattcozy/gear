@@ -56,6 +56,16 @@ export const sound = {
   bounce(at: Vec3, speed: number) { const o = place(at, 24, 0.1); if (!o) return; const g = Math.min(0.4, speed / 40); tone(o, 0, 0.09, g, 'triangle', vary(640, 0.15), 420); noise(o, 0, 0.03, g, 'bandpass', 2200, 1200, 2); },
   knife(at?: Vec3) { const o = place(at, 14, 0.03); if (!o) return; noise(o, 0.03, 0.14, 0.34, 'bandpass', 1400, 5200, 1.6); noise(o, 0.1, 0.1, 0.12, 'highpass', 5200, 7400, 0.6); },
   stab() { const o = place(undefined, 1, 0.03); if (!o) return; noise(o, 0, 0.07, 0.8, 'lowpass', 1100, 170); tone(o, 0, 0.08, 0.5, 'sine', 160, 60); noise(o, 0.01, 0.05, 0.3, 'bandpass', 3600, 1800, 2); },
+  pin() { const o = place(undefined, 1, 0.02); if (!o) return; tone(o, 0, 0.05, 0.12, 'triangle', 3400, 2900); clack(o, 0.03, 2600, 0.2); },
+  toss(at?: Vec3) { const o = place(at, 16, 0.03); if (o) noise(o, 0, 0.13, 0.24, 'bandpass', 600, 1700, 1); },
+  land_(kind: string, at: Vec3, speed: number) { const o = place(at, 30, 0.12); if (!o) return; const g = Math.min(0.5, 0.1 + speed / 40); if (kind === 'glass') { for (let i = 0; i < 9; i++) { tone(o, Math.random() * 0.16, 0.09, g * 0.35, 'triangle', 2800 + Math.random() * 4200, 2400); } noise(o, 0, 0.14, g, 'highpass', 4200, 6000, 0.6); } else if (kind === 'tknife') { noise(o, 0, 0.04, g, 'bandpass', 3200, 1700, 3); tone(o, 0, 0.18, g * 0.4, 'triangle', 1250, 1180); } else { tone(o, 0, 0.06, g * 0.6, 'triangle', vary(1500, 0.15), 1100); noise(o, 0, 0.03, g, 'bandpass', 1900, 900, 2); } },
+  bang(at: Vec3) { const o = place(at, 90, 0.8); if (!o) return; noise(o, 0, 0.03, 1.6, 'highpass', 4200, 2200, 0.3); noise(o, 0, 0.16, 1.1, 'bandpass', 1900, 500, 0.6); tone(o, 0, 0.12, 0.8, 'triangle', 240, 60); },
+  /** ears ringing after a flashbang */
+  ring(seconds: number) { const o = place(undefined, 1, 0); if (!o) return; tone(o, 0.05, Math.min(4, seconds), 0.07, 'sine', 3950, 3900, 0.05); tone(o, 0.05, Math.min(4, seconds) * 0.8, 0.045, 'sine', 5230, 5200, 0.05); },
+  burning(at: Vec3) { const o = place(at, 26, 0.05); if (o) { noise(o, 0, 0.3, 0.3, 'bandpass', 900 + Math.random() * 500, 700, 0.6); noise(o, Math.random() * 0.2, 0.03, 0.3, 'highpass', 3600, 2600, 0.6); } },
+  beep(at: Vec3) { const o = place(at, 18, 0.03); if (o) { tone(o, 0, 0.06, 0.24, 'square', 1900, 1900); tone(o, 0.1, 0.06, 0.24, 'square', 2300, 2300); } },
+  crunch(at?: Vec3) { const o = place(at, 26, 0.05); if (!o) return; for (let i = 0; i < 4; i++) noise(o, i * 0.025, 0.04, 0.32, 'bandpass', 2600 + Math.random() * 3000, 1900, 2); },
+  splash(run: boolean, at?: Vec3) { const o = place(at, run ? 26 : 15, 0.12); if (!o) return; const g = run ? 0.32 : 0.19; noise(o, 0, 0.2, g, 'bandpass', 900, 420, 0.7); noise(o, 0.03, 0.16, g * 0.5, 'highpass', 2600, 3800, 0.6); },
   ammo() { const o = place(undefined, 1, 0.02); if (!o) return; clack(o, 0, 1800, 0.26); clack(o, 0.08, 2500, 0.22); clack(o, 0.15, 2100, 0.18); },
   shoot(gun: string, at?: Vec3) { if (gun === 'ripper') this.ripper(at); else if (gun === '769') this.shotgun(at); else if (gun === 'snpr67') this.sniper(at); else if (gun === 'bucker') this.thump(at); else this.shot(gun, at); },
   /** AMX 27: a hard crack, a short chest thump, the bolt cycling, then the yard answering */

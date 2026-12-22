@@ -21,7 +21,8 @@ export class Space {
   readonly solids: Entry[];
   private grid = new Map<number, Entry[]>();
 
-  constructor(solids: Solid[]) {
+  /** `ground` gives the height of the bare floor: 0, or lower where it is sunken */
+  constructor(solids: Solid[], readonly ground: (x: number, z: number) => number = () => 0) {
     this.solids = solids.map((s) => ({ ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }));
     for (const s of this.solids) {
       const ex = (Math.abs(s.w * s.cos) + Math.abs(s.d * s.sin)) / 2 + 0.7;
@@ -80,7 +81,7 @@ export class Space {
 
   /** highest thing under your feet that you could be standing on */
   floor(x: number, y: number, z: number, step: number = MOVE.step, r = 0.24): number {
-    let top = 0;
+    let top = this.ground(x, z);
     for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.overlap(s, x, z, r)) top = s.h;
     return top;
   }
@@ -94,8 +95,17 @@ export class Space {
   /** first thing a bullet hits. `d` must be a unit vector. */
   ray(o: Vec3, d: Vec3, max = 120): RayHit {
     let best = max, hit: Entry | null = null, axis = 1, sign = 1;
-    if (d.y < -1e-9) { const t = -o.y / d.y; if (t >= 0 && t < best) { best = t; axis = 1; sign = 1; } }
-    const ground = best < max;
+    let ground = false, gx = 0, gz = 0;
+    if (d.y < -1e-9 || o.y < 0.02) {
+      let t = o.y < 0 ? 0 : d.y < -1e-9 ? -o.y / d.y : Infinity;
+      // over a sunken part the bullet carries on, down to its floor or into its side
+      while (t < best) {
+        const x = o.x + d.x * (t + 0.02), z = o.z + d.z * (t + 0.02), g = this.ground(x, z), y = o.y + d.y * (t + 0.02);
+        if (y <= g) { best = Math.max(0, t); ground = true; if (d.y > -1e-9 || (g > -0.01 && o.y + d.y * t < -0.05)) { axis = 3; const l = Math.hypot(d.x, d.z) || 1; gx = -d.x / l; gz = -d.z / l; } break; }
+        if (y > 0.001 && d.y >= 0) break;
+        t += 0.04;
+      }
+    }
     for (const s of this.solids) {
       if (s.soft) continue;
       const dx = o.x - s.x, dz = o.z - s.z;
@@ -116,6 +126,7 @@ export class Space {
       best = t0; hit = s; axis = ax; sign = sg;
     }
     let normal: Vec3 = { x: 0, y: 1, z: 0 };
+    if (!hit && axis === 3) normal = { x: gx, y: 0, z: gz };
     if (hit) {
       if (axis === 1) normal = { x: 0, y: sign, z: 0 };
       else { const nu = axis === 0 ? sign : 0, nv = axis === 2 ? sign : 0; normal = { x: nu * hit.cos + nv * hit.sin, y: 0, z: -nu * hit.sin + nv * hit.cos }; }

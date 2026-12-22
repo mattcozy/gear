@@ -3,8 +3,8 @@ import { settings } from './settings';
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
 export type Device = 'touch' | 'mouse' | 'pad';
-export interface Wish { lookX: number; lookY: number; forward: number; right: number; jump: boolean; sprint: boolean; aim: boolean; fire: boolean }
-export type Press = 'crouch' | 'reload' | 'gear' | 'equipment' | 'pause' | 'swap' | 'melee';
+export interface Wish { lookX: number; lookY: number; forward: number; right: number; jump: boolean; sprint: boolean; aim: boolean; fire: boolean; equip: boolean }
+export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee';
 
 const el = (cls: string, label = '', parent: HTMLElement | null = null) => { const e = document.createElement('button'); e.type = 'button'; e.tabIndex = -1; e.className = cls; e.innerHTML = label; parent?.append(e); return e; };
 
@@ -12,17 +12,18 @@ export class Input {
   device: Device = TOUCH ? 'touch' : 'mouse';
   /** touch controls live in here */
   readonly pad = document.createElement('div');
+  equipBtn: HTMLElement | null = null;
   active = false;
   /** hold to see the scoreboard */
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
   private padBoard = false; tapBoard = false;
   private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; private mouseAim = false; private fresh = false;
-  private stick = { id: -1, x: 0, y: 0, sx: 0, sy: 0 }; private look = { id: -1, x: 0, y: 0 }; private touchFire = false; private touchJump = false; private touchAim = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
+  private stick = { id: -1, x: 0, y: 0, sx: 0, sy: 0 }; private look = { id: -1, x: 0, y: 0 }; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
   private padSprint = false; private padWas: boolean[] = []; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
   onLockLost: () => void = () => {};
 
   constructor(private surface: HTMLElement) {
-    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyG: 'equipment', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
+    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release());
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     surface.addEventListener('mousedown', (e) => { if (!this.active || TOUCH) return; if (!this.locked) { if (!this.free) { this.lock(); return; } } this.device = 'mouse'; if (e.button === 0) this.mouseFire = true; if (e.button === 2) this.mouseAim = true; });
@@ -41,16 +42,16 @@ export class Input {
   unlock() { if (this.locked) document.exitPointerLock(); }
 
   /** let go of everything: used on death, on pause and when the window loses focus */
-  release() { this.keys.clear(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
+  release() { this.keys.clear(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
   /** a new life starts from the hip. A held aim button has to be let go first. */
   stopAiming() { this.touchAim = false; this.aimBtn?.classList.remove('on'); this.blockAim = true; }
   take(p: Press) { return this.pressed.delete(p); }
 
   poll(dt: number, scale: number): Wish {
-    const w: Wish = { lookX: 0, lookY: 0, forward: 0, right: 0, jump: false, sprint: false, aim: false, fire: false }, K = this.keys, on = (c: string) => K.has(c), inv = settings.invert ? -1 : 1;
+    const w: Wish = { lookX: 0, lookY: 0, forward: 0, right: 0, jump: false, sprint: false, aim: false, fire: false, equip: false }, K = this.keys, on = (c: string) => K.has(c), inv = settings.invert ? -1 : 1;
     if (!this.active) { this.mx = this.my = 0; this.readPad(w, dt, scale, true); return w; }
     w.forward = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0); w.right = (on('KeyD') || on('ArrowRight') ? 1 : 0) - (on('KeyA') || on('ArrowLeft') ? 1 : 0);
-    w.jump = on('Space'); w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; let aim = this.mouseAim;
+    w.jump = on('Space'); w.equip = on('KeyG') || on('KeyE') || this.touchEquip; w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; let aim = this.mouseAim;
     if (TOUCH) { const s = this.stick; if (s.id >= 0) { w.forward = -s.sy; w.right = s.sx; if (s.sy < -0.93 && Math.abs(s.sx) < 0.5) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
     if (this.free && this.device === 'mouse') { const e = (v: number) => (v < 0.03 ? -1 : v > 0.97 ? 1 : 0); this.mx += e(this.cx) * 1.9 * dt; this.my += e(this.cy) * 0.9 * dt; }
     w.lookX = this.mx * settings.sens * scale; w.lookY = this.my * settings.sens * scale * inv; this.mx = this.my = 0;
@@ -67,7 +68,7 @@ export class Input {
     if (!menu) {
       if (lx || ly) { w.forward = -ly; w.right = lx; } if (hit(10)) this.padSprint = true; if (-ly < 0.4) this.padSprint = false; w.sprint ||= this.padSprint;
       const full = Math.hypot(rx, ry) > 0.97 ? 1.25 : 1; w.lookX += rx * 3.3 * full * dt * settings.sens * scale; w.lookY += ry * 2.3 * dt * settings.sens * scale * (settings.invert ? -1 : 1);
-      w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (hit(3)) this.pressed.add('swap'); this.padBoard = b(8); if (hit(4)) this.pressed.add('gear'); if (hit(5)) this.pressed.add('equipment');
+      w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (hit(3)) this.pressed.add('swap'); this.padBoard = b(8); if (hit(4)) this.pressed.add('gear'); if (b(5)) w.equip = true;
     }
     if (hit(9) && !menu) this.pressed.add('pause'); const aim = b(6); this.padWas = g.buttons.map((_, i) => b(i)); return !menu && aim;
   }
@@ -96,7 +97,7 @@ export class Input {
     this.aimBtn = button('aim', 'AIM', () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
     button('jump', 'JUMP', () => { this.touchJump = true; }, () => { this.touchJump = false; });
     button('crouch', 'SLIDE', () => this.pressed.add('crouch')); button('reload', 'LOAD', () => this.pressed.add('reload'));
-    button('knife', 'KNIFE', () => this.pressed.add('melee')); button('swap', 'SWAP', () => this.pressed.add('swap')); button('gear', 'GEAR', () => this.pressed.add('gear')); button('equip', 'EQUIP', () => this.pressed.add('equipment'));
+    button('knife', 'KNIFE', () => this.pressed.add('melee')); button('swap', 'SWAP', () => this.pressed.add('swap')); button('gear', 'GEAR', () => this.pressed.add('gear')); this.equipBtn = button('equip', 'FRAG', () => { this.touchEquip = true; }, () => { this.touchEquip = false; });
     const pause = el('tb pause', '<span></span><span></span>', P); pause.setAttribute('aria-label', 'Pause'); pause.addEventListener('pointerdown', (e) => { e.preventDefault(); this.pressed.add('pause'); });
   }
 }

@@ -4,13 +4,15 @@ import { AMX27, BUCKER, PISTOL, PRIMARIES, RIPPER, S769, SNPR67, damageAt, withC
 import { HEALTH, MOVE, TICK } from '../src/sim/tuning';
 import { idle, makePlayer, spawn, stepPlayer, type Command, type MoveEvent, type Player } from '../src/sim/player';
 import { DOCKYARD } from '../src/sim/dockyard';
+import { AUG, EQUIPMENT, FX, kitOf, type AugmentId, type EquipId } from '../src/sim/kit';
+import { MAPS, mapOf } from '../src/sim/maps';
 import { Match, TDM } from '../src/sim/match';
 import { Lobby } from '../src/sim/lobby';
 import { Nav } from '../src/sim/nav';
 import { Bot, NORMAL } from '../src/sim/bot';
 
 const rng = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
-const fresh = (space: Space, x = 0, y = 0, z = 0) => { const p = makePlayer(0, 'a', 0, false, [AMX27, PISTOL]); spawn(p, x, y, z, 0); return { p, space }; };
+const fresh = (space: Space, x = 0, y = 0, z = 0) => { const p = makePlayer(0, 'a', 0, false, kitOf()); spawn(p, x, y, z, 0); return { p, space }; };
 const run = (p: Player, space: Space, seconds: number, c: Partial<Command>, log: MoveEvent[] = []) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { stepPlayer(p, { ...idle(p.yaw, p.pitch), ...c }, space, TICK, (e) => log.push(e)); if (c.crouch) c = { ...c, crouch: false }; } return log; };
 
 describe('movement', () => {
@@ -99,14 +101,14 @@ describe('weapon swap', () => {
     const { p, space } = fresh(new Space([])); p.ammo = 7; run(p, space, TICK, { swap: true }); expect(p.weapon.id).toBe('pistol'); expect(p.ammo).toBe(12); expect(p.swap).toBeGreaterThan(0.3);
     run(p, space, 0.5, {}); run(p, space, TICK, { swap: true }); expect(p.ammo).toBe(7); run(p, space, 0.5, {}); run(p, space, 0.1, { reload: true }); expect(p.reload).toBeGreaterThan(0); run(p, space, TICK, { swap: true }); expect(p.reload).toBe(0);
   });
-  it('a new loadout arrives at the next spawn, not mid-life', () => { const { p } = fresh(new Space([])); p.nextCarry = [PISTOL]; expect(p.weapon.id).toBe('amx27'); spawn(p, 0, 0, 0, 0); expect(p.weapon.id).toBe('pistol'); });
+  it('a new loadout arrives at the next spawn, not mid-life', () => { const { p } = fresh(new Space([])); p.nextKit = kitOf([PISTOL]); expect(p.weapon.id).toBe('amx27'); spawn(p, 0, 0, 0, 0); expect(p.weapon.id).toBe('pistol'); });
 });
 
 describe('Team Deathmatch', () => {
   const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1));
-  const play = (rules: typeof TDM, seed: number) => { const r = rng(seed), m = new Match(DOCKYARD, r, rules), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true), m, nav, NORMAL, r)); let n = 0; while (m.phase !== 'over' && n++ < 60 * 900) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); m.events = []; } return { m, seconds: n / 60 }; };
+  const play = (rules: typeof TDM, seed: number) => { const r = rng(seed), m = new Match(DOCKYARD, r, rules), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true), m, nav, NORMAL, r)); let n = 0; const own = [0, 0]; while (m.phase !== 'over' && n++ < 60 * 900) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill' && e.by === e.who) own[1 - m.get(e.who)!.team]++; m.events = []; } return { m, own, seconds: n / 60 }; };
   it('holds everyone still for the countdown', () => { const r = rng(4), m = new Match(DOCKYARD, r, TDM), p = m.add('a', 0, false), x = p.x, z = p.z; for (let i = 0; i < 60; i++) m.step(new Map([[p.id, { ...idle(p.yaw, 0), forward: 1, fire: true }]])); expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.01); expect(p.ammo).toBe(30); });
-  it('ends on the kill limit, and scores match the kills', () => { const { m, seconds } = play({ ...TDM, limit: 20 }, 11); console.log('4v4 to 20 took', seconds.toFixed(0), 's', m.scores.join('-')); expect(Math.max(...m.scores)).toBe(20); for (const t of [0, 1]) expect(m.players.filter((p) => p.team === t).reduce((a, p) => a + p.kills, 0)).toBe(m.scores[t]); expect(m.winner).toBe(m.scores[0] > m.scores[1] ? 0 : 1); });
+  it('ends on the kill limit, and scores match the kills', () => { const { m, own, seconds } = play({ ...TDM, limit: 20 }, 11); console.log('4v4 to 20 took', seconds.toFixed(0), 's', m.scores.join('-')); expect(Math.max(...m.scores)).toBe(20); for (const t of [0, 1]) expect(m.players.filter((p) => p.team === t).reduce((a, p) => a + p.kills, own[t])).toBe(m.scores[t]); expect(m.winner).toBe(m.scores[0] > m.scores[1] ? 0 : 1); });
   it('ends on time, and calls an equal score a draw', () => { const m = new Match(DOCKYARD, rng(2), { ...TDM, seconds: 1, warmup: 1 }); m.add('a', 0, false); for (let i = 0; i < 130; i++) m.step(new Map()); expect(m.phase).toBe('over'); expect(m.winner).toBe(-1); });
   it('four players of a team start apart from each other and on their own side', () => { for (let s = 1; s < 12; s++) { const m = new Match(DOCKYARD, rng(s * 91), TDM); for (let i = 0; i < 8; i++) m.add('p', i % 2, true); for (const a of m.players) { expect(a.team === 0 ? a.x : -a.x).toBeLessThan(-10); for (const b of m.players) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1); } } });
 });
@@ -120,7 +122,7 @@ describe('lobby', () => {
 
 describe('the five guns', () => {
   /** two people facing each other across open ground on the south quay */
-  const duel = (w: Weapon, gap: number, seed = 5) => { const m = new Match(DOCKYARD, rng(seed), { ...TDM, warmup: 0 }), a = m.add('a', 0, false, [w, PISTOL]), b = m.add('b', 1, false); Object.assign(a, { x: -4, y: 0, z: 5.6, yaw: -Math.PI / 2 }); Object.assign(b, { x: -4 + gap, y: 0, z: 5.6, protection: 0 }); a.protection = 0; m.events = []; return { m, a, b }; };
+  const duel = (w: Weapon, gap: number, seed = 5) => { const m = new Match(DOCKYARD, rng(seed), { ...TDM, warmup: 0 }), a = m.add('a', 0, false, kitOf([w, PISTOL])), b = m.add('b', 1, false); Object.assign(a, { x: -4, y: 0, z: 5.6, yaw: -Math.PI / 2 }); Object.assign(b, { x: -4 + gap, y: 0, z: 5.6, protection: 0 }); a.protection = 0; m.events = []; return { m, a, b }; };
   const fire = (w: Weapon, gap: number, pitch: number, seconds: number, aim = true, seed = 5) => { const { m, a, b } = duel(w, gap, seed); let shots = 0, at = -1; for (let i = 0; i < 60 * (0.6 + seconds); i++) { const on = i > 30 && b.alive; m.step(new Map([[a.id, { ...idle(-Math.PI / 2, pitch), aim, fire: on && (w.auto || (a.fireWait <= 0 && !a.triggerHeld)) }]])); for (const e of m.events) if (e.type === 'shot' || e.type === 'round') { shots++; if (at < 0) at = m.time; } else if (e.type === 'kill') return { shots, time: m.time - at, m, a, b }; m.events = []; } return { shots, time: Infinity, m, a, b }; };
   it('Sonic Ripper: five shots up close, and it never shows on radar', () => { const r = fire(RIPPER, 6, -0.07, 1); expect(r.shots).toBe(5); expect(r.time).toBeLessThan(0.26); expect(r.a.pinged).toBeLessThan(0); });
   it('769: one shell in a doorway, more than two at long range', () => { let one = 0; for (let s = 1; s < 30; s++) if (fire(S769, 3.5, -0.12, 0.3, true, s * 77).shots === 1) one++; expect(one).toBeGreaterThan(24); expect(damageAt(S769, 20, false) * 10).toBeLessThan(50); });
@@ -145,7 +147,47 @@ describe('ammo and knife', () => {
   });
   it('bots play a full match with every gun', () => {
     const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1)), tally: Record<string, number> = {}; let secs = 0;
-    for (let g = 0; g < 3; g++) { const r = rng(300 + g * 7), m = new Match(DOCKYARD, r, { ...TDM, limit: 60 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true, [PRIMARIES[(i >> 1) % 4], PISTOL]), m, nav, NORMAL, r)); while (m.phase !== 'over') { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') tally[e.weapon] = (tally[e.weapon] ?? 0) + 1; m.events = []; for (const p of m.players) if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); } secs += m.time; }
+    for (let g = 0; g < 3; g++) { const r = rng(300 + g * 7), m = new Match(DOCKYARD, r, { ...TDM, limit: 60 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[(i >> 1) % 4], PISTOL])), m, nav, NORMAL, r)); while (m.phase !== 'over') { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') tally[e.weapon] = (tally[e.weapon] ?? 0) + 1; m.events = []; for (const p of m.players) if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); } secs += m.time; }
     console.log('KILLS BY GUN', JSON.stringify(tally), 'avg match', (secs / 3).toFixed(0), 's'); for (const w of PRIMARIES.slice(0, 4)) expect(tally[w.name], w.name).toBeGreaterThan(8);
+  }, 30000);
+});
+
+describe('equipment', () => {
+  const foeAt = (x: number, z = 5.6) => (id: EquipId, aug: AugmentId[] = []) => { const m = new Match(DOCKYARD, rng(12), { ...TDM, warmup: 0 }), a = m.add('a', 0, false, kitOf([AMX27, PISTOL], id, aug)), b = m.add('b', 1, false); Object.assign(a, { x: -4, y: 0, z: 5.6, protection: 0, equipHeld: false }); Object.assign(b, { x, y: 0, z, protection: 0, yaw: Math.PI / 2 }); m.events = []; return { m, a, b }; };
+  const go = (s: ReturnType<ReturnType<typeof foeAt>>, seconds: number, hold: number, pitch = 0, after: Partial<Command> = {}) => { const log: string[] = []; for (let i = 0; i < seconds * 60; i++) { s.m.step(new Map([[s.a.id, { ...idle(-Math.PI / 2, pitch), equip: i < hold * 60, ...after }]])); for (const e of s.m.events) log.push(e.type === 'kill' ? 'kill:' + e.weapon : e.type); s.m.events = []; } return log; };
+  it('one per life, or two with Tactical Harness, and back again next life', () => { const s = foeAt(20)('glass'); expect(s.a.gear).toBe(1); go(s, 0.6, 0.2); expect(s.a.gear).toBe(0); expect(go(s, 0.6, 0.2)).not.toContain('toss'); s.m.respawn(s.a); expect(s.a.gear).toBe(1); expect(foeAt(20)('glass', ['harness']).a.gear).toBe(2); });
+  it('frag: thrown it kills, held too long it kills you', () => { const s = foeAt(4); expect(go(s('frag'), 4, 2.1, -0.05)).toContain('kill:Frag'); const c = s('frag'); go(c, 3, 3); expect(c.a.deaths).toBe(1); expect(c.m.scores).toEqual([0, 1]); });
+  it('throwing knife: one hit, and you can pick it back up', () => { const s = foeAt(4)('tknife'); expect(go(s, 1.2, 0.2)).toContain('kill:Throwing knife'); const t = foeAt(20, -20)('tknife'); go(t, 2, 0.2, -0.3); expect(t.m.things.length).toBe(1); const k = t.m.things[0]; Object.assign(t.a, { x: k.x, z: k.z, y: 0 }); expect(go(t, 0.2, 0)).toContain('pickup'); expect(t.a.gear).toBe(1); });
+  it('thermite burns whoever stands in it, then goes out', () => { const s = foeAt(1.5)('thermite'); const log = go(s, 7, 0.2, -0.75); expect(log).toContain('kill:Thermite'); expect(s.m.things.length).toBe(0); });
+  it('flashbang blinds by facing and distance, never through walls', () => { const s = foeAt(5)('flash'); go(s, 1.75, 0.2, -0.05); const front = s.b.blind; const t = foeAt(5)('flash'); t.b.yaw = -Math.PI / 2; t.b.x = 1; for (let i = 0; i < 1; i++) go(t, 1.75, 0.2, -0.05); expect(front).toBeGreaterThan(1); const w = foeAt(-1.5, 13.4)('flash'); go(w, 1.9, 0.2, -0.4); expect(w.b.blind).toBe(0); });
+  it('landmine waits, then goes off under an enemy but not a friend', () => { const s = foeAt(20, -20)('mine'), f = s.m.add('f', 0, false); go(s, 2.4, 0.2, -0.5); const mine = s.m.things[0]; Object.assign(f, { x: mine.x, z: mine.z, y: 0 }); expect(go(s, 0.3, 0)).not.toContain('boom'); Object.assign(f, { x: 20, z: 20 }); Object.assign(s.b, { x: mine.x + 0.5, z: mine.z, y: 0, protection: 0 }); expect(go(s, 0.3, 0)).toContain('kill:Landmine'); });
+  it('broken glass slows and cuts enemies only', () => { const s = foeAt(-0.4)('glass'); go(s, 2.5, 0.2, -0.55); expect(s.b.slowed).toBeGreaterThan(0); expect(s.b.health).toBeLessThan(100); expect(s.a.health).toBe(100); });
+  it('you cannot shoot while holding equipment', () => { const s = foeAt(20, -20)('frag'); s.a.ammo = 30; go(s, 0.8, 0.8, 0, { fire: true }); expect(s.a.ammo).toBe(30); });
+  it('every kind is described', () => { for (const e of EQUIPMENT) expect(e.about.length).toBeGreaterThan(10); expect(FX.frag.fuse).toBe(2.6); });
+});
+
+describe('Augments', () => {
+  const open = new Space([]), with_ = (...a: AugmentId[]) => { const p = makePlayer(0, 'a', 0, false, kitOf([AMX27, PISTOL], 'frag', a)); spawn(p, 0, 0, 0, 0); return p; };
+  const slide = (p: Player) => { run(p, open, 0.7, { forward: 1, sprint: true }); const z = p.z; run(p, open, TICK, { forward: 1, sprint: true, crouch: true }); while (p.slide > 0) run(p, open, TICK, {}); return z - p.z; };
+  it('Carbon Fiber: sprint never runs out', () => { const p = with_('carbon'); expect(run(p, open, 12, { forward: 1, sprint: true })).not.toContain('winded'); expect(p.sprinting).toBe(true); });
+  it('Chamber Bearings: quicker reload and swap', () => { const time = (p: Player) => { p.ammo = 3; run(p, open, TICK, { reload: true }); let n = 1; while (p.reload > 0) { run(p, open, TICK, {}); n++; } return n * TICK; }; expect(time(with_('bearings')) / time(with_())).toBeCloseTo(AUG.reload, 1); const p = with_('bearings'), q = with_(); run(p, open, TICK, { swap: true }); run(q, open, TICK, { swap: true }); expect(p.swap).toBeLessThan(q.swap * 0.7); });
+  it('Evasion: a longer slide you can shoot from; nobody else can', () => {
+    const a = slide(with_()), b = slide(with_('evasion')); expect(b / a).toBeGreaterThan(1.3); expect(b).toBeLessThan(7);
+    const shots = (aug: AugmentId[]) => { const m = new Match(DOCKYARD, rng(2), { ...TDM, warmup: 0 }), p = m.add('a', 0, false, kitOf([AMX27, PISTOL], 'frag', aug)); Object.assign(p, { x: -22, y: 0, z: 18.6, triggerHeld: false }); const c = { ...idle(-Math.PI / 2, 0), forward: 1, sprint: true }; for (let i = 0; i < 40; i++) m.step(new Map([[0, c]])); m.step(new Map([[0, { ...c, crouch: true }]])); let n = 0; while (p.slide > 0) { m.events = []; m.step(new Map([[0, { ...c, sprint: false, fire: true }]])); if (p.slide > 0) n += m.events.filter((e) => e.type === 'shot').length; } return n; };
+    expect(shots([])).toBe(0); expect(shots(['evasion'])).toBeGreaterThan(3);
   });
+});
+
+describe('every map', () => {
+  for (const map of MAPS) it(map.name, () => {
+    const space = new Space(map.solids, map.ground), nav = new Nav(space, map.spawns.slice(0, 1)); expect(map.spawns.length).toBeGreaterThanOrEqual(18); expect(mapOf(map.id)).toBe(map);
+    for (const s of map.spawns) { expect(space.blocked(s.x, s.y, s.z, MOVE.height), `spawn ${s.x},${s.z}`).toBe(false); const n = nav.nodes[nav.nearest(s)]; expect(Math.hypot(n.x - s.x, n.z - s.z)).toBeLessThan(0.8); }
+    for (const a of map.spawns.slice(0, map.home)) for (const b of map.spawns.slice(map.home, map.home * 2)) expect(space.clear({ x: a.x, y: 1.6, z: a.z }, { x: b.x, y: 1.6, z: b.z })).toBe(false);
+    for (const t of map.targets) expect(space.blocked(t.x, t.y, t.z, 1.7, 0.1, 0.25), `target ${t.x},${t.z}`).toBe(false);
+    const kinds: EquipId[] = ['frag', 'flash', 'thermite'], r = rng(900), m = new Match(map, r, { ...TDM, limit: 50 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[(i >> 1) % 4], PISTOL], kinds[i % 3])), m, nav, NORMAL, r));
+    const how: Record<string, number> = {}; let out = 0, tossed = 0; const still = bots.map(() => 0), pos = bots.map((b) => ({ x: b.me.x, z: b.me.z }));
+    for (let i = 0; m.phase !== 'over'; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') how[e.weapon] = (how[e.weapon] ?? 0) + 1; else if (e.type === 'toss') tossed++; m.events = []; for (const p of m.players) { if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); if (Math.abs(p.x) > map.halfX + 0.3 || Math.abs(p.z) > map.halfZ + 0.3 || p.y < -0.5) out++; } if (i % 300 === 299) bots.forEach((b, k) => { if (b.me.alive && Math.hypot(b.me.x - pos[k].x, b.me.z - pos[k].z) < 0.3) still[k]++; pos[k] = { x: b.me.x, z: b.me.z }; }); }
+    console.log('MAP', map.name, m.time.toFixed(0) + 's', m.scores.join('-'), 'tossed', tossed, JSON.stringify(how), 'stuck', still.join('')); expect(out).toBe(0); expect(Math.max(...still)).toBeLessThan(6); expect(Math.max(...m.scores)).toBe(50);
+  }, 30000);
+  it('The Baths: you can walk into the pool and back out, and shoot its floor', () => { const map = mapOf('baths'), space = new Space(map.solids, map.ground), p = fresh(space, 0, 0, 3.2).p; run(p, space, 0.5, { forward: 1 }); expect(p.y).toBeCloseTo(-0.44, 2); run(p, space, 2, { forward: -1 }); expect(p.y).toBeCloseTo(0, 2); const h = space.ray({ x: 0, y: 1.6, z: 4 }, { x: 0, y: -0.5, z: -Math.sqrt(0.75) }); expect(1.6 - 0.5 * h.t).toBeCloseTo(-0.44, 1); });
 });

@@ -7,7 +7,7 @@ const BOT_NAMES = ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brandt'
 
 export class Lobby {
   members: Member[] = [];
-  /** the maps up for a vote: two of them once there are enough maps */
+  /** the maps up for a vote: two of them once there are enough maps. Only people vote; bots go along. */
   choices: string[] = [];
   private votes = new Map<number, number>();
   /** seconds until the next match, or null while waiting for the host */
@@ -43,8 +43,6 @@ export class Lobby {
   /** returns true on the tick the next match should begin */
   tick(dt: number): boolean {
     if (this.countdown === null || this.held) return false;
-    // bots vote at their own pace
-    for (const m of this.members) if (m.bot && this.choices.length > 1 && !this.votes.has(m.id) && this.random() < dt * 0.25) this.vote(m.id, this.random() < 0.5 ? 0 : 1);
     this.countdown -= dt; if (this.countdown > 0) return false; this.countdown = null; return true;
   }
   sorted() { return [...this.members].sort((a, b) => b.score - a.score); }
