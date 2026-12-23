@@ -101,6 +101,10 @@ describe('weapon swap', () => {
     const { p, space } = fresh(new Space([])); p.ammo = 7; run(p, space, TICK, { swap: true }); expect(p.weapon.id).toBe('pistol'); expect(p.ammo).toBe(12); expect(p.swap).toBeGreaterThan(0.3);
     run(p, space, 0.5, {}); run(p, space, TICK, { swap: true }); expect(p.ammo).toBe(7); run(p, space, 0.5, {}); run(p, space, 0.1, { reload: true }); expect(p.reload).toBeGreaterThan(0); run(p, space, TICK, { swap: true }); expect(p.reload).toBe(0);
   });
+  it('swapping away and back does not skip the wait between shots', () => {
+    const m = new Match(DOCKYARD, rng(5)), p = m.add('a', 0, false, kitOf([SNPR67, PISTOL])), at: number[] = []; for (let i = 0; i < 120; i++) { m.step(new Map([[p.id, { ...idle(p.yaw, 1.2), fire: i === 5 || (i > 7 && p.slot === 0 && p.swap <= 0 && i % 2 === 0), swap: i === 7 || (i > 7 && i < 60 && p.slot === 1 && p.swap <= 0) }]])); for (const e of m.events) if (e.type === 'shot') at.push(m.time); m.events = []; }
+    expect(at.length).toBe(2); expect(at[1] - at[0]).toBeGreaterThan(SNPR67.interval - TICK); expect(at[1] - at[0]).toBeLessThan(SNPR67.interval + 0.1);
+  });
   it('a new loadout arrives at the next spawn, not mid-life', () => { const { p } = fresh(new Space([])); p.nextKit = kitOf([PISTOL]); expect(p.weapon.id).toBe('amx27'); spawn(p, 0, 0, 0, 0); expect(p.weapon.id).toBe('pistol'); });
 });
 

@@ -40,6 +40,8 @@ export interface Player {
   aim: number;
   /** what you carry, the rounds in each, and which one is out */
   carry: Weapon[]; mags: number[]; slot: number; swap: number;
+  /** what each gun still has to wait before its next shot. Putting it away doesn't skip that. */
+  waits: number[];
   kit: Kit;
   /** a loadout picked mid-life, handed over at the next spawn */
   nextKit: Kit | null;
@@ -82,7 +84,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0,
-    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99,
   };
@@ -268,11 +270,12 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   // equipment: press to pull it out, let go to throw. The match does the throwing.
   if (c.equip && !p.equipHeld && p.gear > 0 && p.ready < 0 && !gearHands(p) && !busy && p.knife <= 0 && p.tossed <= 0) { p.ready = 0; p.reload = 0; p.aim = 0; on('ready'); }
   p.equipHeld = c.equip; if (p.ready >= 0) p.ready += dt;
+  for (let i = 0; i < p.waits.length; i++) p.waits[i] -= dt;
   if (p.swap > 0) p.swap -= dt; if (p.knife > 0) p.knife -= dt;
   if (c.melee && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
   if (c.swap && p.carry.length > 1 && !busy && p.ready < 0 && p.rig < 0) {
-    p.mags[p.slot] = p.ammo; p.slot = (p.slot + 1) % p.carry.length; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
-    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.fireWait = 0; p.triggerHeld = true; on('swap');
+    p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = (p.slot + 1) % p.carry.length; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
+    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.fireWait = Math.max(0, p.waits[p.slot]); p.triggerHeld = true; on('swap');
   }
   const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && p.swap <= 0 && p.knife <= 0 && !p.sprinting && handsFree(p);
   p.aim = clamp(p.aim + (aiming ? dt : -dt * 1.25) / w.aimTime, 0, 1);
