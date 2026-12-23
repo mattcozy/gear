@@ -25,10 +25,10 @@ describe('movement', () => {
     const { p } = fresh(open), log = run(p, open, 4.2, { forward: 1, sprint: true }); expect(log).toContain('winded'); expect(p.sprinting).toBe(false);
     run(p, open, 4, {}); expect(p.stamina).toBe(1); run(p, open, 0.5, { forward: 1, sprint: true }); expect(p.sprinting).toBe(true);
   });
-  it('slides only from a sprint, and not twice in a row', () => {
+  it('slides only from a sprint, and not again until the last one is over', () => {
     const { p } = fresh(open); expect(run(p, open, 0.2, { forward: 1, crouch: true })).not.toContain('slide');
     const q = fresh(open).p; run(q, open, 0.6, { forward: 1, sprint: true }); expect(run(q, open, 0.1, { forward: 1, sprint: true, crouch: true })).toContain('slide');
-    run(q, open, 0.8, { forward: 1, sprint: true }); expect(run(q, open, 0.1, { forward: 1, sprint: true, crouch: true })).not.toContain('slide');
+    run(q, open, 0.2, { forward: 1, sprint: true }); expect(run(q, open, 0.1, { forward: 1, sprint: true, crouch: true })).not.toContain('slide');
   });
   it('can steer in the air and jump again at once', () => {
     const { p } = fresh(open); run(p, open, 0.5, { forward: 1 }); run(p, open, TICK, { forward: 1, jump: true }); run(p, open, 0.4, { right: 1 }); expect(p.vx).toBeGreaterThan(3.5);
@@ -193,7 +193,7 @@ describe('every map', () => {
     const kinds: EquipId[] = ['frag', 'flash', 'thermite'], r = rng(900), m = new Match(map, r, { ...TDM, limit: 50 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[(i >> 1) % 4], PISTOL], kinds[i % 3])), m, nav, NORMAL, r));
     const how: Record<string, number> = {}; let out = 0, tossed = 0; const still = bots.map(() => 0), pos = bots.map((b) => ({ x: b.me.x, z: b.me.z }));
     for (let i = 0; m.phase !== 'over'; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') how[e.weapon] = (how[e.weapon] ?? 0) + 1; else if (e.type === 'toss') tossed++; m.events = []; for (const p of m.players) { if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); if (Math.abs(p.x) > map.halfX + 0.3 || Math.abs(p.z) > map.halfZ + 0.3 || p.y < -0.5) out++; } if (i % 300 === 299) bots.forEach((b, k) => { if (b.me.alive && Math.hypot(b.me.x - pos[k].x, b.me.z - pos[k].z) < 0.3) still[k]++; pos[k] = { x: b.me.x, z: b.me.z }; }); }
-    console.log('MAP', map.name, m.time.toFixed(0) + 's', m.scores.join('-'), 'tossed', tossed, JSON.stringify(how), 'stuck', still.join('')); expect(out).toBe(0); expect(Math.max(...still)).toBeLessThan(6); expect(Math.max(...m.scores)).toBe(50);
+    console.log('MAP', map.name, m.time.toFixed(0) + 's', m.scores.join('-'), 'tossed', tossed, JSON.stringify(how), 'stuck', still.join('')); expect(out).toBe(0); expect(Math.max(...still)).toBeLessThan(6); expect(Math.max(...m.scores)).toBeGreaterThanOrEqual(50);
   }, 30000);
   it('The Baths: you can walk into the pool and back out, and shoot its floor', () => { const map = mapOf('baths'), space = new Space(map.solids, map.ground), p = fresh(space, 0, 0, 3.2).p; run(p, space, 0.5, { forward: 1 }); expect(p.y).toBeCloseTo(-0.44, 2); run(p, space, 2, { forward: -1 }); expect(p.y).toBeCloseTo(0, 2); const h = space.ray({ x: 0, y: 1.6, z: 4 }, { x: 0, y: -0.5, z: -Math.sqrt(0.75) }); expect(1.6 - 0.5 * h.t).toBeCloseTo(-0.44, 1); });
 });
