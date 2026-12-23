@@ -28,7 +28,7 @@ export class Engine {
   sheet(id: number): MatchSheet | null { const p = this.match.get(id); return p ? this.match.sheet(p) : null; }
   has(id: number) { return !!this.match.get(id); }
   /** connect a player's device to their body */
-  plug(id: number, send: (a: Uint8Array) => void, every?: number) { const p = this.match.get(id); if (p) { p.bot = false; this.host.join(p, send, every); } }
+  plug(id: number, send: (a: Uint8Array) => void, every?: () => number) { const p = this.match.get(id); if (p) { p.bot = false; this.host.join(p, send, every); } }
   /** their device is gone. A bot carries on in their place until they are back or someone else wants it */
   unplug(id: number) { const p = this.match.get(id); if (!p) return; this.host.leave(p); p.bot = true; this.onSeats(); }
   receive(id: number, a: Uint8Array) { const p = this.match.get(id); if (p) this.host.receive(p, a); }

@@ -2,7 +2,7 @@
 import { Match, type GameEvent, type MatchFacts, type Rules, type Thing } from '../sim/match';
 import type { GameMap } from '../sim/maps';
 import { wrap } from '../sim/solid';
-import { makePlayer, type Command, type Player } from '../sim/player';
+import { eyeOf, makePlayer, type Command, type Player } from '../sim/player';
 import { WEAPONS } from '../sim/weapons';
 import { gearOf, type EquipId, type Kit } from '../sim/kit';
 import { MOVE } from '../sim/tuning';
@@ -17,7 +17,7 @@ interface Shot { tick: number; poses: Map<number, Pose>; moving: Map<number, Ite
 
 export class NetClient {
   readonly match: Match; readonly me: Player;
-  private seq = 0; private waiting: { seq: number; c: Command }[] = []; private snaps: Shot[] = []; private late: number[] = []; private delay = -1; private heard = 0; private fix = 0; private had = new Set<number>(); private ticks = 0;
+  private seq = 0; private waiting: { seq: number; c: Command }[] = []; private snaps: Shot[] = []; private late: number[] = []; private delay = -1; private heard = 0; private ran = 0; private fix = 0; private had = new Set<number>(); private ticks = 0;
   private kits = new Map<string, Kit>(); private worn = new Map<number, number>(); private queue: { tick: number; e: GameEvent }[] = []; private seen = new Map<number, { first: number; stuck: number }>(); private still: Item[] = [];
   /** the host's tick on your screen */
   view = 0;
@@ -26,10 +26,10 @@ export class NetClient {
   /** true while there is nothing newer to draw */
   starved = false; onFix: (jump: number, life: boolean) => void = () => {};
   /** `now` is this device's clock in ticks. Without one, every frame() is one tick. `every` is how many ticks each of your packets covers */
-  constructor(map: GameMap, rules: Rules, people: Person[], me: number, private send: (a: Uint8Array) => void, readonly options: { now?: () => number; every?: number } = {}) {
+  constructor(map: GameMap, rules: Rules, people: Person[], me: number, private send: (a: Uint8Array) => void, readonly options: { now?: () => number; every?: () => number } = {}) {
     this.match = new Match(map, Math.random, rules); this.match.echo = true; this.people(people); this.me = this.match.get(me)!;
   }
-  private get every() { return this.options.every ?? NET.every; }
+  private get every() { return this.options.every?.() ?? NET.every; }
   private get now() { return this.options.now?.() ?? this.ticks; }
 
   /** who is in the match. Call it again whenever someone comes, goes or takes over from a bot */
@@ -42,12 +42,14 @@ export class NetClient {
   private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
 
   /** start a tick: move everyone else to where they are drawn now. `behind` is how many ticks late this one is being run. Returns what you should see and hear. */
-  frame(behind = 0): GameEvent[] { this.ticks++; this.look(this.now - behind); const out = this.queue.filter((q) => q.tick <= this.view + 0.5).map((q) => q.e); if (out.length) this.queue = this.queue.filter((q) => q.tick > this.view + 0.5); out.forEach((e) => this.note(e)); return out; }
+  frame(behind = 0): GameEvent[] { this.ticks++; this.look(this.now - behind); const out = this.queue.filter((q) => q.tick <= this.view + 0.5).map((q) => q.e); if (out.length) this.queue = this.queue.filter((q) => q.tick > this.view + 0.5); out.forEach((e) => { this.note(e); if (e.type === 'shot') this.aimed(e); }); return out; }
+  /** where a shot came from and which way each surface faces are left out of the packet: your own copy of the map knows */
+  private aimed(e: Extract<GameEvent, { type: 'shot' }>) { const p = this.match.get(e.who), from = (e.from = p ? eyeOf(p) : { ...(e.impacts[0]?.to ?? { x: 0, y: 0, z: 0 }) }); e.impacts.forEach((i, n) => { if (i.hit !== 'world' || n > 3) return; const x = i.to.x - from.x, y = i.to.y - from.y, z = i.to.z - from.z, l = Math.hypot(x, y, z); if (l < 0.01) return; const r = this.match.space.ray(from, { x: x / l, y: y / l, z: z / l }, l + 0.5); if (r.t < l + 0.5) i.normal = r.normal; else i.normal = { x: -x / l, y: -y / l, z: -z / l }; }); }
   /** press the buttons for one tick. Returns what you should hear and see at once. */
   press(raw: Command): GameEvent[] {
     const c = rounded(raw), m = this.match, me = this.me; this.seq++; this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
     m.time = this.view / 60; const things = m.things, rounds = m.rounds; if (!me.alive) me.respawn -= 1 / 60; if (m.phase !== 'over') m.drive(me, c); m.things = things.filter((t) => t.id < 1e6); m.rounds = rounds; const mine = m.events.filter((e) => OWN.has(e.type)); m.events = []; for (const k of ['x', 'y', 'z'] as const) this.slip[k] *= 0.75;
-    if (this.seq % this.every === 0) this.send(putInput({ seq: this.seq, heard: this.heard, fix: this.fix, view: this.view, at: me, sum: sumOf(me), commands: this.waiting.slice(-Math.min(16, this.every + (this.every === NET.every ? NET.repeat : 0))).map((w) => w.c) }));
+    if (this.seq % this.every === 0) this.send(putInput({ seq: this.seq, heard: this.heard, fix: this.fix, view: this.view, at: me, sum: sumOf(me), /* a line that loses nothing only needs what the host hasn't run yet */ commands: (this.every === NET.every ? this.waiting.slice(-NET.every - NET.repeat) : this.waiting.filter((w) => w.seq > this.ran).slice(-16)).map((w) => w.c) }));
     return mine;
   }
 
@@ -56,7 +58,7 @@ export class NetClient {
     const s = getSnap(a); if (!s) return []; const news: GameEvent[] = [], id = this.me.id;
     for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
     this.late.push(this.now - s.tick); if (this.late.length > 60) this.late.shift(); const at = this.snaps.findIndex((x) => x.tick >= s.tick), shot: Shot = { tick: s.tick, poses: new Map(s.poses.map((p) => [p.id, p])), moving: new Map(s.moving.map((i) => [i.id, i])) }; if (at < 0) this.snaps.push(shot); else if (this.snaps[at].tick !== s.tick) this.snaps.splice(at, 0, shot); if (this.snaps.length > 40) this.snaps.shift(); if (s.tick <= this.heard) return news;
-    this.heard = s.tick; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.still) this.still = s.still; if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; }
+    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.still) this.still = s.still; if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; }
     if (s.fix && s.fix.id !== this.fix && this.wear(me, s.fix.kit)) { const was = me.alive; this.putRight(s.fix.id, s.fix.put, s.seq); if (me.alive && !was) news.push({ type: 'spawn', who: id }); }
     return news;
   }

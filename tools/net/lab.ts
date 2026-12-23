@@ -28,8 +28,8 @@ export function play(o: { nets: Net[]; seats: number; minutes: number; map?: str
   const people: Person[] = Array.from({ length: o.seats }, (_, id) => ({ id, name: 'p' + id, team: o.ffa ? id : id % 2, bot: id >= o.nets.length, kit: kit() })); for (const q of people) m.add(q.name, q.team, q.bot, q.kit);
   let now = 0; const S = { shots: 0, agree: 0, saw: 0, sawHit: 0, dead: 0, off: [] as number[], fixes: [] as number[], lives: 0, starved: 0, frames: 0, hurts: 0, cover: 0, coverMs: [] as number[], shoves: 0 }, shotAt = new Map<string, { on: number; at: Map<number, { x: number; z: number }> }>(), cur = { seq: 0 };
   const guests = o.nets.map((n, id) => {
-    const p = m.get(id)!, up = new Link(n, R), down = new Link(n, R), c: NetClient = new NetClient(map, rules, people, id, (a) => up.send(now, a), { every: n.every }), brain = new Bot(c.me, c.match, nav, NORMAL, R), trail: { me: { x: number; y: number; z: number }; at: Map<number, { x: number; y: number; z: number }> }[] = [];
-    host.join(p, (a) => down.send(now, a), n.every); let seq = 0; onShot(c.match, () => { const on = centre(c.match, c.me, false); shotAt.set(id + ':' + seq, { on, at: new Map(c.match.players.filter((q) => q.alive).map((q) => [q.id, { x: q.x, z: q.z }])) }); });
+    const p = m.get(id)!, up = new Link(n, R), down = new Link(n, R), c: NetClient = new NetClient(map, rules, people, id, (a) => up.send(now, a), { every: () => n.every ?? 2 }), brain = new Bot(c.me, c.match, nav, NORMAL, R), trail: { me: { x: number; y: number; z: number }; at: Map<number, { x: number; y: number; z: number }> }[] = [];
+    host.join(p, (a) => down.send(now, a), () => n.every ?? 2); let seq = 0; onShot(c.match, () => { const on = centre(c.match, c.me, false); shotAt.set(id + ':' + seq, { on, at: new Map(c.match.players.filter((q) => q.alive).map((q) => [q.id, { x: q.x, z: q.z }])) }); });
     c.onFix = (jump, life) => { if (life) S.lives++; else { S.fixes.push(jump); if (c.me.shove > 0 || p.shove > 0) S.shoves++; } };
     return { p, up, down, c, brain, trail, run() {
       for (const a of down.due(now)) for (const e of c.receive(a)) if (e.type === 'hurt' && e.who === id && e.by !== id) {

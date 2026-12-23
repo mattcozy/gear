@@ -5,7 +5,7 @@ interface State { acceptWebSocket(s: Socket): void; getWebSockets(): Socket[]; s
 export interface DeskEnv { DESK?: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }; ONLINE?: string }
 declare const WebSocketPair: { new (): { 0: Socket; 1: Socket } };
 
-export const DAILY = { /** requests a day, of the account's 100,000 */ all: 20000, /** of those, how many may carry matches for players who can't connect directly */ relay: 14000, /** messages in that count as one request */ ratio: 20 } as const;
+export const DAILY = { /** requests a day, of the account's 100,000 */ all: 20000, /** of those, how many may carry matches for players who can't connect directly */ relay: 16000, /** messages in that count as one request */ ratio: 20 } as const;
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', FRIENDS = 7, today = () => Math.floor(Date.now() / 864e5);
 interface Who { id: number; /** room they are in, and whether it is theirs */ room: string; host: boolean; /** lets a host who dropped off claim the same room */ key: string; playing: boolean; /** their match goes through here */ relay: boolean }
 

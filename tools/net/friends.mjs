@@ -13,7 +13,8 @@ try {
   await Promise.all([shot(h, 'match-host'), shot(g, 'match-guest')]);
   if (process.argv.includes('more')) {
     const k = await open('Priya', `${URL_}&join=${code}`); await k.click('.title'); await k.waitForFunction(() => __gear.room.status === 'playing' && __gear.state().me.alive, null, { timeout: 120000 }); log('late joiner in', JSON.stringify(await say(k)));
-    await g.context().close(); log('Danny drops'); await h.waitForTimeout(4000); log('host', JSON.stringify(await say(h))); await h.keyboard.press('Escape'); await h.waitForTimeout(500); await h.click('text=Leave match'); await h.click('.modal .second'); await k.waitForFunction(() => __gear.app().screen === 'lobby', null, { timeout: 15000 }); log('back in lobby', JSON.stringify(await say(k))); await shot(k, 'lobby-again');
+    await k.evaluate(() => __gear.room.peers.get(0).pc.close()); await k.waitForTimeout(3000); log('Priya’s direct line cut, on the desk now', JSON.stringify(await say(k))); await shot(k, 'match-desk');
+    await g.context().close(); log('Danny drops'); await h.waitForTimeout(4000); log('host', JSON.stringify(await say(h))); await h.keyboard.press('Escape'); await h.waitForTimeout(500); await h.waitForSelector('text=Leave match', { timeout: 60000 }); await h.click('text=Leave match'); await h.click('.modal .second'); await k.waitForFunction(() => __gear.app().screen === 'lobby', null, { timeout: 15000 }); log('back in lobby', JSON.stringify(await say(k))); await shot(k, 'lobby-again');
     await h.context().close(); await k.waitForFunction(() => __gear.room.status === 'off', null, { timeout: 40000 }); log('host gone', JSON.stringify(await say(k)));
   }
 } catch (e) { log('FAILED', e.message.slice(0, 400)); for (const [i, c] of b.contexts().entries()) for (const p of c.pages()) { log(i, JSON.stringify(await say(p).catch((x) => x.message))); await shot(p, 'fail' + i).catch(() => {}); } }
