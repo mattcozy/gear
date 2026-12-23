@@ -2,11 +2,13 @@
 
 GEAR is a near-future arcade military shooter in the browser. Matt owns it and decides scope. The project manager (the main chat) hands out work, reviews it, merges it and publishes. README.md says where everything lives.
 
-Every release goes: builder, release lead, playtester, Matt, live.
+Every release goes: builder, project manager or release lead, playtester, live. Matt sees what changed, and decides anything huge first.
+
+The goal is Alpha: Matt can easily host a match for friends, with a live player count, on phones, PC and the Xbox browser.
 
 ## Hard rules
 - Never touch the `paranoia` repo or its Cloudflare worker. People are playing it.
-- A push to `main` updates the live game. Only the project manager pushes, and only after Matt says yes to that release. Everyone else commits to their own branch and stops.
+- A push to `main` updates the live game. Only the project manager pushes, and only after the playtester says READY. Matt has said the project manager may publish ordinary updates without asking. Anything huge goes to Matt first: launching online play, new cloud resources, anything that could cost money or lose saved progress, or a big change he hasn't approved. Everyone else commits to their own branch and stops.
 - This repo is public. No keys, passwords or private details in any file, and never ask Matt for one.
 - Everything is original: no names, logos, sounds or lookalikes from other games.
 - `src/sim` holds rules only: no graphics, no browser calls, same result every run, because a server will run it for online play.
@@ -18,7 +20,7 @@ Every release goes: builder, release lead, playtester, Matt, live.
 - Operators are serious humans augmented by AI who hide their identity. Never goofy, never robots.
 - The world is modern places being taken over by AI nano-tech. Sound is gritty and hard hitting, never cartoony.
 - Phone (upright and sideways), console browser and PC matter equally.
-- Features come before balance. Gun feel, bot strength and map size stay as they are unless the brief says otherwise.
+- Features, content and design come first. No balance work yet. Gun feel, bot strength and map size stay as they are unless the brief says otherwise.
 
 ## Working here
 - Match the code around you: compact TypeScript, few comments, everything drawn or generated in code.

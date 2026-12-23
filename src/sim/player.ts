@@ -34,6 +34,14 @@ export interface Player {
   crouching: boolean; sprinting: boolean; sprintOut: number;
   stamina: number; staminaWait: number; winded: boolean;
   slide: number; slideCooldown: number; slideX: number; slideZ: number;
+  /** seconds until a slide has its full push again, and the push this one started with */
+  slideRest: number; slidePace: number;
+  /** a slide asked for in the air or a touch too early; and whether you are in the air out of a slide */
+  slideAsked: boolean; hop: boolean;
+  /** a trigger tap waiting for the gun to come up, and who pulled it */
+  fireHeld: boolean; fireTap: number; tapAssisted: boolean;
+  /** seconds each other press stays good for while your hands are busy */
+  early: { swap: number; reload: number; melee: number; equip: number };
   mantle: null | { t: number; from: Vec3; to: Vec3 };
   height: number; eye: number;
   /** 0 from the hip, 1 fully aimed */
@@ -83,7 +91,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
   const carry = kit.guns;
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
-    crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0,
+    crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0, slideRest: 0, slidePace: 0, slideAsked: false, hop: false, fireHeld: false, fireTap: 0, tapAssisted: false, early: { swap: 0, reload: 0, melee: 0, equip: 0 },
     mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99,
@@ -94,7 +102,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
 export function spawn(p: Player, x: number, y: number, z: number, yaw: number) {
   const endless = p.spare.map((n) => n === Infinity); const fresh = makePlayer(p.id, p.name, p.team, p.bot, p.nextKit ?? p.kit);
   if (endless[0]) { fresh.spare = fresh.spare.map(() => Infinity); fresh.gear = fresh.power = Infinity; }
-  Object.assign(p, fresh, { kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, x, y, z, yaw, alive: true, protection: HEALTH.protection, triggerHeld: true, jumpHeld: true, equipHeld: true });
+  Object.assign(p, fresh, { kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, x, y, z, yaw, alive: true, protection: HEALTH.protection, triggerHeld: true, fireHeld: true, jumpHeld: true, equipHeld: true });
 }
 
 export const has = (p: Player, a: AugmentId) => p.kit.augments.includes(a);
@@ -105,17 +113,27 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export const forwardOf = (yaw: number, pitch: number): Vec3 => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 
 export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null = () => null): void {
+  move(p, c, space, dt, on, cover);
+  // your eyes never go through a ceiling, however you got up there
+  p.eye = Math.min(p.eye, Math.max(0.3, space.roof(p.x, p.y + 0.3, p.z) - p.y - MOVE.eyeRoom));
+}
+function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null): void {
   p.yaw = c.yaw; p.pitch = clamp(c.pitch, -1.45, 1.45);
-  p.slideCooldown -= dt; p.clingWait -= dt; p.thrust -= dt; p.sprintOut -= dt; p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; p.blind = Math.max(0, p.blind - dt); p.slowed = Math.max(0, p.slowed - dt);
+  p.slideCooldown -= dt; p.slideRest -= dt; p.clingWait -= dt; p.thrust -= dt; p.sprintOut -= dt; p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; p.blind = Math.max(0, p.blind - dt); p.slowed = Math.max(0, p.slowed - dt);
   if (p.health < HEALTH.max && p.sinceHurt > HEALTH.regenWait) p.health = Math.min(HEALTH.max, p.health + HEALTH.regenRate * dt);
 
   const jumpPressed = c.jump && !p.jumpHeld; p.jumpHeld = c.jump;
   p.jumpWait = jumpPressed ? MOVE.jumpBuffer : p.jumpWait - dt;
 
+  // a tap while the gun is still coming up is kept, but never speeds up the gun itself
+  if (p.slide <= 0 || wearing(p, 'stim') || shootsSliding(p)) p.fireTap -= dt;
+  if (c.fire && !p.fireHeld && p.fireWait <= 0) { p.fireTap = MOVE.pressBuffer; p.tapAssisted = c.assisted; } p.fireHeld = c.fire;
+
   stepGear(p, c, dt, on);
+  if (p.reel || p.shove > 0 || p.mantle || p.cling) p.slideAsked = p.hop = false;
   if (p.reel) { stepReel(p, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.shove > 0) { stepShove(p, space, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, false); return; }
-  if (p.mantle) { stepMantle(p, dt); stepHands(p, c, dt, on, true); return; }
+  if (p.mantle) { stepMantle(p, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.cling) {
     // stuck fast: look and shoot all you like. Jump or crouch lets go.
     p.vx = p.vy = p.vz = 0; p.grounded = false; p.sprinting = false; p.crouching = false; settleEye(p, dt);
@@ -133,26 +151,35 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
   if (fwd < 0) fwd *= MOVE.backwards;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
 
-  // crouch button: slide if sprinting, otherwise toggle the stance
-  if (c.crouch) {
-    if (wearing(p, 'knees') && p.grounded && p.roll <= 0 && p.slideCooldown <= 0 && !handsOnGear(p)) { startRoll(p, c, cover()); on('roll'); }
-    else if (p.roll > 0) { /* already rolling */ }
-    else if (wearing(p, 'stim') && p.grounded && Math.hypot(p.vx, p.vz) > 1.5) {
-      const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = 0; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
-    } else if (p.sprinting && p.grounded && p.slideCooldown <= 0) {
-      const l = Math.hypot(p.vx, p.vz) || 1;
-      p.slide = slideTime(p); p.slideCooldown = p.slide + MOVE.slideCooldown; p.slideX = p.vx / l; p.slideZ = p.vz / l;
-      p.sprinting = false; p.sprintOut = 0; on('slide');
-    } else if (p.slide > 0) { p.slide = 0; p.crouching = true; } else p.crouching = !p.crouching;
-  }
+  // a slide asked for too early waits until it can happen: when you land, or when the last one is over
+  const stim = wearing(p, 'stim'), knees = wearing(p, 'knees'); let crouch = c.crouch;
+  if (crouch && (p.grounded ? !stim && (p.slide > 0 ? p.slide < MOVE.slideBuffer && c.sprint : p.slideCooldown > 0 && p.roll <= 0 && !p.crouching && (knees || (c.sprint && !p.winded))) : p.sprinting || p.hop || stim || knees)) p.slideAsked = true;
+  if (p.slideAsked) { crouch = p.grounded && p.slide <= 0 && p.roll <= 0 && p.slideCooldown <= 0; if (crouch) p.slideAsked = false; }
 
-  const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !(c.fire && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.roll <= 0;
+  // crouch button: slide if sprinting, otherwise toggle the stance
+  if (crouch) {
+    if (knees && p.grounded && p.roll <= 0 && p.slideCooldown <= 0 && !handsOnGear(p)) { startRoll(p, c, cover()); on('roll'); }
+    else if (p.roll > 0) { /* already rolling */ }
+    else if (stim && p.grounded && Math.hypot(p.vx, p.vz) > 1.5) {
+      const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = 0; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
+    } else if ((p.sprinting || (p.hop && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3)) && p.grounded && p.slideCooldown <= 0) {
+      const l = Math.hypot(p.vx, p.vz) || 1, full = has(p, 'evasion') ? AUG.slideSpeed : MOVE.slideSpeed; p.slidePace = full + (MOVE.slideTired - full) * clamp(p.slideRest / MOVE.slideRest, 0, 1);
+      p.slide = slideTime(p); p.slideCooldown = p.slide + MOVE.slideCooldown; p.slideRest = p.slide + MOVE.slideRest; p.slideX = p.vx / l; p.slideZ = p.vz / l;
+      p.sprinting = false; p.sprintOut = 0; on('slide');
+    } else if (p.slide > 0) { endSlide(p); p.crouching = true; } else p.crouching = !p.crouching;
+  }
+  if (p.grounded) p.hop = false;
+  // wanting the gun brings you out of a slide early. A phone's auto-fire doesn't.
+  if (MOVE.slideFire === 'ends' && p.slide > 0 && !stim && !has(p, 'evasion') && slideTime(p) - p.slide >= MOVE.slideGun && (c.aim || (c.fire && !c.assisted) || (p.fireTap > 0 && !p.tapAssisted))) { endSlide(p); p.crouching = !canStand(p, space); }
+
+  const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !((c.fire || p.fireTap > 0) && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.roll <= 0;
   if (wantsSprint && p.crouching && canStand(p, space)) p.crouching = false;
   const was = p.sprinting; p.sprinting = wantsSprint && !p.crouching && (p.grounded || was);
   if (was && !p.sprinting && p.slide <= 0) p.sprintOut = MOVE.sprintOut;
-  if (p.sprinting) {
+  // slides and the jumps out of them cost the same breath as sprinting
+  if ((p.sprinting || p.hop || (p.slide > 0 && !stim)) && !p.winded) {
     if (!has(p, 'carbon')) p.stamina -= dt / MOVE.stamina; p.staminaWait = MOVE.staminaWait;
-    if (p.stamina <= 0) { p.stamina = 0; p.winded = true; p.sprinting = false; p.sprintOut = MOVE.sprintOut; on('winded'); }
+    if (p.stamina <= 0) { p.stamina = 0; p.winded = true; if (p.sprinting) p.sprintOut = MOVE.sprintOut; p.sprinting = false; on('winded'); }
   } else if (p.staminaWait <= 0) p.stamina = Math.min(1, p.stamina + dt / MOVE.staminaRefill);
   if (p.winded && p.stamina >= MOVE.staminaRestart) p.winded = false;
 
@@ -163,17 +190,17 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
     const v = GX.knees.speed * Math.min(1, p.roll / dt); p.roll -= dt; p.vx = tx = p.slideX * v; p.vz = tz = p.slideZ * v;
     if (p.roll <= 0) p.crouching = p.rollCover || !canStand(p, space);
   } else if (p.rollCover) { p.rollCover = false; p.vx = p.vz = 0; tx = tz = 0; }
-  else if (p.slide > 0 && wearing(p, 'stim')) {
+  else if (p.slide > 0 && stim) {
     const S = GX.stim; p.slide -= dt; const v = S.end + (S.speed - S.end) * Math.min(1, clamp(p.slide / S.time, 0, 1) * 1.6); let wx = side * cos - fwd * sin, wz = -side * sin - fwd * cos;
     // no stick: it follows your eyes
     if (mag < 0.1) { wx = -sin; wz = -cos; } const turn = Math.min(1, S.steer * dt), sx = p.slideX + wx * turn, sz = p.slideZ + wz * turn, sl = Math.hypot(sx, sz); if (sl > 0.2) { p.slideX = sx / sl; p.slideZ = sz / sl; }
     tx = p.slideX * v; tz = p.slideZ * v; grip = 30; if (p.slide <= 0) p.crouching = !canStand(p, space);
   } else if (p.slide > 0) {
-    p.slide -= dt; const k = clamp(p.slide / slideTime(p), 0, 1), v = MOVE.slideEndSpeed + ((has(p, 'evasion') ? AUG.slideSpeed : MOVE.slideSpeed) - MOVE.slideEndSpeed) * k;
+    p.slide -= dt; const k = clamp(p.slide / slideTime(p), 0, 1), v = MOVE.slideEndSpeed + (p.slidePace - MOVE.slideEndSpeed) * k;
     tx = p.slideX * v; tz = p.slideZ * v; grip = 30;
     if (p.slide <= 0) p.crouching = !canStand(p, space);
   } else {
-    const top = p.sprinting ? MOVE.sprint : p.crouching && p.grounded ? MOVE.crouch : MOVE.walk;
+    const top = p.sprinting || (p.hop && wantsSprint) ? MOVE.sprint : p.crouching && p.grounded ? MOVE.crouch : MOVE.walk;
     const v = (top + (Math.min(top, MOVE.aim) - top) * p.aim) * p.weapon.moveScale * (p.slowed > 0 ? 0.55 : 1) * (p.rig >= 0 ? 0.7 : 1);
     tx = (side * cos - fwd * sin) * v; tz = (-side * sin - fwd * cos) * v;
     // letting go of the stick mid-air keeps your momentum
@@ -183,10 +210,10 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
   if (p.thrust > 0) grip = p.grounded ? 5 : 1.6; else if (!p.grounded && wearing(p, 'kickback')) grip = 3;
   const e = ease(grip, dt); p.vx += (tx - p.vx) * e; p.vz += (tz - p.vz) * e;
 
-  // jump. Out of a slide it keeps the slide's speed.
+  // jump. Out of a slide it keeps the slide's speed, which settles to a sprint in the air.
   if (p.jumpWait > 0 && (p.grounded || p.airTime < MOVE.coyote) && p.vy <= 0.01 && p.roll <= 0) {
     if (p.crouching && canStand(p, space)) p.crouching = false;
-    if (!p.crouching) { p.vy = MOVE.jump * (wearing(p, 'boots') ? Math.sqrt(GX.boots.height) : 1); p.grounded = false; p.airTime = 1; p.jumpWait = 0; p.slide = 0; on('jump'); }
+    if (!p.crouching) { p.vy = MOVE.jump * (wearing(p, 'boots') ? Math.sqrt(GX.boots.height) : 1); p.grounded = false; p.airTime = 1; p.jumpWait = 0; p.hop = p.slide > 0 && !stim; if (p.hop) endSlide(p); p.slide = 0; on('jump'); }
   }
 
   // no headroom (just climbed up, let go, or been reeled in): duck before moving, or the ceiling shoves you out sideways through every wall on the way
@@ -239,6 +266,9 @@ function stepShove(p: Player, space: Space, dt: number, on: (e: MoveEvent) => vo
   if (stop) { p.shove = 0; p.vx = p.vz = 0; p.vy = 0; on('thud'); }
 }
 
+/** the wait for the next one starts when this one stops, not when it would have */
+function endSlide(p: Player) { p.slide = 0; p.slideCooldown = Math.min(p.slideCooldown, MOVE.slideCooldown); }
+
 function canStand(p: Player, space: Space, h: number = MOVE.height) { return !space.blocked(p.x, p.y, p.z, h, MOVE.step, MOVE.radius - 0.03); }
 
 function tryMantle(p: Player, space: Space): boolean {
@@ -251,6 +281,8 @@ function tryMantle(p: Player, space: Space): boolean {
   if (space.blocked(tx, top, tz, MOVE.crouchHeight, 0.16) || space.roof(p.x, p.y + 1, p.z) < top + MOVE.crouchHeight) return false;
   if (space.floor(tx, top, tz, 0.05) < top - 0.05) return false;
   p.mantle = { t: 0, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: top, z: tz } };
+  // only room to crouch up there: tuck in on the way, not once your head is in the ceiling
+  if (space.blocked(tx, top, tz, MOVE.height, 0.16)) { p.crouching = true; p.height = Math.min(p.height, MOVE.crouchHeight); }
   p.sprinting = false; p.slide = 0; return true;
 }
 function stepMantle(p: Player, dt: number) {
@@ -266,16 +298,19 @@ function stepMantle(p: Player, dt: number) {
 
 /** aiming, reloading and recoil. Firing itself is decided by the match. */
 function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void, busy: boolean) {
-  p.tossed -= dt;
+  p.tossed -= dt; const E = p.early, B = MOVE.pressBuffer;
+  E.equip = c.equip && !p.equipHeld ? B : E.equip - dt; E.melee = c.melee ? B : E.melee - dt; E.swap = c.swap ? B : E.swap - dt;
+  // a reload asked for mid-swap waits for the gun you are swapping to
+  if (c.reload) E.reload = B; else if (p.swap <= 0) E.reload -= dt;
   // equipment: press to pull it out, let go to throw. The match does the throwing.
-  if (c.equip && !p.equipHeld && p.gear > 0 && p.ready < 0 && !gearHands(p) && !busy && p.knife <= 0 && p.tossed <= 0) { p.ready = 0; p.reload = 0; p.aim = 0; on('ready'); }
+  if (E.equip > 0 && p.gear > 0 && p.ready < 0 && !gearHands(p) && !busy && p.knife <= 0 && p.tossed <= 0) { p.ready = 0; p.reload = 0; p.aim = 0; E.equip = 0; on('ready'); }
   p.equipHeld = c.equip; if (p.ready >= 0) p.ready += dt;
   for (let i = 0; i < p.waits.length; i++) p.waits[i] -= dt;
   if (p.swap > 0) p.swap -= dt; if (p.knife > 0) p.knife -= dt;
-  if (c.melee && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
-  if (c.swap && p.carry.length > 1 && !busy && p.ready < 0 && p.rig < 0) {
+  if (E.melee > 0 && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { E.melee = 0; p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
+  if (E.swap > 0 && p.carry.length > 1 && !busy && p.ready < 0 && p.rig < 0) {
     p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = (p.slot + 1) % p.carry.length; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
-    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.fireWait = Math.max(0, p.waits[p.slot]); p.triggerHeld = true; on('swap');
+    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true; E.swap = E.reload = 0; on('swap');
   }
   const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && p.swap <= 0 && p.knife <= 0 && !p.sprinting && handsFree(p);
   p.aim = clamp(p.aim + (aiming ? dt : -dt * 1.25) / w.aimTime, 0, 1);
@@ -285,20 +320,21 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   const settle = ease(p.sinceShot > w.interval * 1.6 ? 7 : 0.9, dt); p.kickUp -= p.kickUp * settle; p.kickRight -= p.kickRight * settle;
   const push = ease(34, dt); p.punchUp += (p.kickUp - p.punchUp) * push; p.punchRight += (p.kickRight - p.punchRight) * push;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; const n = Math.min(w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; on('reloaded'); } }
-  else if (!busy && p.swap <= 0 && p.knife <= 0 && p.ready < 0 && !gearHands(p) && p.spare[p.slot] > 0 && p.ammo < w.magazine && (c.reload || (p.ammo === 0 && p.sinceShot > Math.max(0.25, Math.min(0.5, w.interval))))) { p.reload = p.reloadAll = (p.ammo ? w.reload : w.reloadEmpty ?? w.reload) * (has(p, 'bearings') ? AUG.reload : 1); on('reload'); }
+  else if (!busy && p.swap <= 0 && p.knife <= 0 && p.ready < 0 && !gearHands(p) && p.spare[p.slot] > 0 && p.ammo < w.magazine && (E.reload > 0 || (p.ammo === 0 && p.sinceShot > Math.max(0.25, Math.min(0.5, w.interval))))) { p.reload = p.reloadAll = (p.ammo ? w.reload : w.reloadEmpty ?? w.reload) * (has(p, 'bearings') ? AUG.reload : 1); E.reload = 0; on('reload'); } else if (p.swap <= 0 && p.ammo >= w.magazine) E.reload = 0;
   if (c.fire && p.ammo === 0 && !p.triggerHeld) on('dry');
 }
 
+export const shootsSliding = (p: Player) => MOVE.slideFire === 'free' || has(p, 'evasion');
 /** Holding equipment lowers the gun. So does a slide, unless you have Evasion. */
-export const handsFree = (p: Player) => p.ready < 0 && p.tossed <= 0 && !gearHands(p) && (p.slide <= 0 || has(p, 'evasion'));
+export const handsFree = (p: Player) => p.ready < 0 && p.tossed <= 0 && !gearHands(p) && (p.slide <= 0 || shootsSliding(p));
 export const throwOf = (p: Player) => equipOf(p.kit.equipment);
 
 /** Should a shot leave the gun this tick? If so, spend the round and apply recoil. */
 export function tryFire(p: Player, c: Command): boolean {
-  const w = p.weapon, held = p.triggerHeld; if (!c.fire) p.triggerHeld = false;
-  if (!c.fire || !p.alive || p.mantle || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.fireWait > 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) return false;
+  const w = p.weapon, held = p.triggerHeld, fire = c.fire || p.fireTap > 0; if (!c.fire) p.triggerHeld = false;
+  if (!fire || !p.alive || p.mantle || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.fireWait > 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) return false;
   if (held && !w.auto) return false;
-  p.triggerHeld = true; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; return true;
+  p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; return true;
 }
 export function kick(p: Player) {
   const [u, r] = recoilAt(p.weapon, p.shots), s = 1 - p.aim * 0.15;

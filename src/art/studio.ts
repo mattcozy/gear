@@ -29,6 +29,8 @@ export class Studio {
   }
   op: OperatorId = 'vesper';
   private gun: Weapon = WEAPONS.amx27;
+/** after the graphics card has been taken away and given back */
+  relight() { this.scene.environment = envMap(); }
   carry(w: Weapon) { const key = w.id + w.camo; if (this.heldId === key) return; this.heldId = key; if (this.held) this.scene.remove(this.held); this.held = worldGun(w.id, w.camo); this.held.traverse((o) => { o.castShadow = true; }); this.scene.add(this.held); this.man.weapon = w; }
   show(w: Weapon | null) { const next = w ? w.id + w.camo : 'operator'; if (w) this.gun = w; if (this.focus === next) return; if (!w || !this.focus.startsWith(w.id)) { this.zoom = 0; this.spin = 0; this.spinV = 0; } this.focus = next; }
   drag(px: number) { this.spinV = px * 0.6; this.spin += px * 0.009; }

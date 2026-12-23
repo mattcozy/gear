@@ -13,10 +13,15 @@ export type Joints = T.Vector3[];
 const UPPER_ARM = 0.275, FOREARM = 0.335, THIGH = 0.45, SHIN = 0.45, MAX = 24;
 export const newJoints = (): Joints => Array.from({ length: 15 }, () => new V());
 
+/** throwaway vectors for one pose: handed out from the front again each time, so a match full of people makes no garbage */
+const spare = Array.from({ length: 160 }, () => new V()); let used = 0;
+const vec = (x: number, y: number, z: number) => spare[used++ % 160].set(x, y, z), dup = (v: T.Vector3) => spare[used++ % 160].copy(v);
+const EUL = new T.Euler(), TURN = new T.Quaternion();
+
 /** solve an elbow or knee: where the middle joint goes so both bones reach */
 function bend(a: T.Vector3, target: T.Vector3, l1: number, l2: number, pole: T.Vector3, mid: T.Vector3, end: T.Vector3) {
-  const d = target.clone().sub(a), L = Math.min(l1 + l2 - 0.004, Math.max(0.05, d.length())); d.normalize(); end.copy(a).addScaledVector(d, L);
-  const along = (l1 * l1 - l2 * l2 + L * L) / (2 * L), out = Math.sqrt(Math.max(0, l1 * l1 - along * along)), side = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
+  const d = dup(target).sub(a), L = Math.min(l1 + l2 - 0.004, Math.max(0.05, d.length())); d.normalize(); end.copy(a).addScaledVector(d, L);
+  const along = (l1 * l1 - l2 * l2 + L * L) / (2 * L), out = Math.sqrt(Math.max(0, l1 * l1 - along * along)), side = dup(pole).addScaledVector(d, -pole.dot(d)).normalize();
   mid.copy(a).addScaledVector(d, along).addScaledVector(side, out);
 }
 
@@ -29,7 +34,7 @@ export class Figure {
   flinch() { this.hurt = 1; }
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
-    const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
+    used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
     this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
     this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);
     // movement direction as seen by the body, so strafing legs cross properly
@@ -44,30 +49,30 @@ export class Figure {
     const shY = hy - 0.225, shZ = -lean + 0.03; L(J.shL, -0.19 * Math.cos(tw), shY - sway * 0.3, shZ - 0.19 * Math.sin(tw)); L(J.shR, 0.19 * Math.cos(tw), shY + sway * 0.3, shZ + 0.19 * Math.sin(tw));
     L(J.hipL, -0.1, pelvisY - 0.06, 0.03 + c * 0.1); L(J.hipR, 0.1, pelvisY - 0.06, 0.03 + c * 0.1);
 
-    const fwd = new V(-sin, 0, -cos), right = new V(cos, 0, -sin), foot = new V();
+    const fwd = vec(-sin, 0, -cos), right = vec(cos, 0, -sin), foot = new V();
     for (const q of [-1, 1]) {
       const a = this.phase + (q > 0 ? Math.PI : 0), sw = Math.cos(a) * stride * 0.62 * m, lift = Math.max(0, Math.sin(a)) * (0.13 + this.speed * 0.028) * m;
       let fx = q * (0.13 + c * 0.05 + this.ready * 0.05) + this.mx * sw, fy = 0.07 + lift, fz = this.mz * sw + (1 - m) * q * 0.13;
       fy += this.air * (q > 0 ? 0.32 : 0.16); fz += this.air * (q > 0 ? -0.2 : 0.16); if (s > 0) { fx += (q * 0.12 - fx) * s; fy += ((q > 0 ? 0.12 : 0.2) - fy) * s; fz += ((q > 0 ? -0.78 : -0.52) - fz) * s; }
       foot.set(x + fx * cos + fz * sin, y + fy, z - fx * sin + fz * cos);
-      bend(j[q < 0 ? J.hipL : J.hipR], foot, THIGH, SHIN, fwd.clone().addScaledVector(right, q * 0.15), j[q < 0 ? J.knL : J.knR], j[q < 0 ? J.ftL : J.ftR]);
+      bend(j[q < 0 ? J.hipL : J.hipR], foot, THIGH, SHIN, dup(fwd).addScaledVector(right, q * 0.15), j[q < 0 ? J.knL : J.knR], j[q < 0 ? J.ftL : J.ftR]);
     }
 
     // the rifle: shouldered, or carried across the chest while sprinting
     const rn = Math.max(this.run, this.ready), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * 0.75;
-    this.gunQuat.setFromEuler(new T.Euler(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
+    this.gunQuat.setFromEuler(EUL.set(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
     const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
-    const grip = (h: number[]) => new V(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = new V(0, -1, 0);
-    bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, down.clone().addScaledVector(right, 0.42), j[J.elR], j[J.haR]);
+    const grip = (h: number[]) => vec(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = vec(0, -1, 0);
+    bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, dup(down).addScaledVector(right, 0.42), j[J.elR], j[J.haR]);
     const hand = grip(hold.lh); hand.y -= rl * 0.12; 
     // the off hand works the GEAR: down to a foot, up in a fist, or across to the other wrist
     if (p.rig >= 0 || (p.active > 0 && p.kit.gear === 'magnet')) {
       const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : [-0.12, pelvisY - 0.35, -0.3];
-      hand.lerp(new V(x + to[0] * cos + to[2] * sin, y + to[1], z - to[0] * sin + to[2] * cos), u);
+      hand.lerp(vec(x + to[0] * cos + to[2] * sin, y + to[1], z - to[0] * sin + to[2] * cos), u);
     }
-    bend(j[J.shL], hand, UPPER_ARM, FOREARM, down.clone().addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
+    bend(j[J.shL], hand, UPPER_ARM, FOREARM, dup(down).addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
     // whole-body turns: head over heels in a roll, leaning back when thrown or stuck to a wall
-    const tip = (ax: number, az: number, angle: number, cy: number) => { const q = new T.Quaternion().setFromAxisAngle(new V(ax, 0, az).normalize(), angle), c0 = new V(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); };
+    const tip = (ax: number, az: number, angle: number, cy: number) => { const q = TURN.setFromAxisAngle(vec(ax, 0, az).normalize(), angle), c0 = vec(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); };
     if (p.roll > 0) tip(p.slideZ, -p.slideX, (1 - p.roll / p.rollAll) * Math.PI * 2, 0.55); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
   }
 }
@@ -100,27 +105,28 @@ export class Corpse {
 }
 
 /* ---------- drawing: one draw call per operator, however many people wear it ---------- */
+const LIMBS = [[0, J.shL, J.elL, J.haL, J.hipL, J.knL, J.ftL], [1, J.shR, J.elR, J.haR, J.hipR, J.knR, J.ftR]];
 export class Crowd {
   private squads = new Map<OperatorId, Squad>(); private c = new T.Color(); private M = Array.from({ length: BONES }, () => new T.Matrix4()); private hang = new T.Matrix4(); last: T.Matrix4[] = []; private q = new T.Matrix4();
   constructor(private scene: T.Object3D, private fine: boolean) {}
   /** build one before it is needed, so nothing stalls mid-match */
   ready(id: OperatorId) { let s = this.squads.get(id); if (!s) { s = new Squad(id, MAX, this.fine); this.squads.set(id, s); this.scene.add(s.mesh); } return s; }
   begin() { for (const s of this.squads.values()) s.begin(); }
-  private set(b: number, at: T.Vector3, up: T.Vector3, front: T.Vector3) { const y = up.clone().normalize(), z = front.clone().negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01); z.normalize(); this.M[b].makeBasis(y.clone().cross(z), y, z).setPosition(at); }
+  private set(b: number, at: T.Vector3, up: T.Vector3, front: T.Vector3) { const y = dup(up).normalize(), z = dup(front).negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01); z.normalize(); this.M[b].makeBasis(dup(y).cross(z), y, z).setPosition(at); }
   /** `move` is how fast they are going, for the cloak; `t` keeps it breathing when they stand still */
   draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0) {
-    const S = this.ready(op); if (S.n >= MAX) return; const across = j[J.shR].clone().sub(j[J.shL]), spine = j[J.neck].clone().sub(j[J.pelvis]), f = across.clone().cross(spine).normalize().negate(), facing = headFront ? (f.dot(headFront) < 0 ? f.negate() : f) : spine.clone().cross(across).normalize();
-    this.set(BONE.head, j[J.head], headFront ? new V(0, 1, 0).addScaledVector(headFront, 0.1) : j[J.head].clone().sub(j[J.neck]), headFront ?? facing); this.set(BONE.chest, j[J.pelvis], spine, facing);
-    const hips = j[J.hipR].clone().sub(j[J.hipL]), hf = spine.clone().cross(hips).normalize(); if (hf.dot(facing) < 0) hf.negate(); this.set(BONE.pelvis, j[J.pelvis], spine, hf); const side0 = across.clone().normalize(), upward = spine.clone().normalize();
-    for (const [k, a, b, c, d, e, g] of [[0, J.shL, J.elL, J.haL, J.hipL, J.knL, J.ftL], [1, J.shR, J.elR, J.haR, J.hipR, J.knR, J.ftR]]) {
+    used = 0; const S = this.ready(op); if (S.n >= MAX) return; const across = dup(j[J.shR]).sub(j[J.shL]), spine = dup(j[J.neck]).sub(j[J.pelvis]), f = dup(across).cross(spine).normalize().negate(), facing = headFront ? (f.dot(headFront) < 0 ? f.negate() : f) : dup(spine).cross(across).normalize();
+    this.set(BONE.head, j[J.head], headFront ? vec(0, 1, 0).addScaledVector(headFront, 0.1) : dup(j[J.head]).sub(j[J.neck]), headFront ?? facing); this.set(BONE.chest, j[J.pelvis], spine, facing);
+    const hips = dup(j[J.hipR]).sub(j[J.hipL]), hf = dup(spine).cross(hips).normalize(); if (hf.dot(facing) < 0) hf.negate(); this.set(BONE.pelvis, j[J.pelvis], spine, hf); const side0 = dup(across).normalize(), upward = dup(spine).normalize();
+    for (const [k, a, b, c, d, e, g] of LIMBS) {
       // an elbow has an inside and an outside, and a wrist turns: the arm's front is the crease of the elbow, the hand's is its thumb
-      const ua = j[b].clone().sub(j[a]).normalize(), fa = j[c].clone().sub(j[b]).normalize(), thumb = headFront ? (k ? upward.clone().multiplyScalar(0.9).addScaledVector(side0, -0.4) : side0.clone().multiplyScalar(-0.8).addScaledVector(upward, 0.5)) : facing.clone(), crease = ua.clone().negate(); crease.addScaledVector(fa, -crease.dot(fa)).addScaledVector(facing, 0.02).normalize(); const th = thumb.clone().addScaledVector(fa, -thumb.dot(fa)).normalize();
-      this.set(BONE.uaL + k, j[a], ua, fa.clone().addScaledVector(facing, 0.04)); this.set(BONE.faL + k, j[b], fa, crease.add(th)); this.set(BONE.haL + k, j[c], fa, th);
-      const shin = j[g].clone().sub(j[e]); this.set(BONE.thL + k, j[d], j[e].clone().sub(j[d]), hf); this.set(BONE.shL + k, j[e], shin, hf); this.set(BONE.ftL + k, j[g], shin.clone().negate().lerp(new V(0, 1, 0), headFront ? 0.75 : 0.1), hf);
+      const ua = dup(j[b]).sub(j[a]).normalize(), fa = dup(j[c]).sub(j[b]).normalize(), thumb = headFront ? (k ? dup(upward).multiplyScalar(0.9).addScaledVector(side0, -0.4) : dup(side0).multiplyScalar(-0.8).addScaledVector(upward, 0.5)) : dup(facing), crease = dup(ua).negate(); crease.addScaledVector(fa, -crease.dot(fa)).addScaledVector(facing, 0.02).normalize(); const th = dup(thumb).addScaledVector(fa, -thumb.dot(fa)).normalize();
+      this.set(BONE.uaL + k, j[a], ua, dup(fa).addScaledVector(facing, 0.04)); this.set(BONE.faL + k, j[b], fa, crease.add(th)); this.set(BONE.haL + k, j[c], fa, th);
+      const shin = dup(j[g]).sub(j[e]); this.set(BONE.thL + k, j[d], dup(j[e]).sub(j[d]), hf); this.set(BONE.shL + k, j[e], shin, hf); this.set(BONE.ftL + k, j[g], dup(shin).negate().lerp(vec(0, 1, 0), headFront ? 0.75 : 0.1), hf);
     }
     // the cloak hangs from the collar and streams out behind
     const right = across.normalize(), ahead = move ? move.x * facing.x + move.z * facing.z : 0, side = move ? move.x * right.x + move.z * right.z : 0, lift = move ? Math.max(-0.3, Math.min(0.9, -move.y * 0.09)) : 0, back = Math.max(-0.12, Math.min(0.75, ahead * 0.085 + lift)) + Math.sin(t * 1.3) * 0.02 + Math.sin(t * 9) * Math.min(0.05, Math.abs(ahead) * 0.009), roll = Math.max(-0.3, Math.min(0.3, side * 0.05)) + Math.sin(t * 0.9 + 1) * 0.015;
-    this.hang.makeTranslation(0, 0.42, 0).multiply(this.q.makeRotationFromEuler(new T.Euler(-back, 0, -roll))).multiply(this.q.makeTranslation(0, -0.42, 0)); this.M[BONE.cape].copy(this.M[BONE.chest]).multiply(this.hang);
+    this.hang.makeTranslation(0, 0.42, 0).multiply(this.q.makeRotationFromEuler(EUL.set(-back, 0, -roll, 'XYZ'))).multiply(this.q.makeTranslation(0, -0.42, 0)); this.M[BONE.cape].copy(this.M[BONE.chest]).multiply(this.hang);
     this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent));
   }
   end() { for (const s of this.squads.values()) s.end(); }

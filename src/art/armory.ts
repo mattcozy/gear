@@ -37,7 +37,10 @@ export const holdOf = (id: string) => HOLDS[id] ?? HOLDS.amx27;
 export const forgeGun = (id: string, camo: Camo, lite = false): Made | null => FORGED[id]?.(camo, lite) ?? null;
 export const buildGun = (id: string, camo?: Camo, lite = false): T.Group => forgeGun(id, camo ?? 'issue', lite)?.group ?? (id === 'pistol' ? pistol(camo) : (sketchGun(MODEL[id] ?? 0, camo) as T.Group));
 
-const TINT: Partial<Record<Camo, string>> = { silver: '#aeb3b9', red: '#96241f', walnut: '#5f3b22', obsidian: '#231b30', gold: '#cf9a2c' };
+const TINT: Record<string, string> = { silver: '#aeb3b9', red: '#96241f', walnut: '#5f3b22', obsidian: '#231b30', gold: '#cf9a2c', soot: '#262624', rebar: '#8d877b', hazard: '#a57e28', fracture: '#1d3038', takeover: '#5c6266' };
+/** seen from across the map a blacked-out finish is just dark, and a glowing one keeps a hint of its light */
+const LIT: Record<string, string> = { soot: '#4a2412', rebar: '#4d2412', hazard: '#5a4214', fracture: '#1f454f', takeover: '#2d4a50' };
+const tint = (c: Camo): string | undefined => { const [id, f] = c.split('-'); return f === 'dark' ? '#1c1e1f' : f === 'lit' ? LIT[id] : TINT[id]; };
 /** the forged guns share pale textures and keep their real shade in the corners */
 const SHADE = new T.Color('#c8c8c8');
 const cache = new Map<string, T.Group>();
@@ -48,7 +51,7 @@ export function worldGun(id: string, camo: Camo): T.Group {
     const src = buildGun(id, camo, true), parts: T.BufferGeometry[] = [], c = new T.Color(); src.updateMatrixWorld(true);
     src.traverse((o) => {
       const m = o as T.Mesh; if (!m.isMesh) return; const mat = m.material as T.MeshStandardMaterial, g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld), n = g.attributes.position.count, a = new Float32Array(n * 3);
-      const own = g.attributes.color, plain = !own && id === 'pistol'; c.copy(mat.userData.camo && !(own && camo === 'issue') ? new T.Color(TINT[camo] ?? mat.userData.tint ?? '#8a8d90') : plain ? new T.Color('#33383b') : own ? SHADE : mat.color); if (own && camo === 'issue' && mat.userData.camo) c.set(TINT.walnut!); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);
+      const own = g.attributes.color, plain = !own && id === 'pistol'; c.copy(mat.userData.camo && !(own && camo === 'issue') ? new T.Color(tint(camo) ?? mat.userData.tint ?? '#8a8d90') : plain ? new T.Color('#33383b') : own ? SHADE : mat.color); if (own && camo === 'issue' && mat.userData.camo) c.set(TINT.walnut); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);
       for (let i = 0; i < n; i++) a.set(own ? [c.r * own.getX(i), c.g * own.getY(i), c.b * own.getZ(i)] : [c.r, c.g, c.b], i * 3);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('color', new T.BufferAttribute(a, 3)); parts.push(g);
     });

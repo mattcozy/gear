@@ -1,7 +1,17 @@
 {
   // GEAR's own worker. Never rename this to "paranoia": that is a live game.
   "name": "gear",
+  "main": "src/server/worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "./dist" }
+  // keeps BACKUP, the backup off switch, as set in the Cloudflare dashboard
+  "keep_vars": true,
+  // the game's own files never reach the worker, so they stay free and unlimited
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
+  // Backups stay off until this is filled in. Make the database, run src/server/schema.sql on it, then add a comma above and:
+  // "d1_databases": [{ "binding": "DB", "database_name": "gear-saves", "database_id": "PUT THE ID HERE" }],
+  // "ratelimits": [
+  //   { "name": "SAVES", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
+  //   { "name": "RESTORES", "namespace_id": "4202", "simple": { "limit": 5, "period": 60 } }
+  // ]
 }

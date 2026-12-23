@@ -46,8 +46,14 @@ export interface Weapon {
 }
 
 /** 'issue' is how a gun leaves the factory. Only guns that have a factory finish offer it. */
-export type Camo = 'issue' | 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold';
+export type Pattern = 'soot' | 'rebar' | 'hazard' | 'fracture' | 'takeover';
+export type Camo = 'issue' | 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold' | Pattern | `${Pattern}-dark` | `${Pattern}-lit`;
 export const CAMOS: [Camo, string][] = [['silver', 'Silver'], ['red', 'Red'], ['walnut', 'Wood'], ['obsidian', 'Obsidian'], ['gold', 'Gold']];
+/** the five you earn for every gun at once. Prestige adds a blacked-out and then a glowing finish to each */
+export const PATTERNS: [Pattern, string][] = [['soot', 'Soot'], ['rebar', 'Rebar'], ['hazard', 'Hazard'], ['fracture', 'Fracture'], ['takeover', 'Takeover']];
+export const FINISHES: ['' | '-dark' | '-lit', string][] = [['', 'Plain'], ['-dark', 'Blacked out'], ['-lit', 'Glowing']];
+export const camoName = (c: Camo) => { const [id, f] = c.split('-'), n = [...CAMOS, ...PATTERNS].find(([k]) => k === id)?.[1] ?? id; return f === 'dark' ? `${n}, blacked out` : f === 'lit' ? `${n}, glowing` : n; };
+export const isCamo = (c: unknown): c is Camo => typeof c === 'string' && (CAMOS.some(([k]) => k === c) || PATTERNS.some(([k]) => FINISHES.some(([f]) => k + f === c)));
 
 export const AMX27: Weapon = {
   id: 'amx27',
@@ -138,6 +144,8 @@ export const SECONDARIES = [PISTOL];
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));
 /** seconds to put one gun away and bring the other up */
 export const SWAP_TIME = 0.42;
+/** seconds from letting go of equipment until the gun is back up */
+export const THROW_TIME = 0.32;
 
 const painted = new Map<string, Weapon>();
 /** the same gun wearing another camo */

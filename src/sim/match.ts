@@ -3,7 +3,7 @@ import { HEALTH, MOVE, TICK } from './tuning';
 import { Space, type Vec3 } from './solid';
 import { wrap } from './solid';
 import { aimOf, eyeOf, forwardOf, idle, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
-import { KNIFE, damageAt } from './weapons';
+import { KNIFE, THROW_TIME, damageAt } from './weapons';
 import { findCover, kickback, switchOff, wearing } from './gear';
 import { FX, GX, equipOf, kitOf, type EquipId, type Kit } from './kit';
 import { KNIFE_OFFER, award, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
@@ -112,7 +112,7 @@ export class Match {
       this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < 14.95) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
       if (p.knife > 0) this.stab(p);
       if (p.ready >= 0) this.hold(p, c.equip);
-      if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.assisted); if (wearing(p, 'kickback')) { const a = aimOf(p); kickback(p, forwardOf(a.yaw, a.pitch)); } }
+      if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.fire ? c.assisted : p.tapAssisted); if (wearing(p, 'kickback')) { const a = aimOf(p); kickback(p, forwardOf(a.yaw, a.pitch)); } }
     }
     this.flyRounds(); this.runThings(); this.gather();
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
@@ -200,7 +200,7 @@ export class Match {
     // cooked too long
     if (e.id === 'frag' && p.ready >= FX.frag.fuse) { p.ready = -1; p.tossed = 0.4; p.gear--; const a = eyeOf(p); this.explode({ x: a.x, y: a.y - 0.3, z: a.z }, p, { ...FX.frag, self: 1, name: 'Frag' }); return; }
     if (held || p.ready < 0.12) return;
-    const a = aimOf(p), d = forwardOf(a.yaw, a.pitch), eye = eyeOf(p), c = Math.cos(a.yaw), s = Math.sin(a.yaw), cooked = e.id === 'frag' ? p.ready : 0; p.ready = -1; p.tossed = 0.42; p.gear--; p.protection = 0;
+    const a = aimOf(p), d = forwardOf(a.yaw, a.pitch), eye = eyeOf(p), c = Math.cos(a.yaw), s = Math.sin(a.yaw), cooked = e.id === 'frag' ? p.ready : 0; p.ready = -1; p.tossed = THROW_TIME; p.gear--; p.protection = 0;
     let from = { x: eye.x + d.x * 0.4 - c * 0.12, y: eye.y + d.y * 0.4 - 0.02, z: eye.z + d.z * 0.4 + s * 0.12 }; if (!this.space.clear(eye, from)) from = { ...eye };
     // two mines at once is the limit: the oldest goes
     if (e.id === 'mine') { const mine = this.things.filter((t) => t.kind === 'mine' && t.who === p.id); if (mine.length > 1) this.things.splice(this.things.indexOf(mine[0]), 1); }
