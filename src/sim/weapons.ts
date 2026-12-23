@@ -133,6 +133,8 @@ export const SECONDARIES = [PISTOL];
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));
 /** seconds to put one gun away and bring the other up */
 export const SWAP_TIME = 0.42;
+/** seconds from letting go of equipment until the gun is back up */
+export const THROW_TIME = 0.32;
 
 const painted = new Map<string, Weapon>();
 /** the same gun wearing another camo */

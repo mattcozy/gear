@@ -13,7 +13,9 @@ export const MOVE = {
   gravity: 17,
   jump: 6.1,
   /** a jump pressed this long before landing, or this long after leaving a ledge, still counts */
-  jumpBuffer: 0.1,
+  jumpBuffer: 0.15,
+  /** any other press (fire, swap, reload, knife, equipment) made this long before you are free still counts */
+  pressBuffer: 0.15,
   coyote: 0.09,
 
   /** seconds of sprint from full, wait before it refills, and seconds to refill */
@@ -22,12 +24,22 @@ export const MOVE = {
   staminaRefill: 3,
   /** once empty, sprint stays locked until this much is back */
   staminaRestart: 0.25,
-  sprintOut: 0.14,
+  sprintOut: 0.1,
 
   slideTime: 0.62,
   slideSpeed: 9.3,
   slideEndSpeed: 4.4,
-  slideCooldown: 1.1,
+  /** wait after a slide ends, however it ends, before the next one */
+  slideCooldown: 0.2,
+  /** pressing slide again this close to the end of one asks for the next. Earlier than that stands you up. */
+  slideBuffer: 0.2,
+  /** full push only comes back this long after a slide. Straight away you only get `slideTired`: the one number for how much chaining pays.
+      6.2 is no faster than sprinting, 7.2 about 3% (6% in a short dash), 8.4 about 6% (9%). */
+  slideRest: 1.1,
+  slideTired: 7.2,
+  /** firing or aiming in a slide: 'ends' it once `slideGun` seconds have gone, 'waits' until it is over, or is 'free' for everyone. Evasion is always free. */
+  slideFire: 'ends' as 'ends' | 'waits' | 'free',
+  slideGun: 0.3,
 
   radius: 0.32,
   height: 1.78,
@@ -46,7 +58,7 @@ export const MOVE = {
   mantleMin: 0.5,
   mantleMax: 1.42,
   mantleReach: 0.55,
-  mantleTime: 0.34,
+  mantleTime: 0.28,
 } as const;
 
 export const HEALTH = { max: 100, regenWait: 4, regenRate: 40, respawn: 2, protection: 1.1 } as const;
