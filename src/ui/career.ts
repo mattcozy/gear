@@ -25,12 +25,12 @@ export function card(host: Host): HTMLElement[] {
 }
 
 /* ---------- after a match: the new level, and picking what it brings ---------- */
-let gun = 0, want: Camo | null = null;
+let gun = 0, want: Camo | null = null, took: Camo | null = null;
 const open = () => { const all = [...pickable(progress(), 'pick'), ...pickable(progress(), 'gold')].filter(([g, c]) => canPick(progress(), g, c)); return GUNS.filter((w) => all.some(([g]) => g === w.id)); };
 /** which gun, wearing what, the page is showing right now */
-export const trying = () => { const w = GUNS[gun]; return { gun: w, camo: want ?? w.camo }; };
+export const trying = () => { const w = GUNS[gun]; return { gun: w, camo: want ?? took ?? w.camo }; };
 const settleOn = () => { const g = open(); if (g.length && !g.includes(GUNS[gun])) gun = GUNS.indexOf(g[0]); const w = GUNS[gun]; if (!want || !canPick(progress(), w.id, want)) want = CAMOS.map(([c]) => c).find((c) => canPick(progress(), w.id, c)) ?? null; };
-export function begin(id: string) { gun = Math.max(0, GUNS.findIndex((w) => w.id === id)); want = null; settleOn(); }
+export function begin(id: string) { gun = Math.max(0, GUNS.findIndex((w) => w.id === id)); want = took = null; settleOn(); }
 export function page(host: Host, gain: Gain | null, done: () => void): [HTMLElement[], HTMLElement[]] {
   settleOn(); const s = progress(), r = rank(), w = GUNS[gun], left = waiting(), fresh = gain ? Array.from({ length: TOP }, (_, i) => i + 1).filter((l) => l <= gain.to.level && l > gain.from.level).map(rewardAt).filter((x) => x?.kind === 'camo') : [];
   const step = (d: number) => host.tap(() => { const g = open(); if (!g.length) return; gun = GUNS.indexOf(g[(g.indexOf(GUNS[gun]) + d + g.length) % g.length]); want = null; settleOn(); host.redraw(); });
@@ -39,7 +39,7 @@ export function page(host: Host, gain: Gain | null, done: () => void): [HTMLElem
   if (!left || !want) return [[card], [h('div', { class: 'pick picking' }, h('h3', {}, 'All picked'), h('p', { class: 'say' }, 'Your camos are waiting in Loadouts.'), h('button', { class: 'go', 'data-first': true, onclick: host.tap(done) }, 'Done'))]];
   const sw = CAMOS.map(([c, name]) => { const have = owns(s, w.id, c), can = canPick(s, w.id, c); return h('button', { class: 'sw' + (c === want ? ' on' : ''), disabled: !can, 'aria-pressed': String(c === want), onclick: host.tap(() => { want = c; host.redraw(); }) }, chip(c), h('span', {}, name), h('small', {}, have ? 'Yours' : can ? '' : c === 'gold' ? 'Level 25' : 'No picks')); });
   return [[card], [h('div', { class: 'pick picking' }, h('h3', {}, 'Pick a camo', h('small', {}, left === 1 ? '1 left' : `${left} left`)), h('div', { class: 'turn' }, h('button', { 'aria-label': 'Previous gun', onclick: step(-1) }, '‹'), h('b', {}, w.name), h('button', { 'aria-label': 'Next gun', onclick: step(1) }, '›')), h('div', { class: 'sws' }, ...sw),
-    h('div', { class: 'take' }, h('button', { class: 'go', 'data-first': true, onclick: host.tap(() => { if (want && pick(w.id, want)) { host.gun(`${w.id}:${want}`); void backUp(); want = null; } host.redraw(); }) }, `Take ${camoName(want)}`), h('button', { class: 'go second', onclick: host.tap(done) }, left ? 'Later' : 'Done')))]];
+    h('div', { class: 'take' }, h('button', { class: 'go', 'data-first': true, onclick: host.tap(() => { if (want && pick(w.id, want)) { host.gun(`${w.id}:${want}`); void backUp(); took = want; want = null; } host.redraw(); }) }, `Take ${camoName(want)}`), h('button', { class: 'go second', onclick: host.tap(done) }, left ? 'Later' : 'Done')))]];
 }
 
 /* ---------- camos inside the loadout editor ---------- */
@@ -59,7 +59,7 @@ export function unlocks(host: Host, second = false) {
   const box = h('div', { class: 'unlocks' }); let sure = false;
   const levels = () => { const r = rank(); return h('div', { class: 'track' }, ...RANKS.map((name, i) => { const l = i + 1, w = rewardAt(l), got = l <= r.level; return h('div', { class: `cell${got ? '' : ' far'}${l === r.level ? ' here' : ''}` }, h('em', {}, String(l)), icon(rankIcon(l)), h('b', {}, name), w?.kind === 'camo' ? h('span', { class: 'camo', style: `background-image:${sample(w.camo)}` }, h('i', {}, w.name)) : h('span', {}, w ? (w.kind === 'gold' ? 'Gold pick' : 'Camo pick') : 'Start')); })); };
   const rings = () => { const r = rank(); return h('div', { class: 'rings' }, h('div', { class: 'track ten' }, ...PRESTIGES.map((name, i) => { const c = prestigeCamo(i + 1); return h('div', { class: `cell${i < r.prestige ? '' : ' far'}${i + 1 === r.prestige ? ' here' : ''}` }, icon(prestigeIcon(i + 1)), h('b', {}, name), h('span', { class: 'camo', style: `background-image:${sample(c)}` }, h('i', {}, camoName(c.split('-')[0] as Camo)))); })),
-    h('div', { class: 'choose' }, h('p', {}, r.prestige >= MOST ? 'Every prestige done.' : r.canPrestige ? (sure ? 'Your rank goes back to level 1. Everything else stays yours.' : `Prestige ${r.prestige + 1} is ready. You keep every camo, loadout and stat, and get ${camoName(prestigeCamo(r.prestige + 1))} for every gun.`) : `Reach level ${TOP} to prestige. Your rank starts again, and you keep every camo, loadout and stat.`), r.canPrestige ? h('button', { class: 'go', onclick: host.tap(() => { if (!sure) { sure = true; paint(); return; } sure = false; if (prestige()) void backUp(true); paint(); }) }, sure ? 'Yes, prestige' : `Prestige ${r.prestige + 1}`) : null)); };
+    h('div', { class: 'choose' }, h('p', {}, r.prestige >= MOST ? 'Every prestige done.' : r.canPrestige ? (sure ? 'Your rank goes back to level 1. Everything else stays yours.' : `Prestige ${r.prestige + 1} is ready. You keep every camo, loadout and stat, and get ${camoName(prestigeCamo(r.prestige + 1))}, for every gun.`) : `Reach level ${TOP} to prestige. Your rank starts again, and you keep every camo, loadout and stat.`), r.canPrestige ? h('button', { class: 'go', onclick: host.tap(() => { if (!sure) { sure = true; paint(); return; } sure = false; if (prestige()) void backUp(true); paint(); }) }, sure ? 'Yes, prestige' : `Prestige ${r.prestige + 1}`) : null)); };
   const paint = () => box.replaceChildren(h('div', { class: 'seg' }, ...(['Levels', 'Prestige'] as const).map((t, i) => h('button', { class: +second === i ? 'on' : '', 'aria-pressed': String(+second === i), onclick: host.tap(() => { second = !!i; sure = false; paint(); }) }, t))), second ? rings() : levels()); paint(); host.modal('Unlocks', [box], host.redraw);
 }
 

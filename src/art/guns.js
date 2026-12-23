@@ -203,9 +203,9 @@ function earned(k) {
         d = im.data;
       for (let i = 0; i < d.length; i += 4) {
         const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
-        d[i] = 13 + l * 34;
-        d[i + 1] = 14 + l * 35;
-        d[i + 2] = 15 + l * 38;
+        d[i] = 14 + l * 62;
+        d[i + 1] = 15 + l * 64;
+        d[i + 2] = 16 + l * 68;
       }
       x.putImageData(im, 0, 0);
     },
