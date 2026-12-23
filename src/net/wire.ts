@@ -1,0 +1,102 @@
+// What travels between players, packed small. Every reader checks lengths, so a broken or hostile packet can only be ignored.
+import { MAPS } from '../sim/maps';
+import { WEAPONS } from '../sim/weapons';
+import { EQUIPMENT } from '../sim/kit';
+import { MEDALS } from '../sim/medals';
+import type { GameEvent, Impact } from '../sim/match';
+import type { Command, Player } from '../sim/player';
+import type { Vec3 } from '../sim/solid';
+
+export const NET = { /** ticks between packets, both ways: 30 a second */ every: 2, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
+
+export class Writer {
+  private b = new DataView(new ArrayBuffer(4096)); n = 0;
+  u8(v: number) { this.b.setUint8(this.n, v); this.n += 1; } u16(v: number) { this.b.setUint16(this.n, v); this.n += 2; } u32(v: number) { this.b.setUint32(this.n, v); this.n += 4; }
+  i8(v: number) { this.b.setInt8(this.n, Math.max(-127, Math.min(127, Math.round(v)))); this.n += 1; } i16(v: number) { this.b.setInt16(this.n, Math.max(-32767, Math.min(32767, Math.round(v)))); this.n += 2; } f32(v: number) { this.b.setFloat32(this.n, v); this.n += 4; }
+  /** a place on the map, to the millimetre */
+  at(v: Vec3) { this.i16(v.x * 1000); this.i16(v.y * 1000); this.i16(v.z * 1000); } angle(v: number) { this.u16(Math.round((v / (Math.PI * 2)) * 65536) & 65535); }
+  done() { return new Uint8Array(this.b.buffer.slice(0, this.n)); }
+}
+export class Reader {
+  private b: DataView; n = 0;
+  constructor(a: Uint8Array) { this.b = new DataView(a.buffer, a.byteOffset, a.byteLength); }
+  get left() { return this.b.byteLength - this.n; }
+  u8() { return this.b.getUint8(this.n++); } u16() { const v = this.b.getUint16(this.n); this.n += 2; return v; } u32() { const v = this.b.getUint32(this.n); this.n += 4; return v; }
+  i8() { return this.b.getInt8(this.n++); } i16() { const v = this.b.getInt16(this.n); this.n += 2; return v; } f32() { const v = this.b.getFloat32(this.n); this.n += 4; return v; }
+  at(): Vec3 { return { x: this.i16() / 1000, y: this.i16() / 1000, z: this.i16() / 1000 }; } angle() { const v = (this.u16() / 65536) * Math.PI * 2; return v > Math.PI ? v - Math.PI * 2 : v; }
+}
+
+/* ---------- buttons, player to host ---------- */
+const BUTTONS = ['jump', 'crouch', 'sprint', 'aim', 'fire', 'reload', 'swap', 'melee', 'equip', 'gear', 'assisted'] as const;
+/** what the other end will read. Your own device moves you by this copy, so both ends agree to the last digit. */
+export function rounded(c: Command): Command { const w = new Writer(); putCommand(w, c); return getCommand(new Reader(w.done())); }
+function putCommand(w: Writer, c: Command) { w.i8(c.forward * 127); w.i8(c.right * 127); w.angle(c.yaw); w.i16(c.pitch * 20000); w.u16(BUTTONS.reduce((n, k, i) => n | (c[k] ? 1 << i : 0), 0)); }
+function getCommand(r: Reader): Command { const c = { forward: Math.max(-1, r.i8() / 127), right: Math.max(-1, r.i8() / 127), yaw: r.angle(), pitch: r.i16() / 20000 } as Command, b = r.u16(); BUTTONS.forEach((k, i) => { c[k] = !!(b & (1 << i)); }); return c; }
+
+export interface Input { /** number of the newest command */ seq: number; /** newest snapshot heard */ heard: number; /** last correction taken */ fix: number; /** the tick on their screen, in 1/32 */ view: number; /** where they think they are, and a check on the rest */ at: Vec3; sum: number; commands: Command[] }
+export function putInput(i: Input): Uint8Array { const w = new Writer(); w.u8(1); w.u32(i.seq); w.u32(i.heard); w.u8(i.fix); w.u32(Math.max(0, Math.round(i.view * 32))); w.at(i.at); w.u8(i.sum); w.u8(i.commands.length); for (const c of i.commands) putCommand(w, c); return w.done(); }
+export function getInput(a: Uint8Array): Input | null {
+  if (a.length < 22 || a[0] !== 1) return null; const r = new Reader(a); r.u8(); const i: Input = { seq: r.u32(), heard: r.u32(), fix: r.u8(), view: r.u32() / 32, at: r.at(), sum: r.u8(), commands: [] }, n = r.u8(); if (n > 16 || r.left !== n * 8) return null; for (let k = 0; k < n; k++) i.commands.push(getCommand(r)); return i;
+}
+/** things a player keeps count of that position does not show */
+export const sumOf = (p: Player) => (p.ammo * 7 + p.slot * 131 + (p.gear | 0) * 17 + (p.power | 0) * 29 + (p.spare[0] | 0) * 3 + (p.spare[1] | 0) * 5 + (p.crouching ? 61 : 0) + (p.alive ? 97 : 0)) & 255;
+
+/* ---------- one player's whole state, only sent when their screen has to be put right ---------- */
+const NUMBERS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'airTime', 'jumpWait', 'sprintOut', 'stamina', 'staminaWait', 'slide', 'slideCooldown', 'slideX', 'slideZ', 'height', 'eye', 'aim', 'swap', 'ready', 'tossed', 'rig', 'active', 'roll', 'rollAll', 'clingWait', 'clingPull', 'shove', 'shoveX', 'shoveZ', 'shoveY', 'thrust', 'blind', 'slowed', 'reloadAll', 'knife', 'reload', 'fireWait', 'sinceShot', 'bloom', 'kickUp', 'kickRight', 'punchUp', 'punchRight', 'health', 'sinceHurt', 'respawn', 'protection'] as const;
+const FLAGS = ['grounded', 'jumpHeld', 'crouching', 'sprinting', 'winded', 'equipHeld', 'rollCover', 'knifeDone', 'triggerHeld', 'alive'] as const;
+const SMALL = ['slot', 'gear', 'power', 'ammo', 'shots'] as const;
+function putState(w: Writer, p: Player) {
+  for (const k of NUMBERS) w.f32(p[k]); w.u16(FLAGS.reduce((n, k, i) => n | (p[k] ? 1 << i : 0), 0)); for (const k of SMALL) w.u8(Math.max(0, Math.min(255, p[k]))); w.u8(p.mags.length); for (const n of p.mags) w.u8(n); for (const n of p.spare) w.u16(n);
+  w.u8((p.mantle ? 1 : 0) | (p.cling ? 2 : 0) | (p.anchor ? 4 : 0) | (p.reel ? 8 : 0)); if (p.mantle) { w.f32(p.mantle.t); w.at(p.mantle.from); w.at(p.mantle.to); } if (p.cling) { w.f32(p.cling.x); w.f32(p.cling.y); w.f32(p.cling.z); }
+  if (p.anchor) { w.at(p.anchor); const T = p.trail.slice(-250); w.u8(T.length); for (const v of T) w.at(v); } if (p.reel) { const n = Math.min(250, p.reel.path.length); w.f32(p.reel.gone); w.f32(p.reel.speed); w.u8(n); for (let i = 0; i < n; i++) w.at(p.reel.path[i]); }
+}
+function getState(r: Reader): (p: Player) => void {
+  const S: Record<string, unknown> = {}; for (const k of NUMBERS) S[k] = r.f32(); const f = r.u16(); FLAGS.forEach((k, i) => { S[k] = !!(f & (1 << i)); }); for (const k of SMALL) S[k] = r.u8(); const n = r.u8(), mags = Array.from({ length: n }, () => r.u8()), spare = Array.from({ length: n }, () => r.u16()), has = r.u8();
+  S.mantle = has & 1 ? { t: r.f32(), from: r.at(), to: r.at() } : null; S.cling = has & 2 ? { x: r.f32(), y: r.f32(), z: r.f32() } : null; S.anchor = null; S.trail = []; S.reel = null; if (has & 4) { S.anchor = r.at(); const m = r.u8(); S.trail = Array.from({ length: m }, () => r.at()); }
+  if (has & 8) { const gone = r.f32(), speed = r.f32(), m = r.u8(), path = Array.from({ length: m }, () => r.at()), at = [0]; for (let i = 1; i < m; i++) at.push(at[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z)); S.reel = { gone, speed, path, at }; }
+  return (p) => { Object.assign(p, S, { mags, spare }); p.weapon = p.carry[p.slot] ?? p.carry[0]; };
+}
+
+/* ---------- what happened ---------- */
+type Kind = 'n' | 'x' | 'v' | 'd' | 'h' | 'b' | 's' | 'I' | 'M';
+const SHAPES: Record<GameEvent['type'], [string, Kind][]> = {
+  move: [['who', 'n'], ['what', 's'], ['speed', 'h']], shot: [['who', 'n'], ['impacts', 'I']], round: [['who', 'n'], ['from', 'v']], bounce: [['at', 'v'], ['speed', 'h']], boom: [['at', 'v']], pickup: [['who', 'n'], ['what', 's']], toss: [['who', 'n'], ['kind', 's']], land: [['kind', 's'], ['at', 'v'], ['speed', 'h']], flash: [['at', 'v']], crunch: [['who', 'n'], ['at', 'v']], beep: [['at', 'v']],
+  pulse: [['who', 'n'], ['hit', 'n'], ['from', 'v'], ['dir', 'd'], ['far', 'h']], hurt: [['who', 'n'], ['by', 'n'], ['amount', 'n'], ['from', 'v']], hit: [['by', 'n'], ['head', 'b'], ['kill', 'b'], ['target', 'b'], ['distance', 'h']], kill: [['who', 'n'], ['by', 'n'], ['head', 'b'], ['weapon', 's'], ['dir', 'd'], ['at', 'v'], ['distance', 'h'], ['points', 'x'], ['medals', 'M']], spawn: [['who', 'n']], target: [['index', 'n'], ['up', 'b']], phase: [['phase', 's']],
+};
+const TYPES = Object.keys(SHAPES) as GameEvent['type'][];
+/** every word that can be in an event, so each one costs a single byte */
+const WORDS = [...new Set(['', 'ground', 'warmup', 'live', 'over', 'ammo', 'knife', 'Frag', 'Virtual Bucker', 'Knife', 'Throwing knife', 'Thermite', 'Landmine', 'Broken glass', 'jump', 'land', 'hardland', 'slide', 'mantle', 'winded', 'reload', 'reloaded', 'dry', 'swap', 'ready', 'rig', 'geared', 'gearoff', 'roll', 'stick', 'unstick', 'snap', 'snapped', 'boost', 'thud', ...EQUIPMENT.map((e) => e.id), ...Object.values(WEAPONS).map((w) => w.name), ...MAPS.flatMap((m) => m.solids.map((s) => s.kind))])], WORD = new Map(WORDS.map((w, i) => [w, i]));
+const HITS: Impact['hit'][] = ['world', 'player', 'target', 'sky'];
+/** worth repeating until they say they have it. The rest is for show and is sent twice. */
+export const matters = (e: GameEvent) => e.type === 'hurt' || e.type === 'hit' || e.type === 'kill' || e.type === 'spawn' || e.type === 'phase' || e.type === 'pulse';
+/** sound and hit marks that belong to one player only, or that they already played for themselves */
+export const concerns = (e: GameEvent, id: number) => (e.type === 'hurt' ? e.who === id : e.type === 'hit' ? e.by === id : e.type === 'move' || e.type === 'shot' ? e.who !== id : true);
+function putEvent(w: Writer, e: GameEvent) {
+  w.u8(TYPES.indexOf(e.type)); const E = e as unknown as Record<string, never>;
+  for (const [k, t] of SHAPES[e.type]) { const v: any = E[k]; if (t === 'n') w.u8(Math.max(0, Math.min(255, v < 0 ? 255 : Math.round(v)))); else if (t === 'x') w.u16(v); else if (t === 'v') w.at(v); else if (t === 'd') { w.i8(v.x * 60); w.i8(v.y * 60); w.i8(v.z * 60); } else if (t === 'h') w.u8(Math.max(0, Math.min(255, v * 4))); else if (t === 'b') w.u8(v ? 1 : 0); else if (t === 's') w.u8(WORD.get(v) ?? 0); else if (t === 'M') { w.u8(v.length); for (const m of v) w.u8(MEDALS.findIndex((x) => x.id === m)); } else { w.u8(v.length); for (const i of v as Impact[]) { w.at(i.to); w.u8(HITS.indexOf(i.hit) | (WORD.get(i.kind) ?? 0) << 2); } } }
+}
+function getEvent(r: Reader): GameEvent {
+  const type = TYPES[r.u8()], e: Record<string, unknown> = { type }; for (const [k, t] of SHAPES[type]) { let v: unknown; if (t === 'n') { v = r.u8(); if (v === 255) v = -1; } else if (t === 'x') v = r.u16(); else if (t === 'v') v = r.at(); else if (t === 'd') v = { x: r.i8() / 60, y: r.i8() / 60, z: r.i8() / 60 }; else if (t === 'h') v = r.u8() / 4; else if (t === 'b') v = !!r.u8(); else if (t === 's') v = WORDS[r.u8()]; else if (t === 'M') v = Array.from({ length: r.u8() }, () => MEDALS[r.u8()]?.id); else v = Array.from({ length: r.u8() }, () => { const to = r.at(), h = r.u8(); return { to, normal: { x: 0, y: 1, z: 0 }, hit: HITS[h & 3], kind: WORDS[h >> 2] }; }); e[k] = v; } return e as unknown as GameEvent;
+}
+
+/* ---------- the picture of the match, host to player ---------- */
+export interface Pose extends Vec3 { id: number; yaw: number; pitch: number; height: number; flags: number; /** goes up at every spawn, so nobody is drawn sliding from where they died */ life: number }
+export const LOOK = ['alive', 'grounded', 'crouching', 'sprinting', 'sliding', 'rolling', 'aiming', 'reloading', 'knifing', 'geared', 'rigging', 'holding', 'clinging', 'safe', 'second'] as const;
+export const look = (p: Player) => [p.alive, p.grounded, p.crouching, p.sprinting, p.slide > 0, p.roll > 0, p.aim > 0.5, p.reload > 0, p.knife > 0, p.active > 0, p.rig >= 0, p.ready >= 0, !!p.cling, p.protection > 0, p.slot > 0].reduce((n, v, i) => n | (v ? 1 << i : 0), 0);
+export interface Item extends Vec3 { id: number; kind: string; who: number }
+export interface Snap { tick: number; /** newest command of yours it includes */ seq: number; health: number; clock: number; phase: number; scores: number[]; poses: Pose[]; moving: Item[]; /** what lies still, sent now and then */ still: Item[] | null; /** first event's number */ from: number; events: GameEvent[]; fix: null | { id: number; put: (p: Player) => void } }
+const items = (w: Writer, list: Item[]) => { w.u8(Math.min(255, list.length)); for (const i of list.slice(0, 255)) { w.u16(i.id & 65535); w.u8(WORD.get(i.kind) ?? 0); w.u8(i.who); w.at(i); } }, unitems = (r: Reader): Item[] => Array.from({ length: r.u8() }, () => ({ id: r.u16(), kind: WORDS[r.u8()], who: r.u8(), ...r.at() }));
+export function putSnap(s: Omit<Snap, 'fix' | 'events'> & { events: [number, GameEvent][] }, fix: null | { id: number; p: Player }, /** filled with the numbers of events that did not fit */ left: number[] = []): Uint8Array {
+  const w = new Writer(); w.u8(2); w.u32(s.tick); w.u32(s.seq); w.u8(Math.ceil(Math.max(0, s.health))); w.u16(Math.min(65535, Math.max(0, s.clock * 10))); w.u8(s.phase | (s.still ? 4 : 0) | (fix ? 8 : 0)); w.u8(s.scores.length); for (const n of s.scores) w.u8(n);
+  w.u8(s.poses.length); for (const p of s.poses) { w.u8(p.id | (p.life & 7) << 5); w.u16(p.flags); w.at(p); w.angle(p.yaw); w.i8(p.pitch * 80); w.u8(p.height * 100); } items(w, s.moving); if (s.still) items(w, s.still); if (fix) { w.u8(fix.id); putState(w, fix.p); }
+  // the most important first; anything that will not fit in one packet waits for the next
+  const fit: [number, GameEvent][] = []; const probe = new Writer(); for (const e of [...s.events].sort((a, b) => +matters(b[1]) - +matters(a[1]))) { const had = probe.n; probe.u16(0); putEvent(probe, e[1]); if (probe.n + w.n > 1150) { probe.n = had; break; } fit.push(e); }
+  if (fit.length < s.events.length) { const in_ = new Set(fit.map((e) => e[0])); for (const e of s.events) if (!in_.has(e[0])) left.push(e[0]); } fit.sort((a, b) => a[0] - b[0]); w.u8(fit.length); for (const [n, e] of fit) { w.u16(n & 65535); putEvent(w, e); } return w.done();
+}
+export function getSnap(a: Uint8Array): (Omit<Snap, 'events'> & { events: [number, GameEvent][] }) | null {
+  try {
+    const r = new Reader(a); if (r.u8() !== 2) return null; const tick = r.u32(), seq = r.u32(), health = r.u8(), clock = r.u16() / 10, f = r.u8(), scores = Array.from({ length: r.u8() }, () => r.u8()), poses = Array.from({ length: r.u8() }, () => { const h = r.u8(), flags = r.u16(), at = r.at(); return { id: h & 31, life: h >> 5, flags, ...at, yaw: r.angle(), pitch: r.i8() / 80, height: r.u8() / 100 }; }), moving = unitems(r), still = f & 4 ? unitems(r) : null, fix = f & 8 ? { id: r.u8(), put: getState(r) } : null, events: [number, GameEvent][] = Array.from({ length: r.u8() }, () => [r.u16(), getEvent(r)]);
+    return { tick, seq, health, clock, phase: f & 3, scores, poses, moving, still, from: 0, events, fix };
+  } catch { return null; }
+}
+export const PHASES = ['warmup', 'live', 'over'] as const;

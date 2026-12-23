@@ -100,23 +100,34 @@ export class Match {
     return best;
   }
 
-  step(commands: Map<number, Command>) {
+  /** online: where the shooter saw someone at the moment they fired. Unset offline, when everyone sees the present. */
+  past: ((viewer: Player, q: Player, seen: number) => { x: number; y: number; z: number; height: number } | null) | null = null; private seen = 0;
+  private pose(viewer: Player, q: Player) { return this.past && this.seen > 0 ? this.past(viewer, q, this.seen) : q; }
+  /** online: a copy of the match on a player's own device. It moves and fires at once, and only the real match does harm. */
+  echo = false;
+
+  /** a list of commands runs all of them this tick, in order: an online player's can arrive late or two at a time */
+  step(commands: Map<number, Command | Command[]>) {
     this.time += TICK; if (this.phase === 'over') return; this.clock -= TICK;
     if (this.phase === 'warmup' && this.clock <= 0) { this.phase = 'live'; this.began = this.time; this.clock = this.rules.seconds; this.events.push({ type: 'phase', phase: 'live' }); }
-    const frozen = this.phase === 'warmup';
     for (const p of this.players) {
       if (!p.alive) { p.respawn -= TICK; if (p.respawn <= 0) this.respawn(p); continue; }
-      let c = commands.get(p.id) ?? idle(p.yaw, p.pitch);
-      if (frozen) { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
-      stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }), () => findCover(p, this.space, this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map(eyeOf).filter((e) => this.space.clear(e, eyeOf(p)))));
-      this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < 14.95) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
-      if (p.knife > 0) this.stab(p);
-      if (p.ready >= 0) this.hold(p, c.equip);
-      if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.assisted); if (wearing(p, 'kickback')) { const a = aimOf(p); kickback(p, forwardOf(a.yaw, a.pitch)); } }
+      const c = commands.get(p.id); if (Array.isArray(c)) for (const one of c) this.drive(p, one); else this.drive(p, c ?? idle(p.yaw, p.pitch));
     }
     this.flyRounds(); this.runThings(); this.gather();
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
     if (this.phase === 'live' && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) { this.phase = 'over'; this.ended = this.time; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
+  }
+
+  /** one tick of one player */
+  drive(p: Player, c: Command) {
+    if (!p.alive) return; this.seen = c.seen ?? 0;
+    if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
+    stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }), () => findCover(p, this.space, this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map((q) => { const at = this.pose(p, q) ?? q; return eyeOf({ ...q, x: at.x, y: at.y, z: at.z }); }).filter((e) => this.space.clear(e, eyeOf(p)))));
+    this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < 14.95) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
+    if (p.knife > 0) this.stab(p);
+    if (p.ready >= 0) this.hold(p, c.equip);
+    if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.assisted); if (wearing(p, 'kickback')) { const a = aimOf(p); kickback(p, forwardOf(a.yaw, a.pitch)); } }
   }
 
   /** boots, gloves and magnets can lift you over a wall, but never out of the map */
@@ -138,7 +149,7 @@ export class Match {
     for (let n = w.pellets ?? 1; n > 0; n--) {
       const r = Math.sqrt(this.random()) * s, th = this.random() * Math.PI * 2, dir = forwardOf(a.yaw + (Math.cos(th) * r) / Math.max(0.2, Math.cos(a.pitch)), a.pitch + Math.sin(th) * r);
       const wall = this.space.ray(from, dir); let t = Math.min(wall.t, 150), victim: Player | null = null, target = -1, head = false;
-      for (const q of this.players) { if (q === p || !q.alive || q.team === p.team) continue; const h = hitPlayer(from, dir, q); if (h && h.t < t) { t = h.t; victim = q; head = h.head; } }
+      for (const q of this.players) { if (q === p || !q.alive || q.team === p.team) continue; const at = this.pose(p, q), h = at && hitPlayer(from, dir, at); if (h && h.t < t) { t = h.t; victim = q; head = h.head; } }
       this.targets.forEach((q, i) => { if (q.down > 0) return; const h = hitTarget(from, dir, q); if (h && h.t < t) { t = h.t; victim = null; target = i; head = h.head; } });
       if (assisted) head = false;
       const to = { x: from.x + dir.x * t, y: from.y + dir.y * t, z: from.z + dir.z * t }, amount = damageAt(w, t, head), v = victim as Player | null;
@@ -256,7 +267,7 @@ export class Match {
 
   /* ---------- knife ---------- */
   /** the closest enemy in front of you that a blade could get to */
-  private prey(p: Player, reach: number, cone: number = KNIFE.cone): Player | null { let best: Player | null = null, bd = reach; for (const q of this.players) { if (!q.alive || q.team === p.team || q.protection > 0) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 1.3 && Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw)) < (d < 0.8 ? 1.2 : cone) && this.space.clear(eyeOf(p), { x: q.x, y: q.y + q.height * 0.7, z: q.z })) { best = q; bd = d; } } return best; }
+  private prey(p: Player, reach: number, cone: number = KNIFE.cone): Player | null { let best: Player | null = null, bd = reach; for (const q of this.players) { if (!q.alive || q.team === p.team || q.protection > 0) continue; const a = this.pose(p, q); if (!a) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && Math.abs(a.y - p.y) < 1.3 && Math.abs(wrap(Math.atan2(-(a.x - p.x), -(a.z - p.z)) - p.yaw)) < (d < 0.8 ? 1.2 : cone) && this.space.clear(eyeOf(p), { x: a.x, y: a.y + a.height * 0.7, z: a.z })) { best = q; bd = d; } } return best; }
   /** is an enemy (or a practice plate) close enough to be worth offering the knife? */
   knifeNear(p: Player) { return p.alive && (!!this.prey(p, KNIFE_OFFER, 0.9) || this.targets.some((t) => t.down <= 0 && Math.hypot(t.x - p.x, t.z - p.z) < KNIFE_OFFER && Math.abs(wrap(Math.atan2(-(t.x - p.x), -(t.z - p.z)) - p.yaw)) < 0.9)); }
   private stab(p: Player) {
@@ -286,7 +297,7 @@ export class Match {
   /** this player did some harm this minute */
   private fought(p: Player) { this.tally(p).minutes.add(Math.floor((this.time - this.began) / 60)); }
   private damage(q: Player, by: Player, amount: number, head: boolean, dir: Vec3, at: Vec3, distance: number, weapon: string) {
-    if (q.protection > 0 && q !== by) return;
+    if (this.echo || (q.protection > 0 && q !== by)) return;
     q.health -= amount; q.sinceHurt = 0; const kill = q.health <= 0.01, self = q === by;
     this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance }); if (!self) this.fought(by);
     if (!kill) return;
@@ -304,7 +315,7 @@ export class Match {
 const clampOne = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** body is an upright cylinder, head is a ball on top */
-export function hitPlayer(o: Vec3, d: Vec3, p: Player): { t: number; head: boolean } | null {
+export function hitPlayer(o: Vec3, d: Vec3, p: { x: number; y: number; z: number; height: number }): { t: number; head: boolean } | null {
   return hitFigure(o, d, p.x, p.y, p.z, p.height, 0.29);
 }
 function hitTarget(o: Vec3, d: Vec3, t: Target) { return hitFigure(o, d, t.x, t.y, t.z, 1.75, 0.25); }

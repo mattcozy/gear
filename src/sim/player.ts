@@ -23,6 +23,10 @@ export interface Command {
   gear: boolean;
   /** the phone's auto-fire pulled the trigger. These shots never count as headshots. */
   assisted: boolean;
+  /** online: the tick this player was looking at when they pressed it */
+  seen?: number;
+  /** online: its number, counting up from 1 */
+  seq?: number;
 }
 export const idle = (yaw = 0, pitch = 0): Command => ({ forward: 0, right: 0, yaw, pitch, jump: false, crouch: false, sprint: false, aim: false, fire: false, reload: false, swap: false, melee: false, equip: false, gear: false, assisted: false });
 
