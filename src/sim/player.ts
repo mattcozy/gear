@@ -105,6 +105,11 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export const forwardOf = (yaw: number, pitch: number): Vec3 => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 
 export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null = () => null): void {
+  move(p, c, space, dt, on, cover);
+  // your eyes never go through a ceiling, however you got up there
+  p.eye = Math.min(p.eye, Math.max(0.3, space.roof(p.x, p.y + 0.3, p.z) - p.y - MOVE.eyeRoom));
+}
+function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null): void {
   p.yaw = c.yaw; p.pitch = clamp(c.pitch, -1.45, 1.45);
   p.slideCooldown -= dt; p.clingWait -= dt; p.thrust -= dt; p.sprintOut -= dt; p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; p.blind = Math.max(0, p.blind - dt); p.slowed = Math.max(0, p.slowed - dt);
   if (p.health < HEALTH.max && p.sinceHurt > HEALTH.regenWait) p.health = Math.min(HEALTH.max, p.health + HEALTH.regenRate * dt);
@@ -115,7 +120,7 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
   stepGear(p, c, dt, on);
   if (p.reel) { stepReel(p, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.shove > 0) { stepShove(p, space, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, false); return; }
-  if (p.mantle) { stepMantle(p, dt); stepHands(p, c, dt, on, true); return; }
+  if (p.mantle) { stepMantle(p, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.cling) {
     // stuck fast: look and shoot all you like. Jump or crouch lets go.
     p.vx = p.vy = p.vz = 0; p.grounded = false; p.sprinting = false; p.crouching = false; settleEye(p, dt);
@@ -251,6 +256,8 @@ function tryMantle(p: Player, space: Space): boolean {
   if (space.blocked(tx, top, tz, MOVE.crouchHeight, 0.16) || space.roof(p.x, p.y + 1, p.z) < top + MOVE.crouchHeight) return false;
   if (space.floor(tx, top, tz, 0.05) < top - 0.05) return false;
   p.mantle = { t: 0, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: top, z: tz } };
+  // only room to crouch up there: tuck in on the way, not once your head is in the ceiling
+  if (space.blocked(tx, top, tz, MOVE.height, 0.16)) { p.crouching = true; p.height = Math.min(p.height, MOVE.crouchHeight); }
   p.sprinting = false; p.slide = 0; return true;
 }
 function stepMantle(p: Player, dt: number) {

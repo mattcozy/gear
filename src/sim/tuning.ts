@@ -36,6 +36,8 @@ export const MOVE = {
   eye: 1.6,
   crouchEye: 1.02,
   slideEye: 0.78,
+  /** your eyes stay at least this far under whatever is over your head */
+  eyeRoom: 0.15,
   step: 0.45,
   /** the most a wall can push you in one tick, whatever went wrong */
   push: 0.35,
