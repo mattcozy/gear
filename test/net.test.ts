@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SETUP } from '../src/sim/lobby';
+import { PISTOL, RIPPER, withCamo } from '../src/sim/weapons';
+import { Engine } from '../src/net/engine';
+import { arrange, plain, readKit, readName } from '../src/net/people';
+import { DAILY, Desk } from '../src/server/desk';
 import { Match, TDM } from '../src/sim/match';
 import { MAPS } from '../src/sim/maps';
 import { idle, type Command } from '../src/sim/player';
@@ -35,5 +40,32 @@ describe('online', () => {
     const { m, host, ends } = pair(0, 0), p = ends[0].p, c = rounded({ ...idle(p.yaw, 0), forward: 1 }); m.respawn(p); let seq = 0, went = 0;
     for (let t = 0; t < 600; t++) { for (let k = 0; k < 2; k++) { seq += 2; host.receive(p, putInput({ seq, heard: 0, fix: 0, view: host.tick, at: p, sum: 0, commands: [c, c] })); } const x = p.x, z = p.z; host.step(new Map()); went += Math.hypot(p.x - x, p.z - z); }
     expect(went).toBeLessThan(((600 + NET.credit) / 60) * MOVE.walk + 0.1);
+  });
+});
+
+describe('playing with friends', () => {
+  const S = structuredClone(SETUP), who = (n: number) => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, team: i % 2 }));
+  it('people push out bots, and never more than eight play', () => {
+    for (let n = 1; n <= 8; n++) for (const mode of ['tdm', 'ffa'] as const) { const all = arrange(who(n), { ...S, mode }); expect(all).toHaveLength(8); expect(all.filter((p) => !p.bot)).toHaveLength(n); expect(new Set(all.map((p) => p.name)).size).toBe(8); if (mode === 'tdm') expect(all.filter((p) => p.team === 0)).toHaveLength(4); }
+    expect(arrange(who(2), { ...S, mates: 0, foes: 0 })).toHaveLength(2);
+  });
+  it('a loadout from another device is checked', () => {
+    for (const junk of [null, 5, { guns: 'x', augments: [1, 'carbon', 'carbon'], gear: '__proto__', equipment: {} }, { guns: [['pistol', 'pink']] }]) { const k = readKit(junk); expect(k.guns).toHaveLength(2); expect(k.guns[0].id).not.toBe('pistol'); expect(k.augments.length).toBeLessThan(2); }
+    expect(readName('<img src=x>  Bob')).toBe('img srcx Bob'); expect(readKit(plain(kitOf([withCamo(RIPPER, 'gold'), PISTOL], 'mine', ['evasion'], 'magnet')))).toEqual(kitOf([withCamo(RIPPER, 'gold'), PISTOL], 'mine', ['evasion'], 'magnet'));
+  });
+  it('a newcomer takes a bot’s place, and a dropped player’s place is given away last', () => {
+    const E = new Engine('store', RULES, arrange(who(2), S).map((p) => ({ ...p, op: '', kit: null })), 'easy'), n = { name: 'New', team: 0, bot: false, op: 'wren', kit: kitOf() }; E.plug(0, () => {}); E.plug(1, () => {}); E.unplug(1); const taken: number[] = []; for (let i = 0; i < 7; i++) { const id = E.seat(n, [1]); taken.push(id); E.plug(id, () => {}); }
+    expect(new Set(taken).size).toBe(7); expect(taken[6]).toBe(1); expect(E.seat(n, [])).toBe(-1); for (let i = 0; i < 120; i++) E.tick();
+  });
+  it('the front desk stops itself, and only passes on what belongs to a room', async () => {
+    type S_ = { got: any[]; keep: unknown; send(d: any): void; close(): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }; const socks: S_[] = [], sock = (): S_ => ({ got: [], keep: null, send(d) { this.got.push(typeof d === 'string' ? JSON.parse(d) : [...new Uint8Array(d)]); }, close() {}, serializeAttachment(v) { this.keep = v; }, deserializeAttachment() { return this.keep; } }); const store = new Map<string, unknown>();
+    vi.stubGlobal('WebSocketPair', class { 0 = sock(); 1 = sock(); }); vi.stubGlobal('Response', class { status: number; constructor(_: unknown, o: { status: number }) { this.status = o.status; } });
+    const state = { acceptWebSocket: (s: S_) => { socks.push(s); }, getWebSockets: () => socks, storage: { get: async (k: string) => store.get(k) as never, put: async (k: string, v: unknown) => { store.set(k, v); } }, blockConcurrencyWhile: (f: () => Promise<void>) => { void f(); } };
+    let D = new Desk(state as never); const R = {} as Request; for (let i = 0; i < 3; i++) await D.fetch(R); const [h, g, x] = socks, last = (s: S_, t: string) => s.got.filter((m) => m.t === t).at(-1), say = (s: S_, m: object | ArrayBuffer) => D.webSocketMessage(s as never, m instanceof ArrayBuffer ? m : JSON.stringify(m));
+    say(h, { t: 'host', key: 'abcdefgh' }); const code = last(h, 'room').code; say(g, { t: 'join', code }); say(x, { t: 'join', code: 'ZZZZZ' }); expect(last(x, 'no').why).toBe('gone'); const id = last(h, 'knock').from;
+    say(g, new Uint8Array([0, 7]).buffer); expect(h.got.some(Array.isArray)).toBe(false); say(g, { t: 'relay' });
+    // it may be put to sleep at any moment and has to remember everyone
+    D = new Desk(state as never); await Promise.resolve(); say(g, new Uint8Array([0, 7]).buffer); expect(h.got.at(-1).slice(2)).toEqual([0, 7]); say(h, new Uint8Array([id >> 8, id & 255, 0, 1, 5]).buffer); expect(g.got.at(-1)).toEqual([5]); say(x, { t: 'sig', to: id, d: 1 }); expect(last(g, 'sig')).toBeUndefined();
+    let n = 0; while ((await D.fetch(R)).status === 101 && n < 30000) { n++; D.webSocketClose(socks.pop() as never); } expect(n).toBeLessThan(DAILY.all); expect(n).toBeGreaterThan(DAILY.all - 200); vi.unstubAllGlobals();
   });
 });

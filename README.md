@@ -1,6 +1,6 @@
 # GEAR
 
-A near-future arcade military shooter that runs in the browser. So far: title screen, menus, loadouts, stats, and a private lobby that runs 4v4 Teams or Free-for-all with bots on four maps, with five primary guns, a sidearm, a knife, six pieces of equipment, five Augments, seven GEAR abilities and six operators. Online play comes later.
+A near-future arcade military shooter that runs in the browser. So far: title screen, menus, loadouts, stats, and a private lobby that runs 4v4 Teams or Free-for-all with bots on four maps, with five primary guns, a sidearm, a knife, six pieces of equipment, five Augments, seven GEAR abilities and six operators. Friends can join with a code or a link.
 
 ```
 npm install
@@ -15,6 +15,8 @@ npm run build    # type check and build into dist/
 | `src/art` | Materials, models, the yard, stand-in soldiers, effects. Everything is generated in code |
 | `src/client` | One match on this device: controls, sound, HUD, saved settings and profile |
 | `src/ui` | Everything outside a match: title, tabs, loadouts, lobby, stats, pause |
+| `src/net` | Playing with friends. The host's browser runs the real match (`engine.ts`), every screen is a client of it (`client.ts`), and `room.ts` is the one interface the screens use |
+| `src/server` | The Worker. `desk.ts` gives out codes, introduces players and counts who is online. It never runs a match and stops itself after a fifth of the free daily allowance |
 | `test` | Automated checks |
 
 - Movement numbers: `src/sim/tuning.ts`. Air control is `airGrip`.
@@ -23,6 +25,7 @@ npm run build    # type check and build into dist/
 - Points and medals: `src/sim/medals.ts`. `match.sheet(player)` sums up one player's match for levels and records.
 - Every icon, and which button does what: `src/ui/icons.ts`, and the lists above `controls()` in `src/ui/app.ts`.
 - Operators: `src/art/operators.ts`. Looks only, one draw call each.
+- Online: `npx vite build`, then `tools/net/local.sh` for the whole game with its desk at localhost:8799. `tools/net/lab.sh rooms` plays the friends flow without a browser, `tools/net/friends.mjs` with real ones.
 - Add `?debug` to the address to expose `window.__gear` for testing.
 
 GEAR grew out of the 1v1 Gunfight mini game in Paranoia. That repo and its worker are separate and must not be touched from here.
