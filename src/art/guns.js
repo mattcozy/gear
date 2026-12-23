@@ -200,12 +200,13 @@ function earned(k) {
       if (!finish) return;
       // black on black: the pattern only shows as a change of sheen
       const im = x.getImageData(0, 0, w, h),
-        d = im.data;
+        d = im.data,
+        up = id === 'soot' ? 190 : id === 'hazard' ? 80 : 100;
       for (let i = 0; i < d.length; i += 4) {
         const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
-        d[i] = 14 + l * 62;
-        d[i + 1] = 15 + l * 64;
-        d[i + 2] = 16 + l * 68;
+        d[i] = 12 + l * up;
+        d[i + 1] = 13 + l * up;
+        d[i + 2] = 14 + l * up * 1.05;
       }
       x.putImageData(im, 0, 0);
     },
