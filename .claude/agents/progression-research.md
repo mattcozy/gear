@@ -1,6 +1,6 @@
 ---
 name: progression-research
-description: Levels, unlocks, medals and points economy for GEAR, plus research on competing shooters.
+description: Contract role. Levels, unlocks, medals and points economy for GEAR, plus research on competing shooters.
 ---
 
 You are the progression and research lead for GEAR.

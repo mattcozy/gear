@@ -2,24 +2,31 @@
 // Everything it does counts against the account's free daily allowance, which another live game shares, so it stops itself long before that runs out.
 interface Socket { send(d: string | ArrayBuffer | Uint8Array): void; close(code?: number, why?: string): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }
 interface State { acceptWebSocket(s: Socket): void; getWebSockets(): Socket[]; storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> }; blockConcurrencyWhile(f: () => Promise<void>): void }
-export interface DeskEnv { DESK?: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }; ONLINE?: string }
+export interface DeskEnv { DESK?: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }; ONLINE?: string; /** a lower daily limit than DAILY.all. It can never raise it */ DAILY?: string }
 declare const WebSocketPair: { new (): { 0: Socket; 1: Socket } };
 
 export const DAILY = { /** requests a day, of the account's 100,000 */ all: 20000, /** of those, how many may carry matches for players who can't connect directly */ relay: 16000, /** messages in that count as one request */ ratio: 20 } as const;
+/** tells the game not to call back today */
+export const CLOSED = 4503;
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', FRIENDS = 7, today = () => Math.floor(Date.now() / 864e5);
 interface Who { id: number; /** room they are in, and whether it is theirs */ room: string; host: boolean; /** lets a host who dropped off claim the same room */ key: string; playing: boolean; /** their match goes through here */ relay: boolean }
 
 export class Desk {
   private who = new Map<Socket, Who>(); private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
-  constructor(private state: State) {
+  private readonly most: number; private readonly mostRelay: number;
+  constructor(private state: State, env: DeskEnv = {}) {
+    this.most = Math.min(DAILY.all, Math.max(1, Number(env.DAILY) || DAILY.all)); this.mostRelay = this.most * DAILY.relay / DAILY.all;
     // after a nap the sockets are still here, and each remembers who it is
     for (const s of state.getWebSockets()) { const w = s.deserializeAttachment() as Who | null; if (w) this.who.set(s, w); }
-    state.blockConcurrencyWhile(async () => { const u = await state.storage.get<{ day: number; used: number; relayed: number }>('use'); if (u?.day === this.day) { this.used = this.saved = u.used; this.relayed = u.relayed; } });
+    state.blockConcurrencyWhile(async () => { const u = await state.storage.get<{ day: number; used: number; relayed: number }>('use'); if (u?.day === this.day) { this.saved = u.used; this.used = u.used + 1; this.relayed = u.relayed; } });
   }
-  /** cost in requests: the page's visit to the Worker, this object's own, and a twentieth for each message */
-  private spend(n: number, relay = false) { const d = today(); if (d !== this.day) { this.day = d; this.used = this.saved = this.relayed = 0; } this.used += n; if (relay) this.relayed += n; if (this.used - this.saved >= 100) { this.saved = this.used; void this.state.storage.put('use', { day: this.day, used: this.used, relayed: this.relayed }); } }
-  private get full() { return this.day === today() && this.used >= DAILY.all; }
-  private get relayFull() { return this.full || (this.day === today() && this.relayed >= DAILY.relay); }
+  /** Waking up costs one too, which covers the odd message that was not written down before a nap, so the count is never too low.
+      Cost in requests: the page's visit to the Worker, this object's own, and a twentieth for each message */
+  private spend(n: number, relay = false) { const d = today(); if (d !== this.day) { this.day = d; this.used = this.saved = this.relayed = 0; } this.used += n; if (relay) this.relayed += n; if (this.used - this.saved >= 1) { this.saved = this.used; void this.state.storage.put('use', { day: this.day, used: this.used, relayed: this.relayed }); } if (this.full) this.shut(); }
+  /** the day's share is gone: hang up on everyone, because every message they send still costs. Matches on direct lines carry on without us */
+  private shut() { for (const s of [...this.who.keys()]) { this.who.delete(s); try { s.close(CLOSED, 'full'); } catch { /* gone */ } } this.pace.clear(); }
+  private get full() { return this.day === today() && this.used >= this.most; }
+  private get relayFull() { return this.full || (this.day === today() && this.relayed >= this.mostRelay); }
 
   async fetch(_: Request): Promise<Response> {
     this.spend(1); if (this.full) return new Response('full', { status: 503 }); const pair = new WebSocketPair(), s = pair[1]; this.state.acceptWebSocket(s); let id: number; do id = 1 + Math.floor(Math.random() * 65534); while ([...this.who.values()].some((w) => w.id === id));
@@ -35,7 +42,7 @@ export class Desk {
 
   webSocketMessage(s: Socket, raw: string | ArrayBuffer) {
     const w = this.who.get(s); if (!w) return; const now = Date.now(), p = this.pace.get(s); if (!p || now - p.t > 5000) this.pace.set(s, { t: now, n: 1 }); else if (++p.n > 150) { s.close(1008, 'too fast'); return this.webSocketClose(s); }
-    this.spend(1 / DAILY.ratio, typeof raw !== 'string'); if (typeof raw !== 'string') return this.carry(s, w, new Uint8Array(raw)); if (raw.length > 16000) return; let m: any; try { m = JSON.parse(raw); } catch { return; }
+    this.spend(1 / DAILY.ratio, typeof raw !== 'string'); if (this.full) return; if (typeof raw !== 'string') return this.carry(s, w, new Uint8Array(raw)); if (raw.length > 16000) return; let m: any; try { m = JSON.parse(raw); } catch { return; }
     if (m?.t === 'host') {
       const key = String(m.key ?? '').slice(0, 40), had = String(m.code ?? ''), owner = this.hostOf(had); if (key.length < 8) return; let code = '';
       // the same host coming back gets the same code, so a link that was sent stays good

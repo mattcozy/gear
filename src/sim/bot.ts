@@ -1,27 +1,27 @@
 // Simple bots. They press the same buttons you do, see only what is in front of them, and need time to react and aim.
 import { TICK } from './tuning';
 import { clamp, wrap, type Vec3 } from './solid';
-import { eyeOf, idle, type Command, type Player } from './player';
+import { eyeOf, idle, slideTime, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
 import { equipOf } from './kit';
 import { wearing } from './gear';
 
-export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number] }
-export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6] };
-export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4] };
+export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null }
+export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6], chain: null };
+export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4], chain: [2.5, 7] };
 
 export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
-  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0;
+  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private chaining = false;
   constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
   command(): Command {
     const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
     if (!p.alive) { this.wasAlive = false; return c; }
-    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; }
+    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; this.chaining = false; if (S.chain) this.chainWait = this.between(S.chain); }
 
     if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
     let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7; this.lobWait -= TICK;
@@ -33,7 +33,7 @@ export class Bot {
     // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
     if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' ? !f && this.path.length > 8 : false)) c.gear = true;
     if (f) {
-      this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
+      this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
       // the aim error shrinks the longer they track you, and grows again when you move across them
       const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (0.28 + shrink) * (1 + across * 0.09);
       wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * 0.6; turn = S.turn;
@@ -60,6 +60,7 @@ export class Bot {
         c.forward = Math.cos(rel); c.right = -Math.sin(rel);
         c.sprint = Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
         if (wearing(p, 'stim') && p.slide <= 0 && p.grounded && Math.abs(rel) < 0.3 && this.path.length > 9 && this.dodge < 0) { c.crouch = true; this.dodge = 1.2 + this.random(); }
+        this.chain(c, rel);
         // pushing against something for a while: hop, then give up on this route
         if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < 0.012) this.stuck += TICK; else this.stuck = Math.max(0, this.stuck - TICK * 2);
         if (this.stuck > 0.4) c.jump = true;
@@ -69,6 +70,19 @@ export class Bot {
     this.last = { x: p.x, z: p.z };
     c.yaw = p.yaw + clamp(wrap(wantYaw - p.yaw), -turn * TICK, turn * TICK); c.pitch = p.pitch + clamp(wantPitch - p.pitch, -turn * 0.6 * TICK, turn * 0.6 * TICK);
     return c;
+  }
+
+  /** on a long clear run, slide, jump out of it and sometimes land in another. Only for getting about, never in a fight. */
+  private chain(c: Command, rel: number) {
+    const p = this.me, S = this.skill; if (!S.chain) return; this.chainWait -= TICK;
+    const clear = (far: number) => { const n = this.path[Math.min(this.path.length - 1, 8)]; return Math.abs(wrap(Math.atan2(-(n.x - p.x), -(n.z - p.z)) - p.yaw)) < 0.35 && this.nav.straight(p, { x: p.x - Math.sin(p.yaw) * far, y: p.y, z: p.z - Math.cos(p.yaw) * far }); };
+    if (!this.chaining) {
+      if (this.chainWait > 0 || !c.sprint || !p.sprinting || !p.grounded || p.active > 0 || p.slideCooldown > 0 || p.stamina < 0.35 || Math.abs(rel) > 0.25) return;
+      this.chainWait = 0.15; if (!clear(6)) return; this.chainWait = this.between(S.chain); this.slides = this.random() < 0.4 ? 1 : 0; this.chaining = true; c.crouch = true; return;
+    }
+    if (p.slide > 0) c.jump = slideTime(p) - p.slide > 0.15;
+    else if (!p.grounded) { if (this.slides > 0 && p.vy < 0 && !p.slideAsked) { this.slides--; if (p.y < 1.2 && c.sprint && clear(6)) c.crouch = true; } }
+    else if (!p.slideAsked) this.chaining = false;
   }
 
   /** they just ducked out of sight: put something where they went */

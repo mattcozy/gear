@@ -23,17 +23,19 @@ function seedsOf(map: GameMap): Seed[] {
 }
 
 const HEAD = `
-uniform vec4 tS[${SEEDS}];uniform float tT,tAll;varying vec3 tW;
+uniform vec4 tS[${SEEDS}];uniform float tQ[${SEEDS}],tT,tAll;varying vec3 tW;
 float tH(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.17);}
 float tH3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float tN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(tH3(i),tH3(i+vec3(1,0,0)),f.x),mix(tH3(i+vec3(0,1,0)),tH3(i+vec3(1,1,0)),f.x),f.y),mix(mix(tH3(i+vec3(0,0,1)),tH3(i+vec3(1,0,1)),f.x),mix(tH3(i+vec3(0,1,1)),tH3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 // distance to the edge of a hexagon, its centre, and the middle of its nearest side
 float tHex(vec2 uv,out vec2 c,out vec2 mid){vec2 s=vec2(1.,1.7320508),a=mod(uv,s)-s*.5,b=mod(uv-s*.5,s)-s*.5,g=dot(a,a)<dot(b,b)?a:b,q=abs(g);c=uv-g;float m=dot(q,vec2(.5,.8660254));mid=c+(q.x>m?vec2(sign(g.x),0.):vec2(sign(g.x)*.5,sign(g.y)*.8660254))*.5;return .5-max(m,q.x);}
-vec2 tNear(vec3 p){float f=-9.,d=99.;for(int i=0;i<${SEEDS};i++){float l=distance(p,tS[i].xyz),q=1.-l/tS[i].w;if(q>f){f=q;d=l;}}return vec2(f,d);}`;
+vec2 tNear(vec3 p){float f=-9.,d=99.;for(int i=0;i<${SEEDS};i++){float l=distance(p,tS[i].xyz),q=1.-l/tS[i].w;if(q>f){f=q;d=l;}}return vec2(f,d);}
+// quick look first: most of a map is nowhere near a seed
+bool tFar(vec3 p){float m=9.;for(int i=0;i<${SEEDS};i++){vec3 d=p-tS[i].xyz;m=min(m,dot(d,d)*tQ[i]);}return m>1.26;}`;
 // one hexagon at a time, so the edge of the plating is made of whole cells and never a soft stain
 const BODY = `
 float tIn=0.,tGlow=0.,tRough=0.;{
-  vec2 reach=tAll>.5?vec2(1.,length(tW)):tNear(tW);
+  vec2 reach=vec2(-1.,0.);if(tAll>.5)reach=vec2(1.,length(tW));else if(WHERE&&!tFar(tW))reach=tNear(tW);
   if(reach.x>-.12){
     vec3 n=abs(normalize(cross(dFdx(tW),dFdy(tW))));int ax=n.y>n.x&&n.y>n.z?1:n.x>n.z?0:2;vec2 uv=(ax==1?tW.xz:ax==0?tW.zy:tW.xy)/.115;
     vec2 c,mid,c2,mid2;float edge=tHex(uv,c,mid),edge2=tHex(uv*.105+.37,c2,mid2);
@@ -48,15 +50,20 @@ float tIn=0.,tGlow=0.,tRough=0.;{
     diffuseColor.rgb=mix(diffuseColor.rgb*(1.-ring*line*.75*k),vec3(.034,.039,.045)*(.5+slab*.8+h*.45)*(1.-line*.85*k)*(1.-seam*.5),tIn);tRough=.22+h*.22+slab*.2;
     float close=1.-smoothstep(.05,.17,px),dim=1./(1.+px2*55.);tGlow=tIn*(line*live*close*(.07+pulse*.75)+lamp*close*.45+seam*dim*(.30+pulse*1.5))+ring*line*close*live*.35;
   }}`;
-function plate(m: T.MeshStandardMaterial, u: Record<string, T.IUniform>, all: boolean) {
-  const mine = { ...u, tAll: { value: all ? 1 : 0 } }; m.customProgramCacheKey = () => 'takeover';
-  m.onBeforeCompile = (s) => {
+/** every material that knows how to be covered */
+export const PLATED = new WeakSet<T.Material>(); let current: Record<string, T.IUniform> = {};
+interface Shader { uniforms: Record<string, T.IUniform>; vertexShader: string; fragmentShader: string }
+/** the covering, for a material that wants to add it itself. `where` says which parts of it can be covered */
+export const plating = () => { const u = current; return (s: Shader, where: string) => cover(s, { ...u, tAll: { value: 0 } }, where); };
+function cover(s: Shader, mine: Record<string, T.IUniform>, where: string) {
     Object.assign(s.uniforms, mine);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 tW;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 tw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ntw=instanceMatrix*tw;\n#endif\ntW=(modelMatrix*tw).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <color_fragment>', `#include <color_fragment>\n${BODY}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <color_fragment>', `#include <color_fragment>\n${BODY.replace('WHERE', where)}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,tRough,tIn);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.72,tIn);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance=mix(totalEmissiveRadiance,vec3(0.),tIn)+vec3(${COLD.r.toFixed(3)},${COLD.g.toFixed(3)},${COLD.b.toFixed(3)})*tGlow*1.25;`);
-  }; return m;
+}
+function plate(m: T.MeshStandardMaterial, u: Record<string, T.IUniform>, all: boolean) {
+  const mine = { ...u, tAll: { value: all ? 1 : 0 } }; m.customProgramCacheKey = () => 'takeover'; PLATED.add(m); if (all) m.userData.whole = true; m.onBeforeCompile = (s) => cover(s, mine, 'true'); return m;
 }
 
 /** a stand of six-sided columns, tallest in the middle, like basalt that grew on purpose */
@@ -73,7 +80,8 @@ function notice(a: string, b: string) {
 }
 
 export function takeover(scene: T.Scene, map: GameMap) {
-  const seeds = seedsOf(map), R = rng(map.id.charCodeAt(1) * 977 + 5), tT = { value: 0 }, tS = { value: Array.from({ length: SEEDS }, (_, i) => { const q = seeds[i]; return q ? new T.Vector4(q.x, q.y, q.z, q.r) : new T.Vector4(0, -999, 0, 1); }) }, u = { tS, tT }, open = map.id !== 'baths';
+  const seeds = seedsOf(map), R = rng(map.id.charCodeAt(1) * 977 + 5), tT = { value: 0 }, tS = { value: Array.from({ length: SEEDS }, (_, i) => { const q = seeds[i]; return q ? new T.Vector4(q.x, q.y, q.z, q.r) : new T.Vector4(0, -999, 0, 1); }) }, tQ = { value: tS.value.map((v) => 1 / (v.w * v.w)) }, u = { tS, tQ, tT }, open = map.id !== 'baths';
+  current = u;
   // paint: every solid, lit surface in the map learns to be covered. Shared materials are copied so guns and hands stay clean.
   const copies = new Map<T.Material, T.Material>();
   scene.traverse((o) => {
@@ -97,7 +105,7 @@ export function takeover(scene: T.Scene, map: GameMap) {
     }
   }
   if (cols.length) { const I = new T.InstancedMesh(new T.CylinderGeometry(0.96, 1, 1, 6), dark, cols.length); cols.forEach((m, i) => I.setMatrixAt(i, m)); I.castShadow = Q.level > 1; I.receiveShadow = true; I.computeBoundingSphere(); scene.add(I); }
-  if (far.length) scene.add(new T.Mesh(mergeGeometries(far.map((g) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }))!, dark));
+  if (far.length) scene.add(new T.Mesh(mergeGeometries(far.map((g) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }))!, plate(dark.clone(), u, true))); // its own copy: one material can't serve both kinds of mesh without being rebuilt every frame
 
   // indoors it runs along the ceiling instead: ribbed cable, square turns, a lit joint at every corner
   const roofs = map.solids.filter((s) => s.kind === 'ceiling'), veins: T.BufferGeometry[] = [], joints: T.BufferGeometry[] = [];
@@ -110,7 +118,7 @@ export function takeover(scene: T.Scene, map: GameMap) {
   const blocked = (s: Seed) => [-0.85, 0, 0.85].some((k) => [0.2, 0.7, 1.3, 2].some((d) => map.solids.some((q) => { if (q === s.s || (q.b ?? 0) > 1.6 || q.h < 1.7) return false; const x = s.x + s.nz * k + s.nx * d - q.x, z = s.z - s.nx * k + s.nz * d - q.z, c = Math.cos(q.r ?? 0), n = Math.sin(q.r ?? 0); return Math.abs(x * c - z * n) < q.w / 2 && Math.abs(x * n + z * c) < q.d / 2; })));
   const flat = seeds.filter((s) => s.top > 2.1 && s.s && Math.max(s.s.w, s.s.d) > 2.2 && !blocked(s)), notes: T.Mesh[] = []; (SAYS[map.id] ?? []).forEach(([a, b], i) => { const s = flat[i * 2] ?? flat[i]; if (!s) return; const n = notice(a, b); n.position.set(s.x + s.nx * 0.09, Math.min(s.top - 0.45, 1.95), s.z + s.nz * 0.09); n.rotation.y = Math.atan2(s.nx, s.nz); scene.add(n); notes.push(n); });
 
-  return { seeds, update(t: number) {
+  return { seeds, moving: drones.map((d) => d.g), update(t: number) {
     tT.value = t % 3600; for (const d of drones) { const a = d.o + t * d.v, x = d.c[0] + Math.cos(a) * d.r[0], z = d.c[1] + Math.sin(a * 2) * d.r[1] * 0.6; d.g.position.set(x, d.y + Math.sin(t * 0.8 + d.o) * 0.25, z); d.g.rotation.y = a * 1.5; d.fan.rotation.z = Math.sin(t * 0.9 + d.o) * 0.5; }
     notes.forEach((n, i) => { const f = Math.sin(t * 23 + i * 9) * Math.sin(t * 1.7 + i * 4); (n.material as T.MeshBasicMaterial).color.copy(COLD).multiplyScalar(f > 0.93 ? 0.25 : 0.85 + Math.sin(t * 2 + i) * 0.1); });
   } };

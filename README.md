@@ -16,7 +16,7 @@ npm run build    # type check and build into dist/
 | `src/client` | One match on this device: controls, sound, HUD, saved settings and profile |
 | `src/ui` | Everything outside a match: title, tabs, loadouts, lobby, stats, pause |
 | `src/net` | Playing with friends. The host's browser runs the real match (`engine.ts`), every screen is a client of it (`client.ts`), and `room.ts` is the one interface the screens use |
-| `src/server` | The Worker. `desk.ts` gives out codes, introduces players and counts who is online. It never runs a match and stops itself after a fifth of the free daily allowance |
+| `src/server` | GEAR's own Worker, `main.ts`. `worker.ts` keeps the free backups (`schema.sql` is its one table). `desk.ts` gives out codes, introduces players and counts who is online. It never runs a match and stops itself after a fifth of the free daily allowance |
 | `test` | Automated checks |
 
 - Movement numbers: `src/sim/tuning.ts`. Air control is `airGrip`.
@@ -24,6 +24,7 @@ npm run build    # type check and build into dist/
 - Equipment, Augments and GEAR numbers: `src/sim/kit.ts`. What GEAR does: `src/sim/gear.ts`; how it looks going on: `src/art/gearview.ts`. Maps: `src/sim/maps.ts` for the rules, `src/art/worlds.ts` for the look, `src/ui/maps` for the menu pictures.
 - Points and medals: `src/sim/medals.ts`. `match.sheet(player)` sums up one player's match for levels and records.
 - Every icon, and which button does what: `src/ui/icons.ts`, and the lists above `controls()` in `src/ui/app.ts`.
+- Levels, prestige, unlocks and the save format: `src/sim/levels.ts`. Keeping it on the device: `src/client/progress.ts`. Backing it up: `src/client/backup.ts`. The screens: `src/ui/career.ts`. If the save format changes, add a step and a sample to `test/saves.json`; never edit an old one.
 - Operators: `src/art/operators.ts`. Looks only, one draw call each.
 - Online: `npx vite build`, then `tools/net/local.sh` for the whole game with its desk at localhost:8799. `tools/net/lab.sh rooms` plays the friends flow without a browser, `tools/net/friends.mjs` with real ones.
 - Add `?debug` to the address to expose `window.__gear` for testing.

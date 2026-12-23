@@ -7,8 +7,16 @@
   // keeps ONLINE and BACKUP, the off switches, as set in the Cloudflare dashboard
   "keep_vars": true,
   // the game's own files never reach the worker, so they stay free and unlimited
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  // the front desk for online play. It stops itself after a fifth of the free daily allowance (DAILY in src/server/desk.ts)
-  "durable_objects": { "bindings": [{ "name": "DESK", "class_name": "Desk" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Desk"] }]
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
+  // Playing with friends stays off until this is switched on, because it makes one new thing in the Cloudflare account. Add a comma above and:
+  // "durable_objects": { "bindings": [{ "name": "DESK", "class_name": "Desk" }] },
+  // "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Desk"] }]
+  // It stops itself after a fifth of the free daily allowance (DAILY in src/server/desk.ts). Set ONLINE to "off" in the dashboard to stop it at once.
+  //
+  // Backups stay off until this is filled in. Make the database, run src/server/schema.sql on it, then add a comma above and:
+  // "d1_databases": [{ "binding": "DB", "database_name": "gear-saves", "database_id": "PUT THE ID HERE" }],
+  // "ratelimits": [
+  //   { "name": "SAVES", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
+  //   { "name": "RESTORES", "namespace_id": "4202", "simple": { "limit": 5, "period": 60 } }
+  // ]
 }

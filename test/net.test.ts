@@ -11,7 +11,7 @@ import { kitOf } from '../src/sim/kit';
 import { MOVE } from '../src/sim/tuning';
 import { NetHost } from '../src/net/host';
 import { NetClient } from '../src/net/client';
-import { NET, getInput, getSnap, putInput, rounded } from '../src/net/wire';
+import { NET, getInput, getSnap, putInput, putSnap, rounded } from '../src/net/wire';
 
 const rng = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647, RULES = { ...TDM, warmup: 0, limit: 1e6, seconds: 1e6 };
 /** two people in one match, `lag` ticks apart each way, dropping some packets */
@@ -57,6 +57,12 @@ describe('playing with friends', () => {
     const E = new Engine('store', RULES, arrange(who(2), S).map((p) => ({ ...p, op: '', kit: null })), 'easy'), n = { name: 'New', team: 0, bot: false, op: 'wren', kit: kitOf() }; E.plug(0, () => {}); E.plug(1, () => {}); E.unplug(1); const taken: number[] = []; for (let i = 0; i < 7; i++) { const id = E.seat(n, [1]); taken.push(id); E.plug(id, () => {}); }
     expect(new Set(taken).size).toBe(7); expect(taken[6]).toBe(1); expect(E.seat(n, [])).toBe(-1); for (let i = 0; i < 120; i++) E.tick();
   });
+  it('a correction carries everything that moves you, so a new movement field cannot be forgotten', () => {
+    const { p } = pair(0, 0).ends[0], q = structuredClone(p) as unknown as Record<string, any>, o = p as unknown as Record<string, any>, skip = new Set(['id', 'team', 'bot', 'name', 'kills', 'deaths', 'headshots', 'shotsFired', 'shotsHit', 'pinged']); let n = 1;
+    for (const k of Object.keys(o)) if (!skip.has(k)) { if (typeof o[k] === 'number' && !['slot', 'gear', 'power', 'ammo', 'shots'].includes(k)) o[k] = n++ / 4; else if (typeof o[k] === 'boolean') o[k] = n++ % 2 > 0; } p.early.melee = 0.25;
+    getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, clock: 1, phase: 1, scores: [0], poses: [], moving: [], still: null, events: [] }, { id: 1, kit: 1, p }))!.fix!.put(q as never);
+    for (const k of Object.keys(o)) if (!skip.has(k) && ['number', 'boolean'].includes(typeof o[k])) expect([k, q[k]]).toEqual([k, o[k]]); expect(q.early).toEqual(p.early);
+  });
   it('the front desk stops itself, and only passes on what belongs to a room', async () => {
     type S_ = { got: any[]; keep: unknown; send(d: any): void; close(): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }; const socks: S_[] = [], sock = (): S_ => ({ got: [], keep: null, send(d) { this.got.push(typeof d === 'string' ? JSON.parse(d) : [...new Uint8Array(d)]); }, close() {}, serializeAttachment(v) { this.keep = v; }, deserializeAttachment() { return this.keep; } }); const store = new Map<string, unknown>();
     vi.stubGlobal('WebSocketPair', class { 0 = sock(); 1 = sock(); }); vi.stubGlobal('Response', class { status: number; constructor(_: unknown, o: { status: number }) { this.status = o.status; } });
@@ -66,6 +72,6 @@ describe('playing with friends', () => {
     say(g, new Uint8Array([0, 7]).buffer); expect(h.got.some(Array.isArray)).toBe(false); say(g, { t: 'relay' });
     // it may be put to sleep at any moment and has to remember everyone
     D = new Desk(state as never); await Promise.resolve(); say(g, new Uint8Array([0, 7]).buffer); expect(h.got.at(-1).slice(2)).toEqual([0, 7]); say(h, new Uint8Array([id >> 8, id & 255, 0, 1, 5]).buffer); expect(g.got.at(-1)).toEqual([5]); say(x, { t: 'sig', to: id, d: 1 }); expect(last(g, 'sig')).toBeUndefined();
-    let n = 0; while ((await D.fetch(R)).status === 101 && n < 30000) { n++; D.webSocketClose(socks.pop() as never); } expect(n).toBeLessThan(DAILY.all); expect(n).toBeGreaterThan(DAILY.all - 200); vi.unstubAllGlobals();
+    let n = 0; while ((await D.fetch(R)).status === 101 && n < 30000) { n++; D.webSocketClose(socks.pop() as never); } expect(n).toBeLessThan(DAILY.all); expect(n).toBeGreaterThan(DAILY.all - 200); expect((await new Promise<Desk>((r) => { const d = new Desk(state as never); setTimeout(() => r(d), 0); }).then((d) => d.fetch(R))).status).toBe(503); vi.unstubAllGlobals();
   });
 });

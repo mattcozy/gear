@@ -6,7 +6,7 @@ import { CONTAINER, DOCKYARD } from '../sim/dockyard';
 
 const PI = Math.PI, UP = 3, { length: CL, width: CW, height: CH } = CONTAINER;
 
-export interface Yard { scene: T.Scene; update(time: number): void; sunDir: T.Vector3 }
+export interface Yard { scene: T.Scene; update(time: number): void; sunDir: T.Vector3; bridge: T.Group }
 
 function overcast(): T.Mesh {
   // a painted sky: heavy cloud, with low sun breaking through behind the west side
@@ -142,5 +142,5 @@ export function buildYard(): Yard {
   const sunDir = new T.Vector3(-0.62, 0.62, 0.42).normalize(); scene.add(new T.HemisphereLight('#cfd8de', '#6d6353', 1.5));
   const sun = new T.DirectionalLight('#ffdcae', Q.shadow ? 3.7 : 2.1); sun.position.copy(sunDir).multiplyScalar(55); scene.add(sun, sun.target);
   if (Q.shadow) { sun.castShadow = true; sun.shadow.mapSize.setScalar(Q.shadow); const S = 34; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S * 0.86, bottom: -S * 0.86, near: 4, far: 110 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
-  return { scene, sunDir, update: (t) => { bridge.position.x = Math.sin(t * 0.045) * 11; } };
+  return { scene, sunDir, bridge, update: (t) => { bridge.position.x = Math.sin(t * 0.045) * 11; } };
 }

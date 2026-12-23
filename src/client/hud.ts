@@ -8,6 +8,7 @@ import { sound } from './audio';
 import { EQUIPMENT, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { HEALTH } from '../sim/tuning';
+import { Q } from '../art/materials.js';
 import { gunPicture } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge } from '../ui/icons';
@@ -20,6 +21,7 @@ export class Hud {
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
   private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em></div><div class="slot gear"><b></b><em></em><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
   btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
+  /** your rank icon, set as a match starts */ badge = '';
   /** the GEAR slot: ready, going on, running down, or used */
   private gearSlot(me: Player, device: Device) {
     const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, key = state + left + G.id + device, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
@@ -97,7 +99,7 @@ export class Hud {
   private rival(m: Match) { return this.ffa ? Math.max(0, ...m.scores.filter((_, i) => i !== this.team)) : m.scores[1 - this.team]; }
   private fill(m: Match, me: Player) {
     const side = (team: number, label: string, cls: string) => { const d = document.createElement('section'); d.className = cls; const h = document.createElement('header'); for (const [t, c] of [[label, 'n'], ['Points', ''], ['Kills', ''], ['Deaths', '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; h.append(x); } d.append(h);
-      for (const p of m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(m.tally(p).points), ''], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } d.append(r); } return d; };
+      for (const p of m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(m.tally(p).points), ''], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } if (p === me && this.badge) r.children[0].insertAdjacentHTML('afterbegin', this.badge); d.append(r); } return d; };
     this.table.classList.toggle('solo', this.ffa); if (this.ffa) { this.table.replaceChildren(side(me.team, 'Free-for-all', 'solo')); return; }
     this.table.replaceChildren(side(me.team, `Your team ${m.scores[me.team]}`, 'mate'), side(1 - me.team, `Enemy ${m.scores[1 - me.team]}`, 'foe'));
   }
@@ -130,8 +132,9 @@ export class Hud {
     if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Number.isFinite(c) ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : ''}|${this.rival(match)}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { this.score.children[i].textContent = x; }); this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.textContent = '';
     this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';
-    this.radar(match, me, x, z, yaw);
+    if (Q.trim < 1 || (this.turn = !this.turn)) this.radar(match, me, x, z, yaw);
   }
+  private turn = false;
   private radar(match: Match, me: Player, x: number, z: number, yaw: number) {
     const size = this.map.clientWidth || 150, dpr = Math.min(2, devicePixelRatio || 1), px = Math.round(size * dpr); if (this.map.width !== px) this.map.width = this.map.height = px;
     const g = this.g, k = (px / 34), P = this.plan; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.fillStyle = '#14181ab8'; g.fillRect(0, 0, px, px); g.save(); g.translate(px / 2, px * 0.56); g.rotate(yaw); g.scale(k, k); g.translate(-x, -z); g.globalAlpha = 0.9; g.drawImage(P, -this.gm.halfX - 2, -this.gm.halfZ - 2, this.gm.halfX * 2 + 4, this.gm.halfZ * 2 + 4); g.globalAlpha = 1;

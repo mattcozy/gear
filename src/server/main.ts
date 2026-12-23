@@ -1,6 +1,5 @@
-// GEAR's Worker. /api/online goes to the front desk; everything else is the game's own files.
-// When the backup Worker (worker.ts) arrives, hand it the rest: `import rest from './worker'` and `?? rest.fetch(req, env)`.
+// GEAR's Worker. /api/online goes to the front desk, the rest of /api to the backups, and everything else is the game's own files.
 import { online, type DeskEnv } from './desk';
+import rest, { type Env } from './worker';
 export { Desk } from './desk';
-type Env = DeskEnv & { ASSETS?: { fetch(r: Request): Promise<Response> } };
-export default { async fetch(req: Request, env: Env): Promise<Response> { return (await online(req, env)) ?? (env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 })); } };
+export default { async fetch(req: Request, env: DeskEnv & Env): Promise<Response> { return (await online(req, env)) ?? rest.fetch(req, env); } };

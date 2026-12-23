@@ -8,7 +8,7 @@ import type { GameEvent, Impact } from '../sim/match';
 import type { Command, Player } from '../sim/player';
 import type { Vec3 } from '../sim/solid';
 
-export const NET = { /** goes up when old and new copies of the game can't talk */ version: 1, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
+export const NET = { /** goes up when old and new copies of the game can't talk */ version: 2, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
 
 export class Writer {
   private b = new DataView(new ArrayBuffer(4096)); n = 0;
@@ -43,19 +43,20 @@ export function getInput(a: Uint8Array): Input | null {
 export const sumOf = (p: Player) => (p.ammo * 7 + p.slot * 131 + (p.gear | 0) * 17 + (p.power | 0) * 29 + (p.spare[0] | 0) * 3 + (p.spare[1] | 0) * 5 + (p.crouching ? 61 : 0) + (p.alive ? 97 : 0)) & 255;
 
 /* ---------- one player's whole state, only sent when their screen has to be put right ---------- */
-const NUMBERS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'airTime', 'jumpWait', 'sprintOut', 'stamina', 'staminaWait', 'slide', 'slideCooldown', 'slideX', 'slideZ', 'height', 'eye', 'aim', 'swap', 'ready', 'tossed', 'rig', 'active', 'roll', 'rollAll', 'clingWait', 'clingPull', 'shove', 'shoveX', 'shoveZ', 'shoveY', 'thrust', 'blind', 'slowed', 'reloadAll', 'knife', 'reload', 'fireWait', 'sinceShot', 'bloom', 'kickUp', 'kickRight', 'punchUp', 'punchRight', 'health', 'sinceHurt', 'respawn', 'protection'] as const;
-const FLAGS = ['grounded', 'jumpHeld', 'crouching', 'sprinting', 'winded', 'equipHeld', 'rollCover', 'knifeDone', 'triggerHeld', 'alive'] as const;
+const NUMBERS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'airTime', 'jumpWait', 'sprintOut', 'stamina', 'staminaWait', 'slide', 'slideCooldown', 'slideX', 'slideZ', 'height', 'eye', 'aim', 'swap', 'ready', 'tossed', 'rig', 'active', 'roll', 'rollAll', 'clingWait', 'clingPull', 'shove', 'shoveX', 'shoveZ', 'shoveY', 'thrust', 'blind', 'slowed', 'reloadAll', 'knife', 'reload', 'fireWait', 'sinceShot', 'bloom', 'kickUp', 'kickRight', 'punchUp', 'punchRight', 'health', 'sinceHurt', 'respawn', 'protection', 'slideRest', 'slidePace', 'fireTap'] as const;
+const EARLY = ['swap', 'reload', 'melee', 'equip'] as const;
+const FLAGS = ['grounded', 'jumpHeld', 'crouching', 'sprinting', 'winded', 'equipHeld', 'rollCover', 'knifeDone', 'triggerHeld', 'alive', 'slideAsked', 'hop', 'fireHeld', 'tapAssisted'] as const;
 const SMALL = ['slot', 'gear', 'power', 'ammo', 'shots'] as const;
 function putState(w: Writer, p: Player) {
-  for (const k of NUMBERS) w.f32(p[k]); w.u16(FLAGS.reduce((n, k, i) => n | (p[k] ? 1 << i : 0), 0)); for (const k of SMALL) w.u8(Math.max(0, Math.min(255, p[k]))); w.u8(p.mags.length); for (const n of p.mags) w.u8(n); for (const n of p.spare) w.u16(n);
+  for (const k of NUMBERS) w.f32(p[k]); for (const k of EARLY) w.f32(p.early[k]); w.u16(FLAGS.reduce((n, k, i) => n | (p[k] ? 1 << i : 0), 0)); for (const k of SMALL) w.u8(Math.max(0, Math.min(255, p[k]))); w.u8(p.mags.length); for (const n of p.mags) w.u8(n); for (const n of p.spare) w.u16(n);
   w.u8((p.mantle ? 1 : 0) | (p.cling ? 2 : 0) | (p.anchor ? 4 : 0) | (p.reel ? 8 : 0)); if (p.mantle) { w.f32(p.mantle.t); w.at(p.mantle.from); w.at(p.mantle.to); } if (p.cling) { w.f32(p.cling.x); w.f32(p.cling.y); w.f32(p.cling.z); }
   if (p.anchor) { w.at(p.anchor); const T = p.trail.slice(-250); w.u8(T.length); for (const v of T) w.at(v); } if (p.reel) { const n = Math.min(250, p.reel.path.length); w.f32(p.reel.gone); w.f32(p.reel.speed); w.u8(n); for (let i = 0; i < n; i++) w.at(p.reel.path[i]); }
 }
 function getState(r: Reader): (p: Player) => void {
-  const S: Record<string, unknown> = {}; for (const k of NUMBERS) S[k] = r.f32(); const f = r.u16(); FLAGS.forEach((k, i) => { S[k] = !!(f & (1 << i)); }); for (const k of SMALL) S[k] = r.u8(); const n = r.u8(), mags = Array.from({ length: n }, () => r.u8()), spare = Array.from({ length: n }, () => r.u16()), has = r.u8();
+  const S: Record<string, unknown> = {}; for (const k of NUMBERS) S[k] = r.f32(); const early = {} as Player['early']; for (const k of EARLY) early[k] = r.f32(); const f = r.u16(); FLAGS.forEach((k, i) => { S[k] = !!(f & (1 << i)); }); for (const k of SMALL) S[k] = r.u8(); const n = r.u8(), mags = Array.from({ length: n }, () => r.u8()), spare = Array.from({ length: n }, () => r.u16()), has = r.u8();
   S.mantle = has & 1 ? { t: r.f32(), from: r.at(), to: r.at() } : null; S.cling = has & 2 ? { x: r.f32(), y: r.f32(), z: r.f32() } : null; S.anchor = null; S.trail = []; S.reel = null; if (has & 4) { S.anchor = r.at(); const m = r.u8(); S.trail = Array.from({ length: m }, () => r.at()); }
   if (has & 8) { const gone = r.f32(), speed = r.f32(), m = r.u8(), path = Array.from({ length: m }, () => r.at()), at = [0]; for (let i = 1; i < m; i++) at.push(at[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z)); S.reel = { gone, speed, path, at }; }
-  return (p) => { Object.assign(p, S, { mags, spare }); p.weapon = p.carry[p.slot] ?? p.carry[0]; };
+  return (p) => { Object.assign(p, S, { mags, spare, early }); p.weapon = p.carry[p.slot] ?? p.carry[0]; };
 }
 
 /* ---------- what happened ---------- */

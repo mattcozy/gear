@@ -24,7 +24,7 @@ export class Space {
   /** `ground` gives the height of the bare floor: 0, or lower where it is sunken */
   constructor(solids: Solid[], readonly ground: (x: number, z: number) => number = () => 0) {
     this.solids = solids.map((s) => ({ ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }));
-    for (const s of this.solids) {
+    for (const s of [...this.solids, ...this.tight()]) {
       const ex = (Math.abs(s.w * s.cos) + Math.abs(s.d * s.sin)) / 2 + 0.7;
       const ez = (Math.abs(s.w * s.sin) + Math.abs(s.d * s.cos)) / 2 + 0.7;
       for (let i = Math.floor((s.x - ex) / CELL); i <= Math.floor((s.x + ex) / CELL); i++)
@@ -33,6 +33,20 @@ export class Space {
           (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(s);
         }
     }
+  }
+  /** A top with less than a crouch of room over it is no place to stand, so people treat the gap as part of the wall. Bullets and grenades still pass. */
+  private tight(): Entry[] {
+    const out: Entry[] = [];
+    // under the low end of stairs
+    for (const s of this.solids) { const y = this.ground(s.x, s.z), room = s.bottom - y; if (room > 0.02 && room < MOVE.crouchHeight) out.push({ ...s, kind: 'gap', soft: true, b: y, bottom: y, h: s.bottom }); }
+    for (const s of this.solids) for (const lid of this.solids) {
+      if (lid === s || lid.bottom - s.h < 0.02 || lid.bottom - s.h >= MOVE.crouchHeight) continue;
+      const x0 = Math.max(s.x - s.w / 2, lid.x - lid.w / 2), x1 = Math.min(s.x + s.w / 2, lid.x + lid.w / 2), z0 = Math.max(s.z - s.d / 2, lid.z - lid.d / 2), z1 = Math.min(s.z + s.d / 2, lid.z + lid.d / 2), gap = { kind: 'gap', soft: true, b: s.h, bottom: s.h, h: lid.bottom };
+      // turned boxes only count when the lid covers them whichever way they face
+      const reach = Math.hypot(s.w, s.d) / 2, covered = !lid.r && Math.abs(s.x - lid.x) + reach <= lid.w / 2 && Math.abs(s.z - lid.z) + reach <= lid.d / 2;
+      if (covered) out.push({ ...s, ...gap }); else if (!s.r && !lid.r && x1 > x0 && z1 > z0) out.push({ ...gap, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, cos: 1, sin: 0 });
+    }
+    return out;
   }
   private key(i: number, j: number) { return (i + 512) * 1024 + (j + 512); }
   private near(x: number, z: number): Entry[] {
@@ -56,13 +70,27 @@ export class Space {
     return { nx: nu * s.cos + nv * s.sin, nz: -nu * s.sin + nv * s.cos, depth };
   }
 
-  /** push a body out of every wall it touches. Returns true if it ended up clear. */
+  /** the same test when only yes or no matters: runs hundreds of times a tick, so it makes no garbage */
+  private touches(s: Entry, x: number, z: number, r: number): boolean {
+    const dx = x - s.x, dz = z - s.z, W = s.w / 2, D = s.d / 2;
+    const u = dx * s.cos - dz * s.sin; if (Math.abs(u) >= W + r) return false;
+    const v = dx * s.sin + dz * s.cos; if (Math.abs(v) >= D + r) return false;
+    const len = Math.hypot(u - clamp(u, -W, W), v - clamp(v, -D, D)); return len <= 1e-6 || len < r;
+  }
+
+  /** push a body out of every wall it touches, never further than `MOVE.push` at a time. Returns true if it ended up clear. */
   resolve(p: Vec3, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
+    const x = p.x, z = p.z, clear = this.eject(p, height, step, r), far = Math.hypot(p.x - x, p.z - z); if (far <= MOVE.push) return clear;
+    p.x = x + ((p.x - x) * MOVE.push) / far; p.z = z + ((p.z - z) * MOVE.push) / far; return false;
+  }
+  private eject(p: Vec3, height: number, step: number, r: number): boolean {
     for (let pass = 0; pass < 4; pass++) {
       let worst = 0, bx = 0, bz = 0;
       for (const s of this.near(p.x, p.z)) {
         if (p.y >= s.h - step || p.y + height <= s.bottom) continue;
         const o = this.overlap(s, p.x, p.z, r);
+        // well under something, with it over your head: that is for ducking to fix, not for shoving you out from under it
+        if (o && o.depth > MOVE.push && s.bottom > p.y + 0.9) continue;
         if (o && o.depth > worst) { worst = o.depth; bx = o.nx; bz = o.nz; }
       }
       if (worst < 1e-5) return true;
@@ -74,7 +102,7 @@ export class Space {
   blocked(x: number, y: number, z: number, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
     for (const s of this.near(x, z)) {
       if (y >= s.h - step || y + height <= s.bottom) continue;
-      if (this.overlap(s, x, z, r)) return true;
+      if (this.touches(s, x, z, r)) return true;
     }
     return false;
   }
@@ -82,13 +110,13 @@ export class Space {
   /** highest thing under your feet that you could be standing on */
   floor(x: number, y: number, z: number, step: number = MOVE.step, r = 0.24): number {
     let top = this.ground(x, z);
-    for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.overlap(s, x, z, r)) top = s.h;
+    for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.touches(s, x, z, r)) top = s.h;
     return top;
   }
   /** lowest underside above `y` */
   roof(x: number, y: number, z: number, r = 0.2): number {
     let low = Infinity;
-    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && this.overlap(s, x, z, r)) low = s.bottom;
+    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && this.touches(s, x, z, r)) low = s.bottom;
     return low;
   }
 
@@ -117,7 +145,7 @@ export class Space {
         const lo = a === 0 ? -s.w / 2 : a === 1 ? s.bottom : -s.d / 2, hi = a === 0 ? s.w / 2 : a === 1 ? s.h : s.d / 2;
         if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) { miss = true; break; } continue; }
         let a0 = (lo - p) / v, a1 = (hi - p) / v, g = -1;
-        if (a0 > a1) { [a0, a1] = [a1, a0]; g = 1; }
+        if (a0 > a1) { const c = a0; a0 = a1; a1 = c; g = 1; }
         if (a0 > t0) { t0 = a0; ax = a; sg = g; }
         if (a1 < t1) t1 = a1;
         if (t0 > t1) { miss = true; break; }
