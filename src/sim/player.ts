@@ -97,6 +97,8 @@ export function spawn(p: Player, x: number, y: number, z: number, yaw: number) {
 
 export const has = (p: Player, a: AugmentId) => p.kit.augments.includes(a);
 export const slideTime = (p: Player) => (has(p, 'evasion') ? AUG.slideTime : MOVE.slideTime);
+/** a hair under the ceiling: touching it exactly counts as being inside it */
+const CLEAR = 0.002;
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export const forwardOf = (yaw: number, pitch: number): Vec3 => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 
@@ -185,6 +187,8 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
     if (!p.crouching) { p.vy = MOVE.jump * (wearing(p, 'boots') ? Math.sqrt(GX.boots.height) : 1); p.grounded = false; p.airTime = 1; p.jumpWait = 0; p.slide = 0; on('jump'); }
   }
 
+  // no headroom (just climbed up, let go, or been reeled in): duck before moving, or the ceiling shoves you out sideways through every wall on the way
+  if (p.height > MOVE.crouchHeight && !canStand(p, space, p.height)) { p.crouching = true; p.height = MOVE.crouchHeight; }
   const step = p.grounded ? MOVE.step : 0.16;
   p.x += p.vx * dt; p.z += p.vz * dt;
   const bx = p.x, bz = p.z;
@@ -201,7 +205,7 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
   if (!p.grounded && fwd > 0.3 && p.airTime > 0.05 && tryMantle(p, space)) { on('mantle'); return; }
 
   p.vy -= MOVE.gravity * dt; p.y += p.vy * dt;
-  if (p.vy > 0) { const r = space.roof(p.x, p.y + 0.5, p.z) - p.height; if (p.y > r) { p.y = r; p.vy = 0; if (grabs) { p.cling = { x: 0, y: -1, z: 0 }; p.vx = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; } } }
+  if (p.vy > 0) { const r = space.roof(p.x, p.y + 0.5, p.z) - p.height - CLEAR; if (p.y > r) { p.y = r; p.vy = 0; if (grabs) { p.cling = { x: 0, y: -1, z: 0 }; p.vx = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; } } }
   const floor = space.floor(p.x, p.y, p.z, step);
   if (p.y <= floor) {
     if (!p.grounded) on(p.vy < -8 ? 'hardland' : 'land');
@@ -217,18 +221,19 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
 
 /** where your eyes are heading. Jump Boots and Stim Slide have you reach down to your feet. */
 function settleEye(p: Player, dt: number) {
-  if (p.reel || p.cling || p.shove > 0) p.height = MOVE.height;
+  if (p.reel || p.cling) p.height = MOVE.height;
   const down = p.rig >= 0 && (p.kit.gear === 'boots' || p.kit.gear === 'stim'); p.eye += ((p.slide > 0 || p.roll > 0 ? MOVE.slideEye : p.crouching ? MOVE.crouchEye : down ? 1.18 : MOVE.eye) - p.eye) * ease(p.roll > 0 ? 22 : 14, dt);
 }
 const handsOnGear = (p: Player) => p.rig >= 0 || !!p.reel;
 
 /** thrown by a magnet: straight back, a little off the ground, until something solid stops you */
 function stepShove(p: Player, space: Space, dt: number, on: (e: MoveEvent) => void) {
+  p.height = canStand(p, space) ? MOVE.height : Math.min(p.height, MOVE.crouchHeight);
   const M = GX.magnet; p.shove -= dt; p.vx = p.shoveX * M.speed; p.vz = p.shoveZ * M.speed; p.grounded = false; p.airTime = 1;
   p.vy = clamp((p.shoveY - p.y) * 9, -6, 6); let stop = false;
   // small steps, so nothing thin is ever skipped
   for (let n = 0; n < 3 && !stop; n++) { p.x += (p.vx * dt) / 3; p.z += (p.vz * dt) / 3; const x = p.x, z = p.z; space.resolve(p, p.height, 0.3); if ((p.x - x) * p.shoveX + (p.z - z) * p.shoveZ < -0.01) stop = true; }
-  p.y += p.vy * dt; const r = space.roof(p.x, p.y + 0.5, p.z) - p.height; if (p.y > r) p.y = r; const f = space.floor(p.x, p.y, p.z, 0.3); if (p.y < f) p.y = f;
+  p.y += p.vy * dt; const r = space.roof(p.x, p.y + 0.5, p.z) - p.height - CLEAR; if (p.y > r) p.y = r; const f = space.floor(p.x, p.y, p.z, 0.3); if (p.y < f) p.y = f;
   if (stop) { p.shove = 0; p.vx = p.vz = 0; p.vy = 0; on('thud'); }
 }
 
