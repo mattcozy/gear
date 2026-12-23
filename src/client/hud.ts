@@ -8,6 +8,7 @@ import { sound } from './audio';
 import { EQUIPMENT, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { HEALTH } from '../sim/tuning';
+import { Q } from '../art/materials.js';
 import { gunPicture } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge } from '../ui/icons';
@@ -130,8 +131,9 @@ export class Hud {
     if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Number.isFinite(c) ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : ''}|${this.rival(match)}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { this.score.children[i].textContent = x; }); this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.textContent = '';
     this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';
-    this.radar(match, me, x, z, yaw);
+    if (Q.trim < 1 || (this.turn = !this.turn)) this.radar(match, me, x, z, yaw);
   }
+  private turn = false;
   private radar(match: Match, me: Player, x: number, z: number, yaw: number) {
     const size = this.map.clientWidth || 150, dpr = Math.min(2, devicePixelRatio || 1), px = Math.round(size * dpr); if (this.map.width !== px) this.map.width = this.map.height = px;
     const g = this.g, k = (px / 34), P = this.plan; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.fillStyle = '#14181ab8'; g.fillRect(0, 0, px, px); g.save(); g.translate(px / 2, px * 0.56); g.rotate(yaw); g.scale(k, k); g.translate(-x, -z); g.globalAlpha = 0.9; g.drawImage(P, -this.gm.halfX - 2, -this.gm.halfZ - 2, this.gm.halfX * 2 + 4, this.gm.halfZ * 2 + 4); g.globalAlpha = 1;

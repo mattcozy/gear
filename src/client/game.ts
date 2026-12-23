@@ -1,7 +1,7 @@
 // One match on this device: draws it, plays its sound, and feeds it your controls. The screens around it live in ui/.
 import * as T from 'three';
 import { R, canvas, resize, view } from '../art/renderer';
-import { Q, cine, envMap, poly, metal, uvBox, setQuality, settle, warm } from '../art/materials.js';
+import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
 import { itemModel, shards } from '../art/items';
 import { anchorModel, cable, jacketModel } from '../art/gearview';
@@ -70,7 +70,7 @@ export const soldiersHere = () => here().length === OPERATORS.length;
 export async function soldiers(most = 12000) { const t = performance.now(); while (!soldiersHere() && (performance.now() - t < most || !here().length)) { if (performance.now() - t > most * 4) break; await new Promise((f) => setTimeout(f, 80)); } }
 
 export function begin(s: Setup) {
-  loadMap(s.map); end(); const nav = navFor(gm); match = new Match(gm, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.kit); bots = [];
+  relevel(); loadMap(s.map); end(); const nav = navFor(gm); match = new Match(gm, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.kit); bots = [];
   // everyone in a match gets someone different until the six run out
   const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...(here().length ? here() : OPERATORS).map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
   for (const o of s.others) { const p = match.add(o.name, o.team, true, botKit()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p, cast.pop()!)); }
