@@ -66,7 +66,12 @@ export const arrives = (c: Camo): { level?: number; prestige?: number } | null =
 /** the camo a prestige gives to every gun */
 export const prestigeCamo = (n: number): Camo => (PATTERNS[(n - 1) % 5][0] + (n > 5 ? '-lit' : '-dark')) as Camo;
 
-const GUNS = [...PRIMARIES, ...SECONDARIES], per = (kind: 'gold' | 'pick', upTo: number) => { let n = 0; for (let l = 2; l <= upTo; l++) if (rewardAt(l)?.kind === kind) n++; return n; };
+const GUNS = [...PRIMARIES, ...SECONDARIES], steps = (kind: 'gold' | 'pick', upTo: number) => { let n = 0; for (let l = 2; l <= upTo; l++) if (rewardAt(l)?.kind === kind) n++; return n; };
+/** every single-gun camo in the game, shared evenly over the levels that bring picks. New guns make each of those levels bring more, so one climb always covers the lot */
+const every = { pick: 0, gold: 0 }; for (const w of GUNS) for (const [c] of CAMOS) if (c !== w.camo) every[c === 'gold' ? 'gold' : 'pick']++;
+const per = (kind: 'gold' | 'pick', upTo: number) => Math.ceil((steps(kind, upTo) * every[kind]) / steps(kind, TOP));
+/** how many picks a level brings */
+export const picksAt = (level: number) => { const k = rewardAt(level)?.kind; return k === 'gold' || k === 'pick' ? per(k, level) - per(k, level - 1) : 0; };
 export const owns = (s: Save, gun: string, camo: Camo) => {
   if (GUNS.find((w) => w.id === gun)?.camo === camo) return true; const at = arrives(camo), r = rankOf(s), key = `${gun}:${camo}`;
   return s.kept.includes(key) || (at ? (at.prestige ? r.prestige >= at.prestige : r.prestige > 0 || r.level >= at.level!) : s.picks.includes(key));
