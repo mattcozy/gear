@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Player } from '../sim/player';
 import { holdOf } from './armory';
 import type { Space, Vec3 } from '../sim/solid';
+import { gearOf } from '../sim/kit';
 
 const V = T.Vector3;
 export const J = { head: 0, neck: 1, pelvis: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hipL: 9, hipR: 10, knL: 11, knR: 12, ftL: 13, ftR: 14 } as const;
@@ -30,7 +31,7 @@ export class Figure {
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
     const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
-    this.crouch += ((p.crouching && p.slide <= 0 ? 1 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
+    this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
     this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);
     // movement direction as seen by the body, so strafing legs cross properly
     const lx = p.vx * cos - p.vz * sin, lz = p.vx * sin + p.vz * cos; if (sp > 0.3) { this.mx += (lx / sp - this.mx) * k(12); this.mz += (lz / sp - this.mz) * k(12); }
@@ -59,7 +60,16 @@ export class Figure {
     const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => new V(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = new V(0, -1, 0);
     bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, down.clone().addScaledVector(right, 0.7), j[J.elR], j[J.haR]);
-    const hand = grip(hold.lh); hand.y -= rl * 0.12; bend(j[J.shL], hand, UPPER_ARM, FOREARM, down.clone().addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
+    const hand = grip(hold.lh); hand.y -= rl * 0.12; 
+    // the off hand works the GEAR: down to a foot, up in a fist, or across to the other wrist
+    if (p.rig >= 0 || (p.active > 0 && p.kit.gear === 'magnet')) {
+      const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : [-0.12, pelvisY - 0.35, -0.3];
+      hand.lerp(new V(x + to[0] * cos + to[2] * sin, y + to[1], z - to[0] * sin + to[2] * cos), u);
+    }
+    bend(j[J.shL], hand, UPPER_ARM, FOREARM, down.clone().addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
+    // whole-body turns: head over heels in a roll, leaning back when thrown or stuck to a wall
+    const tip = (ax: number, az: number, angle: number, cy: number) => { const q = new T.Quaternion().setFromAxisAngle(new V(ax, 0, az).normalize(), angle), c0 = new V(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); };
+    if (p.roll > 0) tip(p.slideZ, -p.slideX, (1 - p.roll / p.rollAll) * Math.PI * 2, 0.55); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
   }
 }
 

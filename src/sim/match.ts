@@ -4,7 +4,8 @@ import { Space, type Vec3 } from './solid';
 import { wrap } from './solid';
 import { aimOf, eyeOf, forwardOf, idle, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
 import { KNIFE, damageAt } from './weapons';
-import { FX, equipOf, kitOf, type EquipId, type Kit } from './kit';
+import { findCover, kickback, switchOff, wearing } from './gear';
+import { FX, GX, equipOf, kitOf, type EquipId, type Kit } from './kit';
 import type { GameMap } from './dockyard';
 
 export type GameEvent =
@@ -19,6 +20,7 @@ export type GameEvent =
   | { type: 'flash'; at: Vec3 }
   | { type: 'crunch'; who: number; at: Vec3 }
   | { type: 'beep'; at: Vec3 }
+  | { type: 'pulse'; who: number; hit: number; from: Vec3; dir: Vec3; far: number }
   | { type: 'hurt'; who: number; by: number; amount: number; from: Vec3 }
   | { type: 'hit'; by: number; head: boolean; kill: boolean; target: boolean; distance: number }
   | { type: 'kill'; who: number; by: number; head: boolean; weapon: string; dir: Vec3; at: Vec3 }
@@ -62,7 +64,7 @@ export class Match {
   get winner(): number { const [a, b] = this.scores; return a === b ? -1 : a > b ? 0 : 1; }
 
   add(name: string, team: number, bot: boolean, kit: Kit = kitOf()): Player {
-    const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, kit); if (this.rules.mode === 'practice') { p.spare = p.spare.map(() => Infinity); p.gear = Infinity; } this.players.push(p); this.respawn(p); return p;
+    const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, kit); if (this.rules.mode === 'practice') { p.spare = p.spare.map(() => Infinity); p.gear = p.power = Infinity; } this.players.push(p); this.respawn(p); return p;
   }
   remove(p: Player) { const i = this.players.indexOf(p); if (i >= 0) this.players.splice(i, 1); }
   get(id: number) { return this.players.find((p) => p.id === id); }
@@ -97,14 +99,29 @@ export class Match {
       if (!p.alive) { p.respawn -= TICK; if (p.respawn <= 0) this.respawn(p); continue; }
       let c = commands.get(p.id) ?? idle(p.yaw, p.pitch);
       if (frozen) { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
-      stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }));
+      stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }), () => findCover(p, this.space, this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map(eyeOf).filter((e) => this.space.clear(e, eyeOf(p)))));
+      this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < 14.95) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
       if (p.knife > 0) this.stab(p);
       if (p.ready >= 0) this.hold(p, c.equip);
-      if (tryFire(p, c)) p.weapon.blast ? this.launch(p) : this.shoot(p, c.assisted);
+      if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.assisted); if (wearing(p, 'kickback')) { const a = aimOf(p); kickback(p, forwardOf(a.yaw, a.pitch)); } }
     }
     this.flyRounds(); this.runThings(); this.gather();
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
     if (this.phase === 'live' && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) { this.phase = 'over'; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
+  }
+
+  /** boots, gloves and magnets can lift you over a wall, but never out of the map */
+  private keepIn(p: Player) { const X = this.map.halfX - MOVE.radius, Z = this.map.halfZ - MOVE.radius; if (Math.abs(p.x) > X) { p.x = Math.sign(p.x) * X; p.vx = 0; if (p.shove > 0) p.shove = 0; } if (Math.abs(p.z) > Z) { p.z = Math.sign(p.z) * Z; p.vz = 0; if (p.shove > 0) p.shove = 0; } if (p.y > 9 && p.vy > 0) p.vy = 0; }
+  /** Magnetic Repulsion: whoever is closest to your crosshair goes flying. No damage, one try. */
+  private repel(p: Player) {
+    const M = GX.magnet, a = aimOf(p), d = forwardOf(a.yaw, a.pitch), e = eyeOf(p); let best: Player | null = null, off = Infinity;
+    for (const q of this.players) {
+      if (!q.alive || q.team === p.team || q.protection > 0 || q.reel) continue; const at = { x: q.x, y: q.y + q.height * 0.6, z: q.z }, dx = at.x - e.x, dy = at.y - e.y, dz = at.z - e.z, l = Math.hypot(dx, dy, dz) || 1; if (l > M.range) continue;
+      const miss = Math.acos(clampOne((dx * d.x + dy * d.y + dz * d.z) / l)); if (miss < M.cone + 0.55 / l && miss < off && this.space.clear(e, at)) { best = q; off = miss; }
+    }
+    this.events.push({ type: 'pulse', who: p.id, hit: best ? best.id : -1, from: e, dir: d, far: best ? Math.hypot(best.x - p.x, best.z - p.z) : 12 }); p.protection = 0; p.tossed = 0.42;
+    if (best) { const q = best, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; Object.assign(q, { shove: M.time, shoveX: l > 0.05 ? dx / l : d.x, shoveZ: l > 0.05 ? dz / l : d.z, shoveY: q.y + M.lift, cling: null, mantle: null, slide: 0, roll: 0, crouching: false, sprinting: false }); this.events.push({ type: 'hit', by: p.id, head: false, kill: false, target: false, distance: l }); }
+    switchOff(p, (what) => this.events.push({ type: 'move', who: p.id, what, speed: 0 }));
   }
 
   private shoot(p: Player, assisted: boolean) {
@@ -258,7 +275,7 @@ export class Match {
     q.health -= amount; q.sinceHurt = 0; const kill = q.health <= 0.01, self = q === by;
     this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance });
     if (!kill) return;
-    q.health = 0; q.alive = false; q.respawn = HEALTH.respawn; q.deaths++;
+    q.health = 0; q.alive = false; q.active = 0; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++;
     if (!self) { by.kills++; if (head) by.headshots++; }
     // blowing yourself up gives the other side the point
     if (this.phase === 'live') this.scores[self ? 1 - by.team : by.team]++;

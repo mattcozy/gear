@@ -12,7 +12,7 @@ export class Input {
   device: Device = TOUCH ? 'touch' : 'mouse';
   /** touch controls live in here */
   readonly pad = document.createElement('div');
-  equipBtn: HTMLElement | null = null;
+  equipBtn: HTMLElement | null = null; gearBtn: HTMLElement | null = null;
   active = false;
   /** hold to see the scoreboard */
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
@@ -97,7 +97,7 @@ export class Input {
     this.aimBtn = button('aim', 'AIM', () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
     button('jump', 'JUMP', () => { this.touchJump = true; }, () => { this.touchJump = false; });
     button('crouch', 'SLIDE', () => this.pressed.add('crouch')); button('reload', 'LOAD', () => this.pressed.add('reload'));
-    button('knife', 'KNIFE', () => this.pressed.add('melee')); button('swap', 'SWAP', () => this.pressed.add('swap')); button('gear', 'GEAR', () => this.pressed.add('gear')); this.equipBtn = button('equip', 'FRAG', () => { this.touchEquip = true; }, () => { this.touchEquip = false; });
+    button('knife', 'KNIFE', () => this.pressed.add('melee')); button('swap', 'SWAP', () => this.pressed.add('swap')); this.gearBtn = button('gear', 'GEAR', () => this.pressed.add('gear')); this.equipBtn = button('equip', 'FRAG', () => { this.touchEquip = true; }, () => { this.touchEquip = false; });
     const pause = el('tb pause', '<span></span><span></span>', P); pause.setAttribute('aria-label', 'Pause'); pause.addEventListener('pointerdown', (e) => { e.preventDefault(); this.pressed.add('pause'); });
   }
 }

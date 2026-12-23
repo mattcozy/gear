@@ -29,6 +29,30 @@ export const AUGMENTS: Augment[] = [
 ];
 export const AUG = { reload: 0.72, swap: 0.65, slideTime: 0.8, slideSpeed: 10.4, print: 2 } as const;
 
+/* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
+export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback';
+export interface Gear { id: GearId; name: string; short: string; about: string; /** seconds to put it on, gun down */ rig: number; time: number }
+export const GEARS: Gear[] = [
+  { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
+  { id: 'stim', name: 'Stim Slide', short: 'STIM', about: 'Jet thrusters on your ankles. Slides are faster, longer and steerable for 15 seconds, with no wait between them.', rig: 0.95, time: 15 },
+  { id: 'stick', name: 'Sentry Stick', short: 'STICK', about: 'Jump at a wall or ceiling to stick to it and shoot. Jump to let go. 15 seconds.', rig: 0.95, time: 15 },
+  { id: 'knees', name: 'Teflon Knees', short: 'KNEES', about: 'For 15 seconds, slide becomes a fast roll to the nearest cover from whoever can see you.', rig: 0.8, time: 15 },
+  { id: 'magnet', name: 'Magnetic Repulsion', short: 'MAGNET', about: 'Raise a charged fist, then fire to throw one enemy across the map. One try, and it does no damage.', rig: 0.75, time: 15 },
+  { id: 'kickback', name: 'Kickback Gloves', short: 'KICK', about: 'For 15 seconds every shot shoves you the other way. Shoot the floor to fly.', rig: 0.85, time: 15 },
+  { id: 'snapback', name: 'Snapback Belt', short: 'SNAP', about: 'Drops an anchor. Press again within 15 seconds and the cable reels you back to it.', rig: 0.65, time: 15 },
+];
+export const gearOf = (id: string) => GEARS.find((g) => g.id === id) ?? GEARS[0];
+export const GX = {
+  /** height goes up with the square of the speed, so three times as high is 1.73 times as fast */
+  boots: { height: 3 },
+  stim: { time: 1.15, speed: 14.5, end: 9, steer: 3.4 },
+  stick: { again: 0.32, hop: 5.4, push: 3.6 },
+  knees: { speed: 13, reach: 8, plain: 4.6, wait: 0.3 },
+  magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1 },
+  kickback: { force: 25, most: 10.5, ground: 0.35, up: 11, side: 15 },
+  snapback: { speed: 30, longest: 1.1, gap: 0.35 },
+} as const;
+
 /** a full loadout, as the match sees it */
-export interface Kit { guns: Weapon[]; equipment: EquipId; augments: AugmentId[] }
-export const kitOf = (guns: Weapon[] = [AMX27, PISTOL], equipment: EquipId = 'frag', augments: AugmentId[] = []): Kit => ({ guns, equipment, augments });
+export interface Kit { guns: Weapon[]; equipment: EquipId; augments: AugmentId[]; gear: GearId }
+export const kitOf = (guns: Weapon[] = [AMX27, PISTOL], equipment: EquipId = 'frag', augments: AugmentId[] = [], gear: GearId = 'boots'): Kit => ({ guns, equipment, augments, gear });

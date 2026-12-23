@@ -5,7 +5,8 @@ import { spreadOf } from '../sim/player';
 import type { GameMap } from '../sim/dockyard';
 import type { Device } from './input';
 import { sound } from './audio';
-import { equipOf } from '../sim/kit';
+import { equipOf, gearOf } from '../sim/kit';
+import { gearHands } from '../sim/gear';
 
 const add = (cls: string, html = '') => { const e = document.createElement('div'); e.className = 'abs ' + cls; e.innerHTML = html; return e; };
 interface Blip { x: number; z: number; t: number }
@@ -13,8 +14,15 @@ interface Blip { x: number; z: number; t: number }
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
-  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot"><b></b><kbd></kbd></div><div class="slot">GEAR<kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; private tdm = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
-  equipBtn: HTMLElement | null = null;
+  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot"><b></b><kbd></kbd></div><div class="slot gear"><b></b><kbd></kbd><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; private tdm = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  equipBtn: HTMLElement | null = null; gearBtn: HTMLElement | null = null; private gearText = '';
+  /** the GEAR slot: ready, going on, running down, or used */
+  private gearSlot(me: Player, device: Device) {
+    const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, key = state + left + G.id + device, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0;
+    slot.style.setProperty('--k', k.toFixed(3)); this.gearBtn?.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; const label = on && G.id === 'snapback' ? 'SNAP!' : G.short;
+    slot.children[0].textContent = label; slot.children[1].textContent = on && G.id !== 'snapback' ? String(left) : device === 'pad' ? 'LB' : 'Q'; slot.className = 'slot gear ' + state;
+    if (this.gearBtn) { this.gearBtn.textContent = label; this.gearBtn.classList.remove('rigging', 'on', 'have', 'spent'); this.gearBtn.classList.add(state); }
+  }
   /** a tap on the score opens the scoreboard on phones */
   onScoreTap: () => void = () => {}; private fade = add('fade'); private cheap = add('cheap');
   private map = document.createElement('canvas'); private g = this.map.getContext('2d')!; private plan: HTMLCanvasElement; private blips = new Map<number, Blip>(); private shown = ''; private gap = -1; private noteT = 0;
@@ -40,7 +48,7 @@ export class Hud {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
     if (by === who) w.textContent = 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
-empty() { const s = this.slots.children[1] as HTMLElement; s.classList.remove('no'); void s.offsetWidth; s.classList.add('no'); this.say('GEAR abilities arrive in a later build', 1.6); }
+  empty() { const e = this.slots.children[1] as HTMLElement; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number) { this.blips.set(p.id, { x: p.x, z: p.z, t: now }); }
 reset(team: number, rules: Rules) { this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode === 'tdm'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
@@ -64,8 +72,9 @@ reset(team: number, rules: Rules) { this.blips.clear(); this.feed.replaceChildre
   update(match: Match, me: Player, x: number, z: number, yaw: number, dt: number, device: Device, charge: number, fovScale: number, cheapHurt: number) {
     this.root.classList.toggle('touching', device === 'touch');
     const gap = Math.round(3 + spreadOf(me) * fovScale); if (gap !== this.gap) { this.gap = gap; this.cross.style.setProperty('--g', gap + 'px'); }
-    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (me.slide <= 0 || me.kit.augments.includes('evasion')) && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
-    const text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && me.spare[me.slot] === 0 ? 'Out of ammo' : me.weapon.name, left = me.spare[me.slot], s = me.ammo + '/' + left + text + device + me.gear + me.kit.equipment; if (s !== this.shown) { this.shown = s; const b = this.ammo.children[0], n = this.ammo.children[2]; b.textContent = String(me.ammo); b.className = me.ammo <= me.weapon.magazine * 0.27 ? 'low' : ''; this.ammo.children[1].textContent = left === Infinity ? '' : String(left); (this.ammo.children[1] as HTMLElement).className = left === 0 ? 'low' : ''; n.textContent = text; const k = this.slots.querySelectorAll('kbd'); k[0].textContent = device === 'pad' ? 'RB' : 'G'; const e = equipOf(me.kit.equipment), q = this.slots.children[0] as HTMLElement; q.children[0].textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' x2' : ''); q.classList.toggle('have', me.gear > 0); q.classList.toggle('spent', me.gear <= 0); if (this.equipBtn) { this.equipBtn.textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' 2' : ''); this.equipBtn.classList.toggle('have', me.gear > 0); this.equipBtn.classList.toggle('spent', me.gear <= 0); } k[1].textContent = device === 'pad' ? 'LB' : 'Q'; }
+    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
+    const text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && me.spare[me.slot] === 0 ? 'Out of ammo' : me.weapon.name, left = me.spare[me.slot], s = me.ammo + '/' + left + text + device + me.gear + me.kit.equipment; if (s !== this.shown) { this.shown = s; const b = this.ammo.children[0], n = this.ammo.children[2]; b.textContent = String(me.ammo); b.className = me.ammo <= me.weapon.magazine * 0.27 ? 'low' : ''; this.ammo.children[1].textContent = left === Infinity ? '' : String(left); (this.ammo.children[1] as HTMLElement).className = left === 0 ? 'low' : ''; n.textContent = text; const k = this.slots.querySelectorAll('kbd'); k[0].textContent = device === 'pad' ? 'RB' : 'G'; const e = equipOf(me.kit.equipment), q = this.slots.children[0] as HTMLElement; q.children[0].textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' x2' : ''); q.classList.toggle('have', me.gear > 0); q.classList.toggle('spent', me.gear <= 0); if (this.equipBtn) { this.equipBtn.textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' 2' : ''); this.equipBtn.classList.toggle('have', me.gear > 0); this.equipBtn.classList.toggle('spent', me.gear <= 0); } }
+    this.gearSlot(me, device);
     if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}|${match.scores[1 - this.team]}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { this.score.children[i].textContent = x; }); this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.textContent = '';
     this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';

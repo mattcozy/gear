@@ -5,6 +5,7 @@ import { eyeOf, idle, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
 import { equipOf } from './kit';
+import { wearing } from './gear';
 
 export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number] }
 export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6] };
@@ -13,21 +14,24 @@ export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, sett
 export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
-  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6;
+  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0;
   constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
   command(): Command {
     const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
     if (!p.alive) { this.wasAlive = false; return c; }
-    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; }
+    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; }
 
     if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
     let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7; this.lobWait -= TICK;
     // blinded: stumble about and spray
     if (p.blind > 0.5) { c.right = this.strafe; c.forward = -0.4; c.fire = p.weapon.auto && this.random() < 0.3; this.foe = null; c.yaw = p.yaw + (this.random() - 0.5) * 0.12; return c; }
     if (this.lob) { const L = this.lob; L.t += TICK; const near = Math.abs(wrap(L.yaw - p.yaw)) < 0.06 && Math.abs(L.pitch - p.pitch) < 0.06; c.equip = L.t < 0.25 || !near || L.t < L.hold; if (!c.equip || L.t > 1.6) this.lob = null; c.yaw = p.yaw + clamp(wrap(L.yaw - p.yaw), -9 * TICK, 9 * TICK); c.pitch = p.pitch + clamp(L.pitch - p.pitch, -6 * TICK, 6 * TICK); return c; }
-    const f = this.foe;
+    if (p.shove > 0) { this.path = []; this.goal = null; }
+    this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
+    // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
+    if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' ? !f && this.path.length > 8 : false)) c.gear = true;
     if (f) {
       this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
       // the aim error shrinks the longer they track you, and grows again when you move across them
@@ -45,6 +49,7 @@ export class Bot {
       } else if (w.scope) c.aim = true;
       if ((this.strafeT -= TICK) <= 0) { this.strafeT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
       c.right = this.strafe * 0.85; c.forward = p.weapon.pellets ? (flat > 5 ? 1 : 0) : p.weapon.scope ? (flat < 14 ? -0.7 : 0) : p.weapon.range < 16 ? (flat > 9 ? 1 : 0) : flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0; if (p.weapon.scope && this.seen < this.react + 0.8) c.right = 0;
+      if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (wearing(p, 'knees') && p.health < 65 && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
       this.path = [];
     } else {
       this.seen = 0;
@@ -54,6 +59,7 @@ export class Bot {
         const a = Math.atan2(-(next.x - p.x), -(next.z - p.z)), rel = wrap(a - p.yaw); wantYaw = a;
         c.forward = Math.cos(rel); c.right = -Math.sin(rel);
         c.sprint = Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
+        if (wearing(p, 'stim') && p.slide <= 0 && p.grounded && Math.abs(rel) < 0.3 && this.path.length > 9 && this.dodge < 0) { c.crouch = true; this.dodge = 1.2 + this.random(); }
         // pushing against something for a while: hop, then give up on this route
         if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < 0.012) this.stuck += TICK; else this.stuck = Math.max(0, this.stuck - TICK * 2);
         if (this.stuck > 0.4) c.jump = true;

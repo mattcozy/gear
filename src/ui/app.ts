@@ -6,7 +6,7 @@ import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
 import { view } from '../art/renderer';
 import { MAPS, mapOf } from '../sim/maps';
-import { AUGMENTS, EQUIPMENT, equipOf } from '../sim/kit';
+import { AUGMENTS, EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { LOBBY, Lobby } from '../sim/lobby';
 import { PRACTICE, TDM, type Rules } from '../sim/match';
 import { CAMOS, PRIMARIES, SECONDARIES, type Weapon } from '../sim/weapons';
@@ -17,7 +17,7 @@ import { TOUCH } from '../client/input';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading';
-type Slot = 'primary' | 'secondary' | 'equipment' | 0 | 1 | 2;
+type Slot = 'primary' | 'secondary' | 'equipment' | 'gear' | 0 | 1 | 2;
 const PICS: Record<string, string> = { dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
@@ -43,7 +43,7 @@ function modal(title: string, body: (HTMLElement | null)[], close: () => void = 
 const settingsSheet = () => modal('Settings', [
   range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05),
   seg('Graphics', () => settings.graphics, (v) => set('graphics', v), [['auto', 'Auto'], ['0', 'Low'], ['1', 'Med'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])]), TOUCH ? seg('Auto-fire', () => settings.autoFire, (v) => set('autoFire', v), [[true, 'On'], [false, 'Off']]) : null,
-  h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, V knife, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide, B for the knife.'),
+  h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, V knife, G equipment, Q GEAR, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide, B for the knife, RB for equipment, LB for GEAR.'),
 ]);
 function nameSheet(then: () => void = () => {}) {
   const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
@@ -71,10 +71,10 @@ function loadouts(changed: () => void) {
   const opener = (k: Slot, label: string, value: string, body: () => (HTMLElement | null)[]) => { const open = slot === k; return [h('button', { class: 'slot-row' + (open ? ' on' : ''), 'aria-expanded': String(open), onclick: tap(() => { slot = open ? null : k; changed(); }) }, h('small', {}, label), h('span', { class: value === 'Empty' ? 'none' : '' }, value)), open && h('div', { class: 'options' }, ...body())]; };
   const keep = () => { saveProfile(); changed(); }, locked = 'Ready-made loadouts can’t be changed. Pick one of your own to edit.';
   const equip = opener('equipment', 'Equipment', equipOf(L.equipment).name, () => (custom ? EQUIPMENT.map((e) => about(e.name, e.about, e.id === L.equipment, () => { L.equipment = e.id; keep(); })) : [h('p', {}, equipOf(L.equipment).about), h('p', {}, locked)]));
+  const rig = opener('gear', 'GEAR', gearOf(L.gear).name, () => (custom ? [h('p', {}, 'One use per life.'), ...GEARS.map((g) => about(g.name, g.about, g.id === L.gear, () => { L.gear = g.id; keep(); }))] : [h('p', {}, gearOf(L.gear).about), h('p', {}, locked)]));
   // one already used in another slot trades places with this one; tapping the chosen one takes it out
   const aug = (n: 0 | 1 | 2) => { const cur = AUGMENTS.find((a) => a.id === L.augments[n]); return opener(n, `Augment ${n + 1}`, cur?.name ?? 'Empty', () => (custom ? (['Peripheral', 'Field Craft'] as const).flatMap((g) => [h('h4', {}, g), ...AUGMENTS.filter((a) => a.group === g).map((a) => { const at = L.augments.indexOf(a.id); return about(a.name + (at >= 0 && at !== n ? ` (in slot ${at + 1})` : ''), a.about, at === n, () => { if (at === n) L.augments[n] = null; else { if (at >= 0) L.augments[at] = L.augments[n]; L.augments[n] = a.id; } keep(); }); })]) : [cur ? h('p', {}, cur.about) : null, h('p', {}, locked)])); };
-  const soon = (label: string, text = 'Coming soon') => h('div', { class: 'slot-row soon' }, h('small', {}, label), h('span', {}, text));
-  return [list, h('div', { class: 'detail' }, name, ...gun('primary', 'Primary', PRIMARIES), ...gun('secondary', 'Secondary', SECONDARIES), ...equip, soon('GEAR'), ...aug(0), ...aug(1), ...aug(2))];
+  return [list, h('div', { class: 'detail' }, name, ...gun('primary', 'Primary', PRIMARIES), ...gun('secondary', 'Secondary', SECONDARIES), ...equip, ...rig, ...aug(0), ...aug(1), ...aug(2))];
 }
 const subject = () => { studio.carry(gunOf(active(), 'primary')); studio.show(slot === 'primary' || slot === 'secondary' ? gunOf(active(), slot) : null); };
 

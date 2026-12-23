@@ -66,6 +66,29 @@ export const sound = {
   beep(at: Vec3) { const o = place(at, 18, 0.03); if (o) { tone(o, 0, 0.06, 0.24, 'square', 1900, 1900); tone(o, 0.1, 0.06, 0.24, 'square', 2300, 2300); } },
   crunch(at?: Vec3) { const o = place(at, 26, 0.05); if (!o) return; for (let i = 0; i < 4; i++) noise(o, i * 0.025, 0.04, 0.32, 'bandpass', 2600 + Math.random() * 3000, 1900, 2); },
   splash(run: boolean, at?: Vec3) { const o = place(at, run ? 26 : 15, 0.12); if (!o) return; const g = run ? 0.32 : 0.19; noise(o, 0, 0.2, g, 'bandpass', 900, 420, 0.7); noise(o, 0.03, 0.16, g * 0.5, 'highpass', 2600, 3800, 0.6); },
+  /** putting GEAR on: each machine has its own clicks, and they land with the animation */
+  rig(id: string, at?: Vec3) {
+    const o = place(at, 18, 0.04); if (!o) return; const g = at ? 0.7 : 1; noise(o, 0, 0.12, 0.12 * g, 'bandpass', 700, 1300, 0.8);
+    if (id === 'boots') { clack(o, 0.47, 2300, 0.4 * g); for (let i = 0; i < 4; i++) { tone(o, 0.53 + i * 0.05, 0.05, 0.2 * g, 'triangle', 420 + i * 130, 520 + i * 140); clack(o, 0.54 + i * 0.05, 1500 + i * 260, 0.14 * g); } }
+    else if (id === 'stim') { for (let i = 0; i < 6; i++) clack(o, 0.34 + i * 0.04, 2800 + i * 120, 0.16 * g); noise(o, 0.63, 0.09, 0.5 * g, 'highpass', 2600, 5200, 0.6); clack(o, 0.64, 1300, 0.4 * g); noise(o, 0.66, 0.4, 0.3 * g, 'bandpass', 420, 1500, 1.1); }
+    else if (id === 'stick') { noise(o, 0.22, 0.14, 0.34 * g, 'highpass', 3200, 5600, 1.4); noise(o, 0.34, 0.26, 0.3 * g, 'bandpass', 900, 420, 0.7); noise(o, 0.7, 0.12, 0.22 * g, 'lowpass', 700, 200); }
+    else if (id === 'knees') { for (const t of [0.375, 0.39]) { noise(o, t, 0.04, 0.6 * g, 'bandpass', 1700, 700, 0.9); tone(o, t, 0.08, 0.4 * g, 'sine', 210, 90); } tone(o, 0.42, 0.2, 0.12 * g, 'triangle', 900, 1500); }
+    else if (id === 'magnet') { tone(o, 0.2, 0.65, 0.2 * g, 'sawtooth', 60, 210, 0.2); tone(o, 0.3, 0.6, 0.14 * g, 'sine', 380, 1150, 0.3); }
+    else if (id === 'kickback') { noise(o, 0.31, 0.09, 0.4 * g, 'highpass', 2400, 4600, 1.2); clack(o, 0.4, 1700, 0.4 * g); noise(o, 0.5, 0.07, 0.34 * g, 'highpass', 2400, 4600, 1.2); clack(o, 0.56, 2100, 0.34 * g); }
+    else { tone(o, 0.31, 0.12, 0.6 * g, 'sine', 180, 60); clack(o, 0.31, 1100, 0.5 * g); for (let i = 0; i < 5; i++) clack(o, 0.4 + i * 0.045, 2600 - i * 200, 0.13 * g); }
+  },
+  geared(id: string, at?: Vec3) { if (id === 'snapback') { const o = place(at, 20, 0.08); if (o) { clack(o, 0, 1200, 0.4); tone(o, 0.03, 0.12, 0.14, 'triangle', 700, 1050); } } },
+  gearoff() { const o = place(undefined, 1, 0.04); if (o) { tone(o, 0, 0.28, 0.16, 'triangle', 720, 190); clack(o, 0.05, 1200, 0.18); } },
+  spring(at?: Vec3) { const o = place(at, 34, 0.12); if (!o) return; clack(o, 0, 900, 0.45); tone(o, 0, 0.3, 0.34, 'triangle', 170, 620); noise(o, 0, 0.24, 0.3, 'bandpass', 500, 2100, 0.8); },
+  boost(at?: Vec3) { const o = place(at, 45, 0.2); if (!o) return; noise(o, 0, 0.09, 0.7, 'highpass', 1400, 700, 0.5); noise(o, 0, 1.05, 0.62, 'bandpass', 620, 1500, 0.7); noise(o, 0.05, 1.0, 0.42, 'lowpass', 340, 160, 0.8); tone(o, 0, 0.95, 0.13, 'sawtooth', 92, 128); },
+  roll(at?: Vec3) { const o = place(at, 22, 0.05); if (!o) return; noise(o, 0, 0.18, 0.34, 'bandpass', 520, 1500, 0.8); noise(o, 0.12, 0.09, 0.42, 'lowpass', 700, 170); noise(o, 0.24, 0.08, 0.3, 'bandpass', 1600, 700, 1); },
+  stick(at?: Vec3) { const o = place(at, 24, 0.08); if (!o) return; noise(o, 0, 0.05, 0.5, 'lowpass', 1100, 260); tone(o, 0, 0.09, 0.32, 'sine', 240, 110); noise(o, 0.02, 0.1, 0.16, 'highpass', 3600, 2600, 1.6); },
+  unstick(at?: Vec3) { const o = place(at, 20, 0.06); if (o) noise(o, 0, 0.13, 0.34, 'highpass', 1800, 5200, 1.4); },
+  pulse(at?: Vec3) { const o = place(at, 80, 0.7); if (!o) return; tone(o, 0, 0.5, 1.1, 'sine', 210, 28); tone(o, 0, 0.26, 0.3, 'sawtooth', 520, 60); noise(o, 0, 0.35, 0.6, 'bandpass', 2600, 240, 0.7); },
+  thud(at?: Vec3) { const o = place(at, 34, 0.2); if (!o) return; noise(o, 0, 0.13, 0.7, 'lowpass', 800, 90); tone(o, 0, 0.18, 0.6, 'sine', 120, 38); },
+  jolt(at?: Vec3) { const o = place(at, 34, 0.08); if (!o) return; noise(o, 0.004, 0.1, 0.3, 'bandpass', 1500, 420, 0.8); },
+  reel(at?: Vec3) { const o = place(at, 40, 0.16); if (!o) return; clack(o, 0, 1400, 0.5); tone(o, 0, 0.75, 0.2, 'sawtooth', 150, 620); noise(o, 0, 0.75, 0.42, 'bandpass', 900, 3200, 1.6); },
+  snapped(at?: Vec3) { const o = place(at, 34, 0.16); if (!o) return; clack(o, 0, 900, 0.6); noise(o, 0, 0.09, 0.5, 'lowpass', 900, 150); tone(o, 0, 0.12, 0.4, 'sine', 160, 50); },
   ammo() { const o = place(undefined, 1, 0.02); if (!o) return; clack(o, 0, 1800, 0.26); clack(o, 0.08, 2500, 0.22); clack(o, 0.15, 2100, 0.18); },
   shoot(gun: string, at?: Vec3) { if (gun === 'ripper') this.ripper(at); else if (gun === '769') this.shotgun(at); else if (gun === 'snpr67') this.sniper(at); else if (gun === 'bucker') this.thump(at); else this.shot(gun, at); },
   /** AMX 27: a hard crack, a short chest thump, the bolt cycling, then the yard answering */

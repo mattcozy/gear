@@ -1,0 +1,74 @@
+// What each piece of GEAR does to a player's movement. The match handles anything that involves someone else.
+import { MOVE } from './tuning';
+import { clamp, type Space, type Vec3 } from './solid';
+import { GX, gearOf } from './kit';
+import type { Command, MoveEvent, Player } from './player';
+
+/** is it switched on right now? */
+export const wearing = (p: Player, id: string) => p.active > 0 && p.kit.gear === id;
+/** both hands are busy: putting it on, holding up a charged fist, rolling or being reeled in */
+export const gearHands = (p: Player) => p.rig >= 0 || wearing(p, 'magnet') || p.roll > 0 || !!p.reel;
+
+/** the button, the putting-on and the clock. Runs every tick you are alive. */
+export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void) {
+  const g = gearOf(p.kit.gear);
+  if (p.active > 0) {
+    p.active -= dt; if (g.id === 'snapback' && !p.reel) leaveTrail(p);
+    if (c.gear && g.id === 'snapback' && p.anchor && !p.reel && !p.mantle && p.shove <= 0) { startReel(p); on('snap'); }
+    if (p.active <= 0 && !p.reel) switchOff(p, on); return;
+  }
+  if (p.rig >= 0) { p.rig += dt; if (p.rig >= g.rig) { p.rig = -1; p.active = g.time; if (g.id === 'snapback') { p.anchor = { x: p.x, y: p.y, z: p.z }; p.trail = [{ ...p.anchor }]; } on('geared'); } return; }
+  if (c.gear && p.power > 0 && p.ready < 0 && p.knife <= 0 && !p.mantle && p.shove <= 0 && p.slide <= 0) { p.power--; p.rig = 0; p.reload = 0; p.aim = 0; p.sprinting = false; on('rig'); }
+}
+export function switchOff(p: Player, on: (e: MoveEvent) => void) { p.active = 0; p.cling = null; p.anchor = null; p.trail = []; on('gearoff'); }
+
+/* ---------- Snapback Belt ---------- */
+function leaveTrail(p: Player) {
+  const T = p.trail, end = T[T.length - 1]; if (!end || Math.hypot(p.x - end.x, p.y - end.y, p.z - end.z) < GX.snapback.gap) return;
+  // crossing your own path takes the loop out of the cable
+  for (let i = 0; i < T.length - 4; i++) if (Math.hypot(p.x - T[i].x, (p.y - T[i].y) * 1.5, p.z - T[i].z) < 0.6) { T.length = i + 1; return; }
+  T.push({ x: p.x, y: p.y, z: p.z });
+}
+function startReel(p: Player) {
+  const path = [{ x: p.x, y: p.y, z: p.z }, ...p.trail.slice().reverse()], at = [0]; for (let i = 1; i < path.length; i++) at.push(at[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z));
+  const all = at[at.length - 1]; p.reel = { path, at, gone: 0, speed: Math.max(GX.snapback.speed, all / GX.snapback.longest) }; p.reload = 0; p.aim = 0; p.sprinting = false; p.cling = null; p.slide = p.roll = 0;
+}
+/** along the way you came, so it can never pull you through a wall */
+export function stepReel(p: Player, dt: number, on: (e: MoveEvent) => void) {
+  const r = p.reel!, all = r.at[r.at.length - 1]; r.gone = Math.min(all, r.gone + r.speed * dt); let i = 1; while (i < r.at.length - 1 && r.at[i] < r.gone) i++;
+  const a = r.path[i - 1], b = r.path[i], k = clamp((r.gone - r.at[i - 1]) / (r.at[i] - r.at[i - 1] || 1), 0, 1); p.x = a.x + (b.x - a.x) * k; p.y = a.y + (b.y - a.y) * k; p.z = a.z + (b.z - a.z) * k; p.vx = p.vy = p.vz = 0; p.grounded = false;
+  if (r.gone >= all) { p.reel = null; p.airTime = 0; on('snapped'); switchOff(p, on); }
+}
+
+/* ---------- Teflon Knees ---------- */
+/** nearest spot you can roll straight to where none of `foes` can see you crouched */
+export function findCover(p: Player, space: Space, foes: Vec3[]): Vec3 | null {
+  if (!foes.length) return null;
+  for (let r = 1; r <= GX.knees.reach; r += 0.5) {
+    let best: Vec3 | null = null, score = Infinity; const n = Math.max(12, Math.round(r * 7));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = space.floor(x, p.y, z);
+      if (Math.abs(y - p.y) > 0.45 || space.blocked(x, y, z, MOVE.crouchHeight)) continue;
+      if (foes.some((f) => [0.95, 0.35].some((h) => space.clear(f, { x, y: y + h, z })))) continue; if (!lane(p, x, z, space)) continue;
+      // of the equally close ones, the least like running at them
+      const v = foes.reduce((m, f) => m - Math.hypot(f.x - x, f.z - z), 0); if (v < score) { score = v; best = { x, y, z }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+function lane(p: Player, x: number, z: number, space: Space) { const l = Math.hypot(x - p.x, z - p.z), n = Math.ceil(l / 0.3); let y = p.y; for (let i = 1; i <= n; i++) { const X = p.x + ((x - p.x) * i) / n, Z = p.z + ((z - p.z) * i) / n; if (space.blocked(X, y, Z, MOVE.slideHeight)) return false; const f = space.floor(X, y, Z); if (Math.abs(f - y) > 0.46) return false; y = f; } return true; }
+export function startRoll(p: Player, c: Command, cover: Vec3 | null) {
+  let dx: number, dz: number, l: number;
+  if (cover) { dx = cover.x - p.x; dz = cover.z - p.z; l = Math.hypot(dx, dz) || 1; }
+  else { const s = Math.sin(p.yaw), k = Math.cos(p.yaw), f = Math.hypot(c.forward, c.right) > 0.1 ? c.forward : 1, r = f === 1 && Math.hypot(c.forward, c.right) <= 0.1 ? 0 : c.right; dx = r * k - f * s; dz = -r * s - f * k; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m; l = GX.knees.plain; dx *= l; dz *= l; }
+  p.slideX = dx / l; p.slideZ = dz / l; p.roll = p.rollAll = l / GX.knees.speed; p.rollCover = !!cover; p.slideCooldown = p.roll + GX.knees.wait; p.sprinting = false; p.reload = 0; p.aim = 0; p.crouching = false;
+}
+
+/* ---------- Kickback Gloves ---------- */
+/** one shot's worth of push, opposite to where it went */
+export function kickback(p: Player, dir: Vec3) {
+  const K = GX.kickback; let f = Math.min(K.most, K.force * Math.max(0.08, p.weapon.interval)); if (p.grounded && dir.y > -0.45) f *= K.ground;
+  p.vx -= dir.x * f; p.vz -= dir.z * f; const up = p.vy - dir.y * f; p.vy = up > 0 ? Math.min(K.up, up) : Math.max(p.vy, up); p.thrust = 0.3; if (p.vy > 0.6) { p.grounded = false; p.airTime = 1; }
+  const h = Math.hypot(p.vx, p.vz); if (h > K.side) { p.vx *= K.side / h; p.vz *= K.side / h; }
+}
