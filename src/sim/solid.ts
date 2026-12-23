@@ -24,7 +24,7 @@ export class Space {
   /** `ground` gives the height of the bare floor: 0, or lower where it is sunken */
   constructor(solids: Solid[], readonly ground: (x: number, z: number) => number = () => 0) {
     this.solids = solids.map((s) => ({ ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }));
-    for (const s of this.solids) {
+    for (const s of [...this.solids, ...this.tight()]) {
       const ex = (Math.abs(s.w * s.cos) + Math.abs(s.d * s.sin)) / 2 + 0.7;
       const ez = (Math.abs(s.w * s.sin) + Math.abs(s.d * s.cos)) / 2 + 0.7;
       for (let i = Math.floor((s.x - ex) / CELL); i <= Math.floor((s.x + ex) / CELL); i++)
@@ -33,6 +33,20 @@ export class Space {
           (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(s);
         }
     }
+  }
+  /** A top with less than a crouch of room over it is no place to stand, so people treat the gap as part of the wall. Bullets and grenades still pass. */
+  private tight(): Entry[] {
+    const out: Entry[] = [];
+    // under the low end of stairs
+    for (const s of this.solids) { const y = this.ground(s.x, s.z), room = s.bottom - y; if (room > 0.02 && room < MOVE.crouchHeight) out.push({ ...s, kind: 'gap', soft: true, b: y, bottom: y, h: s.bottom }); }
+    for (const s of this.solids) for (const lid of this.solids) {
+      if (lid === s || lid.bottom - s.h < 0.02 || lid.bottom - s.h >= MOVE.crouchHeight) continue;
+      const x0 = Math.max(s.x - s.w / 2, lid.x - lid.w / 2), x1 = Math.min(s.x + s.w / 2, lid.x + lid.w / 2), z0 = Math.max(s.z - s.d / 2, lid.z - lid.d / 2), z1 = Math.min(s.z + s.d / 2, lid.z + lid.d / 2), gap = { kind: 'gap', soft: true, b: s.h, bottom: s.h, h: lid.bottom };
+      // turned boxes only count when the lid covers them whichever way they face
+      const reach = Math.hypot(s.w, s.d) / 2, covered = !lid.r && Math.abs(s.x - lid.x) + reach <= lid.w / 2 && Math.abs(s.z - lid.z) + reach <= lid.d / 2;
+      if (covered) out.push({ ...s, ...gap }); else if (!s.r && !lid.r && x1 > x0 && z1 > z0) out.push({ ...gap, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, cos: 1, sin: 0 });
+    }
+    return out;
   }
   private key(i: number, j: number) { return (i + 512) * 1024 + (j + 512); }
   private near(x: number, z: number): Entry[] {
@@ -56,13 +70,19 @@ export class Space {
     return { nx: nu * s.cos + nv * s.sin, nz: -nu * s.sin + nv * s.cos, depth };
   }
 
-  /** push a body out of every wall it touches. Returns true if it ended up clear. */
+  /** push a body out of every wall it touches, never further than `MOVE.push` at a time. Returns true if it ended up clear. */
   resolve(p: Vec3, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
+    const x = p.x, z = p.z, clear = this.eject(p, height, step, r), far = Math.hypot(p.x - x, p.z - z); if (far <= MOVE.push) return clear;
+    p.x = x + ((p.x - x) * MOVE.push) / far; p.z = z + ((p.z - z) * MOVE.push) / far; return false;
+  }
+  private eject(p: Vec3, height: number, step: number, r: number): boolean {
     for (let pass = 0; pass < 4; pass++) {
       let worst = 0, bx = 0, bz = 0;
       for (const s of this.near(p.x, p.z)) {
         if (p.y >= s.h - step || p.y + height <= s.bottom) continue;
         const o = this.overlap(s, p.x, p.z, r);
+        // well under something, with it over your head: that is for ducking to fix, not for shoving you out from under it
+        if (o && o.depth > MOVE.push && s.bottom > p.y + 0.9) continue;
         if (o && o.depth > worst) { worst = o.depth; bx = o.nx; bz = o.nz; }
       }
       if (worst < 1e-5) return true;

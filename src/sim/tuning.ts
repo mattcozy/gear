@@ -37,6 +37,8 @@ export const MOVE = {
   crouchEye: 1.02,
   slideEye: 0.78,
   step: 0.45,
+  /** the most a wall can push you in one tick, whatever went wrong */
+  push: 0.35,
 
   /** ledges this far above your feet get climbed when you jump at them */
   mantleMin: 0.5,
