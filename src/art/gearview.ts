@@ -26,9 +26,9 @@ function pad(): T.Group { const M = mats(), g = new T.Group(); g.add(mesh(box(0.
 
 export class GearView {
   readonly root = new T.Group(); private left = new T.Group(); private right = new T.Group(); private sets = new Map<GearId, { g: T.Group; tick: (u: number, inn: number, p: Player, t: number) => void }>(); private t = 0; private was = -1; private after = 0; private fist = 0; private punch = 0;
-  private halo: T.Sprite; private lamp = new T.PointLight(COLD, 0, 3, 1.6);
+  private halo: T.Sprite; /** hung on the camera, not on the hands: a light that comes and goes makes every surface in the map rebuild its shader */ readonly lamp = new T.PointLight(COLD, 0, 3, 1.6);
   constructor() {
-    const hand = (s: number) => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group; this.left.add(hand(-1)); this.right.add(hand(1)); this.root.add(this.left, this.right, this.lamp); this.root.visible = false;
+    const hand = (s: number) => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group; this.left.add(hand(-1)); this.right.add(hand(1)); this.root.add(this.left, this.right); this.root.visible = false;
     this.halo = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color(COLD).multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.root.add(this.halo);
   }
   /** the charged fist lets go */
@@ -88,6 +88,8 @@ export class GearView {
   }
   /** build it before the match, so nothing stalls when you press the button */
   ready(id: GearId) { this.build(id); }
+  /** put everything on screen for one hidden frame, so the graphics card has met it before you need it */
+  parade(on: boolean) { this.root.visible = on; this.left.visible = this.right.visible = on; this.halo.visible = on; for (const s of this.sets.values()) s.g.visible = on; this.root.position.set(0, 0, 0); if (on) { this.halo.position.set(0, 0.1, -0.5); this.halo.scale.setScalar(0.3); this.left.position.set(-0.1, 0, -0.5); this.right.position.set(0.1, 0, -0.5); } }
 
   /** returns how far the gun should be out of the way, 0 to 1 */
   update(p: Player, dt: number, narrow: boolean): number {
@@ -95,21 +97,22 @@ export class GearView {
     const live = p.rig >= 0 || charged || this.punch > 0; this.fist += ((live ? 1 : 0) - this.fist) * (1 - Math.exp(-dt * (live ? 11 : 9)));
     const show = p.rig >= 0 || charged || this.punch > 0 || (id === 'magnet' && this.fist > 0.04); this.root.visible = show; if (!show) { this.lamp.intensity = 0; return id === 'magnet' ? this.fist : 0; }
     const u = charged || this.punch > 0 || id === 'magnet' && p.rig < 0 ? 1 : this.was, S = this.build(id); for (const [k, v] of this.sets) v.g.visible = k === id; this.left.visible = this.right.visible = false; const inn = ramp(0, 0.2, u) * (1 - ramp(0.84, 1, u)); S.tick(u, inn, p, this.t);
-    this.root.position.set(narrow ? (id === 'magnet' ? 0.09 : 0.02) : 0, narrow ? 0.03 : 0, narrow ? -0.42 : 0); const mag = id === 'magnet' ? this.fist * (charged ? 1 : ramp(0.45, 0.95, u)) + Math.sin(this.punch * Math.PI) : 0; this.halo.visible = mag > 0.02; this.halo.position.copy(this.left.position); this.halo.scale.setScalar(0.3 + mag * 0.16 + Math.sin(this.t * 13) * 0.02); this.halo.material.opacity = Math.min(1, mag) * 0.55; this.halo.material.rotation = this.t * 1.5; this.lamp.position.copy(this.left.position); this.lamp.intensity = mag * 1.4;
+    this.root.position.set(narrow ? (id === 'magnet' ? 0.09 : 0.02) : 0, narrow ? 0.03 : 0, narrow ? -0.42 : 0); const mag = id === 'magnet' ? this.fist * (charged ? 1 : ramp(0.45, 0.95, u)) + Math.sin(this.punch * Math.PI) : 0; this.halo.visible = mag > 0.02; this.halo.position.copy(this.left.position); this.halo.scale.setScalar(0.3 + mag * 0.16 + Math.sin(this.t * 13) * 0.02); this.halo.material.opacity = Math.min(1, mag) * 0.55; this.halo.material.rotation = this.t * 1.5; this.lamp.position.copy(this.left.position).add(this.root.position); this.lamp.intensity = mag * 1.4;
     return id === 'magnet' ? this.fist : ramp(0, 0.16, u) * (1 - ramp(0.86, 1, u) * 0.6);
   }
 }
 
 /* ---------- things left in the world ---------- */
 /** Snapback Belt's anchor: a spiked puck with a light the other team can see too */
+let puck: T.Group | null = null, coat: T.Group | null = null;
 export function anchorModel(): T.Group {
-  const M = mats(), g = new T.Group(); g.add(mesh(cyl(0.11, 0.14, 0.05, 20), M.shell, 0, 0.03), mesh(cyl(0.05, 0.05, 0.05, 16), M.steel, 0, 0.07), mesh(new T.TorusGeometry(0.085, 0.009, 8, 28), glow(HOT, 2.6), 0, 0.057, 0, Math.PI / 2)); for (let i = 0; i < 3; i++) g.add(mesh(box(0.03, 0.025, 0.12, 0.006), M.paint, Math.sin(i * 2.09) * 0.15, 0.014, Math.cos(i * 2.09) * 0.15, 0, i * 2.09));
-  const beam = mesh(new T.CylinderGeometry(0.035, 0.05, 1.1, 14, 1, true), new T.MeshBasicMaterial({ color: new T.Color(HOT).multiplyScalar(1.3), transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), 0, 0.62); g.add(beam); return g;
+  if (puck) return puck.clone(); const M = mats(), g = new T.Group(); g.add(mesh(cyl(0.11, 0.14, 0.05, 20), M.shell, 0, 0.03), mesh(cyl(0.05, 0.05, 0.05, 16), M.steel, 0, 0.07), mesh(new T.TorusGeometry(0.085, 0.009, 8, 28), glow(HOT, 2.6), 0, 0.057, 0, Math.PI / 2)); for (let i = 0; i < 3; i++) g.add(mesh(box(0.03, 0.025, 0.12, 0.006), M.paint, Math.sin(i * 2.09) * 0.15, 0.014, Math.cos(i * 2.09) * 0.15, 0, i * 2.09));
+  const beam = mesh(new T.CylinderGeometry(0.035, 0.05, 1.1, 14, 1, true), new T.MeshBasicMaterial({ color: new T.Color(HOT).multiplyScalar(1.3), transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), 0, 0.62); g.add(beam); puck = g; return g.clone();
 }
 /** Sentry Stick's jacket, dropped where you took it off */
 export function jacketModel(): T.Group {
-  const M = mats(), g = new T.Group(), c = new T.PlaneGeometry(0.62, 0.7, 16, 16).rotateX(-Math.PI / 2), P = c.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), edge = Math.max(Math.abs(x) / 0.31, Math.abs(z) / 0.35); P.setY(i, 0.015 + (1 - edge ** 3) * (0.055 + Math.sin(x * 17 + z * 6) * 0.022 + Math.cos(z * 21 - x * 9) * 0.02)); } c.computeVertexNormals(); const m = M.cloth.clone(); m.side = T.DoubleSide; g.add(mesh(c, m));
-  for (const s of [-1, 1]) g.add(mesh(new T.CapsuleGeometry(0.052, 0.36, 4, 10), M.cloth, s * 0.36, 0.045, -0.12 + s * 0.05, Math.PI / 2, 0, s * 0.7)); g.add(mesh(box(0.36, 0.02, 0.05, 0.008), M.dark, 0, 0.075, -0.24)); return g;
+  if (coat) return coat.clone(); const M = mats(), g = new T.Group(), c = new T.PlaneGeometry(0.62, 0.7, 16, 16).rotateX(-Math.PI / 2), P = c.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), edge = Math.max(Math.abs(x) / 0.31, Math.abs(z) / 0.35); P.setY(i, 0.015 + (1 - edge ** 3) * (0.055 + Math.sin(x * 17 + z * 6) * 0.022 + Math.cos(z * 21 - x * 9) * 0.02)); } c.computeVertexNormals(); const m = M.cloth.clone(); m.side = T.DoubleSide; g.add(mesh(c, m));
+  for (const s of [-1, 1]) g.add(mesh(new T.CapsuleGeometry(0.052, 0.36, 4, 10), M.cloth, s * 0.36, 0.045, -0.12 + s * 0.05, Math.PI / 2, 0, s * 0.7)); g.add(mesh(box(0.36, 0.02, 0.05, 0.008), M.dark, 0, 0.075, -0.24)); coat = g; return g.clone();
 }
 let cableM: T.Mesh | null = null;
 export const cable = () => (cableM ??= mesh(new T.CylinderGeometry(0.012, 0.012, 1, 6).rotateX(Math.PI / 2), glow('#c9c2b0', 0.9)));

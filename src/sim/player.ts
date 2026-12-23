@@ -50,7 +50,7 @@ export interface Player {
   /** Teflon Knees: seconds left in a roll, how long it is in all, and whether it ends behind something */
   roll: number; rollAll: number; rollCover: boolean;
   /** Sentry Stick: which way the surface you are stuck to faces, and the wait before grabbing again */
-  cling: Vec3 | null; clingWait: number;
+  cling: Vec3 | null; clingWait: number; clingPull: number;
   /** Snapback Belt: where the anchor is, the way you came, and the ride back */
   anchor: Vec3 | null; trail: Vec3[]; reel: null | { path: Vec3[]; at: number[]; gone: number; speed: number };
   /** thrown by someone's Magnetic Repulsion: seconds left, direction and the height you ride at */
@@ -82,7 +82,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0,
-    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99,
   };
@@ -115,7 +115,9 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
   if (p.cling) {
     // stuck fast: look and shoot all you like. Jump or crouch lets go.
     p.vx = p.vy = p.vz = 0; p.grounded = false; p.sprinting = false; p.crouching = false; settleEye(p, dt);
-    if (jumpPressed || c.crouch) {
+    // so does walking away from the wall for a moment
+    const away = p.cling.x * (c.right * Math.cos(p.yaw) - c.forward * Math.sin(p.yaw)) + p.cling.z * (-c.right * Math.sin(p.yaw) - c.forward * Math.cos(p.yaw)); p.clingPull = away > 0.6 ? p.clingPull + dt : 0; const walked = p.clingPull > GX.stick.pull; if (walked) p.clingPull = 0;
+    if (jumpPressed || c.crouch || walked) {
       const n = p.cling, S = GX.stick; p.cling = null; p.clingWait = S.again; p.jumpWait = 0; p.airTime = 1; on('unstick');
       if (jumpPressed && n.y > -0.5) { const s = Math.sin(p.yaw), k = Math.cos(p.yaw); p.vy = S.hop; p.vx = n.x * S.push * 0.5 + (c.right * k - c.forward * s) * S.push; p.vz = n.z * S.push * 0.5 + (-c.right * s - c.forward * k) * S.push; }
     }

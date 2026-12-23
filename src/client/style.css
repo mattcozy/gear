@@ -75,3 +75,7 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 @media (prefers-reduced-motion: reduce) { .name.on, .feed div, .final.on { animation-duration: .01s; } .name.on { animation-duration: 2.6s; } }
 #hud:has(.final.on) :is(.name, .score, .feed, .map, .ammo, .slots, .cross, .timer, .cheap) { opacity: 0 !important; }
 .timer:not(:empty)::after { content: 'Get ready'; display: block; font: 700 24px/1.2 'Saira Condensed'; text-align: center; }
+
+/* GEAR shows as a picture, on the thumb button and beside the ammo */
+.gi { width: 30px; height: 30px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; } .gi .t { stroke-width: 2; opacity: .7; } .gi .w { stroke: var(--hazard); stroke-width: 3.4; } .tb .gi { width: 34px; height: 34px; } .tb.drop { border-color: var(--hazard); color: var(--hazard); }
+.slot .gi { width: 28px; height: 28px; } .slot.gear { height: 62px; place-content: center; gap: 1px; } .slot.gear b { display: block; } .slots { align-items: end; } .table.solo { grid-template-columns: 1fr; width: min(420px, 94vw); } .table .solo header { background: var(--hazard); }

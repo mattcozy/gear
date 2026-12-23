@@ -5,6 +5,8 @@ import { buildYard } from './yard';
 import { stack } from './stack.js';
 import { baths } from './baths.js';
 import { market } from './market.js';
+import { takeover } from './takeover';
+import { mapOf } from '../sim/maps';
 
 export interface World { scene: T.Scene; env: number; expo: number; update(time: number, dt: number): void; ripple?: (x: number, z: number, k: number) => void }
 type Old = { tick(dt: number): void; ripple?: (x: number, z: number, k?: number) => void };
@@ -15,9 +17,9 @@ function trimLights(s: T.Scene, keep: number) {
   all.sort((a, b) => b.intensity * b.distance - a.intensity * a.distance).slice(keep).forEach((l) => l.removeFromParent()); s.traverse((o) => { if ((o as T.HemisphereLight).isHemisphereLight) (o as T.HemisphereLight).intensity *= 1.35; });
 }
 export function buildWorld(id: string): World {
-  if (id === 'dockyard') { const y = buildYard(); return { scene: y.scene, env: 0.4, expo: 1.12, update: (t) => y.update(t) }; }
-  const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'baths' ? baths(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'baths' ? 4 : 3);
-  return { scene, env: { stack: 0.38, baths: 0.24, store: 0.3 }[id] ?? 0.35, expo: { stack: 1.1, baths: 1.25, store: 1.3 }[id] ?? 1.15, update: (_, dt) => old.tick(dt), ripple: old.ripple && ((x, z, k) => old.ripple!(x, z, k)) };
+  if (id === 'dockyard') { const y = buildYard(), over = takeover(y.scene, mapOf(id)); return { scene: y.scene, env: 0.4, expo: 1.12, update: (t) => { y.update(t); over.update(t); } }; }
+  const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'baths' ? baths(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'baths' ? 4 : 3); const over = takeover(scene, mapOf(id));
+  return { scene, env: { stack: 0.38, baths: 0.24, store: 0.3 }[id] ?? 0.35, expo: { stack: 1.1, baths: 1.25, store: 1.3 }[id] ?? 1.15, update: (t, dt) => { old.tick(dt); over.update(t); }, ripple: old.ripple && ((x, z, k) => old.ripple!(x, z, k)) };
 }
 /** free the old map. Shared textures are dropped from the graphics card too; three.js uploads them again if another map uses them. */
 export function dropWorld(w: World) {

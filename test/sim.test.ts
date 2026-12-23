@@ -6,8 +6,8 @@ import { idle, makePlayer, spawn, stepPlayer, type Command, type MoveEvent, type
 import { DOCKYARD } from '../src/sim/dockyard';
 import { AUG, EQUIPMENT, FX, kitOf, type AugmentId, type EquipId } from '../src/sim/kit';
 import { MAPS, mapOf } from '../src/sim/maps';
-import { Match, TDM } from '../src/sim/match';
-import { Lobby } from '../src/sim/lobby';
+import { Match, TDM, FFA } from '../src/sim/match';
+import { Lobby, SETUP } from '../src/sim/lobby';
 import { Nav } from '../src/sim/nav';
 import { Bot, NORMAL } from '../src/sim/bot';
 
@@ -113,11 +113,13 @@ describe('Team Deathmatch', () => {
   it('four players of a team start apart from each other and on their own side', () => { for (let s = 1; s < 12; s++) { const m = new Match(DOCKYARD, rng(s * 91), TDM); for (let i = 0; i < 8; i++) m.add('p', i % 2, true); for (const a of m.players) { expect(a.team === 0 ? a.x : -a.x).toBeLessThan(-10); for (const b of m.players) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1); } } });
 });
 
+describe('Free-for-all', () => {
+  const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1));
+  it('everyone fights everyone, and the first to the limit wins', () => { const r = rng(21), m = new Match(DOCKYARD, r, { ...FFA, limit: 6 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i, true), m, nav, NORMAL, r)); for (const a of m.players) for (const b of m.players) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1); const fights = new Set<string>(); let n = 0; while (m.phase !== 'over' && n++ < 60 * 600) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') fights.add(e.by + '>' + e.who); m.events = []; } expect(m.phase).toBe('over'); expect(Math.max(...m.scores)).toBe(6); expect(m.scores[m.winner]).toBe(6); expect(fights.size).toBeGreaterThan(8); });
+});
+
 describe('lobby', () => {
-  const maps = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
-  it('fills with bots into even teams, and reshuffles keep them even', () => { const l = new Lobby('Matt', maps, rng(8)); l.setBots(7); const seen = new Set<string>(); for (let i = 0; i < 20; i++) { const t = l.members.map((m) => m.team); expect(t.filter((x) => x === 0).length).toBe(4); seen.add(t.join('')); l.shuffle(); } expect(seen.size).toBeGreaterThan(5); expect(new Set(l.members.map((m) => m.name)).size).toBe(8); l.setBots(4); expect(Math.abs(l.members.filter((m) => m.team === 0).length - 2.5)).toBe(0.5); });
-  it('counts down only between matches and then starts the voted map', () => { const l = new Lobby('Matt', maps, rng(3)); l.setBots(3); expect(l.tick(60)).toBe(false); l.intermission('a'); expect(l.choices).not.toContain('a'); expect(l.choices.length).toBe(2); l.vote(l.members[0].id, 1); const want = l.choices[1]; l.members.slice(1).forEach((m) => l.vote(m.id, 1)); expect(l.tick(19)).toBe(false); expect(l.tick(1.1)).toBe(true); expect(l.pickMap()).toBe(want); });
-  it('works with a single map', () => { const l = new Lobby('Matt', maps.slice(0, 1), rng(3)); l.intermission('a'); expect(l.choices).toEqual(['a']); expect(l.pickMap()).toBe('a'); });
+  it('seats exactly who the host asked for, and swaps modes without losing anyone', () => { const l = new Lobby('Matt'); l.arrange({ ...SETUP, mates: 2, foes: 4 }); expect(l.members.map((m) => m.team)).toEqual([0, 0, 0, 1, 1, 1, 1]); expect(new Set(l.members.map((m) => m.name)).size).toBe(7); const names = l.members.map((m) => m.name); l.arrange({ ...SETUP, mode: 'ffa', rivals: 7 }); expect(new Set(l.members.map((m) => m.team)).size).toBe(8); expect(l.members.slice(0, 7).map((m) => m.name)).toEqual(names); l.arrange({ ...SETUP, mates: 0, foes: 0 }); expect(l.members.length).toBe(1); });
 });
 
 describe('the five guns', () => {

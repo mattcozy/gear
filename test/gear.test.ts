@@ -37,6 +37,9 @@ describe('GEAR', () => {
     const s = make('stick', [{ x: 0, z: 0, w: 20, d: 20, b: 2.7, h: 3, kind: 'c' }]); wear(s); go(s, 0.05); go(s, 0.6, { jump: true }); expect(s.a.cling?.y).toBe(-1); go(s, 0.1, { crouch: true }); go(s, 0.7); expect(s.a.y).toBe(0);
     const c = make('stick', [{ x: 0, z: -2, w: 1.3, d: 1.3, h: 1.3, kind: 'crate' }]); wear(c); go(c, 0.4, { forward: 1 }); go(c, 0.8, { forward: 1, jump: true }); expect(c.log).toContain('0:mantle');
   });
+  it('Sentry Stick lets go when you walk away from the wall, but not when you lean on it', () => {
+    const s = make('stick', [{ x: 0, z: -2, w: 8, d: 1, h: 6, kind: 'c' }]); wear(s); s.a.yaw = 0; go(s, 0.6, { jump: true, forward: 1 }); go(s, 0.4, { forward: 1 }); expect(s.a.cling).toBeTruthy(); go(s, 1, { forward: 1 }); expect(s.a.cling).toBeTruthy(); go(s, 0.2, { forward: -1 }); expect(s.a.cling).toBeTruthy(); go(s, 0.3, { forward: -1 }); expect(s.a.cling).toBeNull(); go(s, 1); expect(s.a.y).toBe(0);
+  });
   it('Teflon Knees: rolls behind the nearest cover, out of sight', () => {
     const s = make('knees', [{ x: 3, z: -1.5, w: 3, d: 0.6, h: 1.3, kind: 'barrier' }]), b = foe(s, 3, -14); wear(s); go(s, 0.7, { crouch: true }); expect(s.log).toContain('0:roll'); expect(Math.hypot(s.a.x, s.a.z)).toBeGreaterThan(0.8); expect(s.a.crouching).toBe(true); expect(s.m.space.clear({ x: b.x, y: 1.6, z: b.z }, { x: s.a.x, y: 0.9, z: s.a.z })).toBe(false);
     const o = make('knees'); foe(o, 0, -10); wear(o); go(o, 0.4, { crouch: true, right: 1 }); expect(o.a.x).toBeGreaterThan(3.5); expect(o.a.crouching).toBe(false);

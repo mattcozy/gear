@@ -23,7 +23,7 @@ export class ViewModel {
   muzzle = new T.Vector3();
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
-    this.light.position.set(0, 0.05, -0.7); this.root.add(this.light); cam.add(this.root); this.root.add(this.gear.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
+    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root); this.root.add(this.gear.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
   ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo); }
@@ -91,6 +91,6 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     g.rotation.set(this.kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 - low * 0.42 + work * 0.03 + dipOpen * 0.12, this.sx * 1.1 + rn * 0.66 + tip * 0.36 + this.climb * 0.5 + this.wall * 0.5 + 0.02 * (1 - a), this.sx * 1.4 + this.twist * 0.012 - tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 + low * 0.2 - work * 0.1, 'YXZ');
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
     const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.cam.fov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
-    this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4(g.matrixWorld);
+    if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4(g.matrixWorld);
   }
 }

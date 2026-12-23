@@ -35,7 +35,7 @@ export interface Gear { id: GearId; name: string; short: string; about: string; 
 export const GEARS: Gear[] = [
   { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
   { id: 'stim', name: 'Stim Slide', short: 'STIM', about: 'Jet thrusters on your ankles. Slides are faster, longer and steerable for 15 seconds, with no wait between them.', rig: 0.95, time: 15 },
-  { id: 'stick', name: 'Sentry Stick', short: 'STICK', about: 'Jump at a wall or ceiling to stick to it and shoot. Jump to let go. 15 seconds.', rig: 0.95, time: 15 },
+  { id: 'stick', name: 'Sentry Stick', short: 'STICK', about: 'Jump at a wall or ceiling to stick to it and shoot. Jump, slide or walk away to let go. 15 seconds.', rig: 0.95, time: 15 },
   { id: 'knees', name: 'Teflon Knees', short: 'KNEES', about: 'For 15 seconds, slide becomes a fast roll to the nearest cover from whoever can see you.', rig: 0.8, time: 15 },
   { id: 'magnet', name: 'Magnetic Repulsion', short: 'MAGNET', about: 'Raise a charged fist, then fire to throw one enemy across the map. One try, and it does no damage.', rig: 0.75, time: 15 },
   { id: 'kickback', name: 'Kickback Gloves', short: 'KICK', about: 'For 15 seconds every shot shoves you the other way. Shoot the floor to fly.', rig: 0.85, time: 15 },
@@ -46,7 +46,7 @@ export const GX = {
   /** height goes up with the square of the speed, so three times as high is 1.73 times as fast */
   boots: { height: 3 },
   stim: { time: 1.15, speed: 14.5, end: 9, steer: 3.4 },
-  stick: { again: 0.32, hop: 5.4, push: 3.6 },
+  stick: { again: 0.32, hop: 5.4, push: 3.6, /** seconds of walking away from the wall that also let go */ pull: 0.35 },
   knees: { speed: 13, reach: 8, plain: 4.6, wait: 0.3 },
   magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1 },
   kickback: { force: 25, most: 10.5, ground: 0.35, up: 11, side: 15 },

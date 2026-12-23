@@ -12,13 +12,13 @@ export class Input {
   device: Device = TOUCH ? 'touch' : 'mouse';
   /** touch controls live in here */
   readonly pad = document.createElement('div');
-  equipBtn: HTMLElement | null = null; gearBtn: HTMLElement | null = null;
+  equipBtn: HTMLElement | null = null; gearBtn: HTMLElement | null = null; jumpBtn: HTMLElement | null = null;
   active = false;
   /** hold to see the scoreboard */
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
   private padBoard = false; tapBoard = false;
   private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; private mouseAim = false; private fresh = false;
-  private stick = { id: -1, x: 0, y: 0, sx: 0, sy: 0 }; private look = { id: -1, x: 0, y: 0 }; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
+  private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
   private padSprint = false; private padWas: boolean[] = []; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
   onLockLost: () => void = () => {};
 
@@ -41,13 +41,13 @@ export class Input {
   lock() { if (TOUCH || this.locked) return; try { const p = this.surface.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => { if (!this.everLocked) this.lockTries++; }); } catch { this.lockTries++; } }
   unlock() { if (this.locked) document.exitPointerLock(); }
 
-  /** forget the thumbs. A phone doesn't always say when a finger leaves a control that just disappeared. */
-  private lift() { this.stick.id = this.look.id = -1; this.stick.sx = this.stick.sy = 0; this.rest(); }
-  private rest: () => void = () => {};
   /** let go of everything: used on death, on pause and when the window loses focus */
   release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
   /** a new life starts from the hip. A held aim button has to be let go first. */
   stopAiming() { this.touchAim = false; this.aimBtn?.classList.remove('on'); this.blockAim = true; }
+  /** tests only */
+  stickNow() { return { ...this.stick }; }
+  press(p: Press) { this.pressed.add(p); }
   take(p: Press) { return this.pressed.delete(p); }
 
   poll(dt: number, scale: number): Wish {
@@ -55,7 +55,7 @@ export class Input {
     if (!this.active) { this.mx = this.my = 0; this.readPad(w, dt, scale, true); return w; }
     w.forward = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0); w.right = (on('KeyD') || on('ArrowRight') ? 1 : 0) - (on('KeyA') || on('ArrowLeft') ? 1 : 0);
     w.jump = on('Space'); w.equip = on('KeyG') || on('KeyE') || this.touchEquip; w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; let aim = this.mouseAim;
-    if (TOUCH) { const s = this.stick; if (s.id >= 0) { w.forward = -s.sy; w.right = s.sx; if (s.sy < -0.93 && Math.abs(s.sx) < 0.5) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
+    if (TOUCH) { const s = this.stick; if (s.on) { w.forward = -s.sy; w.right = s.sx; if (s.sy < -0.93 && Math.abs(s.sx) < 0.5) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
     if (this.free && this.device === 'mouse') { const e = (v: number) => (v < 0.03 ? -1 : v > 0.97 ? 1 : 0); this.mx += e(this.cx) * 1.9 * dt; this.my += e(this.cy) * 0.9 * dt; }
     w.lookX = this.mx * settings.sens * scale; w.lookY = this.my * settings.sens * scale * inv; this.mx = this.my = 0;
     aim = this.readPad(w, dt, scale * 1, false) || aim; if (!aim) this.blockAim = false; w.aim = aim && !this.blockAim; return w;
@@ -76,33 +76,65 @@ export class Input {
     if (hit(9) && !menu) this.pressed.add('pause'); const aim = b(6); this.padWas = g.buttons.map((_, i) => b(i)); return !menu && aim;
   }
 
+  /* ---------- thumbs ----------
+     Every touch event carries the full list of fingers on the glass, so that list is the truth. Nothing here depends on being told that a finger left,
+     and a thumb that was already down when the controls appeared is picked up the next time it moves. */
+  private fingers = new Map<number | string, Finger>();
+  private grabStick(id: number | string, x: number, y: number) {
+    for (const f of this.fingers.values()) if (f.kind === 'stick') f.kind = 'idle'; // the newest thumb wins: a resting palm can't hold the stick hostage
+    this.fingers.set(id, { kind: 'stick', x, y }); Object.assign(this.stick, { on: true, x, y, sx: 0, sy: 0 }); this.base.classList.add('held'); this.base.style.left = x + 'px'; this.base.style.top = y + 'px';
+  }
+  private down(id: number | string, x: number, y: number, target: Element | null, fresh: boolean) {
+    const b = fresh ? this.buttons.find((q) => target && q.node.contains(target)) : undefined; this.device = 'touch';
+    if (b) { this.fingers.set(id, { kind: 'button', x, y, b }); b.node.classList.add('down'); b.press(); }
+    else if (x < innerWidth * 0.42) this.grabStick(id, x, y); else this.fingers.set(id, { kind: [...this.fingers.values()].some((f) => f.kind === 'look') ? 'idle' : 'look', x, y });
+  }
+  private slideTo(f: Finger, x: number, y: number) {
+    if (f.kind === 'stick') {
+      const s = this.stick, R = 46; let dx = x - s.x, dy = y - s.y; const l = Math.hypot(dx, dy), slack = R * 1.35;
+      // the stick trails a thumb that wanders, so turning back always answers at once
+      if (l > slack) { s.x = x - (dx / l) * slack; s.y = y - (dy / l) * slack; dx = x - s.x; dy = y - s.y; this.base.style.left = s.x + 'px'; this.base.style.top = s.y + 'px'; }
+      let u = dx / R, v = dy / R; const m = Math.hypot(u, v); if (m > 1) { u /= m; v /= m; } s.sx = Math.abs(u) < 0.12 ? 0 : u; s.sy = Math.abs(v) < 0.12 ? 0 : v; this.nub.style.transform = `translate(${u * 40}px,${v * 40}px)`; this.base.classList.toggle('run', v < -0.93 && Math.abs(u) < 0.5);
+    } else if (f.kind !== 'idle') { this.mx += (x - f.x) * 0.0058; this.my += (y - f.y) * 0.0048; } // every action button also turns the view if you drag off it
+    f.x = x; f.y = y;
+  }
+  private up(id: number | string) {
+    const f = this.fingers.get(id); if (!f) return; this.fingers.delete(id);
+    if (f.kind === 'stick') { this.stick.on = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
+    if (f.b && ![...this.fingers.values()].some((q) => q.b === f.b)) { f.b.node.classList.remove('down'); f.b.lift(); }
+  }
+  private lift() { for (const id of [...this.fingers.keys()]) this.up(id); }
+
   private buildTouch() {
-    const P = this.pad; P.className = 'touch'; const zone = document.createElement('div'); zone.className = 'zone'; P.append(zone);
-    this.base = document.createElement('div'); this.base.className = 'stick'; this.nub = document.createElement('i'); this.base.append(this.nub); P.append(this.base);
-    const rest = this.rest = () => { this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; };
-    const turn = (e: PointerEvent) => { this.mx += (e.clientX - this.look.x) * 0.0058; this.my += (e.clientY - this.look.y) * 0.0048; this.look.x = e.clientX; this.look.y = e.clientY; };
-    const grab = (n: HTMLElement, e: PointerEvent) => { e.preventDefault(); this.device = 'touch'; try { n.setPointerCapture(e.pointerId); } catch { /* already gone */ } };
-    zone.addEventListener('pointerdown', (e) => { grab(zone, e); const left = e.clientX < innerWidth * 0.42; if (left && (this.stick.id < 0 || e.isPrimary || !zone.hasPointerCapture(this.stick.id))) { Object.assign(this.stick, { id: e.pointerId, x: e.clientX, y: e.clientY, sx: 0, sy: 0 }); this.base.classList.add('held'); this.base.style.left = e.clientX + 'px'; this.base.style.top = e.clientY + 'px'; } else if (!left && (this.look.id < 0 || e.isPrimary || !zone.hasPointerCapture(this.look.id))) Object.assign(this.look, { id: e.pointerId, x: e.clientX, y: e.clientY }); });
-    zone.addEventListener('pointermove', (e) => {
-      if (e.pointerId === this.stick.id) { let x = (e.clientX - this.stick.x) / 46, y = (e.clientY - this.stick.y) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.stick.sx = Math.abs(x) < 0.12 ? 0 : x; this.stick.sy = Math.abs(y) < 0.12 ? 0 : y; this.nub.style.transform = `translate(${x * 40}px,${y * 40}px)`; this.base.classList.toggle('run', y < -0.93); }
-      if (e.pointerId === this.look.id) turn(e);
-    });
-    const up = (e: PointerEvent) => { if (e.pointerId === this.stick.id) { this.stick.id = -1; this.stick.sx = this.stick.sy = 0; rest(); } if (e.pointerId === this.look.id) this.look.id = -1; };
-    zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
-    // no fingers left on the glass means nothing is held, whatever we were told
-    const none = (e: TouchEvent) => { if (e.touches.length === 0) { this.lift(); this.touchFire = this.touchJump = this.touchEquip = false; P.querySelectorAll('.down').forEach((n) => n.classList.remove('down')); } }; addEventListener('touchend', none); addEventListener('touchcancel', none);
-    // every action button also turns the view if you drag off it
-    const button = (cls: string, label: string, down: () => void, lift: () => void = () => {}) => {
-      const n = el('tb ' + cls, label, P); let id = -1, x = 0, y = 0;
-      n.addEventListener('pointerdown', (e) => { grab(n, e); id = e.pointerId; x = e.clientX; y = e.clientY; n.classList.add('down'); down(); });
-      n.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; this.mx += (e.clientX - x) * 0.0058; this.my += (e.clientY - y) * 0.0048; x = e.clientX; y = e.clientY; });
-      const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; n.classList.remove('down'); lift(); }; n.addEventListener('pointerup', end); n.addEventListener('pointercancel', end); return n;
+    const P = this.pad; P.className = 'touch'; this.base = document.createElement('div'); this.base.className = 'stick'; this.nub = document.createElement('i'); this.base.append(this.nub); const zone = document.createElement('div'); zone.className = 'zone'; P.append(zone, this.base);
+    const watched = new WeakSet<EventTarget>();
+    const hear = (e: TouchEvent) => {
+      // a finger that began on something since removed from the page only reports to that thing, so listen there too
+      if (e.type === 'touchstart' && e.target && !watched.has(e.target)) { watched.add(e.target); for (const k of ['touchmove', 'touchend', 'touchcancel'] as const) e.target.addEventListener(k, hear as EventListener, { passive: false }); }
+      if (!this.active) { if (this.fingers.size) this.lift(); return; }
+      const now = [...e.touches], fresh = new Set(e.type === 'touchstart' ? [...e.changedTouches].map((t) => t.identifier) : []);
+      for (const id of [...this.fingers.keys()]) if (typeof id === 'number' && !now.some((t) => t.identifier === id)) this.up(id);
+      let ours = false;
+      for (const t of now) {
+        const el = t.target as Element, mine = P.contains(el) || !el.isConnected, f = this.fingers.get(t.identifier); if (!mine) continue; ours = true;
+        if (!f || (fresh.has(t.identifier) && f.kind !== 'button')) this.down(t.identifier, t.clientX, t.clientY, el, fresh.has(t.identifier)); else this.slideTo(f, t.clientX, t.clientY);
+      }
+      // stops Safari's swipe-back, its magnifier and double-tap zoom, all of which take the finger away mid-fight
+      if (ours && e.cancelable) e.preventDefault();
     };
+    for (const k of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.addEventListener(k, hear, { passive: false, capture: true });
+    // a mouse on a touch screen drives the same controls
+    P.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || !this.active) return; e.preventDefault(); this.down('mouse', e.clientX, e.clientY, e.target as Element, true); });
+    addEventListener('pointermove', (e) => { const f = this.fingers.get('mouse'); if (f && e.pointerType !== 'touch') this.slideTo(f, e.clientX, e.clientY); }); addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') this.up('mouse'); });
+
+    const button = (cls: string, label: string, press: () => void, lift: () => void = () => {}) => { const node = el('tb ' + cls, label, P); this.buttons.push({ node, press, lift }); return node; };
     button('fire', 'FIRE', () => { this.touchFire = true; }, () => { this.touchFire = false; });
     this.aimBtn = button('aim', 'AIM', () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
-    button('jump', 'JUMP', () => { this.touchJump = true; }, () => { this.touchJump = false; });
+    this.jumpBtn = button('jump', 'JUMP', () => { this.touchJump = true; }, () => { this.touchJump = false; });
     button('crouch', 'SLIDE', () => this.pressed.add('crouch')); button('reload', 'LOAD', () => this.pressed.add('reload'));
     button('knife', 'KNIFE', () => this.pressed.add('melee')); button('swap', 'SWAP', () => this.pressed.add('swap')); this.gearBtn = button('gear', 'GEAR', () => this.pressed.add('gear')); this.equipBtn = button('equip', 'FRAG', () => { this.touchEquip = true; }, () => { this.touchEquip = false; });
-    const pause = el('tb pause', '<span></span><span></span>', P); pause.setAttribute('aria-label', 'Pause'); pause.addEventListener('pointerdown', (e) => { e.preventDefault(); this.pressed.add('pause'); });
+    button('pause', '<span></span><span></span>', () => this.pressed.add('pause')).setAttribute('aria-label', 'Pause');
   }
 }
+interface Btn { node: HTMLElement; press: () => void; lift: () => void }
+interface Finger { kind: 'stick' | 'look' | 'button' | 'idle'; x: number; y: number; b?: Btn }

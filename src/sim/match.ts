@@ -39,8 +39,10 @@ export interface Drop { id: number; x: number; y: number; z: number; weapon: str
 export const DROP_LIFE = 20;
 
 export type Phase = 'warmup' | 'live' | 'over';
-export interface Rules { mode: 'tdm' | 'practice'; limit: number; seconds: number; warmup: number }
-export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 3 };
+export interface Rules { mode: 'tdm' | 'ffa' | 'practice'; limit: number; seconds: number; warmup: number }
+export const TDM: Rules = { mode: 'tdm', limit: 50, seconds: 600, warmup: 3 };
+/** everyone for themselves: each player is a team of one */
+export const FFA: Rules = { mode: 'ffa', limit: 25, seconds: 600, warmup: 3 };
 export const PRACTICE: Rules = { mode: 'practice', limit: Infinity, seconds: Infinity, warmup: 0 };
 
 export interface Target { x: number; y: number; z: number; yaw: number; health: number; down: number }
@@ -58,13 +60,14 @@ export class Match {
   phase: Phase;
   /** seconds left in the current phase */
   clock: number;
-  scores: [number, number] = [0, 0];
+  /** by team. In Free-for-all a team is one player */
+  scores: number[] = [0, 0];
   constructor(readonly map: GameMap, private random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }
   /** team that won, or -1 for a draw */
-  get winner(): number { const [a, b] = this.scores; return a === b ? -1 : a > b ? 0 : 1; }
+  get winner(): number { const top = Math.max(...this.scores), at = this.scores.indexOf(top); return this.scores.lastIndexOf(top) === at ? at : -1; }
 
   add(name: string, team: number, bot: boolean, kit: Kit = kitOf()): Player {
-    const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, kit); if (this.rules.mode === 'practice') { p.spare = p.spare.map(() => Infinity); p.gear = p.power = Infinity; } this.players.push(p); this.respawn(p); return p;
+    while (this.scores.length <= team) this.scores.push(0); const p = makePlayer(this.players.reduce((m, q) => Math.max(m, q.id), -1) + 1, name, team, bot, kit); if (this.rules.mode === 'practice') { p.spare = p.spare.map(() => Infinity); p.gear = p.power = Infinity; } this.players.push(p); this.respawn(p); return p;
   }
   remove(p: Player) { const i = this.players.indexOf(p); if (i >= 0) this.players.splice(i, 1); }
   get(id: number) { return this.players.find((p) => p.id === id); }
@@ -78,7 +81,7 @@ export class Match {
     let best = this.map.spawns[0], score = -Infinity;
     for (const s of this.map.spawns) {
       let v = this.random() * 5; const eye = { x: s.x, y: s.y + MOVE.eye, z: s.z };
-      if (this.time < 1) v += (p.team === 0 ? -s[this.map.side] : s[this.map.side]) * 2;
+      if (this.time < 1 && this.rules.mode !== 'ffa') v += (p.team === 0 ? -s[this.map.side] : s[this.map.side]) * 2;
       for (const f of foes) {
         const d = Math.hypot(f.x - s.x, f.z - s.z);
         if (d < 12) v -= (12 - d) * 5;
@@ -277,8 +280,8 @@ export class Match {
     if (!kill) return;
     q.health = 0; q.alive = false; q.active = 0; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++;
     if (!self) { by.kills++; if (head) by.headshots++; }
-    // blowing yourself up gives the other side the point
-    if (this.phase === 'live') this.scores[self ? 1 - by.team : by.team]++;
+    // blowing yourself up gives the other side the point. On your own, it just costs you one
+    if (this.phase === 'live') { if (this.rules.mode !== 'ffa') this.scores[self ? 1 - by.team : by.team]++; else this.scores[by.team] = Math.max(0, this.scores[by.team] + (self ? -1 : 1)); }
     if (this.rules.mode !== 'practice' || q.bot) this.drops.push({ id: this.nextId++, x: q.x, y: this.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, weapon: q.weapon.id, camo: q.weapon.camo, age: 0 });
     this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at });
   }
