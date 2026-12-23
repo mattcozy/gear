@@ -42,6 +42,8 @@ export class ViewModel {
     }
     if (this.now === h) return; for (const o of this.guns.values()) o.gun.visible = o === h; this.now = h; h.gun.add(this.flash); this.flash.position.set(h.mz[0], h.mz[1], h.mz[2]); this.raise = 1; h.rig?.draw(); this.drum = this.drumTo = 0;
   }
+  /** show every gun, spare part and hand at once, so the graphics card meets them before the match does */
+  parade(on: boolean) { for (const h of this.guns.values()) { h.gun.visible = on || h === this.now; if (h.rig) { h.rig.grab.visible = on; for (const p of Object.values(h.rig.made.parts)) p.visible = true; } } }
   /** casings leaving your own gun. The match throws them. */
   eject: (kind: Casing, n: number) => void = () => {};
   readonly gear = new GearView(); private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;

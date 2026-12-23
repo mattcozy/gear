@@ -13,9 +13,9 @@ export interface Clip {
   /** when casings fly, which kind, how many */
   eject?: [t: number, kind: Casing, n: number][];
   /** when the left hand wraps round something upright, such as a magazine */
-  grab?: [number, number][]; hide?: Record<string, [number, number][]>;
+  grab?: [number, number][]; hide?: Record<string, [number, number][]>; /** when a spare part is in view */ only?: Record<string, [number, number][]>;
 }
-export interface Moves { reload: Clip; empty?: Clip; draw: Clip; shot: Clip; /** the shot clip also works the action, so it waits when there is nothing left to load */ byHand?: boolean }
+export interface Moves { reload: Clip; empty?: Clip; draw: Clip; shot: Clip; /** the shot clip also works the action, so it waits when there is nothing left to load */ byHand?: boolean; /** parts nobody sees except mid-reload */ spare?: string[] }
 const ease = (x: number) => x * x * (3 - 2 * x), out = [0, 0, 0, 0, 0, 0];
 function sample(k: Key[], t: number) {
   let i = 0; while (i < k.length - 1 && k[i + 1][0] <= t) i++; const a = k[i], b = k[Math.min(i + 1, k.length - 1)], f = a === b || t <= a[0] ? 0 : ease(Math.min(1, (t - a[0]) / (b[0] - a[0])));
@@ -43,7 +43,7 @@ export class Rig {
     else if (p.sinceShot < M.shot.secs! && p.shotsFired > 0 && p.sinceShot < this.drawn && (!M.byHand || !empty)) { clip = M.shot; t = p.sinceShot / M.shot.secs!; }
     else if (this.drawn < M.draw.secs!) { clip = M.draw; t = this.drawn / M.draw.secs!; }
     if (clip) { this.add(clip, t); grabbing = within(clip.grab, t); } else this.last.clip = null;
-    const f = this.n++ ? 1 - Math.exp(-dt * 48) : 1; for (const [k, w] of this.want) { const a = this.at.get(k)!, r = this.rest.get(k)!; for (let j = 0; j < 6; j++) a[j] += (w[j] - a[j]) * f; if (k === 'gun') { for (let j = 0; j < 6; j++) this.gun[j] = a[j]; continue; } const g = k === 'left' ? this.left : k === 'right' ? this.right : this.made.parts[k]; g.position.set(r[0] + a[0], r[1] + a[1], r[2] + a[2]); g.rotation.set(a[3], a[4], a[5]); if (k !== 'left' && k !== 'right') g.visible = !clip || !within(clip.hide?.[k], t); }
+    const f = this.n++ ? 1 - Math.exp(-dt * 48) : 1; for (const [k, w] of this.want) { const a = this.at.get(k)!, r = this.rest.get(k)!; for (let j = 0; j < 6; j++) a[j] += (w[j] - a[j]) * f; if (k === 'gun') { for (let j = 0; j < 6; j++) this.gun[j] = a[j]; continue; } const g = k === 'left' ? this.left : k === 'right' ? this.right : this.made.parts[k]; g.position.set(r[0] + a[0], r[1] + a[1], r[2] + a[2]); g.rotation.set(a[3], a[4], a[5]); if (k !== 'left' && k !== 'right') g.visible = M.spare?.includes(k) ? within(clip?.only?.[k], t) : !clip || !within(clip.hide?.[k], t); }
     this.grab.position.copy(this.left.position); this.grab.rotation.copy(this.left.rotation); this.grab.visible = grabbing; this.left.visible = !grabbing;
     this.made.live?.({ ammo: p.ammo, most: p.weapon.magazine, reload: p.reload > 0 ? t : 0, dt, aim: p.aim, cam, since: p.sinceShot, drawn: this.drawn });
   }
