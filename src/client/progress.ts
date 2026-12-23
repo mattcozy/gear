@@ -1,0 +1,69 @@
+// Your level on this device: three copies, each with a checksum, merged on the way in. Nobody gets reset.
+import { blank, canPick, merge, pack, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
+import type { Camo } from '../sim/weapons';
+
+const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old';
+const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+/** true only if it is really there afterwards */
+const put = (k: string, v: string) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; } };
+
+/* ---------- the third copy, in IndexedDB. Slower, so it joins a moment later ---------- */
+let shelf: Promise<IDBDatabase | null> | null = null;
+const open = () => (shelf ??= new Promise((done) => { try { const r = indexedDB.open('gear', 1); r.onupgradeneeded = () => r.result.createObjectStore('save'); r.onsuccess = () => done(r.result); r.onerror = r.onblocked = () => done(null); setTimeout(() => done(null), 3000); } catch { done(null); } }));
+const third = async (text?: string): Promise<unknown> => { const db = await open(); if (!db) return null; return new Promise((done) => { try { const s = db.transaction('save', text ? 'readwrite' : 'readonly').objectStore('save'), r = text ? s.put(text, 'c') : s.get('c'); r.onsuccess = () => done(r.result); r.onerror = () => done(null); setTimeout(() => done(null), 3000); } catch { done(null); } }); };
+
+/* ---------- reading and writing ---------- */
+let save: Save = blank(), dev = '', /** a later version of the game wrote this: look, don't touch */ frozen = false, stored = true, listeners: (() => void)[] = [];
+export const whenChanged = (f: () => void) => { listeners.push(f); };
+const tell = () => listeners.forEach((f) => f());
+const device = () => { const d = get(DEV); if (d && /^[a-f0-9]{16}$/.test(d)) return d; const n = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join(''); put(DEV, n); return n; };
+/** take in one stored copy. False if it was missing or damaged */
+function takeIn(text: unknown) {
+  const r = unpack(text); if (!r) return false; if (r.newer) frozen = true; if (r.old && !get(OLD)) put(OLD, text as string); save = merge(save, r.save); return true;
+}
+const sync = () => { takeIn(get(A)); takeIn(get(B)); };
+/** the two copies take turns, so a write cut short can only ever hurt one of them */
+function write(both = false) {
+  if (frozen) return; save = { ...save, seq: save.seq + 1 }; const text = pack(save), turn = save.seq % 2 ? A : B, one = put(turn, text), two = both ? put(turn === A ? B : A, text) : true; stored = one && two; void third(text); tell();
+}
+const mine = (extra: number) => { const e = save.by[dev] ?? { p: 0, g: {} }; save = { ...save, by: { ...save.by, [dev]: { p: e.p + extra, g: { ...e.g } } } }; return save.by[dev]; };
+/** another tab may have written since we looked, so read before adding */
+function earn(points: number, guns: Record<string, number> = {}) {
+  sync(); if (frozen) { put(OWED, String((Number(get(OWED)) || 0) + points)); save = { ...save }; mine(points); tell(); return; }
+  const e = mine(points); for (const [k, n] of Object.entries(guns)) if (n > 0) e.g[k] = (e.g[k] ?? 0) + n; write();
+}
+
+/** call once when the page opens. `before` is what this device had done before levels existed */
+export async function start(before: { kills: number; matches: number }, wearing: string[] = []) {
+  save = blank(); frozen = false; const had = !!get(DEV); dev = device(); const a = takeIn(get(A)), b = takeIn(get(B)); tell();
+  const c = takeIn(await third()); if (frozen) { tell(); return; }
+  const owed = Number(get(OWED)) || 0; if (owed > 0) { mine(owed); try { localStorage.removeItem(OWED); } catch { /* private mode */ } }
+  if (!a && !b && !c) { const w = recordWorth(before); if (w > 0) save.by['r-' + dev] = { p: w, g: {} }; save.kept = [...new Set(wearing)].sort(); }
+  if (!a || !b || !c || owed || !had) write(true); else tell();
+}
+export const progress = () => save;
+export const rank = (): Rank => rankOf(save);
+/** nothing can be kept here: a private window, or storage is full */
+export const unsaved = () => !stored || frozen;
+/** progress from somewhere else: another device, or the backup */
+export function join(other: Save) { sync(); save = merge(save, other); write(true); }
+
+/* ---------- a match ---------- */
+let paid = 0, paidGuns: Record<string, number> = {}, from: Rank = rankOf(save);
+export interface Gain { from: Rank; to: Rank; points: number }
+export function matchBegin() { paid = 0; paidGuns = {}; from = rankOf(save); }
+/** Bank what this match has earned so far. Call it as often as you like: only what is new gets added.
+    Nothing earned is lost by leaving early or closing the page; only the win waits for the end. */
+export function matchBank(s: Summary, over: boolean, easy = false): Gain {
+  const due = Math.max(0, worth({ ...s, won: over && s.won }, easy) - paid), guns: Record<string, number> = {}; for (const [k, n] of Object.entries(s.gunKills ?? {})) if (n > (paidGuns[k] ?? 0)) { guns[k] = n - (paidGuns[k] ?? 0); paidGuns[k] = n; }
+  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); } const to = rankOf(save); if (to.level > from.level) askToStay(); return { from, to, points: paid };
+}
+let asked = false;
+/** ask the browser not to tidy our storage away. It may say no */
+function askToStay() { if (asked) return; asked = true; try { void navigator.storage?.persist?.().catch(() => {}); } catch { /* not here */ } }
+
+/* ---------- spending ---------- */
+export function pick(gun: string, camo: Camo) { sync(); if (!canPick(save, gun, camo)) return false; save = { ...save, picks: [...save.picks, `${gun}:${camo}`].sort() }; write(true); return true; }
+export function prestige() { sync(); if (!rankOf(save).canPrestige) return false; save = { ...save, prestige: Math.min(MOST, save.prestige + 1, Math.floor(total(save) / CLIMB)) }; write(true); return true; }
+
+if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === A || e.key === B) { const was = JSON.stringify(save); sync(); if (JSON.stringify(save) !== was) tell(); } });

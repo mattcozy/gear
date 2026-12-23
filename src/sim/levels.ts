@@ -1,0 +1,87 @@
+// Levels, prestige, what they unlock, and the save that holds it all. No browser calls: the backup server runs this file too.
+import { CAMOS, PATTERNS, PRIMARIES, SECONDARIES, type Camo } from './weapons';
+
+/* ---------- the curve: about an hour from 1 to 30 for an average player ---------- */
+export const TOP = 30, MOST = 10;
+/** points from one level to the next. Never more than two ordinary matches for a beginner */
+export const need = (level: number) => Math.min(2200, 800 + 100 * (level - 1));
+const START = Array.from({ length: TOP }, (_, i) => Array.from({ length: i }, (_, k) => need(k + 1)).reduce((a, b) => a + b, 0));
+export const CLIMB = START[TOP - 1];
+export const PAY = { minute: 200, win: 300, easy: 0.75 } as const;
+
+/** what a match hands over. Points already include kills and medals */
+export interface Summary { points: number; /** minutes played in which you hit someone, part minutes allowed */ minutesWithAHit: number; won: boolean; gunKills?: Record<string, number> }
+export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.points + s.minutesWithAHit * PAY.minute + (s.won ? PAY.win : 0)) * (easy ? PAY.easy : 1))) || 0;
+/** a record from before levels existed */
+export const recordWorth = (r: { kills: number; matches: number }) => r.kills * 100 + r.matches * 500;
+
+/* ---------- the save. Only facts: level and unlocks are always worked out from the points ---------- */
+export const VERSION = 1;
+export interface Entry { p: number; g: Record<string, number> }
+export interface Save { v: number; seq: number; /** one entry per device. Each device only ever adds to its own, so merging can't lose or double anything */ by: Record<string, Entry>; prestige: number; /** 'gun:camo' */ picks: string[]; /** camos already on a loadout before levels existed */ kept: string[] }
+export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [] });
+export const total = (s: Save) => Object.values(s.by).reduce((a, e) => a + e.p, 0);
+
+const whole = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
+const obj = (v: unknown) => (typeof v === 'object' && v && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const pairs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}:[a-z0-9-]{1,20}$/.test(x)))].sort().slice(0, 600) : []);
+/** keep what makes sense, drop the rest */
+export function clean(raw: unknown): Save {
+  const r = obj(raw), s = blank(); s.seq = whole(r.seq, 1e12);
+  for (const [k, v] of Object.entries(obj(r.by)).slice(0, 50)) { if (!/^[a-z0-9-]{4,24}$/.test(k)) continue; const e = obj(v), g: Record<string, number> = {}; for (const [w, n] of Object.entries(obj(e.g)).slice(0, 60)) if (/^[a-z0-9]{1,16}$/.test(w) && whole(n, 1e9)) g[w] = whole(n, 1e9); s.by[k] = { p: whole(e.p, 1e9), g }; }
+  s.picks = pairs(r.picks); s.kept = pairs(r.kept); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
+}
+/** both saves, nothing lost. The order never matters and doing it twice changes nothing */
+export function merge(a: Save, b: Save): Save {
+  const by: Record<string, Entry> = {};
+  for (const k of [...new Set([...Object.keys(a.by), ...Object.keys(b.by)])].sort()) { const x = a.by[k], y = b.by[k], g: Record<string, number> = { ...x?.g }; for (const [w, n] of Object.entries(y?.g ?? {})) g[w] = Math.max(g[w] ?? 0, n); by[k] = { p: Math.max(x?.p ?? 0, y?.p ?? 0), g }; }
+  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]) };
+}
+
+/** STEPS[n] turns a version n save into version n + 1. Never edit an old step: add a new one, and a sample save to test/saves.json */
+export const STEPS: Record<number, (s: any) => any> = {};
+export function upgrade(raw: any, steps = STEPS, to = VERSION): any | null { let s = raw; if (!Number.isInteger(s?.v) || s.v < 1) return null; while (s.v < to) { const f = steps[s.v]; if (!f) return null; s = { ...f(s), v: s.v + 1 }; } return s; }
+
+const hash = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
+export const pack = (s: Save) => { const t = JSON.stringify(s); return hash(t) + t; };
+/** null when it is missing or damaged. `newer` means a later version of the game wrote it: read it, never write over it */
+export function unpack(text: unknown): { save: Save; newer: boolean; old: boolean } | null {
+  if (typeof text !== 'string' || text.length < 10 || hash(text.slice(8)) !== text.slice(0, 8)) return null;
+  try { const raw = JSON.parse(text.slice(8)), newer = raw.v > VERSION, up = newer ? raw : upgrade(raw); return up ? { save: clean(up), newer, old: raw.v < VERSION } : null; } catch { return null; }
+}
+
+/* ---------- where you stand ---------- */
+export interface Rank { prestige: number; level: number; /** points into this level, and how many it takes. Both 0 at the top */ into: number; of: number; canPrestige: boolean }
+export function rankOf(s: Save): Rank {
+  const p = Math.min(s.prestige, MOST), here = Math.max(0, total(s) - p * CLIMB); let level = 1; while (level < TOP && here >= START[level]) level++;
+  return { prestige: p, level, into: level < TOP ? here - START[level - 1] : 0, of: level < TOP ? need(level) : 0, canPrestige: level === TOP && p < MOST };
+}
+
+/* ---------- what it unlocks ---------- */
+export type Reward = { kind: 'camo'; camo: Camo; name: string } | { kind: 'gold' | 'pick' } | null;
+/** a new camo for every gun at 6, 12, 18, 24 and 30. Gold for one gun at 25 to 29. Otherwise a camo of your choice for one gun */
+export const rewardAt = (level: number): Reward => (level < 2 || level > TOP ? null : level % 6 === 0 ? { kind: 'camo', camo: PATTERNS[level / 6 - 1][0], name: PATTERNS[level / 6 - 1][1] } : { kind: level > 24 ? 'gold' : 'pick' });
+/** the level or prestige a pattern arrives at */
+export const arrives = (c: Camo): { level?: number; prestige?: number } | null => { const [id, f] = c.split('-'), i = PATTERNS.findIndex(([k]) => k === id); return i < 0 ? null : f ? { prestige: i + (f === 'dark' ? 1 : 6) } : { level: (i + 1) * 6 }; };
+/** the camo a prestige gives to every gun */
+export const prestigeCamo = (n: number): Camo => (PATTERNS[(n - 1) % 5][0] + (n > 5 ? '-lit' : '-dark')) as Camo;
+
+const GUNS = [...PRIMARIES, ...SECONDARIES], per = (kind: 'gold' | 'pick', upTo: number) => { let n = 0; for (let l = 2; l <= upTo; l++) if (rewardAt(l)?.kind === kind) n++; return n; };
+export const owns = (s: Save, gun: string, camo: Camo) => {
+  if (GUNS.find((w) => w.id === gun)?.camo === camo) return true; const at = arrives(camo), r = rankOf(s), key = `${gun}:${camo}`;
+  return s.kept.includes(key) || (at ? (at.prestige ? r.prestige >= at.prestige : r.prestige > 0 || r.level >= at.level!) : s.picks.includes(key));
+};
+/** single-gun camos nobody has picked yet */
+export const pickable = (s: Save, kind: 'gold' | 'pick') => GUNS.flatMap((w) => CAMOS.filter(([c]) => (c === 'gold') === (kind === 'gold') && !owns(s, w.id, c)).map(([c]) => [w.id, c] as [string, Camo]));
+/** picks waiting to be used. Later climbs keep earning them, ready for guns that don't exist yet */
+export function picksLeft(s: Save, kind: 'gold' | 'pick') { const r = rankOf(s), used = s.picks.filter((p) => p.endsWith(':gold') === (kind === 'gold')).length; return Math.max(0, Math.min(pickable(s, kind).length, r.prestige * per(kind, TOP) + per(kind, r.level) - used)); }
+export const canPick = (s: Save, gun: string, camo: Camo) => !arrives(camo) && !owns(s, gun, camo) && GUNS.some((w) => w.id === gun) && CAMOS.some(([c]) => c === camo) && picksLeft(s, camo === 'gold' ? 'gold' : 'pick') > 0;
+
+/* ---------- recovery codes: 15 random letters and one that catches typing mistakes ---------- */
+const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // 31 of them: no 0, O, 1, I or L
+const check = (c: string) => { let n = 0; for (let i = 0; i < 15; i++) n = (n + LETTERS.indexOf(c[i]) * (i + 1)) % 31; return LETTERS[n]; };
+/** bytes: at least 15 random ones below 248, so every letter is equally likely */
+export const makeCode = (bytes: ArrayLike<number>) => { const c = Array.from(bytes).filter((b) => b < 248).slice(0, 15).map((b) => LETTERS[b % 31]).join(''); return c.length === 15 ? c + check(c) : null; };
+/** what someone typed, tidied up. null when it can't be a code */
+export const readCode = (t: unknown) => { const c = typeof t === 'string' ? t.toUpperCase().replace(/[^A-Z0-9]/g, '') : ''; return c.length === 16 && [...c].every((x) => LETTERS.includes(x)) && check(c) === c[15] ? c : null; };
+export const showCode = (c: string) => c.match(/.{1,4}/g)!.join('-');

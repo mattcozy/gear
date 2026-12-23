@@ -44,9 +44,208 @@ const warp = (u, v) =>
   0.05 * Math.sin(TAU * (3 * v - 2 * u) + 4) +
   0.035 * Math.sin(TAU * (5 * u + 2 * v));
 const mix = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t);
+// the five earned camos. Each is drawn in two passes: the ground, then the marks that light up in the glowing finish. Seeded, so they always look the same
+const seeded = (q) => () => (q = (q * 48271) % 2147483647) / 2147483647;
+const tiled = (x, w, h, n, make, draw) => {
+  const all = Array.from({ length: n }, make);
+  for (const ox of [-w, 0, w])
+    for (const oy of [-h, 0, h]) {
+      x.save();
+      x.translate(ox, oy);
+      all.forEach(draw);
+      x.restore();
+    }
+};
+const fillAll = (x, w, h, c) => {
+  x.fillStyle = c;
+  x.fillRect(0, 0, w, h);
+};
+const EARNED = {
+  soot: {
+    rough: 0.8,
+    metal: 0.1,
+    glow: '#ff7430',
+    ground: (x, w, h) => {
+      const r = seeded(5);
+      fillAll(x, w, h, '#191a1b');
+      tiled(x, w, h, 60, () => [r() * w, r() * h, 6 + r() * 16], ([a, b, q]) => {
+        const g = x.createRadialGradient(a, b, 0, a, b, q);
+        g.addColorStop(0, '#383630');
+        g.addColorStop(1, '#38363000');
+        x.fillStyle = g;
+        x.fillRect(a - q, b - q, q * 2, q * 2);
+      });
+    },
+    marks: (x, w, h, c) => {
+      const r = seeded(31);
+      x.fillStyle = c ?? '#6b675e';
+      tiled(x, w, h, 46, () => [r() * w, r() * h, 1 + r() * 9, 1 + r() * 1.6], ([a, b, l, t]) => x.fillRect(a, b, l, t));
+    },
+  },
+  rebar: {
+    rough: 0.85,
+    metal: 0.05,
+    glow: '#ff5a22',
+    ground: (x, w, h) => {
+      const r = seeded(9);
+      fillAll(x, w, h, '#8f8c84');
+      tiled(x, w, h, 160, () => [r() * w, r() * h, 1 + r() * 5, r()], ([a, b, q, t]) => {
+        x.fillStyle = t > 0.5 ? '#a9a69c88' : '#6b685f88';
+        x.beginPath();
+        x.arc(a, b, q, 0, TAU);
+        x.fill();
+      });
+    },
+    marks: (x, w, h, c) => {
+      const r = seeded(77);
+      let i = 0;
+      tiled(x, w, h, 7, () => [((i++ + 0.3) * w) / 7, r() * h, 50 + r() * 90], ([a, b, l]) => {
+        const g = x.createLinearGradient(0, b, 0, b + l);
+        g.addColorStop(0, c ?? '#8a3f17');
+        g.addColorStop(1, (c ?? '#8a3f17') + '00');
+        x.fillStyle = g;
+        x.fillRect(a, b, 9, l);
+        x.fillStyle = c ?? '#5e2a10';
+        x.fillRect(a - 2, b, 13, 9);
+      });
+    },
+  },
+  hazard: {
+    rough: 0.6,
+    metal: 0.15,
+    glow: '#ffb629',
+    ground: (x, w, h) => fillAll(x, w, h, '#17191a'),
+    marks: (x, w, h, c) => {
+      const r = seeded(3);
+      x.fillStyle = c ?? '#d9a22a';
+      for (let i = -2; i < 4; i++) {
+        const a = (i * w) / 2 + w / 4;
+        x.beginPath();
+        for (const [u, v] of [[a, 0], [a + w / 4, 0], [a + w / 4 + h / 2, h], [a + h / 2, h]]) x.lineTo(u, v);
+        x.fill();
+      }
+      tiled(x, w, h, 90, () => [r() * w, r() * h, 2 + r() * 9, 1 + r() * 4], ([a, b, q, z]) => {
+        x.fillStyle = c ? '#000' : '#5f5b4f';
+        x.fillRect(a, b, q, z);
+      });
+    },
+  },
+  fracture: {
+    rough: 0.14,
+    metal: 0.2,
+    glow: '#8fe6ff',
+    ground: (x, w, h) => fillAll(x, w, h, '#0f1c22'),
+    marks: (x, w, h, c) => {
+      const r = seeded(21);
+      tiled(x, w, h, 26, () => [r() * w, r() * h, r() * TAU, 40 + r() * 80, (r() - 0.5) * 50, r()], ([a, b, z, l, k, t]) => {
+        const m = [a + Math.cos(z) * l * 0.5 + k * 0.4, b + Math.sin(z) * l * 0.5];
+        x.strokeStyle = c ?? (t > 0.5 ? '#d8eef3' : '#5f97a6');
+        x.lineWidth = t > 0.8 ? 3 : 1.4;
+        x.beginPath();
+        x.moveTo(a, b);
+        x.lineTo(...m);
+        x.lineTo(a + Math.cos(z) * l, b + Math.sin(z) * l + k * 0.3);
+        x.moveTo(...m);
+        x.lineTo(m[0] - Math.sin(z) * l * 0.4, m[1] + Math.cos(z) * l * 0.4);
+        x.stroke();
+      });
+    },
+  },
+  takeover: {
+    rough: 0.35,
+    metal: 0.35,
+    glow: '#bff2fb',
+    ground: (x, w, h) => {
+      fillAll(x, w, h, '#9ba1a6');
+      cells(x, w, h, (f, t) => (f < -0.35 || f < 0 && t > 0.55 ? null : t > 0.3 ? '#0e1113' : '#1b2023'));
+    },
+    marks: (x, w, h, c) => cells(x, w, h, (f, t) => (f >= -0.35 && f < 0 && t > 0.55 ? (c ?? '#bfeaf0') : null)),
+  },
+};
+// six-sided growth, sixteen cells across so it tiles
+function cells(x, w, h, pick) {
+  const r = seeded(14),
+    nx = 16,
+    ny = 18,
+    dx = w / nx,
+    dy = h / ny,
+    s = dy / 1.5,
+    T0 = Array.from({ length: nx * ny }, r);
+  for (let j = -1; j <= ny; j++)
+    for (let i = -1; i <= nx; i++) {
+      const u = ((i + nx) % nx) / nx,
+        v = ((j + ny) % ny) / ny,
+        t = T0[((j + ny) % ny) * nx + ((i + nx) % nx)],
+        c = pick(Math.sin(TAU * (u + 0.25 * Math.sin(TAU * v))) + 0.7 * Math.sin(TAU * (2 * v + u)) + (((i + nx) * 7 + (j + ny) * 13) % 10) * 0.05 - 0.22, t);
+      if (!c) continue;
+      const a = (i + (((j % 2) + 2) % 2) / 2) * dx,
+        b = j * dy;
+      x.fillStyle = c;
+      x.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const q = ((k + 0.5) * TAU) / 6;
+        x.lineTo(a + Math.cos(q) * s * 1.02, b + Math.sin(q) * s * 0.93);
+      }
+      x.fill();
+    }
+}
+function earned(k) {
+  const [id, finish] = k.split('-'),
+    E = EARNED[id],
+    N = 256;
+  const m = paint(
+    (x, w, h) => {
+      E.ground(x, w, h);
+      E.marks(x, w, h);
+      if (!finish) return;
+      // black on black: the pattern only shows as a change of sheen
+      const im = x.getImageData(0, 0, w, h),
+        d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+        d[i] = 13 + l * 34;
+        d[i + 1] = 14 + l * 35;
+        d[i + 2] = 15 + l * 38;
+      }
+      x.putImageData(im, 0, 0);
+    },
+    N,
+    N,
+    { roughness: finish === 'dark' ? Math.max(0.3, E.rough - 0.25) : E.rough, metalness: finish ? 0.35 : E.metal },
+  );
+  if (finish === 'lit') {
+    const g = paint(
+      (x, w, h) => {
+        fillAll(x, w, h, '#000');
+        E.marks(x, w, h, E.glow);
+      },
+      N,
+      N,
+    );
+    m.emissiveMap = g.map;
+    m.emissiveMap.wrapS = m.emissiveMap.wrapT = T.RepeatWrapping;
+    m.emissive.set('#fff');
+    m.emissiveIntensity = id === 'hazard' ? 0.55 : 1.1;
+  }
+  return m;
+}
+/** a flat sample of a camo for the menus */
+export function camoPicture(k) {
+  const m = CAMO(k),
+    c = document.createElement('canvas');
+  c.width = 132;
+  c.height = 48;
+  const x = c.getContext('2d');
+  x.drawImage(m.map.image, 0, 0, m.map.image.width, m.map.image.height, 0, 0, 132, 132);
+  if (m.emissiveMap) {
+    x.globalCompositeOperation = 'lighter';
+    x.drawImage(m.emissiveMap.image, 0, 0, 132, 132);
+  }
+  return c.toDataURL();
+}
 export function CAMO(k) {
   if (CAMOS[k]) return CAMOS[k];
-  let m;
+  let m = EARNED[k.split('-')[0]] && earned(k);
   const N = 256;
   if (k === 'silver')
     m = paint(
