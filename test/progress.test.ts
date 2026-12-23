@@ -16,7 +16,7 @@ describe('levels', () => {
     for (let l = 1; l <= TOP; l++) { expect(rankOf(at(upTo(l))).level).toBe(l); if (l > 1) expect(rankOf(at(upTo(l) - 1)).level).toBe(l - 1); }
     expect(rankOf(at(0))).toMatchObject({ prestige: 0, level: 1, into: 0, of: 800, canPrestige: false }); expect(rankOf(at(CLIMB)).canPrestige).toBe(true); expect(rankOf(at(CLIMB * 11, { prestige: 10 })).canPrestige).toBe(false);
   });
-  it('pays for points, minutes and wins, and less against easy bots', () => { const s = { points: 1000, minutesWithAHit: 2, won: true }; expect(worth(s)).toBe(1000 + 2 * PAY.minute + PAY.win); expect(worth(s, true)).toBe(Math.round(worth(s) * PAY.easy)); expect(worth({ points: 0, minutesWithAHit: 0, won: false })).toBe(0); });
+  it('pays for points, minutes and wins, and less against easy bots', () => { const s = { points: 1000, minutesWithAHit: 2, won: true }; expect(worth(s)).toBe(1000 + 2 * PAY.minute + PAY.win); expect(worth(s, true)).toBe(Math.round(worth(s) * PAY.easy)); expect(worth({ points: 0, minutesWithAHit: 0, won: true })).toBe(0); });
   it('gives exactly as many picks as there are camos to pick', () => {
     const top = at(upTo(TOP)), start = blank(); expect(picksLeft(start, 'pick')).toBe(0); expect(picksLeft(top, 'pick')).toBe(pickable(start, 'pick').length); expect(picksLeft(top, 'gold')).toBe(pickable(start, 'gold').length);
     let s = top; for (const kind of ['pick', 'gold'] as const) for (const [g, c] of pickable(top, kind)) { expect(canPick(s, g, c)).toBe(true); s = { ...s, picks: [...s.picks, `${g}:${c}`] }; }

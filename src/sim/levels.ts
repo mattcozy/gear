@@ -9,9 +9,9 @@ const START = Array.from({ length: TOP }, (_, i) => Array.from({ length: i }, (_
 export const CLIMB = START[TOP - 1];
 export const PAY = { minute: 200, win: 300, easy: 0.75 } as const;
 
-/** what a match hands over. Points already include kills and medals */
+/** what a match hands over. Points already include kills and medals. Standing still pays nothing, even on the winning side */
 export interface Summary { points: number; /** minutes played in which you hit someone, part minutes allowed */ minutesWithAHit: number; won: boolean; gunKills?: Record<string, number> }
-export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.points + s.minutesWithAHit * PAY.minute + (s.won ? PAY.win : 0)) * (easy ? PAY.easy : 1))) || 0;
+export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.points + s.minutesWithAHit * PAY.minute + (s.won && s.minutesWithAHit > 0 ? PAY.win : 0)) * (easy ? PAY.easy : 1))) || 0;
 /** a record from before levels existed */
 export const recordWorth = (r: { kills: number; matches: number }) => r.kills * 100 + r.matches * 500;
 
