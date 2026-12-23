@@ -6,9 +6,10 @@ import * as game from './game';
 import * as app from '../ui/app';
 import { settings } from './settings';
 import { setVolume } from './audio';
+import { setMusic, hearing } from './music';
 import { WEAPONS } from '../sim/weapons';
 
-setVolume(settings.volume); app.open();
+setVolume(settings.volume); setMusic(settings.music, settings.volume); app.open();
 let last = performance.now(), running = true;
 function frame(now: number) { const raw = (now - last) / 1000; last = now; perf(raw); app.step(Math.min(0.05, Math.max(0, raw))); if (running) requestAnimationFrame(frame); }
 requestAnimationFrame((t) => { last = t; frame(t); document.getElementById('boot')?.remove(); });
@@ -17,4 +18,4 @@ addEventListener('resize', refit); addEventListener('orientationchange', () => s
 document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
 
 // ?debug opens a door for the automated tests: stop the clock and step it by hand
-if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, weapons: WEAPONS, appMatch: app.asMatch, stop: () => { running = false; } }) });
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, soldiersHere: game.soldiersHere, hearing, weapons: WEAPONS, appMatch: app.asMatch, stop: () => { running = false; } }) });

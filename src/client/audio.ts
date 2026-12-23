@@ -1,9 +1,10 @@
-// All sound is made here in code. There are no audio files.
+// Every sound effect is made here in code. The one recording is the menu theme, in music.ts.
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
 const ear = { x: 0, y: 0, z: 0, yaw: 0 };
 export function setVolume(v: number) { volume = v; if (ac) master.gain.setTargetAtTime(v * 0.85, ac.currentTime, 0.02); }
+export const context = () => (ac && ac.state === 'running' ? ac : null);
 export function setEar(p: Vec3, yaw: number) { Object.assign(ear, p, { yaw }); }
 
 /** browsers only allow sound after a tap or key press */

@@ -36,7 +36,7 @@ resize(); setQuality(settings.graphics === 'auto' || settings.graphics === 'lite
 let gm: GameMap = MAPS[0], world: World = buildWorld(gm.id), scene = world.scene;
 /** people, effects and your hands: this moves from map to map */
 const stage = new T.Group(), cam = new T.PerspectiveCamera(80, 1, 0.02, 400); cam.rotation.order = 'YXZ'; stage.add(cam);
-const crowd = new Crowd(stage), fx = new Effects(stage), hands = new ViewModel(cam);
+const crowd = new Crowd(stage, Q.level > 1), fx = new Effects(stage), hands = new ViewModel(cam);
 const settle_ = () => { scene.environment = envMap(); scene.environmentIntensity = world.env; scene.add(stage); }; settle_();
 
 const navs = new Map<string, Nav>(), navFor = (m: GameMap) => { let n = navs.get(m.id); if (!n) navs.set(m.id, (n = new Nav(new Match(m).space, m.spawns.slice(0, 1)))); return n; };
@@ -64,11 +64,15 @@ export function loadMap(id: string) {
   if (gm.id === id) return; end(); const old = world; scene.remove(stage); gm = mapOf(id); world = buildWorld(id); scene = world.scene; settle_(); dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
 }
 export const mapNow = () => gm.id;
+const here = () => OPERATORS.filter((o) => crowd.ready(o.id).loaded);
+export const soldiersHere = () => here().length === OPERATORS.length;
+/** wait for the soldiers to download, but never for ever */
+export async function soldiers(most = 12000) { const t = performance.now(); while (!soldiersHere() && (performance.now() - t < most || !here().length)) { if (performance.now() - t > most * 4) break; await new Promise((f) => setTimeout(f, 80)); } }
 
 export function begin(s: Setup) {
   loadMap(s.map); end(); const nav = navFor(gm); match = new Match(gm, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.kit); bots = [];
   // everyone in a match gets someone different until the six run out
-  const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...OPERATORS.map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
+  const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...(here().length ? here() : OPERATORS).map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
   for (const o of s.others) { const p = match.add(o.name, o.team, true, botKit()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p, cast.pop()!)); }
   match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.kit.guns); hands.gear.ready(s.you.kit.gear); hands.draw(); resume(); hud.title(gm.name, s.rules.mode === 'tdm' ? `Team Deathmatch. First to ${s.rules.limit}.` : 'Practice');
 }

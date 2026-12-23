@@ -10,7 +10,7 @@ import { gearOf } from '../sim/kit';
 const V = T.Vector3;
 export const J = { head: 0, neck: 1, pelvis: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hipL: 9, hipR: 10, knL: 11, knR: 12, ftL: 13, ftR: 14 } as const;
 export type Joints = T.Vector3[];
-const UPPER_ARM = 0.29, FOREARM = 0.28, THIGH = 0.45, SHIN = 0.45, MAX = 24;
+const UPPER_ARM = 0.275, FOREARM = 0.335, THIGH = 0.45, SHIN = 0.45, MAX = 24;
 export const newJoints = (): Joints => Array.from({ length: 15 }, () => new V());
 
 /** solve an elbow or knee: where the middle joint goes so both bones reach */
@@ -41,7 +41,7 @@ export class Figure {
     const j = this.joints, L = (i: number, X: number, Y: number, Z: number) => j[i].set(x + X * cos + Z * sin, y + Y, z - X * sin + Z * cos);
     const pelvisY = 1.0 * (1 - Math.max(c, s)) + 0.52 * c * (1 - s) + 0.3 * s - bob, tw = 0.35 * (1 - Math.max(run, this.ready) * 0.6), sway = Math.sin(this.phase) * 0.05 * m;
     L(J.pelvis, 0, pelvisY, 0.03 + c * 0.1 + s * 0.05); L(J.neck, 0, hy - 0.19, -lean + 0.02); L(J.head, 0, hy, -lean - 0.05);
-    const shY = hy - 0.225, shZ = -lean + 0.03; L(J.shL, -0.2 * Math.cos(tw), shY - sway * 0.3, shZ - 0.2 * Math.sin(tw)); L(J.shR, 0.2 * Math.cos(tw), shY + sway * 0.3, shZ + 0.2 * Math.sin(tw));
+    const shY = hy - 0.225, shZ = -lean + 0.03; L(J.shL, -0.19 * Math.cos(tw), shY - sway * 0.3, shZ - 0.19 * Math.sin(tw)); L(J.shR, 0.19 * Math.cos(tw), shY + sway * 0.3, shZ + 0.19 * Math.sin(tw));
     L(J.hipL, -0.1, pelvisY - 0.06, 0.03 + c * 0.1); L(J.hipR, 0.1, pelvisY - 0.06, 0.03 + c * 0.1);
 
     const fwd = new V(-sin, 0, -cos), right = new V(cos, 0, -sin), foot = new V();
@@ -58,7 +58,7 @@ export class Figure {
     this.gunQuat.setFromEuler(new T.Euler(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
     const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => new V(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = new V(0, -1, 0);
-    bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, down.clone().addScaledVector(right, 0.7), j[J.elR], j[J.haR]);
+    bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, down.clone().addScaledVector(right, 0.42), j[J.elR], j[J.haR]);
     const hand = grip(hold.lh); hand.y -= rl * 0.12; 
     // the off hand works the GEAR: down to a foot, up in a fist, or across to the other wrist
     if (p.rig >= 0 || (p.active > 0 && p.kit.gear === 'magnet')) {
@@ -101,24 +101,27 @@ export class Corpse {
 
 /* ---------- drawing: one draw call per operator, however many people wear it ---------- */
 export class Crowd {
-  private squads = new Map<OperatorId, Squad>(); private c = new T.Color(); private M = Array.from({ length: BONES }, () => new T.Matrix4()); private hang = new T.Matrix4(); private q = new T.Matrix4();
-  constructor(private scene: T.Object3D) {}
+  private squads = new Map<OperatorId, Squad>(); private c = new T.Color(); private M = Array.from({ length: BONES }, () => new T.Matrix4()); private hang = new T.Matrix4(); last: T.Matrix4[] = []; private q = new T.Matrix4();
+  constructor(private scene: T.Object3D, private fine: boolean) {}
   /** build one before it is needed, so nothing stalls mid-match */
-  ready(id: OperatorId) { let s = this.squads.get(id); if (!s) { s = new Squad(id, MAX); this.squads.set(id, s); this.scene.add(s.mesh); } return s; }
+  ready(id: OperatorId) { let s = this.squads.get(id); if (!s) { s = new Squad(id, MAX, this.fine); this.squads.set(id, s); this.scene.add(s.mesh); } return s; }
   begin() { for (const s of this.squads.values()) s.begin(); }
   private set(b: number, at: T.Vector3, up: T.Vector3, front: T.Vector3) { const y = up.clone().normalize(), z = front.clone().negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01); z.normalize(); this.M[b].makeBasis(y.clone().cross(z), y, z).setPosition(at); }
   /** `move` is how fast they are going, for the cloak; `t` keeps it breathing when they stand still */
   draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0) {
     const S = this.ready(op); if (S.n >= MAX) return; const across = j[J.shR].clone().sub(j[J.shL]), spine = j[J.neck].clone().sub(j[J.pelvis]), f = across.clone().cross(spine).normalize().negate(), facing = headFront ? (f.dot(headFront) < 0 ? f.negate() : f) : spine.clone().cross(across).normalize();
-    this.set(BONE.head, headFront ? j[J.head].clone().add(new V(headFront.x * 0.012, -0.03, headFront.z * 0.012)) : j[J.head], headFront ? new V(0, 1, 0).addScaledVector(headFront, 0.1) : j[J.head].clone().sub(j[J.neck]), headFront ?? facing); this.set(BONE.chest, j[J.pelvis], spine, facing);
-    const hips = j[J.hipR].clone().sub(j[J.hipL]), hf = spine.clone().cross(hips).normalize(); if (hf.dot(facing) < 0) hf.negate(); this.set(BONE.pelvis, j[J.pelvis], spine, hf);
+    this.set(BONE.head, j[J.head], headFront ? new V(0, 1, 0).addScaledVector(headFront, 0.1) : j[J.head].clone().sub(j[J.neck]), headFront ?? facing); this.set(BONE.chest, j[J.pelvis], spine, facing);
+    const hips = j[J.hipR].clone().sub(j[J.hipL]), hf = spine.clone().cross(hips).normalize(); if (hf.dot(facing) < 0) hf.negate(); this.set(BONE.pelvis, j[J.pelvis], spine, hf); const side0 = across.clone().normalize(), upward = spine.clone().normalize();
     for (const [k, a, b, c, d, e, g] of [[0, J.shL, J.elL, J.haL, J.hipL, J.knL, J.ftL], [1, J.shR, J.elR, J.haR, J.hipR, J.knR, J.ftR]]) {
-      this.set(BONE.uaL + k, j[a], j[b].clone().sub(j[a]), facing); this.set(BONE.faL + k, j[b], j[c].clone().sub(j[b]), facing); const shin = j[g].clone().sub(j[e]); this.set(BONE.thL + k, j[d], j[e].clone().sub(j[d]), hf); this.set(BONE.shL + k, j[e], shin, hf); this.set(BONE.ftL + k, j[g], shin.clone().negate().lerp(new V(0, 1, 0), headFront ? 0.75 : 0.1), hf);
+      // an elbow has an inside and an outside, and a wrist turns: the arm's front is the crease of the elbow, the hand's is its thumb
+      const ua = j[b].clone().sub(j[a]).normalize(), fa = j[c].clone().sub(j[b]).normalize(), thumb = headFront ? (k ? upward.clone().multiplyScalar(0.9).addScaledVector(side0, -0.4) : side0.clone().multiplyScalar(-0.8).addScaledVector(upward, 0.5)) : facing.clone(), crease = ua.clone().negate(); crease.addScaledVector(fa, -crease.dot(fa)).addScaledVector(facing, 0.02).normalize(); const th = thumb.clone().addScaledVector(fa, -thumb.dot(fa)).normalize();
+      this.set(BONE.uaL + k, j[a], ua, fa.clone().addScaledVector(facing, 0.04)); this.set(BONE.faL + k, j[b], fa, crease.add(th)); this.set(BONE.haL + k, j[c], fa, th);
+      const shin = j[g].clone().sub(j[e]); this.set(BONE.thL + k, j[d], j[e].clone().sub(j[d]), hf); this.set(BONE.shL + k, j[e], shin, hf); this.set(BONE.ftL + k, j[g], shin.clone().negate().lerp(new V(0, 1, 0), headFront ? 0.75 : 0.1), hf);
     }
     // the cloak hangs from the collar and streams out behind
     const right = across.normalize(), ahead = move ? move.x * facing.x + move.z * facing.z : 0, side = move ? move.x * right.x + move.z * right.z : 0, lift = move ? Math.max(-0.3, Math.min(0.9, -move.y * 0.09)) : 0, back = Math.max(-0.12, Math.min(0.75, ahead * 0.085 + lift)) + Math.sin(t * 1.3) * 0.02 + Math.sin(t * 9) * Math.min(0.05, Math.abs(ahead) * 0.009), roll = Math.max(-0.3, Math.min(0.3, side * 0.05)) + Math.sin(t * 0.9 + 1) * 0.015;
     this.hang.makeTranslation(0, 0.42, 0).multiply(this.q.makeRotationFromEuler(new T.Euler(-back, 0, -roll))).multiply(this.q.makeTranslation(0, -0.42, 0)); this.M[BONE.cape].copy(this.M[BONE.chest]).multiply(this.hang);
-    this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent));
+    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent));
   }
   end() { for (const s of this.squads.values()) s.end(); }
 }

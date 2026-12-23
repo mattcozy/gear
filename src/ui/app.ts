@@ -14,6 +14,7 @@ import { CAMOS, PRIMARIES, SECONDARIES, type Weapon } from '../sim/weapons';
 import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
+import { music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
@@ -22,6 +23,7 @@ type Slot = 'primary' | 'secondary' | 'equipment' | 'gear' | 0 | 1 | 2;
 const PICS: Record<string, string> = { dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
+let menuT = 0, called = false;
 let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, slot: Slot | null = null, titleT = 0, limit = TDM.limit, back: () => void = () => {}, lastMap = '', fixed = '', drill = 'dockyard', listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
 
 const tap = (f: () => void) => () => { unlock(); sound.ui(); f(); };
@@ -34,15 +36,15 @@ function seg<V extends string | number | boolean>(label: string, get: () => V, s
   const box = h('div', { class: 'seg', role: 'group', 'aria-label': label }), paint = () => [...box.children].forEach((c, i) => { const on = opts[i][0] === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
   for (const [v, t] of opts) box.append(h('button', { onclick: tap(() => { set(v); paint(); }) }, t)); paint(); return row(label, box);
 }
-function range(label: string, k: 'fov' | 'sens' | 'volume', min: number, max: number, step: number) {
-  const o = h('output'), text = () => { o.textContent = k === 'volume' ? Math.round(settings.volume * 100) + '%' : k === 'sens' ? settings.sens.toFixed(2) : String(settings[k]); }, i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label, oninput: () => { set(k, +i.value); text(); } }); i.value = String(settings[k]); text(); return row(label, h('div', { class: 'v' }, i, o));
+function range(label: string, k: 'fov' | 'sens' | 'volume' | 'music', min: number, max: number, step: number) {
+  const o = h('output'), text = () => { o.textContent = k === 'volume' || k === 'music' ? Math.round(settings[k] * 100) + '%' : k === 'sens' ? settings.sens.toFixed(2) : String(settings[k]); }, i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label, oninput: () => { set(k, +i.value); text(); } }); i.value = String(settings[k]); text(); return row(label, h('div', { class: 'v' }, i, o));
 }
-function set<K extends keyof Settings>(k: K, v: Settings[K]) { settings[k] = v; save(); if (k === 'volume') setVolume(settings.volume); if (k === 'graphics') { const g = settings.graphics; setQuality(g === 'auto' || g === 'lite' ? g : +g); } }
+function set<K extends keyof Settings>(k: K, v: Settings[K]) { settings[k] = v; save(); if (k === 'volume') setVolume(settings.volume); if (k === 'volume' || k === 'music') setMusic(settings.music, settings.volume); if (k === 'graphics') { const g = settings.graphics; setQuality(g === 'auto' || g === 'lite' ? g : +g); } }
 function modal(title: string, body: (HTMLElement | null)[], close: () => void = () => {}) {
   const from = document.activeElement as HTMLElement | null, done = () => { m.remove(); close(); const label = from?.querySelector('span')?.textContent ?? from?.textContent, to = from?.isConnected ? from : [...root.querySelectorAll('button')].find((b) => (b.querySelector('span')?.textContent ?? b.textContent) === label); if (!TOUCH) to?.focus({ preventScroll: true }); }, m = h('div', { class: 'modal', role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet' }, h('h2', {}, title), ...body, h('button', { class: 'go', onclick: tap(done) }, 'Done'))); m.addEventListener('close', done); root.append(m); if (!TOUCH) m.querySelector<HTMLElement>('button,input')?.focus(); return done;
 }
 const settingsSheet = () => modal('Settings', [
-  range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05),
+  range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05), range('Menu music', 'music', 0, 1, 0.05),
   seg('Graphics', () => settings.graphics, (v) => set('graphics', v), [['auto', 'Auto'], ['0', 'Low'], ['1', 'Med'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])]), TOUCH ? seg('Auto-fire', () => settings.autoFire, (v) => set('autoFire', v), [[true, 'On'], [false, 'Off']]) : null,
   h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, V knife, G equipment, Q GEAR, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide, B for the knife, RB for equipment, LB for GEAR.'),
 ]);
@@ -128,10 +130,11 @@ function start(rules: Rules, practiceBots: number, targets: boolean, map: string
     screen = 'match'; root.replaceChildren(); root.className = '';
     game.begin({ map, rules, you: { name: profile.name, team: L ? L.me.team : 0, kit: kit() }, others: L ? L.members.slice(1) : ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka'].slice(0, practiceBots).map((name) => ({ name, team: 1 })), skill: settings.skill, targets });
   };
-  if (game.mapNow() === map) return begin();
+  if (game.mapNow() === map && game.soldiersHere()) return begin();
   // building a map takes a moment, so put its picture up first and let the screen draw it
   screen = 'loading'; root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {};
-  setTimeout(begin, 120);
+  // nobody goes in until every soldier has arrived: one that hadn't would be invisible
+  setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') begin(); }); }, 120);
 }
 game.whenOver((m, me) => {
   const L = lobby; if (!L) return; m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = p.kills * 100; });
@@ -178,7 +181,7 @@ game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 export function open() { draw(); for (const src of Object.values(PICS)) new Image().src = src; }
 export function resized() { if (screen === 'menu' || screen === 'lobby') place(); }
 export function step(dt: number) {
-  nav.poll(dt, screen !== 'match'); if (lobby && screen === 'lobby') { const n = lobby.countdown; if (lobby.tick(root.querySelector('.modal') ? 0 : dt)) { startMatch(); return; } if (n !== null && lobby.countdown !== null && Math.ceil(n) !== Math.ceil(lobby.countdown) && lobby.countdown < 3) sound.tick(); paintPlayers(); }
+  nav.poll(dt, screen !== 'match'); music(screen !== 'match' && screen !== 'paused' && screen !== 'loading'); if (!called && screen !== 'title' && screen !== 'loading' && (menuT += dt) > 1.2) { called = true; game.soldiersHere(); /* start fetching everyone early */ } if (lobby && screen === 'lobby') { const n = lobby.countdown; if (lobby.tick(root.querySelector('.modal') ? 0 : dt)) { startMatch(); return; } if (n !== null && lobby.countdown !== null && Math.ceil(n) !== Math.ceil(lobby.countdown) && lobby.countdown < 3) sound.tick(); paintPlayers(); }
   if (screen === 'match' || screen === 'paused') game.advance(dt); else if (screen === 'title') game.flyover((titleT += dt), dt); else if (screen !== 'loading') studio.render(dt);
 }
 /** tests only: show a match that was started directly */
