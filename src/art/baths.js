@@ -168,6 +168,9 @@ export function baths(s) {
   water.position.set(0, WATER, -0.2);
   s.add(water);
   const wp = water.geometry.attributes.position,
+    P = wp.array,
+    U = water.geometry.attributes.normal.array,
+    K = water.geometry.index.array,
     rp = [];
   up.ripple = (x, z, k = 1) => {
     if (inPool(x, z)) {
@@ -214,19 +217,43 @@ export function baths(s) {
   up.tick = (dt) => {
     up.t += dt;
     const t = up.t;
-    for (let i = 0; i < wp.count; i++) {
-      const x = wp.getX(i),
-        y = wp.getY(i);
+    // straight through the arrays: this runs on every corner of the water, every frame
+    for (let i = 0; i < P.length; i += 3) {
+      const x = P[i],
+        y = P[i + 1];
       let h = 0.012 * Math.sin(x * 2.1 + t * 1.3) + 0.01 * Math.sin(y * 2.7 - t * 1.1);
-      for (const [rx, ry, t0, k] of rp) {
-        const a = t - t0,
-          d = Math.hypot(x - rx, y - ry);
-        if (a < 2.4) h += 0.05 * k * Math.sin((d - a * 2.2) * 7) * Math.max(0, 1 - a / 2.4) * Math.exp(-Math.abs(d - a * 2.2) * 2);
+      for (let j = 0; j < rp.length; j++) {
+        const r = rp[j],
+          a = t - r[2];
+        if (a >= 2.4) continue;
+        const dx = x - r[0],
+          dy = y - r[1],
+          q = Math.sqrt(dx * dx + dy * dy) - a * 2.2;
+        h += 0.05 * r[3] * Math.sin(q * 7) * (1 - a / 2.4) * Math.exp(-Math.abs(q) * 2);
       }
-      wp.setZ(i, h);
+      P[i + 2] = h;
     }
-    wp.needsUpdate = true;
-    water.geometry.computeVertexNormals();
+    U.fill(0);
+    for (let i = 0; i < K.length; i += 3) {
+      const a = K[i] * 3,
+        b = K[i + 1] * 3,
+        c = K[i + 2] * 3,
+        ex = P[c] - P[b],
+        ey = P[c + 1] - P[b + 1],
+        ez = P[c + 2] - P[b + 2],
+        fx = P[a] - P[b],
+        fy = P[a + 1] - P[b + 1],
+        fz = P[a + 2] - P[b + 2],
+        nx = ey * fz - ez * fy,
+        ny = ez * fx - ex * fz,
+        nz = ex * fy - ey * fx;
+      U[a] += nx; U[a + 1] += ny; U[a + 2] += nz; U[b] += nx; U[b + 1] += ny; U[b + 2] += nz; U[c] += nx; U[c + 1] += ny; U[c + 2] += nz;
+    }
+    for (let i = 0; i < U.length; i += 3) {
+      const l = 1 / (Math.sqrt(U[i] * U[i] + U[i + 1] * U[i + 1] + U[i + 2] * U[i + 2]) || 1);
+      U[i] *= l; U[i + 1] *= l; U[i + 2] *= l;
+    }
+    wp.needsUpdate = water.geometry.attributes.normal.needsUpdate = true;
     for (const [m, l, k, I] of up.fl) {
       const on = !k || Math.sin(t * 17) * Math.sin(t * 5.3) > -0.62;
       m.material.emissiveIntensity = on ? 4 : 0.3;

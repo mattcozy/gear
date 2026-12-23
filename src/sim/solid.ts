@@ -70,6 +70,14 @@ export class Space {
     return { nx: nu * s.cos + nv * s.sin, nz: -nu * s.sin + nv * s.cos, depth };
   }
 
+  /** the same test when only yes or no matters: runs hundreds of times a tick, so it makes no garbage */
+  private touches(s: Entry, x: number, z: number, r: number): boolean {
+    const dx = x - s.x, dz = z - s.z, W = s.w / 2, D = s.d / 2;
+    const u = dx * s.cos - dz * s.sin; if (Math.abs(u) >= W + r) return false;
+    const v = dx * s.sin + dz * s.cos; if (Math.abs(v) >= D + r) return false;
+    const len = Math.hypot(u - clamp(u, -W, W), v - clamp(v, -D, D)); return len <= 1e-6 || len < r;
+  }
+
   /** push a body out of every wall it touches, never further than `MOVE.push` at a time. Returns true if it ended up clear. */
   resolve(p: Vec3, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
     const x = p.x, z = p.z, clear = this.eject(p, height, step, r), far = Math.hypot(p.x - x, p.z - z); if (far <= MOVE.push) return clear;
@@ -94,7 +102,7 @@ export class Space {
   blocked(x: number, y: number, z: number, height: number, step: number = MOVE.step, r: number = MOVE.radius): boolean {
     for (const s of this.near(x, z)) {
       if (y >= s.h - step || y + height <= s.bottom) continue;
-      if (this.overlap(s, x, z, r)) return true;
+      if (this.touches(s, x, z, r)) return true;
     }
     return false;
   }
@@ -102,13 +110,13 @@ export class Space {
   /** highest thing under your feet that you could be standing on */
   floor(x: number, y: number, z: number, step: number = MOVE.step, r = 0.24): number {
     let top = this.ground(x, z);
-    for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.overlap(s, x, z, r)) top = s.h;
+    for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.touches(s, x, z, r)) top = s.h;
     return top;
   }
   /** lowest underside above `y` */
   roof(x: number, y: number, z: number, r = 0.2): number {
     let low = Infinity;
-    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && this.overlap(s, x, z, r)) low = s.bottom;
+    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && this.touches(s, x, z, r)) low = s.bottom;
     return low;
   }
 
@@ -137,7 +145,7 @@ export class Space {
         const lo = a === 0 ? -s.w / 2 : a === 1 ? s.bottom : -s.d / 2, hi = a === 0 ? s.w / 2 : a === 1 ? s.h : s.d / 2;
         if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) { miss = true; break; } continue; }
         let a0 = (lo - p) / v, a1 = (hi - p) / v, g = -1;
-        if (a0 > a1) { [a0, a1] = [a1, a0]; g = 1; }
+        if (a0 > a1) { const c = a0; a0 = a1; a1 = c; g = 1; }
         if (a0 > t0) { t0 = a0; ax = a; sg = g; }
         if (a1 < t1) t1 = a1;
         if (t0 > t1) { miss = true; break; }

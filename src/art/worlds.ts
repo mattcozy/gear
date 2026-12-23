@@ -6,23 +6,29 @@ import { stack } from './stack.js';
 import { baths } from './baths.js';
 import { market } from './market.js';
 import { takeover } from './takeover';
+import { fuse } from './fuse';
+import { onlyShadow } from './renderer';
 import { mapOf } from '../sim/maps';
 
 export interface World { scene: T.Scene; env: number; expo: number; update(time: number, dt: number): void; ripple?: (x: number, z: number, k: number) => void }
-type Old = { tick(dt: number): void; ripple?: (x: number, z: number, k?: number) => void };
+type Old = { fl?: [T.Mesh, T.PointLight, ...unknown[]][]; tick(dt: number): void; ripple?: (x: number, z: number, k?: number) => void };
 
 /** phones can't afford a dozen lamps: keep the strongest few and lift the ambient light to match */
 function trimLights(s: T.Scene, keep: number) {
   const all: T.PointLight[] = []; s.traverse((o) => { if ((o as T.PointLight).isPointLight) all.push(o as T.PointLight); }); if (all.length <= keep) return;
   all.sort((a, b) => b.intensity * b.distance - a.intensity * a.distance).slice(keep).forEach((l) => l.removeFromParent()); s.traverse((o) => { if ((o as T.HemisphereLight).isHemisphereLight) (o as T.HemisphereLight).intensity *= 1.35; });
 }
+/** join what stands still, and draw see-through sheets once instead of back then front */
+function finish(s: T.Scene, moving: T.Object3D[], flicker: T.Object3D[] = []) {
+  fuse(s, moving, new Set(flicker)); s.traverse((o) => { for (const m of [(o as T.Mesh).material].flat()) if (m?.transparent && m.side === T.DoubleSide) m.forceSinglePass = true; });
+}
 export function buildWorld(id: string): World {
-  if (id === 'dockyard') { const y = buildYard(), over = takeover(y.scene, mapOf(id)); return { scene: y.scene, env: 0.4, expo: 1.12, update: (t) => { y.update(t); over.update(t); } }; }
-  const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'baths' ? baths(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'baths' ? 4 : 3); const over = takeover(scene, mapOf(id));
+  if (id === 'dockyard') { const y = buildYard(), over = takeover(y.scene, mapOf(id)); finish(y.scene, [...over.moving, y.bridge]); return { scene: y.scene, env: 0.4, expo: 1.12, update: (t) => { y.update(t); over.update(t); } }; }
+  const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'baths' ? baths(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'baths' ? 4 : 3); const over = takeover(scene, mapOf(id)); old.tick(0); finish(scene, over.moving, old.fl?.filter((f) => f[2]).map((f) => f[0]));
   return { scene, env: { stack: 0.38, baths: 0.24, store: 0.3 }[id] ?? 0.35, expo: { stack: 1.1, baths: 1.25, store: 1.3 }[id] ?? 1.15, update: (t, dt) => { old.tick(dt); over.update(t); }, ripple: old.ripple && ((x, z, k) => old.ripple!(x, z, k)) };
 }
 /** free the old map. Shared textures are dropped from the graphics card too; three.js uploads them again if another map uses them. */
 export function dropWorld(w: World) {
-  const seen = new Set<T.Texture>(); w.scene.traverse((o) => { if ((o as T.Light).isLight) (o as T.DirectionalLight).dispose(); for (const m of [(o as T.Mesh).material].flat()) if (m) for (const v of Object.values(m)) if ((v as T.Texture)?.isTexture && !(v as T.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) seen.add(v as T.Texture); });
+  const seen = new Set<T.Texture>(); w.scene.traverse((o) => { onlyShadow.delete(o); for (const m of [(o as T.Mesh).material].flat()) (m?.userData.facts as T.Texture | undefined)?.dispose(); if ((o as T.Light).isLight) (o as T.DirectionalLight).dispose(); for (const m of [(o as T.Mesh).material].flat()) if (m) for (const v of Object.values(m)) if ((v as T.Texture)?.isTexture && !(v as T.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) seen.add(v as T.Texture); });
   release(w.scene); w.scene.background = null; for (const t of seen) t.dispose();
 }

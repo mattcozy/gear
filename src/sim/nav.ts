@@ -8,6 +8,7 @@ interface Node extends Vec3 { out: number[]; cost: number[] }
 export class Nav {
   nodes: Node[] = [];
   private index = new Map<string, number>();
+  private cost = new Float64Array(0); private prev = new Int32Array(0); private mark = new Int32Array(0); private done = new Int32Array(0); private keys: number[] = []; private vals: number[] = []; private run = 0;
   constructor(readonly space: Space, seeds: Vec3[]) {
     const queue: number[] = [];
     for (const s of seeds) queue.push(this.node(Math.round(s.x / CELL) * CELL, s.y, Math.round(s.z / CELL) * CELL));
@@ -53,25 +54,26 @@ export class Nav {
   }
   nearest(p: Vec3): number {
     let best = -1, bd = Infinity;
-    for (let i = 0; i < this.nodes.length; i++) { const n = this.nodes[i], d = (n.x - p.x) ** 2 + (n.z - p.z) ** 2 + ((n.y - p.y) * 3) ** 2; if (d < bd) { bd = d; best = i; } }
+    for (let i = 0; i < this.nodes.length; i++) { const n = this.nodes[i], dx = n.x - p.x, dz = n.z - p.z, dy = (n.y - p.y) * 3, d = dx * dx + dz * dz + dy * dy; if (d < bd) { bd = d; best = i; } }
     return best;
   }
   path(from: Vec3, to: Vec3): Vec3[] {
     const s = this.nearest(from), g = this.nearest(to); if (s < 0 || g < 0) return [];
-    const G = this.nodes[g], cost = new Map([[s, 0]]), prev = new Map<number, number>(), done = new Set<number>(), heap: [number, number][] = [[0, s]];
-    const up = (i: number) => { while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-    const down = () => { let i = 0; for (;;) { let m = i; for (const c of [i * 2 + 1, i * 2 + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } };
-    while (heap.length) {
-      const [, i] = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; down(); }
-      if (i === g) break; if (done.has(i)) continue; done.add(i);
-      const n = this.nodes[i], c = cost.get(i)!;
+    // scratch space is kept between searches. `mark` says which numbers belong to this one.
+    const N = this.nodes.length; if (this.cost.length !== N) { this.cost = new Float64Array(N); this.prev = new Int32Array(N); this.mark = new Int32Array(N); this.done = new Int32Array(N); }
+    const { cost, prev, mark, done, keys, vals } = this, run = ++this.run, G = this.nodes[g]; let size = 1; keys[0] = 0; vals[0] = s; cost[s] = 0; prev[s] = -1; mark[s] = run;
+    while (size) {
+      const i = vals[0]; size--;
+      if (size) { const k = keys[size], v = vals[size]; let p = 0; for (;;) { let c = p * 2 + 1; if (c >= size) break; if (c + 1 < size && keys[c + 1] < keys[c]) c++; if (keys[c] >= k) break; keys[p] = keys[c]; vals[p] = vals[c]; p = c; } keys[p] = k; vals[p] = v; }
+      if (i === g) break; if (done[i] === run) continue; done[i] = run;
+      const n = this.nodes[i], c = cost[i];
       for (let k = 0; k < n.out.length; k++) {
-        const j = n.out[k], v = c + n.cost[k]; if (v >= (cost.get(j) ?? Infinity)) continue;
-        cost.set(j, v); prev.set(j, i); const m = this.nodes[j]; heap.push([v + Math.hypot(m.x - G.x, m.z - G.z), j]); up(heap.length - 1);
+        const j = n.out[k], v = c + n.cost[k]; if (mark[j] === run && v >= cost[j]) continue;
+        cost[j] = v; prev[j] = i; mark[j] = run; const m = this.nodes[j], key = v + Math.hypot(m.x - G.x, m.z - G.z); let q = size++; while (q) { const p = (q - 1) >> 1; if (keys[p] <= key) break; keys[q] = keys[p]; vals[q] = vals[p]; q = p; } keys[q] = key; vals[q] = j;
       }
     }
-    if (!cost.has(g)) return [];
-    const out: Vec3[] = []; for (let i: number | undefined = g; i !== undefined; i = prev.get(i)) out.push(this.nodes[i]);
+    if (mark[g] !== run) return [];
+    const out: Vec3[] = []; for (let i = g; i >= 0; i = prev[i]) out.push(this.nodes[i]);
     return out.reverse();
   }
 }

@@ -2,15 +2,16 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { R, view } from './renderer';
+import { R, view, pace } from './renderer';
 /* ---------- quality ---------- */
 export const LEVELS = ['Low', 'Medium', 'High', 'Ultra'];
 // Lite: for consoles and weak browsers. No offscreen effects at all, low resolution, simple light. Picked automatically on consoles.
 const weak = () => {
   if (/Xbox|PlayStation|Nintendo/i.test(navigator.userAgent)) return true;
   try {
-    const g = document.createElement('canvas').getContext('webgl2');
-    return !g || !(g.getExtension('EXT_color_buffer_half_float') || g.getExtension('EXT_color_buffer_float'));
+    // ask the picture we already have: a browser only allows about sixteen, and kills the oldest to make room for more
+    const g = R.getContext();
+    return !(g.getExtension('EXT_color_buffer_half_float') || g.getExtension('EXT_color_buffer_float'));
   } catch {
     return true;
   }
@@ -28,7 +29,7 @@ try {
 } catch {}
 const A0 = lv == null || lv === 'auto',
   L0 = lv === 'lite' || (A0 && weak());
-export const Q = /** @type {any} */ ({ level: A0 || L0 ? (L0 ? 0 : guess()) : Math.max(0, Math.min(3, +lv || 0)), auto: A0, lite: L0, dyn: 1, fps: 0 });
+export const Q = /** @type {any} */ ({ level: A0 || L0 ? (L0 ? 0 : guess()) : Math.max(0, Math.min(3, +lv || 0)), auto: A0, lite: L0, dyn: 1, trim: 0, rung: 0, fps: 0, moves: 0 });
 const PHONE = matchMedia('(pointer:coarse)').matches;
 export const MAXL = PHONE ? 1 : 3;
 const apply = () => {
@@ -49,101 +50,115 @@ const apply = () => {
   R.toneMapping = Q.lite ? T.ACESFilmicToneMapping : T.NoToneMapping;
   R.setPixelRatio(Q.lite ? Math.min(window.devicePixelRatio || 1, 1) * 0.75 : Math.min(window.devicePixelRatio || 1, 1.75));
   R.setSize(innerWidth, innerHeight, false);
+  rungs = ladder();
+  climb(0);
 };
-apply();
+
 export function setQuality(l) {
   Q.auto = l === 'auto';
   Q.lite = l === 'lite' || (Q.auto && weak());
   Q.level = Q.lite ? 0 : Q.auto ? guess() : l;
-  Q.dyn = 1;
-  capped = false;
-  last = null;
-  same = 0;
+  fresh();
   apply();
   try {
     localStorage.setItem('pn_gfx', l);
   } catch {}
 }
-/* ---------- frame rate keeper: shrink the picture first, then drop a quality level ---------- */
-let acc = 0,
+/* ---------- frame rate keeper ----------
+   Down a rung when frames run late, back up when there has been room for a while. Sharpness goes first, then effects.
+   Every rung uses pictures and shaders that already exist, so moving between them never costs a hitch. A whole quality level only changes between matches. */
+let rungs = [],
+  acc = 0,
   cnt = 0,
   skip = 45,
-  bad = 0,
-  last = null,
-  same = 0,
+  low = 0,
+  good = 0,
+  hold = 8,
+  tried = 0,
+  strain = 0,
+  best = 0,
   capped = false,
-  onDrop = null;
-export const onQuality = (f) => {
-  onDrop = f;
-};
+  last = 0,
+  same = 0;
+function ladder() {
+  if (Q.lite) return [[1, 0]];
+  const l = [1, 0.92, 0.85, 0.78, 0.71, 0.64, 0.58].map((d) => [d, 0]);
+  if (Q.shadow) l.push([0.58, 1]); // shadows redrawn every other frame
+  if (Q.ao) l.push([0.58, 2]); // no soft corner shading
+  if (Q.bloom) l.push([0.58, 3]); // no glow
+  return l;
+}
+function climb(i) {
+  const n = Math.max(0, Math.min(rungs.length - 1, i));
+  if (n !== Q.rung) Q.moves++;
+  Q.rung = n;
+  [Q.dyn, Q.trim] = rungs[n];
+  pace.shadow = Q.trim > 0 ? 2 : 1;
+}
+function fresh() {
+  capped = false;
+  low = good = same = strain = best = last = tried = 0;
+  hold = 8;
+}
+apply();
 export function settle(n = 40) {
   skip = Math.max(skip, n);
-  acc = cnt = 0;
-  bad = 0;
+  acc = cnt = low = 0;
 } // ignore the hitch while a new map loads
 export function perf(raw) {
-  if (!PHONE) {
-    if (raw > 0 && raw < 0.4) {
-      acc += raw;
-      cnt++;
-      if (acc >= 1) {
-        Q.fps = cnt / acc;
-        acc = cnt = 0;
-      }
-    }
-    return;
-  }
-  if (!(raw > 0) || raw > 0.4 || document.hidden) {
-    settle(20);
-    return;
-  }
-  if (skip > 0) {
-    skip--;
-    return;
-  }
+  if (!(raw > 0) || raw > 0.4 || document.hidden) return settle(20);
+  if (skip > 0) return void skip--;
   acc += raw;
   cnt++;
   if (acc < 1) return;
   const f = cnt / acc;
   acc = cnt = 0;
+  watch(f);
+}
+/** once a second, with the frame rate of that second */
+export function watch(f) {
   Q.fps = f;
-  if (f >= (capped ? 28 : Q.auto ? 46 : 31)) {
-    bad = 0;
+  if (f > best) best = f;
+  if (capped && f > 40) capped = false;
+  // aim for 60, or for what the screen can show if that is less. A level picked by hand is only rescued when it is really struggling
+  const goal = capped ? 30 : Q.auto ? Math.min(60, Math.max(45, best)) : 36;
+  if (tried > 0) tried--;
+  if (f < goal * 0.88) {
+    good = 0;
+    const bad = f < goal * 0.7;
+    if (++low < (bad ? 1 : 2) && !tried) return;
+    // the last step up was too much: go back and wait longer before the next try
+    if (tried) hold = Math.min(120, hold * 2);
+    tried = low = 0;
+    // phones in low power mode stop at 30 no matter what. If shrinking twice did nothing and we sit on 30, that's the cap: give the sharpness back
+    if (Math.abs(f - last) < 1.6 && f > 28.4 && f < 31.6) {
+      if (++same >= 2) {
+        capped = true;
+        same = 0;
+        return climb(0);
+      }
+    } else same = 0;
+    last = f;
+    if (Q.rung < rungs.length - 1) return climb(Q.rung + (bad ? 2 : 1));
+    if (Q.auto && f < goal * 0.75) strain++;
     return;
   }
-  if (++bad < 2) return;
-  bad = 0;
-  // phones in low power mode stop at 30 no matter what. If shrinking does nothing and we sit on 30, that's the cap: give the sharpness back
-  if (!capped && last && Math.abs(f - last) < 1.6 && f > 28.4 && f < 31.6) {
-    if (++same >= 2) {
-      capped = true;
-      Q.dyn = 1;
-      last = null;
-      return;
-    }
-  } else same = 0;
-  last = f;
-  if (Q.dyn > 0.56) {
-    Q.dyn = Math.max(0.55, Q.dyn * 0.82);
-    return;
-  }
-  if (Q.level === 0 && f < 26 && Q.auto && !Q.lite) {
-    Q.lite = true;
+  low = 0;
+  if (f < goal * 0.97 || !Q.rung) return void (good = 0);
+  if (++good < hold) return;
+  good = 0;
+  tried = 3;
+  climb(Q.rung - 1);
+}
+/** call before a match, behind the loading picture: if the last one struggled on the lowest rung, start this one a level down */
+export function relevel() {
+  if (Q.auto && strain >= 3 && !Q.lite) {
+    if (Q.level > 0) Q.level--;
+    else Q.lite = true;
     apply();
-    Q.dyn = 1;
-    last = null;
-    onDrop && onDrop('Lite', true);
-    return;
+    fresh();
   }
-  if (Q.level > 0 && f < 31) {
-    if (Q.auto) {
-      Q.level--;
-      apply();
-      Q.dyn = 0.8;
-      last = null;
-      onDrop && onDrop(LEVELS[Q.level], true);
-    } else onDrop && onDrop(LEVELS[Q.level - 1], false);
-  }
+  settle(60);
 }
 /* ---------- tiling noise ---------- */
 function rng(s) {
@@ -568,6 +583,10 @@ export class Batch {
 }
 /* ---------- reflections for metal ---------- */
 let env;
+/** the graphics card forgot everything: the next envMap() draws it again */
+export const forgetEnv = () => {
+  env = null;
+};
 export function envMap() {
   if (env) return env;
   const s = new T.Scene(),
@@ -635,34 +654,35 @@ fsq.frustumCulled = false;
 fsc.add(fsq);
 const sh = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
 const mBright = sh(
-  'uniform sampler2D t;uniform vec2 px;varying vec2 u;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i/2,i-(i/2)*2)*2.-1.;c+=min(texture2D(t,u+o*px).rgb,vec3(14.));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,2.2,l),1.);}',
-  { t: { value: null }, px: { value: new T.Vector2() } },
+  'uniform vec4 sM;vec4 S(sampler2D t,vec2 p,vec4 s){return texture2D(t,min(p*s.xy,s.zw));}uniform sampler2D t;uniform vec2 px;varying vec2 u;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i/2,i-(i/2)*2)*2.-1.;c+=min(S(t,u+o*px,sM).rgb,vec3(14.));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,2.2,l),1.);}',
+  { t: { value: null }, sM: { value: new T.Vector4() }, px: { value: new T.Vector2() } },
 );
 const mBlur = sh(
-  'uniform sampler2D t;uniform vec2 px;varying vec2 u;void main(){vec3 c=texture2D(t,u).rgb*.2270;c+=(texture2D(t,u+px*1.385).rgb+texture2D(t,u-px*1.385).rgb)*.3162;c+=(texture2D(t,u+px*3.23).rgb+texture2D(t,u-px*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}',
-  { t: { value: null }, px: { value: new T.Vector2() } },
+  'uniform vec4 sM;vec4 S(sampler2D t,vec2 p,vec4 s){return texture2D(t,min(p*s.xy,s.zw));}uniform sampler2D t;uniform vec2 px;varying vec2 u;void main(){vec3 c=S(t,u,sM).rgb*.2270;c+=(S(t,u+px*1.385,sM).rgb+S(t,u-px*1.385,sM).rgb)*.3162;c+=(S(t,u+px*3.23,sM).rgb+S(t,u-px*3.23,sM).rgb)*.0703;gl_FragColor=vec4(c,1.);}',
+  { t: { value: null }, sM: { value: new T.Vector4() }, px: { value: new T.Vector2() } },
 );
 const mAO = sh(
-  `uniform sampler2D d;uniform vec2 px;uniform vec4 pr;varying vec2 u;
-float lin(vec2 p){float z=texture2D(d,p).x*2.-1.;return pr.z/(z+pr.w);}vec3 P(vec2 p){float z=lin(p);return vec3((p*2.-1.)*pr.xy*z,z);}
+  `uniform vec4 sM;vec4 S(sampler2D t,vec2 p,vec4 s){return texture2D(t,min(p*s.xy,s.zw));}uniform sampler2D d;uniform vec2 px;uniform vec4 pr;varying vec2 u;
+float lin(vec2 p){float z=S(d,p,sM).x*2.-1.;return pr.z/(z+pr.w);}vec3 P(vec2 p){float z=lin(p);return vec3((p*2.-1.)*pr.xy*z,z);}
 void main(){vec3 p=P(u);if(p.z<.9||p.z>40.){gl_FragColor=vec4(1.);return;}vec3 a=P(u+vec2(px.x,0.))-p,b=p-P(u-vec2(px.x,0.)),c=P(u+vec2(0.,px.y))-p,e=p-P(u-vec2(0.,px.y));vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));if(n.z>0.)n=-n;float r=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283,o=0.;for(int i=0;i<14;i++){float f=(float(i)+.5)/14.,an=r+float(i)*2.4;vec3 v=P(u+vec2(cos(an),sin(an))*f*.55/(p.z*pr.xy))-p;float l=dot(v,v);o+=max(0.,dot(n,v)-.015*p.z*.3)/(l+.02)*step(l,.8);}o=1.-min(1.,o*.095);gl_FragColor=vec4(vec3(o),1.);}`,
-  { d: { value: null }, px: { value: new T.Vector2() }, pr: { value: new T.Vector4() } },
+  { d: { value: null }, sM: { value: new T.Vector4() }, px: { value: new T.Vector2() }, pr: { value: new T.Vector4() } },
 );
 const mOut = sh(
-  `uniform sampler2D t,b0,b1,b2,ao;uniform float time,hurt,useB,useA,expo;uniform vec2 px;varying vec2 u;
+  `uniform vec4 sM;vec4 S(sampler2D t,vec2 p,vec4 s){return texture2D(t,min(p*s.xy,s.zw));}uniform vec4 s0,s1,s2,sA;uniform sampler2D t,b0,b1,b2,ao;uniform float time,hurt,useB,useA,expo;uniform vec2 px;varying vec2 u;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}float h(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23))+time)*43758.5);}
 float n1(float a,float b){return fract(sin(a*127.1+b*311.7)*43758.5);}
 uniform vec2 from;uniform float low;
 // damage glitch: torn rows and split colour, strongest on the side the shot came from. A trace stays while health is low.
 float edge(vec2 p){vec2 e=p-.5;return smoothstep(.02,.55,max(dot(e,from)*1.25,dot(e,e)*1.1));}
 vec2 tear(vec2 p){float g=hurt+low*.35;if(g<.01)return p;float t=floor(time*22.),row=floor(p.y*34.+n1(t,3.)*7.),a=n1(row,t),fine=n1(floor(p.y*150.),t);float s=step(.62-hurt*.2,a)*(a-.5)*.16+step(.93,fine)*.05*(a-.5);return vec2(clamp(p.x+s*g*edge(p),.001,.999),p.y);}
-void main(){float gl=edge(u)*(hurt+low*.3);vec2 raw=u;vec2 u=tear(raw);vec2 q=raw-.5;float r2=dot(q,q);vec2 k=q*r2*.012+vec2(.011*gl,0.);vec3 c=vec3(texture2D(t,u+k).r,texture2D(t,u).g,texture2D(t,u-k).b);vec3 bl=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb)*.25;c=max(c+clamp(c-bl,-.2,.2)*.22,0.);
-if(useA>.5){float a=0.;for(int i=0;i<9;i++)a+=texture2D(ao,u+vec2(i-(i/3)*3-1,i/3-1)*px*2.2).r;a/=9.;c*=mix(1.,a,.92);}
-if(useB>.5)c+=texture2D(b0,u).rgb*.22+texture2D(b1,u).rgb*.2+texture2D(b2,u).rgb*.2;
+void main(){float gl=edge(u)*(hurt+low*.3);vec2 raw=u;vec2 u=tear(raw);vec2 q=raw-.5;float r2=dot(q,q);vec2 k=q*r2*.012+vec2(.011*gl,0.);vec3 c=vec3(S(t,u+k,sM).r,S(t,u,sM).g,S(t,u-k,sM).b);vec3 bl=(S(t,u+vec2(px.x,0.),sM).rgb+S(t,u-vec2(px.x,0.),sM).rgb+S(t,u+vec2(0.,px.y),sM).rgb+S(t,u-vec2(0.,px.y),sM).rgb)*.25;c=max(c+clamp(c-bl,-.2,.2)*.22,0.);
+if(useA>.5){float a=0.;for(int i=0;i<9;i++)a+=S(ao,u+vec2(i-(i/3)*3-1,i/3-1)*px*2.2,sA).r;a/=9.;c*=mix(1.,a,.92);}
+if(useB>.5)c+=S(b0,u,s0).rgb*.22+S(b1,u,s1).rgb*.2+S(b2,u,s2).rgb*.2;
 c=aces(c*expo);float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.95-low*.45);c=mix(c*vec3(.93,1.01,1.04),c*vec3(1.05,1.,.93),smoothstep(.12,.75,l));c=mix(c,c*c*(3.-2.*c),.35);
 c*=1.-r2*.95;if(gl>.01){float t=floor(time*22.),b=step(.9,n1(floor(raw.y*34.),t+floor(raw.x*7.)));c=mix(c,c*vec3(1.5,.62,.55)+vec3(.09,.0,.01),min(1.,gl*.6));c+=b*gl*vec3(.16,.03,.03);c*=1.-gl*.22*step(.5,fract(gl_FragCoord.y*.25));}c=pow(max(c,0.),vec3(1./2.2));c+=(h(floor(gl_FragCoord.xy))-.5)*.022;gl_FragColor=vec4(c,1.);}`,
   {
     t: { value: null },
+    ...Object.fromEntries(['sM', 's0', 's1', 's2', 'sA'].map((k) => [k, { value: new T.Vector4() }])),
     b0: { value: null },
     b1: { value: null },
     b2: { value: null },
@@ -682,7 +702,7 @@ function targets(w, h) {
   const k = w + 'x' + h + Q.level;
   if (sets[k]) return sets[k];
   for (const o in sets)
-    if (Object.keys(sets).length > 2) {
+    if (Object.keys(sets).length > (PHONE ? 1 : 2)) {
       Object.values(sets[o]).forEach((t) => t.dispose && t.dispose());
       delete sets[o];
     }
@@ -697,6 +717,21 @@ function targets(w, h) {
   if (Q.ao) s.ao = rt(w / 2, h / 2);
   return (sets[k] = s);
 }
+const full = (w, h) => {
+  const k = (Math.min(window.devicePixelRatio || 1, 2) * Q.scale) / (Q.level === 3 ? 1.2 : 1);
+  return targets(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)));
+};
+/** draw into only part of a picture that is already there. Returns how much of it is in use */
+const part = (t, k) => {
+  const w = Math.max(2, Math.round(t.width * k)),
+    h = Math.max(2, Math.round(t.height * k));
+  t.viewport.set(0, 0, w, h);
+  t.scissor.set(0, 0, w, h);
+  t.scissorTest = k < 1;
+  t.used ??= new T.Vector4();
+  t.used.set(w / t.width, h / t.height, (w - 0.5) / t.width, (h - 0.5) / t.height);
+  return t;
+};
 export function warm(scene, cam) {
   if (Q.lite) {
     try {
@@ -704,7 +739,7 @@ export function warm(scene, cam) {
     } catch {}
     return;
   }
-  const s = targets(Math.max(2, view.w), Math.max(2, view.h));
+  const s = full(view.w, view.h);
   R.setRenderTarget(s.main);
   try {
     R.compile(scene, cam);
@@ -735,10 +770,10 @@ export function cine(scene, cam, x, y, w, h, o = {}) {
     scene.background = bg;
     return;
   }
-  const dpr = (Math.min(window.devicePixelRatio || 1, 2) * Q.dyn * Q.scale) / (Q.level === 3 ? 1.2 : 1),
-    W = Math.round(w * dpr),
-    H = Math.round(h * dpr),
-    s = targets(W, H);
+  const s = full(w, h);
+  for (const k in s) part(s[k], Q.dyn);
+  const W = s.main.viewport.z,
+    H = s.main.viewport.w;
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
   R.setScissorTest(false);
@@ -749,50 +784,62 @@ export function cine(scene, cam, x, y, w, h, o = {}) {
   scene.background = null;
   R.render(scene, cam);
   scene.background = bg;
-  if (Q.ao) {
+  const ao = Q.ao && Q.trim < 2,
+    bloom = Q.bloom && Q.trim < 3;
+  if (ao) {
     const P = cam.projectionMatrix.elements;
     mAO.uniforms.d.value = s.main.depthTexture;
+    mAO.uniforms.sM.value.copy(s.main.used);
     mAO.uniforms.px.value.set(1 / W, 1 / H);
     mAO.uniforms.pr.value.set(1 / P[0], 1 / P[5], P[14], P[10]);
     mAO.uniforms.pr.value.z = -P[14];
     mAO.uniforms.pr.value.w = P[10];
     pass(mAO, s.ao);
   }
-  if (Q.bloom) {
-    let src = s.main.texture;
+  if (bloom) {
+    let src = s.main;
     for (let i = 0; i < 3; i++) {
       const a = s['a' + i],
         b = s['b' + i];
       if (!i) {
-        mBright.uniforms.t.value = src;
+        mBright.uniforms.t.value = src.texture;
+        mBright.uniforms.sM.value.copy(src.used);
         mBright.uniforms.px.value.set(1.5 / W, 1.5 / H);
         pass(mBright, a);
       } else {
-        mBlur.uniforms.t.value = src;
-        mBlur.uniforms.px.value.set(0.5 / a.width, 0.5 / a.height);
+        mBlur.uniforms.t.value = src.texture;
+        mBlur.uniforms.sM.value.copy(src.used);
+        mBlur.uniforms.px.value.set(0.5 / a.viewport.z, 0.5 / a.viewport.w);
         pass(mBlur, a);
       }
       for (let k = 0; k < 2; k++) {
         mBlur.uniforms.t.value = a.texture;
-        mBlur.uniforms.px.value.set((k + 1) / a.width, 0);
+        mBlur.uniforms.sM.value.copy(a.used);
+        mBlur.uniforms.px.value.set((k + 1) / a.viewport.z, 0);
         pass(mBlur, b);
         mBlur.uniforms.t.value = b.texture;
-        mBlur.uniforms.px.value.set(0, (k + 1) / a.height);
+        mBlur.uniforms.sM.value.copy(b.used);
+        mBlur.uniforms.px.value.set(0, (k + 1) / a.viewport.w);
         pass(mBlur, a);
       }
-      src = a.texture;
+      src = a;
     }
   }
   const U = mOut.uniforms;
   U.t.value = s.main.texture;
-  U.useB.value = Q.bloom ? 1 : 0;
-  U.useA.value = Q.ao ? 1 : 0;
-  if (Q.bloom) {
+  U.sM.value.copy(s.main.used);
+  U.useB.value = bloom ? 1 : 0;
+  U.useA.value = ao ? 1 : 0;
+  if (bloom) {
+    for (let i = 0; i < 3; i++) U['s' + i].value.copy(s['a' + i].used);
     U.b0.value = s.a0.texture;
     U.b1.value = s.a1.texture;
     U.b2.value = s.a2.texture;
   }
-  if (Q.ao) U.ao.value = s.ao.texture;
+  if (ao) {
+    U.ao.value = s.ao.texture;
+    U.sA.value.copy(s.ao.used);
+  }
   U.px.value.set(1 / W, 1 / H);
   U.time.value = (o.time || 0) % 10;
   U.hurt.value = o.hurt || 0;
