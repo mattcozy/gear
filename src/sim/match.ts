@@ -6,6 +6,7 @@ import { aimOf, eyeOf, forwardOf, idle, kick, makePlayer, spawn, spreadOf, stepP
 import { KNIFE, damageAt } from './weapons';
 import { findCover, kickback, switchOff, wearing } from './gear';
 import { FX, GX, equipOf, kitOf, type EquipId, type Kit } from './kit';
+import { KNIFE_OFFER, award, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
 import type { GameMap } from './dockyard';
 
 export type GameEvent =
@@ -23,7 +24,7 @@ export type GameEvent =
   | { type: 'pulse'; who: number; hit: number; from: Vec3; dir: Vec3; far: number }
   | { type: 'hurt'; who: number; by: number; amount: number; from: Vec3 }
   | { type: 'hit'; by: number; head: boolean; kill: boolean; target: boolean; distance: number }
-  | { type: 'kill'; who: number; by: number; head: boolean; weapon: string; dir: Vec3; at: Vec3 }
+  | { type: 'kill'; who: number; by: number; head: boolean; weapon: string; dir: Vec3; at: Vec3; /** between the two players */ distance: number; /** what it paid, medals included, and the medals, rarest first */ points: number; medals: MedalId[] }
   | { type: 'spawn'; who: number }
   | { type: 'target'; index: number; up: boolean }
   | { type: 'phase'; phase: Phase };
@@ -62,6 +63,11 @@ export class Match {
   clock: number;
   /** by team. In Free-for-all a team is one player */
   scores: number[] = [0, 0];
+  /** points, medals and what the next medal needs, by player */
+  private tallies = new Map<number, Tally>(); private began = 0; private ended = -1;
+  tally(p: { id: number }): Tally { let t = this.tallies.get(p.id); if (!t) this.tallies.set(p.id, (t = newTally())); return t; }
+  /** one player's match on paper, for levels and records */
+  sheet(p: Player): MatchSheet { const t = this.tally(p), w = this.winner, seconds = (this.ended < 0 ? this.time : this.ended) - this.began, played = Math.max(1, Math.ceil(seconds / 60 - 1e-6)); return { seconds, points: t.points, kills: p.kills, medals: { ...t.medals }, minutes: Array.from({ length: played }, (_, i) => t.minutes.has(i)), won: this.phase === 'over' && w === p.team, draw: this.phase === 'over' && w < 0 }; }
   constructor(readonly map: GameMap, private random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }
   /** team that won, or -1 for a draw */
   get winner(): number { const top = Math.max(...this.scores), at = this.scores.indexOf(top); return this.scores.lastIndexOf(top) === at ? at : -1; }
@@ -96,7 +102,7 @@ export class Match {
 
   step(commands: Map<number, Command>) {
     this.time += TICK; if (this.phase === 'over') return; this.clock -= TICK;
-    if (this.phase === 'warmup' && this.clock <= 0) { this.phase = 'live'; this.clock = this.rules.seconds; this.events.push({ type: 'phase', phase: 'live' }); }
+    if (this.phase === 'warmup' && this.clock <= 0) { this.phase = 'live'; this.began = this.time; this.clock = this.rules.seconds; this.events.push({ type: 'phase', phase: 'live' }); }
     const frozen = this.phase === 'warmup';
     for (const p of this.players) {
       if (!p.alive) { p.respawn -= TICK; if (p.respawn <= 0) this.respawn(p); continue; }
@@ -110,7 +116,7 @@ export class Match {
     }
     this.flyRounds(); this.runThings(); this.gather();
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
-    if (this.phase === 'live' && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) { this.phase = 'over'; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
+    if (this.phase === 'live' && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) { this.phase = 'over'; this.ended = this.time; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
   }
 
   /** boots, gloves and magnets can lift you over a wall, but never out of the map */
@@ -238,7 +244,7 @@ export class Match {
   /** slow damage that shouldn't flash a hitmarker every tick */
   private burn(q: Player, by: Player, amount: number, name: string, at: Vec3, t: Thing) {
     if (q.protection > 0) return; if (q.health - amount <= 0.01) { const dx = q.x - at.x, dz = q.z - at.z, l = Math.hypot(dx, dz) || 1; this.damage(q, by, amount, false, { x: (dx / l) * 0.4, y: 0.1, z: (dz / l) * 0.4 }, at, l, name); return; }
-    q.health -= amount; q.sinceHurt = 0; const k = Math.floor(t.age / 0.3) !== Math.floor((t.age - TICK) / 0.3); if (k || name !== 'Thermite') { this.events.push({ type: 'hurt', who: q.id, by: by.id, amount: 9, from: at }); if (q !== by) this.events.push({ type: 'hit', by: by.id, head: false, kill: false, target: false, distance: 0 }); }
+    q.health -= amount; q.sinceHurt = 0; if (q !== by) this.fought(by); const k = Math.floor(t.age / 0.3) !== Math.floor((t.age - TICK) / 0.3); if (k || name !== 'Thermite') { this.events.push({ type: 'hurt', who: q.id, by: by.id, amount: 9, from: at }); if (q !== by) this.events.push({ type: 'hit', by: by.id, head: false, kill: false, target: false, distance: 0 }); }
   }
   private dazzle(at: Vec3, by: Player) {
     this.events.push({ type: 'flash', at });
@@ -249,8 +255,12 @@ export class Match {
   }
 
   /* ---------- knife ---------- */
+  /** the closest enemy in front of you that a blade could get to */
+  private prey(p: Player, reach: number, cone: number = KNIFE.cone): Player | null { let best: Player | null = null, bd = reach; for (const q of this.players) { if (!q.alive || q.team === p.team || q.protection > 0) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 1.3 && Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw)) < (d < 0.8 ? 1.2 : cone) && this.space.clear(eyeOf(p), { x: q.x, y: q.y + q.height * 0.7, z: q.z })) { best = q; bd = d; } } return best; }
+  /** is an enemy (or a practice plate) close enough to be worth offering the knife? */
+  knifeNear(p: Player) { return p.alive && (!!this.prey(p, KNIFE_OFFER, 0.9) || this.targets.some((t) => t.down <= 0 && Math.hypot(t.x - p.x, t.z - p.z) < KNIFE_OFFER && Math.abs(wrap(Math.atan2(-(t.x - p.x), -(t.z - p.z)) - p.yaw)) < 0.9)); }
   private stab(p: Player) {
-    const since = KNIFE.time - p.knife, prey = (reach: number) => { let best: Player | null = null, bd = reach; for (const q of this.players) { if (!q.alive || q.team === p.team || q.protection > 0) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 1.3 && Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw)) < (d < 0.8 ? 1.2 : KNIFE.cone) && this.space.clear(eyeOf(p), { x: q.x, y: q.y + q.height * 0.7, z: q.z })) { best = q; bd = d; } } return best; };
+    const since = KNIFE.time - p.knife, prey = (reach: number) => this.prey(p, reach);
     if (p.knifeDone) return;
     // a short lunge closes the last step
     if (since < KNIFE.windup) { const q = prey(KNIFE.lunge); if (q && p.grounded) { const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; if (l > 0.95) { p.vx = (dx / l) * 9; p.vz = (dz / l) * 9; } } return; }
@@ -273,17 +283,21 @@ export class Match {
     });
   }
 
+  /** this player did some harm this minute */
+  private fought(p: Player) { this.tally(p).minutes.add(Math.floor((this.time - this.began) / 60)); }
   private damage(q: Player, by: Player, amount: number, head: boolean, dir: Vec3, at: Vec3, distance: number, weapon: string) {
     if (q.protection > 0 && q !== by) return;
     q.health -= amount; q.sinceHurt = 0; const kill = q.health <= 0.01, self = q === by;
-    this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance });
+    this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance }); if (!self) this.fought(by);
     if (!kill) return;
+    // read what medals ask about now: death clears it
+    const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }); if (!self) this.tally(q).killedBy = by.id;
     q.health = 0; q.alive = false; q.active = 0; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++;
     if (!self) { by.kills++; if (head) by.headshots++; }
     // blowing yourself up gives the other side the point. On your own, it just costs you one
     if (this.phase === 'live') { if (this.rules.mode !== 'ffa') this.scores[self ? 1 - by.team : by.team]++; else this.scores[by.team] = Math.max(0, this.scores[by.team] + (self ? -1 : 1)); }
     if (this.rules.mode !== 'practice' || q.bot) this.drops.push({ id: this.nextId++, x: q.x, y: this.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, weapon: q.weapon.id, camo: q.weapon.camo, age: 0 });
-    this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at });
+    this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at, distance: far, ...pay });
   }
 }
 
