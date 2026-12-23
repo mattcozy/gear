@@ -17,6 +17,8 @@ import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
 import { music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
+import { invited, room } from '../net/room';
+import * as online from './online';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading';
@@ -59,7 +61,7 @@ const settingsSheet = () => modal('Settings', [
 ]);
 function nameSheet(then: () => void = () => {}) {
   const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
-  const done = modal('Your name', [i], () => { profile.name = cleanName(i.value, profile.name); profile.named = true; saveProfile(); if (lobby) lobby.me.name = profile.name; draw(); then(); }); setTimeout(() => i.focus(), 30);
+  const done = modal('Your name', [i], () => { profile.name = cleanName(i.value, profile.name); profile.named = true; saveProfile(); if (lobby) lobby.me.name = profile.name; room.update(online.card()); draw(); then(); }); setTimeout(() => i.focus(), 30);
 }
 const mapCard = (id: string, note = 'Team Deathmatch') => h('div', { class: 'map-card' }, h('img', { src: PICS[id], alt: '' }), h('div', {}, h('b', {}, mapOf(id).name), h('span', {}, note)));
 /** a row of small pictures to pick from */
@@ -104,7 +106,7 @@ function spin(e: Event) { const s = e as PointerEvent, n = s.currentTarget as HT
 let newest = 1; const mapPreview = () => mapCard(MAPS[newest++ % MAPS.length].id, `One of ${MAPS.length} maps`);
 function playTab() {
   back = () => go('title');
-  return frame([h('div', { class: 'menu-list' }, item('Private match', () => openLobby(), 'You pick the map, mode and rules', true), item('Public match', null, 'Coming with online play'))], [mapPreview()]);
+  return frame([h('div', { class: 'menu-list' }, item('Private match', () => openLobby(), 'You pick the map, mode and rules', true), item('Join friends', () => online.joinSheet(), 'With their five-letter code'), item('Public match', null, 'Coming later'))], [mapPreview()]);
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : 'None yet'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -112,29 +114,29 @@ function statsTab() {
 }
 function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
-  return frame([h('div', { class: 'list' }, ...OPERATORS.map((o) => h('button', { class: 'item' + (o === O ? ' on' : ''), 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); draw(); }) }, o.name, h('small', {}, o.role))))], [h('div', { class: 'detail bio' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. Every operator plays the same. Drag to turn them round.'))]);
+  return frame([h('div', { class: 'list' }, ...OPERATORS.map((o) => h('button', { class: 'item' + (o === O ? ' on' : ''), 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, o.name, h('small', {}, o.role))))], [h('div', { class: 'detail bio' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. Every operator plays the same. Drag to turn them round.'))]);
 }
 function loadoutTab() { back = () => go('menu', 'play'); const [a, b] = loadouts(draw); return frame([a], [b], 'building'); }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
 const MODES: Record<Mode, string> = { tdm: 'Team Deathmatch', ffa: 'Free-for-all' };
-const S = settings.setup, keepSetup = () => { save(); lobby?.arrange(S); };
+const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.refresh(); return; } lobby?.arrange(S); };
 const rulesLine = () => `First to ${S.limit[S.mode]}, ${S.minutes ? S.minutes + ' minutes' : 'no time limit'}`;
 const crowdLine = () => (S.mode === 'ffa' ? `${S.rivals} ${S.rivals === 1 ? 'bot' : 'bots'}` : `${S.mates + 1}v${S.foes}`) + `, ${S.skill} bots`;
 function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); }
-function leaveAsk(then: () => void) { const done = modal('Leave the lobby?', [h('button', { class: 'go second', onclick: tap(() => { done(); lobby = null; then(); }) }, 'Leave')]); }
+function leaveAsk(then: () => void) { const done = modal('Leave the lobby?', [h('button', { class: 'go second', onclick: tap(() => { done(); lobby = null; room.leave(); then(); }) }, 'Leave')]); }
 function lobbyScreen() {
-  back = () => leaveAsk(() => go('menu', 'play')); listKey = ''; listEl = h('div', { class: 'players' });
+  back = () => leaveAsk(() => go('menu', 'play')); listKey = ''; listEl = h('div', { class: 'players' }); if (online.guest()) { const G = room.setup ?? S; return frame([mapCard(G.map, MODES[G.mode]), h('div', { class: 'menu-list' }, item(online.line(), null, '', true), item('Edit loadout', () => loadoutSheet(), active().name), G.mode === 'tdm' ? item('Switch sides', () => online.swap()) : null, item('Leave lobby', () => leaveAsk(() => go('menu', 'play'))))], [listEl], 'in-lobby'); }
   return frame([
     h('button', { class: 'map-card host', onclick: tap(() => matchSheet()) }, h('img', { src: PICS[S.map], alt: '' }), h('div', {}, h('b', {}, mapOf(S.map).name), h('span', {}, MODES[S.mode]))),
-    h('div', { class: 'menu-list' }, item('Start match', () => startMatch(), '', true), item('Match setup', () => matchSheet(), rulesLine()), item('Edit loadout', () => loadoutSheet(), active().name), item('Invite friends', null, 'Coming with online play'), item('Leave lobby', () => leaveAsk(() => go('menu', 'play')))),
+    h('div', { class: 'menu-list' }, item('Start match', () => startMatch(), '', true), item('Match setup', () => matchSheet(), rulesLine()), item('Edit loadout', () => loadoutSheet(), active().name), item('Invite friends', () => online.inviteSheet(S), online.line()), room.hosting && S.mode === 'tdm' ? item('Switch sides', () => online.swap()) : null, item('Leave lobby', () => leaveAsk(() => go('menu', 'play')))),
   ], [listEl], 'in-lobby');
 }
 function paintPlayers() {
-  if (!listEl || !lobby) return; const L = lobby, key = JSON.stringify(L.members) + profile.name + S.mode + crowdLine(); if (key === listKey) return; listKey = key;
-  const mine = L.me.team; listEl.replaceChildren(h('div', { class: 'top' }, h('span', {}, crowdLine()), h('span', {}, 'Score')), ...L.sorted().map((m) => h('div', { class: 'p ' + (m === L.me ? 'self ' : '') + (m.team === mine ? 'mate' : 'foe') }, h('i'), h('span', {}, m.name), m === L.me ? h('small', {}, 'Host') : m.bot && h('small', {}, 'Bot'), h('b', {}, String(m.score)))), ...Array.from({ length: Math.max(0, LOBBY.seats - L.members.length) }, () => h('div', { class: 'p open' }, h('i'), h('span', {}, 'Open slot'))));
+  if (!listEl || !lobby) return; const L = lobby, key = JSON.stringify(L.members) + JSON.stringify(room.list) + profile.name + S.mode + online.crowd() + crowdLine(); if (key === listKey) return; listKey = key;
+  const mine = L.me.team; listEl.replaceChildren(h('div', { class: 'top' }, h('span', {}, online.crowd() || crowdLine()), h('span', {}, 'Score')), ...L.sorted().map((m) => h('div', { class: 'p ' + (m === L.me ? 'self ' : '') + (m.team === mine ? 'mate' : 'foe') }, h('i'), h('span', {}, m.name), m.bot ? h('small', {}, 'Bot') : (room.status === 'off' || m.id === 0) ? h('small', {}, 'Host') : h('small', {}, online.how(m.id)), h('b', {}, String(m.score)))), ...Array.from({ length: Math.max(0, LOBBY.seats - L.members.length) }, () => h('div', { class: 'p open' }, h('i'), h('span', {}, 'Open slot'))));
 }
-const loadoutSheet = () => { const box = h('div', { class: 'two' }), paint = () => { box.replaceChildren(...loadouts(paint)); if (screen === 'lobby') subject(); }; paint(); modal('Loadouts', [box], () => { slot = null; if (screen === 'paused') game.kitNext(kit()); draw(); }); };
+const loadoutSheet = () => { const box = h('div', { class: 'two' }), paint = () => { box.replaceChildren(...loadouts(paint)); if (screen === 'lobby') subject(); }; paint(); modal('Loadouts', [box], () => { slot = null; if (screen === 'paused') game.kitNext(kit()); room.update(online.card()); draw(); }); };
 /** map, mode and every rule on one sheet */
 function matchSheet() {
   const box = h('div', { class: 'setup' }), num = <K extends 'mates' | 'foes' | 'rivals' | 'minutes'>(label: string, k: K, opts: [number, string][]) => seg(label, () => S[k], (v) => { S[k] = v; keepSetup(); }, opts), plain = (...n: number[]): [number, string][] => n.map((x) => [x, String(x)]);
@@ -147,30 +149,32 @@ function matchSheet() {
 }
 
 /* ---------- into and out of a match ---------- */
+const showLoading = (map: string) => { root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {}; };
 function startMatch() {
+  if (room.hosting) return room.go();
   const L = lobby!, map = S.map, rules: Rules = { ...(S.mode === 'ffa' ? FFA : TDM), limit: S.limit[S.mode], seconds: S.minutes ? S.minutes * 60 : Infinity }; L.arrange(S); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; });
   const begin = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.begin({ map, rules, you: { name: profile.name, team: 0, kit: kit() }, others: L.members.slice(1), skill: S.skill, targets: false }); };
   // building a map takes a moment, so put its picture up first and let the screen draw it
-  screen = 'loading'; root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {};
+  screen = 'loading'; showLoading(map);
   // nobody goes in until every soldier has arrived: one that hadn't would be invisible
   setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') begin(); }); }, 120);
 }
 game.whenOver((m, me) => {
-  const L = lobby; if (!L) return; m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
+  const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
-  leaving = setTimeout(() => { if (screen !== 'match') return; game.end(); go('lobby'); }, 7000);
+  leaving = setTimeout(() => { if (room.status !== 'off') return room.again(); if (screen !== 'match') return; game.end(); go('lobby'); }, 7000);
 });
 game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume;
-  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('div', { class: 'menu-list' }, item('Back to the match', resume, '', true), item('Change loadout', () => loadoutSheet(), 'Arrives with your next life'), item('Settings', () => settingsSheet()), item('Leave match', () => { const done = modal('Leave this match?', [h('p', {}, 'It won’t count on your record.'), h('button', { class: 'go second', onclick: tap(() => { done(); quit(); }) }, 'Leave')]); })));
+  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('div', { class: 'menu-list' }, item('Back to the match', resume, '', true), item('Change loadout', () => loadoutSheet(), 'Arrives with your next life'), item('Settings', () => settingsSheet()), item('Leave match', () => { const done = modal('Leave this match?', [h('p', {}, room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record.'), h('button', { class: 'go second', onclick: tap(() => { done(); quit(); }) }, 'Leave')]); })));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
-const quit = () => { clearTimeout(leaving); game.end(); if (lobby) { lobby.members.forEach((m) => { m.score = 0; }); go('lobby'); } else go('menu', 'play'); };
+const quit = () => { clearTimeout(leaving); if (room.hosting) return room.again(); if (room.status !== 'off') { room.leave(); lobby = null; } game.end(); if (lobby) { lobby.members.forEach((m) => { m.score = 0; }); go('lobby'); } else go('menu', 'play'); };
 
 function titleScreen() {
-  const enter = tap(() => { if (screen !== 'title') return; if (profile.named) go('menu', 'play'); else { go('menu', 'play'); nameSheet(); } }); back = () => {};
-  return h('button', { class: 'title', onclick: enter, 'data-first': true, 'aria-label': 'Start GEAR' }, h('b', {}, 'GEAR'), h('span', {}, TOUCH ? 'Tap to start' : 'Press any key'));
+  const enter = tap(() => { if (screen !== 'title') return; const join = () => { if (invited && room.status === 'off') room.join(invited, online.card()); }; go('menu', 'play'); if (profile.named) join(); else nameSheet(join); }); back = () => {};
+  return h('button', { class: 'title', onclick: enter, 'data-first': true, 'aria-label': 'Start GEAR' }, h('b', {}, 'GEAR'), h('span', {}, invited ? 'Join your friend' : TOUCH ? 'Tap to start' : 'Press any key'), online.countEl());
 }
 
 function draw() {
@@ -197,7 +201,8 @@ addEventListener('keydown', (e) => {
 addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
-export function open() { draw(); for (const src of Object.values(PICS)) new Image().src = src; }
+online.setup({ modal, item, tap, sides: () => S.mode, lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !root.querySelector('.modal')) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
+export function open() { room.connect(); draw(); for (const src of Object.values(PICS)) new Image().src = src; }
 export function resized() { if (screen === 'menu' || screen === 'lobby') place(); }
 export function step(dt: number) {
   nav.poll(dt, screen !== 'match'); music(screen !== 'match' && screen !== 'paused' && screen !== 'loading'); if (!called && screen !== 'title' && screen !== 'loading' && (menuT += dt) > 1.2) { called = true; game.soldiersHere(); /* start fetching everyone early */ } if (lobby && screen === 'lobby') paintPlayers();

@@ -20,6 +20,7 @@ export class NetHost {
   }
   /** a player on another device. `send` must not wait or retry: a late picture is worth nothing. */
   join(p: Player, send: (a: Uint8Array) => void, every: number = NET.every) { this.seats.set(p.id, { p, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], claim: null, fix: 1, fixed: 0, wasAlive: false, stilled: -1, events: [], packets: 0, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
+  on(p: Player) { return this.seats.has(p.id); }
   leave(p: Player) { this.seats.delete(p.id); }
   /** has this player gone silent for long enough that a bot should step in? */
   away(p: Player) { const s = this.seats.get(p.id); return !!s && s.got > 0 && s.quiet > NET.quiet; }

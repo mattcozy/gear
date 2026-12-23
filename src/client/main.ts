@@ -8,6 +8,7 @@ import { settings } from './settings';
 import { setVolume, taped } from './audio';
 import { setMusic, hearing } from './music';
 import { WEAPONS } from '../sim/weapons';
+import { forceDesk, room } from '../net/room';
 
 setVolume(settings.volume); setMusic(settings.music, settings.volume); app.open();
 let last = performance.now(), running = true;
@@ -18,4 +19,4 @@ addEventListener('resize', refit); addEventListener('orientationchange', () => s
 document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
 
 // ?debug opens a door for the automated tests: stop the clock and step it by hand
-if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, soldiersHere: game.soldiersHere, hearing, taped, weapons: WEAPONS, appMatch: app.asMatch, stop: () => { running = false; } }) });
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, soldiersHere: game.soldiersHere, hearing, taped, weapons: WEAPONS, appMatch: app.asMatch, room, forceDesk, stop: () => { running = false; } }) });

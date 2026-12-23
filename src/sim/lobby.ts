@@ -6,12 +6,14 @@ export interface Setup { map: string; mode: Mode; mates: number; foes: number; r
 
 export const LOBBY = { seats: 8 } as const;
 export const SETUP: Setup = { map: 'dockyard', mode: 'tdm', mates: 3, foes: 4, rivals: 7, skill: 'normal', limit: { tdm: 50, ffa: 25 }, minutes: 10 };
-const BOT_NAMES = ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brandt', 'Achebe', 'Kowalski', 'Moreau', 'Haddad', 'Varga'];
+export const BOT_NAMES = ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brandt', 'Achebe', 'Kowalski', 'Moreau', 'Haddad', 'Varga'];
 
 export class Lobby {
   members: Member[] = [];
   constructor(host: string) { this.members.push({ id: 0, name: host, bot: false, team: 0, score: 0, kills: 0, deaths: 0 }); }
-  get me() { return this.members[0]; }
+  /** your own seat. Not 0 when you joined someone else's lobby */
+  mine = 0;
+  get me() { return this.members.find((m) => !m.bot && m.id === this.mine) ?? this.members[0]; }
 
   /** fill the seats the way the host asked. Bots keep their names and scores when they stay. */
   arrange(s: Setup) {

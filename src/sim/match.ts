@@ -68,6 +68,8 @@ export class Match {
   /** points, medals and what the next medal needs, by player */
   private tallies = new Map<number, Tally>(); private began = 0; private ended = -1;
   tally(p: { id: number }): Tally { let t = this.tallies.get(p.id); if (!t) this.tallies.set(p.id, (t = newTally())); return t; }
+  /** a newcomer in someone else's body starts from nothing */
+  forget(p: { id: number }) { this.tallies.delete(p.id); }
   /** one player's match on paper, for levels and records */
   sheet(p: Player): MatchSheet { const t = this.tally(p), w = this.winner, seconds = (this.ended < 0 ? this.time : this.ended) - this.began, played = Math.max(1, Math.ceil(seconds / 60 - 1e-6)); return { seconds, points: t.points, kills: p.kills, medals: { ...t.medals }, minutes: Array.from({ length: played }, (_, i) => t.minutes.has(i)), won: this.phase === 'over' && w === p.team, draw: this.phase === 'over' && w < 0 }; }
   constructor(readonly map: GameMap, private random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }

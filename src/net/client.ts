@@ -46,7 +46,7 @@ export class NetClient {
   /** press the buttons for one tick. Returns what you should hear and see at once. */
   press(raw: Command): GameEvent[] {
     const c = rounded(raw), m = this.match, me = this.me; this.seq++; this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
-    m.time = this.view / 60; const things = m.things, rounds = m.rounds; if (!me.alive) me.respawn -= 1 / 60; m.drive(me, c); m.things = things.filter((t) => t.id < 1e6); m.rounds = rounds; const mine = m.events.filter((e) => OWN.has(e.type)); m.events = []; for (const k of ['x', 'y', 'z'] as const) this.slip[k] *= 0.75;
+    m.time = this.view / 60; const things = m.things, rounds = m.rounds; if (!me.alive) me.respawn -= 1 / 60; if (m.phase !== 'over') m.drive(me, c); m.things = things.filter((t) => t.id < 1e6); m.rounds = rounds; const mine = m.events.filter((e) => OWN.has(e.type)); m.events = []; for (const k of ['x', 'y', 'z'] as const) this.slip[k] *= 0.75;
     if (this.seq % this.every === 0) this.send(putInput({ seq: this.seq, heard: this.heard, fix: this.fix, view: this.view, at: me, sum: sumOf(me), commands: this.waiting.slice(-Math.min(16, this.every + (this.every === NET.every ? NET.repeat : 0))).map((w) => w.c) }));
     return mine;
   }
@@ -67,7 +67,7 @@ export class NetClient {
 
   /** take the host's word for where you were, then press every button since then again */
   private putRight(id: number, put: (p: Player) => void, seq: number) {
-    const p = this.me, was = { x: p.x, y: p.y, z: p.z }, alive = p.alive; this.fix = id; put(p); const m = this.match, { events, things, rounds } = m; m.things = []; m.rounds = []; for (const w of this.waiting) if (w.seq > seq) m.drive(p, w.c); Object.assign(m, { events, things, rounds }); const jump = Math.hypot(was.x - p.x, was.y - p.y, was.z - p.z), life = alive !== p.alive;
+    const p = this.me, was = { x: p.x, y: p.y, z: p.z }, alive = p.alive; this.fix = id; put(p); const facing = p.yaw, m = this.match, { events, things, rounds } = m; m.things = []; m.rounds = []; for (const w of this.waiting) if (w.seq > seq) m.drive(p, w.c); Object.assign(m, { events, things, rounds }); const jump = Math.hypot(was.x - p.x, was.y - p.y, was.z - p.z), life = alive !== p.alive; /* a new life looks where the spawn looks, not where you last did */ if (life && p.alive) p.yaw = facing;
     if (life) this.slip = { x: 0, y: 0, z: 0 }; else if (jump < 3) { this.slip.x += was.x - p.x; this.slip.y += was.y - p.y; this.slip.z += was.z - p.z; } this.onFix(jump, life);
   }
 
