@@ -1,5 +1,6 @@
-// One picture per GEAR ability, drawn as plain strokes so they stay clear at thumb size.
-import type { GearId } from '../sim/kit';
+// Every small picture in the game, drawn as plain strokes so they stay clear at thumb size: GEAR, equipment, thumb buttons and medals.
+import type { EquipId, GearId } from '../sim/kit';
+import { medalOf, type MedalId } from '../sim/medals';
 
 const P: Record<GearId, string> = {
   // a boot leaving the ground on two chevrons
@@ -15,6 +16,53 @@ const P: Record<GearId, string> = {
   // a glove fired backwards
   kickback: '<path d="M22 14h16a6 6 0 0 1 6 6v9a9 9 0 0 1-9 9H25l-3-4z"/><path d="M29 14v9M36 14v9M22 23h13a3 3 0 0 1 0 6h-6"/><path d="M15 26H4M9 20l-6 6 6 6" class="w"/>',
   // a cable curling back to its anchor
-  snapback: '<circle cx="11" cy="38" r="5.5"/><path d="M38 42V20a13.500 13.500 0 0 0-27 0v7"/><path d="M5 21l6 7 6-7" class="w"/><path d="M31 42h14" class="t"/>',
+  snapback: '<circle cx="11" cy="38" r="5.5"/><path d="M38 42V20a13.5 13.5 0 0 0-27 0v7"/><path d="M5 21l6 7 6-7" class="w"/><path d="M31 42h14" class="t"/>',
 };
-export const gearIcon = (id: GearId) => `<svg class="gi" viewBox="0 0 48 48" aria-hidden="true">${P[id]}</svg>`;
+const svg = (d: string) => `<svg class="gi" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
+export const gearIcon = (id: GearId) => svg(P[id]);
+
+const blade = '<path d="M43 5C30 9 20 18 15 28l5 5C30 28 39 18 43 5z"/><path d="M11 24l13 13"/><path d="M15 33L5 43" class="w"/>';
+const E: Record<EquipId, string> = {
+  frag: '<path d="M17 18h12c5 3 8 7 8 13 0 8-6 13-14 13S9 39 9 31c0-6 3-10 8-13z"/><path d="M18 18v-7h10v7M28 11h6l6 12"/><path d="M10 31h26M23 19v24" class="t"/><circle cx="13" cy="9" r="5" class="w"/>',
+  // one piece of steel with a hole in the grip, and the line it flies along
+  tknife: '<path d="M44 4L24 14l-6 10 6 6 10-6z"/><path d="M19 23L9 33a4.5 4.5 0 1 0 6 6l10-10"/><path d="M30 38l-6 6M40 30l-8 8" class="w"/>',
+  thermite: '<path d="M14 24h20v20H14z"/><path d="M14 31h20M14 37h20" class="t"/><path d="M24 4c1 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 2 2 2 3 1-2 1-5 1-8z" class="w"/>',
+  flash: '<path d="M12 22h15v22H12zM15 22v-6h9v6"/><path d="M12 29h15M12 37h15" class="t"/><path d="M37 5v7M37 20v7M26 9l4 3M44 9l-4 3M30 20l-3 2M44 23l-4-3" class="w"/>',
+  mine: '<path d="M5 36h38l-5-10H10z"/><path d="M5 36v5h38v-5M17 26v-5h14v5"/><path d="M24 14V6M15 15l-4-6M33 15l4-6" class="w"/>',
+  glass: '<path d="M22 4l8 17-10 8-6-9z"/><path d="M36 20l7 14-12 1-3-7z"/><path d="M12 30l9 5-5 9-11-3z"/><path d="M31 41l7 3M4 22l4 2" class="w"/>',
+};
+export const equipIcon = (id: EquipId) => svg(E[id]);
+
+export type ActionId = 'fire' | 'aim' | 'jump' | 'drop' | 'slide' | 'knife';
+const head = 'style="fill:currentColor"', A: Record<ActionId, string> = {
+  fire: `<g transform="rotate(42 24 24)"><path d="M18 20c0-7 2-12 6-17 4 5 6 10 6 17z" ${head}/><path d="M18 20l-3 5v14h18V25l-3-5"/><path d="M14 45h20" class="w"/></g>`,
+  aim: '<circle cx="24" cy="24" r="14"/><path d="M24 4v11M24 33v11M4 24h11M33 24h11"/><circle cx="24" cy="24" r="3" class="d"/>',
+  jump: `<circle cx="30" cy="7" r="4.4" ${head}/><path d="M27 15l-4 12" style="stroke-width:6.5"/><path d="M27 16l9 4 5-5M26 16l-9 1-4 7" style="stroke-width:3.6"/><path d="M23 27l10 2 1 9M23 27l-6 8-10-1" style="stroke-width:4.6"/><path d="M41 43V28M36 33l5-5 5 5" class="w"/>`,
+  // hands off the wall, straight down
+  drop: `<path d="M42 3v42"/><circle cx="24" cy="9" r="4.4" ${head}/><path d="M23 18l1 11" style="stroke-width:6.5"/><path d="M22 18l-7-7M25 18l7-6" style="stroke-width:3.6"/><path d="M23 30l-3 12M25 30l5 11" style="stroke-width:4.6"/><path d="M8 20v18M3 33l5 5 5-5" class="w"/>`,
+  slide: `<circle cx="35" cy="13" r="4.4" ${head}/><path d="M31 20l-8 11" style="stroke-width:6.5"/><path d="M31 20l9 6 1 8M29 20l-9 1-5-4" style="stroke-width:3.6"/><path d="M23 32l-8-6-5 9M23 33L5 38" style="stroke-width:4.6"/><path d="M5 45h22M33 45h10" class="w"/>`,
+  knife: blade,
+};
+export const actionIcon = (id: ActionId) => svg(A[id]);
+
+const M: Record<MedalId, string> = {
+  high: '<path d="M12 44v-4c0-5 5-8 12-8s12 3 12 8v4"/><circle cx="24" cy="18" r="11"/><path d="M24 2v9M24 25v3M10 18h4M34 18h4" class="w"/><circle cx="24" cy="17" r="3.4" class="d"/>',
+  far: '<path d="M4 40h40M4 40v-6M14 40v-4M24 40v-4M34 40v-4"/><path d="M5 26L26 15" stroke-dasharray="5 6"/><circle cx="35" cy="12" r="8" class="w"/><circle cx="35" cy="12" r="2.4" class="d"/>',
+  close: blade,
+  deliver: '<path d="M14 24h10c4 2 6 6 6 10 0 6-5 10-11 10S8 40 8 34c0-4 2-8 6-10z"/><path d="M15 24v-5h8v5M23 19h5l4 8"/><path d="M36 14V4M40 18l7-6M41 24h6M31 15l-5-7" class="w"/>',
+  even: '<path d="M15 42V8M6 17l9-10 9 10"/><path d="M33 6v34M24 31l9 10 9-10" class="w"/>',
+  ingear: '<path d="M15 11a17 17 0 1 0 18 0"/><path d="M24 4v19" class="w"/>',
+  unplug: '<path d="M4 38c8 0 8-6 12-10M12 20l16 16c4-2 7-6 7-10L22 13c-4 0-8 3-10 7z"/><path d="M27 17l6-6M33 23l6-6"/><path d="M39 33l5 2M34 38l2 6M43 26h3" class="w"/>',
+  thread: '<path d="M3 25h9l5-15 8 29 5-14h4"/><path d="M39 25h6" class="w"/>',
+  two: '<path d="M9 22c0-8 2-12 6-15 4 3 6 7 6 15v14H9zM27 22c0-8 2-12 6-15 4 3 6 7 6 15v14H27z"/><path d="M8 43h14M26 43h14" class="w"/>',
+  room: '<path d="M12 44V5h24v39M4 44h40"/><path d="M12 5l13 6v33"/><path d="M31 15v0M31 25v0M31 35v0" class="w" style="stroke-width:5.5"/>',
+};
+/** steel, amber or ember by what it is worth: lit side, shaded side */
+const TONE: Record<number, [string, string]> = { 25: ['#d3d8db', '#8d969c'], 50: ['#f0bb45', '#b07c17'], 100: ['#ff7a4d', '#c23c16'] };
+// a machined washer with eight teeth, lit from the top left
+const washer = (() => { let d = ''; const n = 8, q = (Math.PI * 2) / n, p = (r: number, a: number) => `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`; for (let i = 0; i < n; i++) { const a = i * q; d += `${i ? 'L' : 'M'}${p(49, a - q * 0.27)}A49 49 0 0 1 ${p(49, a + q * 0.27)}L${p(42.5, a + q * 0.36)}A42.5 42.5 0 0 1 ${p(42.5, a + q * 0.64)}`; } return d + 'z'; })();
+let uid = 0;
+export function medalBadge(id: MedalId): string {
+  const [lit, shade] = TONE[medalOf(id).points], clip = 'mb' + uid++;
+  return `<svg class="badge" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${clip}"><path d="M0 0H100L0 100z"/></clipPath></defs><path d="${washer}" fill="${shade}" stroke="#14181a" stroke-width="3"/><path d="${washer}" fill="${lit}" clip-path="url(#${clip})"/><circle cx="50" cy="50" r="34.5" fill="#14181a"/><circle cx="50" cy="50" r="31.5" fill="none" stroke="${lit}" stroke-width="1.6" opacity=".55"/><svg x="28" y="28" width="44" height="44" viewBox="0 0 48 48" class="gi" style="color:#f4f2ea;stroke-width:3.6">${M[id]}</svg></svg>`;
+}

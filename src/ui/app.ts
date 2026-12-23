@@ -10,7 +10,7 @@ import { MAPS, mapOf } from '../sim/maps';
 import { AUGMENTS, EQUIPMENT, GEARS, equipOf, gearOf, type GearId } from '../sim/kit';
 import { LOBBY, Lobby, type Mode } from '../sim/lobby';
 import { FFA, TDM, type Rules } from '../sim/match';
-import { gearIcon } from './icons';
+import { actionIcon, equipIcon, gearIcon } from './icons';
 import { CAMOS, PRIMARIES, SECONDARIES, type Weapon } from '../sim/weapons';
 import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
@@ -45,10 +45,17 @@ function set<K extends keyof Settings>(k: K, v: Settings[K]) { settings[k] = v; 
 function modal(title: string, body: (HTMLElement | null)[], close: () => void = () => {}) {
   const from = document.activeElement as HTMLElement | null, done = () => { m.remove(); close(); const label = from?.querySelector('span')?.textContent ?? from?.textContent, to = from?.isConnected ? from : [...root.querySelectorAll('button')].find((b) => (b.querySelector('span')?.textContent ?? b.textContent) === label); if (!TOUCH) to?.focus({ preventScroll: true }); }, m = h('div', { class: 'modal', role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet' }, h('h2', {}, title), ...body, h('button', { class: 'go', onclick: tap(done) }, 'Done'))); m.addEventListener('close', done); root.append(m); if (!TOUCH) m.querySelector<HTMLElement>('button,input')?.focus(); return done;
 }
+/** the only place that says which button does what. The match itself shows pictures and nothing else */
+const TOUCHES: [string, string, string][] = [[actionIcon('fire'), 'Fire', 'Auto-fire also shoots when you hold your aim on someone'], [actionIcon('aim'), 'Aim', 'Tap on, tap off'], [actionIcon('jump'), 'Jump and climb', 'On a wall it lets you drop'], [actionIcon('slide'), 'Crouch', 'Slide, if you are sprinting'], [equipIcon('frag'), 'Equipment', 'Hold, then let go to throw'], [gearIcon('boots'), 'GEAR', 'Once per life'], [actionIcon('knife'), 'Knife', 'Shows up when an enemy is close'], ['', 'Rounds left', 'Tap to reload'], ['', 'Gun name', 'Tap to swap guns'], ['', 'Score', 'Tap for the scoreboard'], ['', 'Left thumb', 'Move. All the way up sprints'], ['', 'Right thumb', 'Look, also from any button']];
+const KEYS: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Fire', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Sprint', 'Shift', 'Click left stick'], ['Jump and climb', 'Space', 'A'], ['Slide or crouch', 'C', 'Click right stick'], ['Reload', 'R', 'X'], ['Swap guns', 'X or wheel', 'Y'], ['Knife', 'V', 'B'], ['Equipment', 'G', 'RB'], ['GEAR', 'Q', 'LB'], ['Scoreboard', 'Tab', 'View'], ['Pause', 'Esc', 'Menu']];
+function controls() {
+  const art = (s: string) => { const i = h('i', { class: 'ico' }); i.innerHTML = s; return i; };
+  return h('div', { class: 'controls' }, h('h3', {}, 'Controls'), ...(TOUCH ? TOUCHES.map(([i, a, b]) => h('div', { class: 'ctl' }, art(i), h('b', {}, a), h('span', {}, b))) : [h('div', { class: 'ctl keys-head' }, h('span', {}, ''), h('span', {}, 'Keyboard'), h('span', {}, 'Controller')), ...KEYS.map(([a, b, c]) => h('div', { class: 'ctl key' }, h('b', {}, a), h('span', {}, b), h('span', {}, c)))]));
+}
 const settingsSheet = () => modal('Settings', [
   range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05), range('Menu music', 'music', 0, 1, 0.05),
   seg('Graphics', () => settings.graphics, (v) => set('graphics', v), [['auto', 'Auto'], ['0', 'Low'], ['1', 'Med'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])]), TOUCH ? seg('Auto-fire', () => settings.autoFire, (v) => set('autoFire', v), [[true, 'On'], [false, 'Off']]) : null,
-  h('p', { class: 'help' }, TOUCH ? 'Left thumb moves, all the way up sprints. Right thumb looks. Tap the score to see the scoreboard.' : 'WASD move, Shift sprint, C slide or crouch, Space jump and climb, R reload, X or scroll swaps guns, V knife, G equipment, Q GEAR, right click aims, Tab scoreboard, Esc pause. Controllers use the Tactical layout: click the right stick to slide, B for the knife, RB for equipment, LB for GEAR.'),
+  controls(),
 ]);
 function nameSheet(then: () => void = () => {}) {
   const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
@@ -149,7 +156,7 @@ function startMatch() {
   setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') begin(); }); }, 120);
 }
 game.whenOver((m, me) => {
-  const L = lobby; if (!L) return; m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = p.kills * 100; });
+  const L = lobby; if (!L) return; m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
   leaving = setTimeout(() => { if (screen !== 'match') return; game.end(); go('lobby'); }, 7000);
 });

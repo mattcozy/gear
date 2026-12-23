@@ -3,11 +3,14 @@ import * as T from 'three';
 import type { Player } from '../sim/player';
 import { spreadOf } from '../sim/player';
 import type { GameMap } from '../sim/dockyard';
-import type { Device } from './input';
+import type { Device, TouchButtons } from './input';
 import { sound } from './audio';
-import { equipOf, gearOf } from '../sim/kit';
+import { EQUIPMENT, equipOf, gearOf } from '../sim/kit';
+import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
+import { HEALTH } from '../sim/tuning';
+import { gunPicture } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
-import { gearIcon } from '../ui/icons';
+import { actionIcon, equipIcon, gearIcon, medalBadge } from '../ui/icons';
 
 const add = (cls: string, html = '') => { const e = document.createElement('div'); e.className = 'abs ' + cls; e.innerHTML = html; return e; };
 interface Blip { x: number; z: number; t: number }
@@ -15,22 +18,54 @@ interface Blip { x: number; z: number; t: number }
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
-  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot"><b></b><kbd></kbd></div><div class="slot gear"><b></b><kbd></kbd><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
-  equipBtn: HTMLElement | null = null; gearBtn: HTMLElement | null = null; jumpBtn: HTMLElement | null = null; private held = false; private gearText = '';
+  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em></div><div class="slot gear"><b></b><em></em><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
   /** the GEAR slot: ready, going on, running down, or used */
   private gearSlot(me: Player, device: Device) {
-    const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, key = state + left + G.id + device, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0;
-    slot.style.setProperty('--k', k.toFixed(3)); this.gearBtn?.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; const label = on && G.id === 'snapback' ? 'SNAP!' : G.short;
-    if (label === 'SNAP!') slot.children[0].textContent = label; else slot.children[0].innerHTML = gearIcon(G.id); slot.children[0].setAttribute('aria-label', G.name); slot.children[1].textContent = on && G.id !== 'snapback' ? String(left) : device === 'pad' ? 'LB' : 'Q'; slot.className = 'slot gear ' + state;
-    if (this.gearBtn) { if (label === 'SNAP!') this.gearBtn.textContent = label; else this.gearBtn.innerHTML = gearIcon(G.id); this.gearBtn.setAttribute('aria-label', G.name); this.gearBtn.classList.remove('rigging', 'on', 'have', 'spent'); this.gearBtn.classList.add(state); }
+    const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, key = state + left + G.id + device, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
+    for (const e of all) e.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; const time = on ? String(left) : '';
+    slot.children[0].innerHTML = gearIcon(G.id); slot.children[1].textContent = time; if (this.btn) this.btn.gear.innerHTML = gearIcon(G.id) + (on ? `<em>${time}</em>` : '');
+    // the belt is the one thing you press twice, so it stays lit
+    for (const e of all) { e.setAttribute('aria-label', G.name); e.classList.remove('rigging', 'on', 'have', 'spent', 'again'); e.classList.add(state); e.classList.toggle('again', on && G.id === 'snapback'); }
   }
   /** a tap on the score opens the scoreboard on phones */
   onScoreTap: () => void = () => {}; private fade = add('fade'); private cheap = add('cheap');
   private map = document.createElement('canvas'); private g = this.map.getContext('2d')!; private plan: HTMLCanvasElement; private blips = new Map<number, Blip>(); private shown = ''; private gap = -1; private noteT = 0;
 
   private white = add('white');
+
+  /* ---------- the death screen, points and medals ----------
+     Every picture in here exists before the match starts. A death or a kill only switches things on. */
+  private dead = add('dead', '<div class="whom"><span class="by"></span><b class="nm"></b></div><div class="it gun"><div class="pic"></div><b></b></div><div class="it has"><div class="disc"></div><b></b></div><i class="drain"></i>'); private pts = add('pts'); private meds = add('meds');
+  private pics = new Map<string, HTMLElement>(); private badges = new Map<MedalId, HTMLElement>(); private queue: MedalId[] = []; private shownMeds: { id: MedalId; t: number }[] = []; private ptsT = 0; private paidSum = 0; private warmT = 0; private newMatch = true;
+  /** put every death and medal picture this match can need on the page, unseen, during the countdown */
+  rehearse(foes: Player[]) {
+    if (!this.newMatch) return; this.newMatch = false;
+    const pic = this.dead.querySelector('.pic')!, put = (key: string, make: () => HTMLElement) => { let e = this.pics.get(key); if (!e) this.pics.set(key, (e = make())); if (!e.isConnected) pic.append(e); }, icon = (html: string) => () => { const e = document.createElement('div'); e.innerHTML = html; return e; };
+    for (const p of foes) for (const w of p.kit.guns) put(w.id + w.camo, () => gunPicture(w.id, w.camo)); for (const e of EQUIPMENT) put(e.id, icon(equipIcon(e.id))); put('knife', icon(actionIcon('knife')));
+    this.root.classList.add('warming'); this.warmT = 1;
+  }
+  /** who got you, with what, and the GEAR they carry. Gone the moment you are back. */
+  died(by: Player, me: Player, weapon: string) {
+    const self = by === me, D = this.dead, gun = by.kit.guns.find((w) => w.name === weapon), key = gun ? gun.id + gun.camo : EQUIPMENT.find((e) => e.name === weapon)?.id ?? 'knife', G = gearOf(by.kit.gear), nm = D.querySelector<HTMLElement>('.nm')!;
+    D.querySelector('.by')!.textContent = self ? 'Your own' : 'Killed by'; nm.textContent = self ? weapon : by.name; nm.style.setProperty('--len', String(Math.max(5, nm.textContent.length))); D.classList.toggle('self', self);
+    for (const [k, e] of this.pics) e.classList.toggle('on', k === key); D.querySelector('.gun b')!.textContent = weapon; D.querySelector('.disc')!.innerHTML = gearIcon(G.id); D.querySelector('.has b')!.textContent = G.name;
+  }
+  /** points by the crosshair, medals under the score. Two medals at a time, the rest wait their turn. */
+  paid(medals: MedalId[]) {
+    this.paidSum = this.ptsT > 0.85 ? this.paidSum + KILL_POINTS : KILL_POINTS; this.pts.textContent = '+' + this.paidSum; this.ptsT = 1.1; if (medals.length) this.name.classList.remove('on'); this.pts.classList.remove('on'); void this.pts.offsetWidth; this.pts.classList.add('on');
+    for (const id of medals) { const at = this.shownMeds.findIndex((m) => m.id === id); if (at >= 0) this.dropMedal(at); if (!this.queue.includes(id)) this.queue.push(id); }
+  }
+  private dropMedal(i: number) { const [m] = this.shownMeds.splice(i, 1); this.badges.get(m.id)!.classList.remove('on'); }
+  private runMedals(dt: number) {
+    if (this.warmT > 0 && (this.warmT -= dt) <= 0) this.root.classList.remove('warming');
+    if (this.ptsT > 0 && (this.ptsT -= dt) <= 0) this.pts.classList.remove('on');
+    for (let i = this.shownMeds.length - 1; i >= 0; i--) if ((this.shownMeds[i].t -= dt * (this.queue.length ? 1.5 : 1)) <= 0) this.dropMedal(i);
+    while (this.queue.length && this.shownMeds.length < 2) { const id = this.queue.shift()!, e = this.badges.get(id)!; this.shownMeds.push({ id, t: 2.1 }); this.meds.append(e); e.classList.add('on'); }
+  }
+  private clearMedals() { this.queue = []; while (this.shownMeds.length) this.dropMedal(0); this.ptsT = 0; this.pts.classList.remove('on'); }
   constructor(private gm: GameMap, touch: HTMLElement) {
-    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.score, this.table, this.final); this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
+    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
   }
   private drawPlan() {
     const S = 8, c = document.createElement('canvas'); c.width = (this.gm.halfX * 2 + 4) * S; c.height = (this.gm.halfZ * 2 + 4) * S; const g = c.getContext('2d')!; g.scale(S, S); g.translate(this.gm.halfX + 2, this.gm.halfZ + 2);
@@ -49,20 +84,20 @@ export class Hud {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
     if (by === who) w.textContent = 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
-  empty() { const e = this.slots.children[1] as HTMLElement; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); this.say('GEAR used. It comes back next life.', 1.4); }
+  empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number) { this.blips.set(p.id, { x: p.x, z: p.z, t: now }); }
-reset(team: number, rules: Rules) { this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
+  reset(team: number, rules: Rules) { this.newMatch = true; this.clearMedals(); this.gearText = ''; this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
   scope(on: boolean) { this.lens.classList.toggle('on', on); }
   count(n: number) { if (n === this.counted) return; this.counted = n; this.timer.textContent = n > 0 ? String(n) : ''; if (n > 0 && n < 4) sound.tick(); }
-  result(t: string, m: Match, me: Player) { this.say('', 0); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }
+  result(t: string, m: Match, me: Player) { this.say('', 0); this.clearMedals(); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }
   /** hold to see the scoreboard */
   board(m: Match, me: Player, on: boolean) { on = on && this.tdm && m.phase !== 'over'; if (on !== this.boardOn) { this.boardOn = on; this.boardT = -1; this.table.className = 'abs table' + (on ? ' on' : ''); } if (on && m.time - this.boardT > 0.3) { this.boardT = m.time; this.fill(m, me); } }
   /** the other side's score. In Free-for-all, whoever is doing best besides you */
   private rival(m: Match) { return this.ffa ? Math.max(0, ...m.scores.filter((_, i) => i !== this.team)) : m.scores[1 - this.team]; }
   private fill(m: Match, me: Player) {
-    const side = (team: number, label: string, cls: string) => { const d = document.createElement('section'); d.className = cls; const h = document.createElement('header'); for (const [t, c] of [[label, 'n'], ['Kills', ''], ['Deaths', '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; h.append(x); } d.append(h);
-      for (const p of m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } d.append(r); } return d; };
+    const side = (team: number, label: string, cls: string) => { const d = document.createElement('section'); d.className = cls; const h = document.createElement('header'); for (const [t, c] of [[label, 'n'], ['Points', ''], ['Kills', ''], ['Deaths', '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; h.append(x); } d.append(h);
+      for (const p of m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(m.tally(p).points), ''], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } d.append(r); } return d; };
     this.table.classList.toggle('solo', this.ffa); if (this.ffa) { this.table.replaceChildren(side(me.team, 'Free-for-all', 'solo')); return; }
     this.table.replaceChildren(side(me.team, `Your team ${m.scores[me.team]}`, 'mate'), side(1 - me.team, `Enemy ${m.scores[1 - me.team]}`, 'foe'));
   }
@@ -77,8 +112,21 @@ reset(team: number, rules: Rules) { this.blips.clear(); this.feed.replaceChildre
     this.root.classList.toggle('touching', device === 'touch');
     const gap = Math.round(3 + spreadOf(me) * fovScale); if (gap !== this.gap) { this.gap = gap; this.cross.style.setProperty('--g', gap + 'px'); }
     this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
-    const text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && me.spare[me.slot] === 0 ? 'Out of ammo' : me.weapon.name, left = me.spare[me.slot], s = me.ammo + '/' + left + text + device + me.gear + me.kit.equipment; if (s !== this.shown) { this.shown = s; const b = this.ammo.children[0], n = this.ammo.children[2]; b.textContent = String(me.ammo); b.className = me.ammo <= me.weapon.magazine * 0.27 ? 'low' : ''; this.ammo.children[1].textContent = left === Infinity ? '' : String(left); (this.ammo.children[1] as HTMLElement).className = left === 0 ? 'low' : ''; n.textContent = text; const k = this.slots.querySelectorAll('kbd'); k[0].textContent = device === 'pad' ? 'RB' : 'G'; const e = equipOf(me.kit.equipment), q = this.slots.children[0] as HTMLElement; q.children[0].textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' x2' : ''); q.classList.toggle('have', me.gear > 0); q.classList.toggle('spent', me.gear <= 0); if (this.equipBtn) { this.equipBtn.textContent = e.short + (me.gear > 1 && me.gear < 9 ? ' 2' : ''); this.equipBtn.classList.toggle('have', me.gear > 0); this.equipBtn.classList.toggle('spent', me.gear <= 0); } }
-    this.gearSlot(me, device); if (this.jumpBtn && this.held !== !!me.cling) { this.held = !!me.cling; this.jumpBtn.textContent = this.held ? 'DROP' : 'JUMP'; this.jumpBtn.classList.toggle('drop', this.held); }
+    const spare = me.spare[me.slot], low = me.ammo <= me.weapon.magazine * 0.27, text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && spare === 0 ? 'Out of ammo' : me.weapon.name, s = [me.ammo, spare, text, me.gear, me.kit.equipment].join('/'), B = this.btn;
+    if (s !== this.shown) {
+      this.shown = s; const rounds = (b: Element, i: Element) => { b.textContent = String(me.ammo); b.className = low ? 'low' : ''; i.textContent = spare === Infinity ? '' : String(spare); i.className = spare === 0 ? 'low' : ''; }, e = equipOf(me.kit.equipment), many = me.gear > 1 && me.gear < 9 ? `×${me.gear}` : '', slot = this.slots.children[0];
+      rounds(this.ammo.children[0], this.ammo.children[1]); this.ammo.children[2].textContent = text; slot.children[0].innerHTML = equipIcon(e.id); slot.children[1].textContent = many;
+      if (B) { rounds(B.reload.children[0], B.reload.children[1]); B.swap.textContent = me.weapon.name; B.swap.classList.toggle('long', me.weapon.name.length > 9); B.equip.innerHTML = equipIcon(e.id) + (many && `<em>${many}</em>`); }
+      for (const q of B ? [slot, B.equip] : [slot]) { q.setAttribute('aria-label', e.name); q.classList.toggle('have', me.gear > 0); q.classList.toggle('spent', me.gear <= 0); }
+    }
+    this.gearSlot(me, device); this.runMedals(dt);
+    if (B) {
+      B.reload.style.setProperty('--k', me.reload > 0 ? (1 - me.reload / (me.reloadAll || 1)).toFixed(2) : '0');
+      if (this.held !== !!me.cling) { this.held = !!me.cling; B.jump.innerHTML = actionIcon(this.held ? 'drop' : 'jump'); B.jump.setAttribute('aria-label', this.held ? 'Drop' : 'Jump'); B.jump.classList.toggle('drop', this.held); }
+      // the knife button stays a moment longer than the enemy, so it can't vanish from under a thumb
+      this.knifeT = match.phase === 'live' && match.knifeNear(me) ? 0.35 : this.knifeT - dt; B.knife.classList.toggle('near', me.alive && this.knifeT > 0);
+    }
+    const gone = !me.alive && match.phase !== 'over'; this.root.classList.toggle('gone', gone); if (gone) this.dead.style.setProperty('--k', Math.max(0, Math.min(1, me.respawn / HEALTH.respawn)).toFixed(3));
     if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Number.isFinite(c) ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : ''}|${this.rival(match)}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { this.score.children[i].textContent = x; }); this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.textContent = '';
     this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';

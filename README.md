@@ -20,6 +20,8 @@ npm run build    # type check and build into dist/
 - Movement numbers: `src/sim/tuning.ts`. Air control is `airGrip`.
 - Weapon numbers: `src/sim/weapons.ts`, the only place they exist.
 - Equipment, Augments and GEAR numbers: `src/sim/kit.ts`. What GEAR does: `src/sim/gear.ts`; how it looks going on: `src/art/gearview.ts`. Maps: `src/sim/maps.ts` for the rules, `src/art/worlds.ts` for the look, `src/ui/maps` for the menu pictures.
+- Points and medals: `src/sim/medals.ts`. `match.sheet(player)` sums up one player's match for levels and records.
+- Every icon, and which button does what: `src/ui/icons.ts`, and the lists above `controls()` in `src/ui/app.ts`.
 - Operators: `src/art/operators.ts`. Looks only, one draw call each.
 - Add `?debug` to the address to expose `window.__gear` for testing.
 

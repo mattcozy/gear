@@ -1,5 +1,6 @@
 // Touch, mouse and keyboard, and controllers, all turned into the same small set of wishes.
 import { settings } from './settings';
+import { actionIcon } from '../ui/icons';
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
 export type Device = 'touch' | 'mouse' | 'pad';
@@ -12,7 +13,8 @@ export class Input {
   device: Device = TOUCH ? 'touch' : 'mouse';
   /** touch controls live in here */
   readonly pad = document.createElement('div');
-  equipBtn: HTMLElement | null = null; gearBtn: HTMLElement | null = null; jumpBtn: HTMLElement | null = null;
+  /** the thumb buttons whose look changes during a match. Null without a touch screen */
+  btn: TouchButtons | null = null;
   active = false;
   /** hold to see the scoreboard */
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
@@ -127,14 +129,17 @@ export class Input {
     P.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || !this.active) return; e.preventDefault(); this.down('mouse', e.clientX, e.clientY, e.target as Element, true); });
     addEventListener('pointermove', (e) => { const f = this.fingers.get('mouse'); if (f && e.pointerType !== 'touch') this.slideTo(f, e.clientX, e.clientY); }); addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') this.up('mouse'); });
 
-    const button = (cls: string, label: string, press: () => void, lift: () => void = () => {}) => { const node = el('tb ' + cls, label, P); this.buttons.push({ node, press, lift }); return node; };
-    button('fire', 'FIRE', () => { this.touchFire = true; }, () => { this.touchFire = false; });
-    this.aimBtn = button('aim', 'AIM', () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
-    this.jumpBtn = button('jump', 'JUMP', () => { this.touchJump = true; }, () => { this.touchJump = false; });
-    button('crouch', 'SLIDE', () => this.pressed.add('crouch')); button('reload', 'LOAD', () => this.pressed.add('reload'));
-    button('knife', 'KNIFE', () => this.pressed.add('melee')); button('swap', 'SWAP', () => this.pressed.add('swap')); this.gearBtn = button('gear', 'GEAR', () => this.pressed.add('gear')); this.equipBtn = button('equip', 'FRAG', () => { this.touchEquip = true; }, () => { this.touchEquip = false; });
-    button('pause', '<span></span><span></span>', () => this.pressed.add('pause')).setAttribute('aria-label', 'Pause');
+    const button = (cls: string, label: string, art: string, press: () => void, lift: () => void = () => {}, parent = P) => { const node = el('tb ' + cls, art, parent); node.setAttribute('aria-label', label); this.buttons.push({ node, press, lift }); return node; }, tap = (p: Press) => () => { this.pressed.add(p); };
+    button('fire', 'Fire', actionIcon('fire'), () => { this.touchFire = true; }, () => { this.touchFire = false; });
+    this.aimBtn = button('aim', 'Aim', actionIcon('aim'), () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
+    const jump = button('jump', 'Jump', actionIcon('jump'), () => { this.touchJump = true; }, () => { this.touchJump = false; }); button('crouch', 'Slide or crouch', actionIcon('slide'), tap('crouch'));
+    const gear = button('gear', 'GEAR', '', tap('gear')), equip = button('equip', 'Equipment', '', () => { this.touchEquip = true; }, () => { this.touchEquip = false; }), knife = button('knife', 'Knife', actionIcon('knife'), tap('melee'));
+    // one plate, two buttons: the gun's name swaps, its rounds reload
+    const plate = document.createElement('div'); plate.className = 'plate'; P.append(plate);
+    const swap = button('swap', 'Swap guns', '', tap('swap'), undefined, plate), reload = button('reload', 'Reload', '<b></b><i></i>', tap('reload'), undefined, plate);
+    button('pause', 'Pause', '<span></span><span></span>', tap('pause')); this.btn = { jump, gear, equip, knife, swap, reload };
   }
 }
+export type TouchButtons = Record<'jump' | 'gear' | 'equip' | 'knife' | 'swap' | 'reload', HTMLElement>;
 interface Btn { node: HTMLElement; press: () => void; lift: () => void }
 interface Finger { kind: 'stick' | 'look' | 'button' | 'idle'; x: number; y: number; b?: Btn }
