@@ -9,8 +9,9 @@ export const LEVELS = ['Low', 'Medium', 'High', 'Ultra'];
 const weak = () => {
   if (/Xbox|PlayStation|Nintendo/i.test(navigator.userAgent)) return true;
   try {
-    const g = document.createElement('canvas').getContext('webgl2');
-    return !g || !(g.getExtension('EXT_color_buffer_half_float') || g.getExtension('EXT_color_buffer_float'));
+    // ask the picture we already have: a browser only allows about sixteen, and kills the oldest to make room for more
+    const g = R.getContext();
+    return !(g.getExtension('EXT_color_buffer_half_float') || g.getExtension('EXT_color_buffer_float'));
   } catch {
     return true;
   }
@@ -582,6 +583,10 @@ export class Batch {
 }
 /* ---------- reflections for metal ---------- */
 let env;
+/** the graphics card forgot everything: the next envMap() draws it again */
+export const forgetEnv = () => {
+  env = null;
+};
 export function envMap() {
   if (env) return env;
   const s = new T.Scene(),

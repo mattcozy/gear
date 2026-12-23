@@ -1,7 +1,7 @@
 // One match on this device: draws it, plays its sound, and feeds it your controls. The screens around it live in ui/.
 import * as T from 'three';
 import { R, canvas, resize, view } from '../art/renderer';
-import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm } from '../art/materials.js';
+import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
 import { itemModel, shards } from '../art/items';
 import { anchorModel, cable, jacketModel } from '../art/gearview';
@@ -252,6 +252,11 @@ function draw(dt: number, lookX: number, lookY: number) {
 /* ---------- pause and resume ---------- */
 export function resume() { if (!playing) return; paused = false; hud.show(true); input.pad.classList.add('live'); input.active = true; input.release(true); input.lock(); acc = 0; settle(60); }
 export function pause() { if (paused || !playing || match.phase === 'over') return; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); onPause(); }
+// phones take the graphics card away from a page left in the background. three.js sets itself up again; the map has to be built again too, under whatever is on screen
+canvas.addEventListener('webglcontextlost', () => { pause(); settle(120); });
+canvas.addEventListener('webglcontextrestored', () => { forgetEnv(); rebuild(); });
+function rebuild() { const old = world; scene.remove(stage); world = buildWorld(gm.id); scene = world.scene; settle_(); dropWorld(old); warm(scene, cam); if (playing) rehearse(); settle(120); onRestored(); }
+export let onRestored: () => void = () => {}; export const whenRestored = (f: () => void) => { onRestored = f; };
 input.onLockLost = pause; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 /* ---------- pictures of the map for the title screen and previews ---------- */

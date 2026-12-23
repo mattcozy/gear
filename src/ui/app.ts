@@ -160,7 +160,7 @@ game.whenOver((m, me) => {
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
   leaving = setTimeout(() => { if (screen !== 'match') return; game.end(); go('lobby'); }, 7000);
 });
-game.whenPaused(() => go('paused'));
+game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume;
   return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('div', { class: 'menu-list' }, item('Back to the match', resume, '', true), item('Change loadout', () => loadoutSheet(), 'Arrives with your next life'), item('Settings', () => settingsSheet()), item('Leave match', () => { const done = modal('Leave this match?', [h('p', {}, 'It won’t count on your record.'), h('button', { class: 'go second', onclick: tap(() => { done(); quit(); }) }, 'Leave')]); })));
