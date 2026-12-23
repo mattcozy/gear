@@ -5,6 +5,7 @@ import * as game from '../client/game';
 import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
 import { view } from '../art/renderer';
+import { OPERATORS, operatorOf } from '../art/operators';
 import { MAPS, mapOf } from '../sim/maps';
 import { AUGMENTS, EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { LOBBY, Lobby } from '../sim/lobby';
@@ -76,7 +77,7 @@ function loadouts(changed: () => void) {
   const aug = (n: 0 | 1 | 2) => { const cur = AUGMENTS.find((a) => a.id === L.augments[n]); return opener(n, `Augment ${n + 1}`, cur?.name ?? 'Empty', () => (custom ? (['Peripheral', 'Field Craft'] as const).flatMap((g) => [h('h4', {}, g), ...AUGMENTS.filter((a) => a.group === g).map((a) => { const at = L.augments.indexOf(a.id); return about(a.name + (at >= 0 && at !== n ? ` (in slot ${at + 1})` : ''), a.about, at === n, () => { if (at === n) L.augments[n] = null; else { if (at >= 0) L.augments[at] = L.augments[n]; L.augments[n] = a.id; } keep(); }); })]) : [cur ? h('p', {}, cur.about) : null, h('p', {}, locked)])); };
   return [list, h('div', { class: 'detail' }, name, ...gun('primary', 'Primary', PRIMARIES), ...gun('secondary', 'Secondary', SECONDARIES), ...equip, ...rig, ...aug(0), ...aug(1), ...aug(2))];
 }
-const subject = () => { studio.carry(gunOf(active(), 'primary')); studio.show(slot === 'primary' || slot === 'secondary' ? gunOf(active(), slot) : null); };
+const subject = () => { studio.op = profile.operator; studio.carry(gunOf(active(), 'primary')); studio.show(slot === 'primary' || slot === 'secondary' ? gunOf(active(), slot) : null); };
 
 /* ---------- screens ---------- */
 function frame(left: (HTMLElement | null)[], right: (HTMLElement | null)[], cls = '') {
@@ -97,7 +98,10 @@ function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : 'None yet'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
   return frame([h('h2', {}, `${profile.name}’s record`), r.matches ? h('div', { class: 'bigs' }, big(r.deaths ? (r.kills / r.deaths).toFixed(2) : String(r.kills), 'Kills per death'), big(String(r.wins), r.wins === 1 ? 'Win' : 'Wins')) : h('p', { class: 'help' }, 'Finish a private match and your numbers show up here.')], [h('div', { class: 'lines' }, line('Matches', r.matches), line('Wins', r.wins), line('Losses', r.losses), r.draws ? line('Draws', r.draws) : null, line('Win rate', pct(r.wins, r.matches)), line('Kills', r.kills), line('Deaths', r.deaths), line('Headshot kills', r.headshots), line('Accuracy', pct(r.hits, r.shots))), h('p', { class: 'help' }, 'Saved on this device. Practice doesn’t count.'), r.matches ? h('button', { class: 'quiet', onclick: tap(() => { const done = modal('Clear your record?', [h('p', {}, 'This can’t be undone.'), h('button', { class: 'go second', onclick: tap(() => { clearRecord(); done(); draw(); }) }, 'Clear it')]); }) }, 'Clear record') : null]);
 }
-function operatorTab() { back = () => go('menu', 'play'); return frame([h('h2', {}, 'Training unit'), h('p', { class: 'help' }, 'Everyone wears the same grey shell for now. New operators are on the way.'), h('p', { class: 'help' }, 'Drag to turn it round.')], []); }
+function operatorTab() {
+  back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
+  return frame([h('div', { class: 'list' }, ...OPERATORS.map((o) => h('button', { class: 'item' + (o === O ? ' on' : ''), 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); draw(); }) }, o.name, h('small', {}, o.role))))], [h('div', { class: 'detail bio' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. Every operator plays the same. Drag to turn them round.'))]);
+}
 function loadoutTab() { back = () => (slot ? ((slot = null), draw()) : go('menu', 'play')); const [a, b] = loadouts(draw); return frame([a], [b]); }
 
 /* ---------- lobby ---------- */
