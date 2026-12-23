@@ -12,7 +12,7 @@ import { NetClient, type Person } from '../../src/net/client';
 export const rng = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const navs = new Map<string, Nav>(), navFor = (id: string) => { let n = navs.get(id); if (!n) navs.set(id, (n = new Nav(new Match(mapOf(id)).space, mapOf(id).spawns.slice(0, 1)))); return n; };
 const pct = (a: number[], q: number) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * q)] : 0), r2 = (v: number) => Math.round(v * 100) / 100;
-export interface Net { rtt: number; jitter: number; loss: number }
+export interface Net { rtt: number; jitter: number; loss: number; every?: number }
 /** one direction of a connection: late, uneven, out of order, and it drops things */
 class Link { private q: { at: number; a: Uint8Array }[] = []; bytes = 0; packets = 0; biggest = 0; constructor(private n: Net, private random: () => number) {}
   send(now: number, a: Uint8Array) { this.bytes += a.length; this.packets++; this.biggest = Math.max(this.biggest, a.length); if (this.random() < this.n.loss) return; this.q.push({ at: now + this.n.rtt / 2 + this.random() * this.n.jitter, a }); }
@@ -28,8 +28,8 @@ export function play(o: { nets: Net[]; seats: number; minutes: number; map?: str
   const people: Person[] = Array.from({ length: o.seats }, (_, id) => ({ id, name: 'p' + id, team: o.ffa ? id : id % 2, bot: id >= o.nets.length, kit: kit() })); for (const q of people) m.add(q.name, q.team, q.bot, q.kit);
   let now = 0; const S = { shots: 0, agree: 0, saw: 0, sawHit: 0, dead: 0, off: [] as number[], fixes: [] as number[], lives: 0, starved: 0, frames: 0, hurts: 0, cover: 0, coverMs: [] as number[], shoves: 0 }, shotAt = new Map<string, { on: number; at: Map<number, { x: number; z: number }> }>(), cur = { seq: 0 };
   const guests = o.nets.map((n, id) => {
-    const p = m.get(id)!, up = new Link(n, R), down = new Link(n, R), c: NetClient = new NetClient(map, rules, people, id, (a) => up.send(now, a)), brain = new Bot(c.me, c.match, nav, NORMAL, R), trail: { me: { x: number; y: number; z: number }; at: Map<number, { x: number; y: number; z: number }> }[] = [];
-    host.join(p, (a) => down.send(now, a)); let seq = 0; onShot(c.match, () => { const on = centre(c.match, c.me, false); shotAt.set(id + ':' + seq, { on, at: new Map(c.match.players.filter((q) => q.alive).map((q) => [q.id, { x: q.x, z: q.z }])) }); });
+    const p = m.get(id)!, up = new Link(n, R), down = new Link(n, R), c: NetClient = new NetClient(map, rules, people, id, (a) => up.send(now, a), { every: n.every }), brain = new Bot(c.me, c.match, nav, NORMAL, R), trail: { me: { x: number; y: number; z: number }; at: Map<number, { x: number; y: number; z: number }> }[] = [];
+    host.join(p, (a) => down.send(now, a), n.every); let seq = 0; onShot(c.match, () => { const on = centre(c.match, c.me, false); shotAt.set(id + ':' + seq, { on, at: new Map(c.match.players.filter((q) => q.alive).map((q) => [q.id, { x: q.x, z: q.z }])) }); });
     c.onFix = (jump, life) => { if (life) S.lives++; else { S.fixes.push(jump); if (c.me.shove > 0 || p.shove > 0) S.shoves++; } };
     return { p, up, down, c, brain, trail, run() {
       for (const a of down.due(now)) for (const e of c.receive(a)) if (e.type === 'hurt' && e.who === id && e.by !== id) {

@@ -46,6 +46,8 @@ export const TDM: Rules = { mode: 'tdm', limit: 50, seconds: 600, warmup: 3 };
 export const FFA: Rules = { mode: 'ffa', limit: 25, seconds: 600, warmup: 3 };
 export const PRACTICE: Rules = { mode: 'practice', limit: Infinity, seconds: Infinity, warmup: 0 };
 
+/** one player's numbers, for the scoreboard and records */
+export interface MatchFacts { kills: number; deaths: number; headshots: number; shotsFired: number; shotsHit: number; points: number }
 export interface Target { x: number; y: number; z: number; yaw: number; health: number; down: number }
 
 export class Match {
