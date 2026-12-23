@@ -72,7 +72,7 @@ export function begin(s: Setup) {
   for (const o of s.others) { const p = match.add(o.name, o.team, true, botKit()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p, cast.pop()!)); }
   match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.kit.guns); hands.gear.ready(s.you.kit.gear); hands.draw(); resume(); hud.title(gm.name, s.rules.mode === 'tdm' ? `Team Deathmatch. First to ${s.rules.limit}.` : 'Practice');
 }
-export function end() { playing = false; paused = true; input.active = false; input.release(); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); }
+export function end() { playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); }
 /** a loadout picked mid-match arrives with your next life */
 export function kitNext(k: Kit) { me.nextKit = k; hands.ready(k.guns); hands.gear.ready(k.gear); hands.hold(me.weapon.id, me.weapon.camo); }
 export const state = () => ({ match, me, bots, playing, paused });
@@ -137,7 +137,7 @@ function handle(e: GameEvent) {
     else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head) }); g.gun.visible = false; while (corpses.length > 6) corpses.shift(); } }
   } else if (e.type === 'spawn') {
     const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; lift = 0; killer = null; input.stopAiming(); assist.reset(); hands.draw(); Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: me.eye }); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; g.fig = new Figure(); Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
-  } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
+  } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
 }
 const dirTo = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(d.x, d.y, d.z) || 1; return { x: d.x / l, y: d.y / l, z: d.z / l }; };
 /** how close a bullet came to a point */
@@ -236,8 +236,8 @@ function draw(dt: number, lookX: number, lookY: number) {
 }
 
 /* ---------- pause and resume ---------- */
-export function resume() { if (!playing) return; paused = false; hud.show(true); input.pad.classList.add('live'); input.active = true; input.release(); input.lock(); acc = 0; settle(60); }
-export function pause() { if (paused || !playing || match.phase === 'over') return; paused = true; input.active = false; input.release(); input.unlock(); input.pad.classList.remove('live'); hud.show(false); onPause(); }
+export function resume() { if (!playing) return; paused = false; hud.show(true); input.pad.classList.add('live'); input.active = true; input.release(true); input.lock(); acc = 0; settle(60); }
+export function pause() { if (paused || !playing || match.phase === 'over') return; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); onPause(); }
 input.onLockLost = pause; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 /* ---------- pictures of the map for the title screen and previews ---------- */

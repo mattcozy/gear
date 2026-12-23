@@ -40,7 +40,7 @@ export const DROP_LIFE = 20;
 
 export type Phase = 'warmup' | 'live' | 'over';
 export interface Rules { mode: 'tdm' | 'practice'; limit: number; seconds: number; warmup: number }
-export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 5 };
+export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 3 };
 export const PRACTICE: Rules = { mode: 'practice', limit: Infinity, seconds: Infinity, warmup: 0 };
 
 export interface Target { x: number; y: number; z: number; yaw: number; health: number; down: number }

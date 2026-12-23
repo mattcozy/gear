@@ -74,3 +74,4 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 @media (max-height: 480px) { .name { top: 17%; } .timer { top: 47%; font-size: 76px; } .final { padding-top: 5vh; } .final b { font-size: 60px; } .table.low { top: 64%; } .table header, .table section div { padding: 3px 12px 4px; } }
 @media (prefers-reduced-motion: reduce) { .name.on, .feed div, .final.on { animation-duration: .01s; } .name.on { animation-duration: 2.6s; } }
 #hud:has(.final.on) :is(.name, .score, .feed, .map, .ammo, .slots, .cross, .timer, .cheap) { opacity: 0 !important; }
+.timer:not(:empty)::after { content: 'Get ready'; display: block; font: 700 24px/1.2 'Saira Condensed'; text-align: center; }

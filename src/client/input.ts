@@ -41,8 +41,11 @@ export class Input {
   lock() { if (TOUCH || this.locked) return; try { const p = this.surface.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => { if (!this.everLocked) this.lockTries++; }); } catch { this.lockTries++; } }
   unlock() { if (this.locked) document.exitPointerLock(); }
 
+  /** forget the thumbs. A phone doesn't always say when a finger leaves a control that just disappeared. */
+  private lift() { this.stick.id = this.look.id = -1; this.stick.sx = this.stick.sy = 0; this.rest(); }
+  private rest: () => void = () => {};
   /** let go of everything: used on death, on pause and when the window loses focus */
-  release() { this.keys.clear(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
+  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
   /** a new life starts from the hip. A held aim button has to be let go first. */
   stopAiming() { this.touchAim = false; this.aimBtn?.classList.remove('on'); this.blockAim = true; }
   take(p: Press) { return this.pressed.delete(p); }
@@ -76,16 +79,18 @@ export class Input {
   private buildTouch() {
     const P = this.pad; P.className = 'touch'; const zone = document.createElement('div'); zone.className = 'zone'; P.append(zone);
     this.base = document.createElement('div'); this.base.className = 'stick'; this.nub = document.createElement('i'); this.base.append(this.nub); P.append(this.base);
-    const rest = () => { this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; };
+    const rest = this.rest = () => { this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; };
     const turn = (e: PointerEvent) => { this.mx += (e.clientX - this.look.x) * 0.0058; this.my += (e.clientY - this.look.y) * 0.0048; this.look.x = e.clientX; this.look.y = e.clientY; };
     const grab = (n: HTMLElement, e: PointerEvent) => { e.preventDefault(); this.device = 'touch'; try { n.setPointerCapture(e.pointerId); } catch { /* already gone */ } };
-    zone.addEventListener('pointerdown', (e) => { grab(zone, e); if (e.clientX < innerWidth * 0.42 && this.stick.id < 0) { Object.assign(this.stick, { id: e.pointerId, x: e.clientX, y: e.clientY, sx: 0, sy: 0 }); this.base.classList.add('held'); this.base.style.left = e.clientX + 'px'; this.base.style.top = e.clientY + 'px'; } else if (this.look.id < 0) Object.assign(this.look, { id: e.pointerId, x: e.clientX, y: e.clientY }); });
+    zone.addEventListener('pointerdown', (e) => { grab(zone, e); const left = e.clientX < innerWidth * 0.42; if (left && (this.stick.id < 0 || e.isPrimary || !zone.hasPointerCapture(this.stick.id))) { Object.assign(this.stick, { id: e.pointerId, x: e.clientX, y: e.clientY, sx: 0, sy: 0 }); this.base.classList.add('held'); this.base.style.left = e.clientX + 'px'; this.base.style.top = e.clientY + 'px'; } else if (!left && (this.look.id < 0 || e.isPrimary || !zone.hasPointerCapture(this.look.id))) Object.assign(this.look, { id: e.pointerId, x: e.clientX, y: e.clientY }); });
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerId === this.stick.id) { let x = (e.clientX - this.stick.x) / 46, y = (e.clientY - this.stick.y) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.stick.sx = Math.abs(x) < 0.12 ? 0 : x; this.stick.sy = Math.abs(y) < 0.12 ? 0 : y; this.nub.style.transform = `translate(${x * 40}px,${y * 40}px)`; this.base.classList.toggle('run', y < -0.93); }
       if (e.pointerId === this.look.id) turn(e);
     });
     const up = (e: PointerEvent) => { if (e.pointerId === this.stick.id) { this.stick.id = -1; this.stick.sx = this.stick.sy = 0; rest(); } if (e.pointerId === this.look.id) this.look.id = -1; };
     zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+    // no fingers left on the glass means nothing is held, whatever we were told
+    const none = (e: TouchEvent) => { if (e.touches.length === 0) { this.lift(); this.touchFire = this.touchJump = this.touchEquip = false; P.querySelectorAll('.down').forEach((n) => n.classList.remove('down')); } }; addEventListener('touchend', none); addEventListener('touchcancel', none);
     // every action button also turns the view if you drag off it
     const button = (cls: string, label: string, down: () => void, lift: () => void = () => {}) => {
       const n = el('tb ' + cls, label, P); let id = -1, x = 0, y = 0;
