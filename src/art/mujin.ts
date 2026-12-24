@@ -20,7 +20,7 @@ export function mujin(s: T.Scene) {
   // anything nobody has drawn shows as a plain block, so nothing solid is ever invisible
   for (const q of MUJIN.solids) if (!DRAWN(q) && !INNER(q) && !PARKED.has(q.kind) && !STREET.has(q.kind) && !KNOWN.has(q.kind) && !((q.b ?? 0) >= P)) b.add(K.concrete(), uvBox(q.w, q.h - Math.max(-1, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(-1, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s); far.build(s, false); const ex = express(); s.add(ex);
-  s.add(new T.HemisphereLight('#a7b4d8', '#6d625c', low ? 2.1 : 1.6)); const l = new T.DirectionalLight('#ff9a5c', Q.shadow ? 3.6 : 1.6); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -58, right: 58, top: 34, bottom: -34, near: 5, far: 170 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
+  s.add(new T.HemisphereLight('#c3c9dc', '#85786e', low ? 2.7 : 2.25)); const l = new T.DirectionalLight('#ff9a5c', Q.shadow ? 4.2 : 1.8); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -58, right: 58, top: 34, bottom: -34, near: 5, far: 170 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
   // lamps that matter: the platform's two, the concourse, the hall, the mainframe
   for (const [c, k, d, x, y, z] of low ? LAMPS.slice(0, 3) : LAMPS) { const p = new T.PointLight(c, k * (low ? 1.3 : 1), d, 1.4); p.position.set(x, y, z); s.add(p); }
   let t = 0; return { moving: [ex] as T.Object3D[], tick(dt: number) { t += dt; passing(ex, t); pond.uniforms.time.value = wet.uniforms.time.value = t; } };
