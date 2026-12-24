@@ -2,9 +2,9 @@
 import * as T from 'three';
 import { Q, flatMetal, metal, rng, std, uvBox } from './materials.js';
 import { at, cyl } from './pieces.js';
-import { K, bevel, bench, bin, blockwork, cableRun, courierBox, debris, downpipe, drum, grating, ladder, litter, machineSign, pane, pipe, prism, quad, railing, render, rod, roofVent, shade, sheet, shutDoor, slabs, stain, stencil, wallLamp, antenna, type P2 } from './kit_out';
+import { K, bevel, bench, bin, blockwork, cableRun, courierBox, debris, downpipe, drum, grating, ladder, litter, machineSign, pipe, prism, quad, railing, render, rod, roofVent, shade, sheet, shutDoor, slabs, stain, wallLamp, antenna, type P2 } from './kit_out';
 import { PIT } from '../sim/map_rise';
-import { X0, Z1, all, cargo, compressor, crane, hook, steps, tank, type B } from './rise_pad';
+import { X0, Z1, all, lab, cargo, compressor, crane, hook, steps, tank, type B } from './rise_pad';
 import { CRANE_E } from '../sim/map_rise';
 
 const PI = Math.PI, r = rng(733), Y = PIT.y;
@@ -12,7 +12,7 @@ type Mat = T.Material;
 /** blade wall: frame, posts and slanting blades seen from both sides. Along x, from y0 to y1 */
 function louvres(b: B, x: number, z: number, a: number, L: number, y0: number, y1: number, m: Mat) { const p = at(b, x, 0, z, a), n = Math.max(1, Math.round(L / 2)), s = K.steel(), N = Math.round((y1 - y0 - 0.12) / (Q.level > 0 ? 0.13 : 0.19)); p.add(K.dark(), uvBox(L - 0.04, y1 - y0 - 0.06, 0.02), 0, (y0 + y1) / 2, 0); for (const y of [y0 + 0.04, y1 - 0.03]) p.add(s, bevel(L, 0.08, 0.2, 0.015), 0, y, 0); for (let i = 0; i <= n; i++) p.add(s, bevel(0.08, y1 - y0, 0.19, 0.015), -L / 2 + 0.04 + (i * (L - 0.08)) / n, (y0 + y1) / 2, 0); for (let i = 0; i < N; i++) for (const q of [-1, 1]) p.add(m, uvBox(L - 0.06, 0.012, 0.11), 0, y0 + 0.13 + (i * (y1 - y0 - 0.16)) / N, q * 0.055, q * 0.75); }
 /** louvred door or panel set in a face */
-const tag = (b: B, t: string, x: number, y: number, z: number, a: number, w: number, h: number, c = '#c4c1b4') => b.add(stencil(t, c, 512, Math.max(40, Math.round((512 * h) / w))), pane(w, h), x, y, z, 0, a);
+const tag = (b: B, t: string, x: number, y: number, z: number, a: number, w: number, h: number, c = '#c4c1b4') => b.add(...lab(t, c, w, h), x, y, z, 0, a);
 
 function yard(b: B) {
   const { x0, x1, z0, z1 } = PIT, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0, con = blockwork('#8a8d8a'), fl = slabs('#6f706a'), cap = K.galv(), d = K.dark(), teal = flatMetal('#5b7774', 0.5, 0.25);
