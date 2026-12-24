@@ -62,7 +62,7 @@ export class Strikes {
   /** where something would go if you called it now, looking this way */
   spot(p: Player, id: StreakId, yaw: number, pitch: number): Spot {
     const S = this.m.space, M = this.m.map, falls = id === 'care' || id === 'overclock', far = id === 'turncoat' ? 5 : id === 'gridlock' ? 16 : 28, r = id === 'overclock' ? 0.95 : id === 'care' ? 0.6 : 0.4, tall = id === 'overclock' ? 2.6 : 1.3;
-    const e = eyeOf(p), d = forwardOf(yaw, pitch), t = Math.max(0, Math.min(S.ray(e, d, far).t, far) - 0.35), at = { x: e.x + d.x * t, y: e.y + d.y * t, z: e.z + d.z * t }, gap = falls && M.gaps ? [...M.gaps].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : null;
+    const e = eyeOf(p), d = forwardOf(yaw, pitch), t = Math.max(0, Math.min(S.ray(e, d, far).t, far) - 0.35), at = { x: e.x + d.x * t, y: e.y + d.y * t, z: e.z + d.z * t }; at.x = clamp(at.x, r + 0.4 - M.halfX, M.halfX - r - 0.4), at.z = clamp(at.z, r + 0.4 - M.halfZ, M.halfZ - r - 0.4); const gap = falls && M.gaps ? [...M.gaps].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : null;
     if (gap) { at.x = clamp(at.x, gap.x - gap.w / 2 + r, gap.x + gap.w / 2 - r); at.z = clamp(at.z, gap.z - gap.d / 2 + r, gap.z + gap.d / 2 - r); at.y = Math.min(at.y, 2); }
     // the nearest place with room for it, within a couple of steps
     for (let ring = 0; ring <= (gap ? 8 : 5); ring++) for (let k = 0; k < (ring ? 10 : 1); k++) {
@@ -85,7 +85,7 @@ export class Strikes {
     const M = this.m.map, ride = (s: Strike) => { if (!p.bot) p.steer = s.id; };
     switch (id) {
       case 'signal': case 'blackout': case 'takeover': case 'singularity': {
-        this.list = this.list.filter((q) => q.kind !== id || q.who !== p.id); this.add(p, id, { x: 0, y: id === 'singularity' ? 9 : 25, z: 0 });
+        this.list = this.list.filter((q) => q.kind !== id || q.who !== p.id); this.add(p, id, { x: 0, y: id === 'singularity' ? 17 : 25, z: 0 });
         if (id === 'blackout') for (const s of [...this.list]) if (this.m.get(s.who)?.team !== p.team && (HULL[s.kind] || s.kind === 'signal' || s.kind === 'reaper')) { this.drop(s); if (HULL[s.kind]) this.m.events.push({ type: 'boom', at: { x: s.x, y: s.y + 0.4, z: s.z } }); } break;
       }
       case 'stray': this.list = this.list.filter((q) => q.kind !== id || q.who !== p.id); this.add(p, id, { x: p.x, y: p.y + 1.6, z: p.z }, p.yaw).wait = 0.8; break;
