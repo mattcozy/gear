@@ -121,7 +121,7 @@ const ramps: Solid[] = [-1, 1].flatMap((s) => Array.from({ length: RN }, (_, i) 
 }).flat());
 const plaza: Solid[] = [
   ...ramps, S(-HX, HX, 25.75, HZ + 0.6, P, 'ground'), S(-0.3, 0.3, RZ, 25.75, P, 'ground'),
-  ...[-1, 1].flatMap((s) => { const m = (a: number, b: number) => (s > 0 ? [a, b] : [-b, -a]) as [number, number]; return [S(...m(7.7, HX), Z.hall, Z.exit, P, 'ground'), S(...m(COURT, HX), Z.exit, RZ, P, 'ground'), S(...m(RX, HX), RZ, 25.8, P, 'ground'), S(...m(RX, RX + 0.2), RZ, RZ + 1.2, P, 'ground'), S(...m(COURT, COURT + 0.08), Z.exit + 0.3, RZ, P + 1.05, 'rail', { b: P, soft: true })]; }),
+  ...[-1, 1].flatMap((s) => { const m = (a: number, b: number) => (s > 0 ? [a, b] : [-b, -a]) as [number, number]; return [S(...m(7.7, HX), Z.hall, Z.exit, P, 'ground'), S(...m(COURT, HX), Z.exit, RZ, P, 'ground'), S(...m(RX, HX), RZ, 25.8, P, 'ground'), S(...m(RX - 1.15, RX + 0.2), RZ, RZ + 1.2, P, 'curve'), S(...m(COURT, COURT + 0.08), Z.exit + 0.3, RZ, P + 1.05, 'rail', { b: P, soft: true })]; }),
   // the bus loop, west; the drone hub, east
   up(-9.4, 22.8, 2.3, 6, 2.8, 'bus', { r: 0.1 }), lid(-9.4, 22.8, 3, 6.4, P + 2.8), up(-12.6, 17, 0.8, 2.6, 2.3, 'shelter'), up(-5.4, 26.2, 1.8, 0.8, 1.1, 'planter'), up(0, 26, 1.6, 1.6, 0.9, 'planter'),
   up(11.2, 23.4, 3.6, 4, 2.7, 'hub'), lid(11.2, 23.4, 3.6, 4, P + 2.7), up(8.2, 25.6, 1.1, 1.1, 1.1, 'crate', { r: 0.2 }), up(8.4, 20.6, 1.7, 3, 1.35, 'pod', { r: 0.25 }), up(12.3, 16, 1.2, 1.4, 1.2, 'crate'), up(-8.5, 15.2, 1, 1.4, 1.2, 'planter'), up(8.5, 14.6, 0.8, 1.2, 1.1, 'planter'), up(5, 27, 1.8, 0.8, 1.1, 'planter'),
