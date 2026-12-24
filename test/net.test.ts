@@ -8,6 +8,7 @@ import { Match, TDM } from '../src/sim/match';
 import { MAPS } from '../src/sim/maps';
 import { idle, type Command } from '../src/sim/player';
 import { kitOf } from '../src/sim/kit';
+import { STREAKS, streakOf } from '../src/sim/streaks';
 import { MOVE } from '../src/sim/tuning';
 import { NetHost } from '../src/net/host';
 import { NetClient } from '../src/net/client';
@@ -35,6 +36,16 @@ describe('online', () => {
     for (const s of [seen, other]) for (const k of ['overwatch', 'signal', 'hellfall']) expect([...s]).toContain(k);
     expect(e.c.me.steer).toBeGreaterThan(0); const spot = [e.p.x, e.p.z]; for (let t = 0; t < 420; t++) g.step((i) => (i === 0 ? { forward: e.c.me.steer ? 1 : 0 } : {}));
     expect(e.p.steer).toBe(0); expect(e.c.me.steer).toBe(0); expect(e.c.match.strikes.list.some((s) => s.kind === 'hellfall')).toBe(false); expect(Math.hypot(e.p.x - spot[0], e.p.z - spot[1])).toBeLessThan(1.5);
+  });
+  it('a guest can place, drive, aim and cancel the newer killstreaks, and sees everyone else\'s', () => {
+    const g = pair(6, 0.05), [e, foe] = g.ends, seen = new Set<string>(); for (let t = 0; t < 60; t++) g.step(() => ({}));
+    for (const id of STREAKS.map((s) => s.id).filter((k) => k !== 'singularity' && k !== 'blackout')) {
+      Object.assign(e.p, { bonus: STREAKS.findIndex((s) => s.id === id) + 1, health: 100, protection: 0 }); for (let t = 0; t < 25; t++) g.step(() => ({})); expect(e.c.me.bonus, id).toBeGreaterThan(0);
+      for (let k = 0; k < 6 && e.p.bonus; k++) for (let t = 0; t < 30; t++) g.step((i) => (i === 0 ? { yaw: k, pitch: -0.5, streak: t === 0 ? 4 : 0 } : {})); expect(e.p.bonus, id).toBe(0); for (const s of foe.c.match.strikes.list) seen.add(s.kind);
+      if (streakOf(id).pilot) { expect(e.c.me.steer, id).toBeGreaterThan(0); for (let t = 0; t < 40; t++) g.step((i) => (i === 0 ? { yaw: 1, pitch: -0.6, fire: t % 10 === 0 } : {})); expect(e.c.me.steer, id).toBe(e.p.steer); for (let t = 0; t < 40; t++) g.step((i) => (i === 0 && t === 0 ? { streak: 1 } : {})); expect(e.p.steer, id).toBe(0); expect(e.c.me.steer, id).toBe(0); }
+      g.m.strikes.list = []; if (!e.p.alive) for (let t = 0; t < 300; t++) g.step(() => ({}));
+    }
+    expect(seen.size).toBeGreaterThan(13);
   });
   it('ignores junk', () => {
     const R = rng(2), { host, ends } = pair(); for (let n = 0; n < 4000; n++) { const a = Uint8Array.from({ length: Math.floor(R() * 300) }, () => Math.floor(R() * 256)); a[0] = 1 + (n & 1); getInput(a); getSnap(a); host.receive(ends[0].p, a); ends[0].c.receive(a.slice(0, 5)); }
