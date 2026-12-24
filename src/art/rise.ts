@@ -5,9 +5,10 @@ import { Batch, Q, noise, rng, uvBox } from './materials.js';
 import { puddles } from './pieces.js';
 import { K, bevel, grating, slabs, stain } from './kit_out';
 import { RISE } from '../sim/maps';
-import { BITE, PAD, PIT, ROOF, SUITE, WARD, ground } from '../sim/map_rise';
+import { BITE, PIT, ROOF, SUITE, WARD, ground } from '../sim/map_rise';
 import { X0, X1, Z0, Z1, all, felt, pad, rails, type B } from './rise_pad';
 import { INSIDE, beat, buildings } from './rise_ward';
+import { ROOFED, roofscape } from './rise_roof';
 import { city, smoke } from './rise_city';
 
 const PI = Math.PI;
@@ -39,15 +40,15 @@ function brink(b: B) {
   for (const q of all('rail').filter((q) => !(q.b ?? 0))) rails(b, q); void X1; void Z0; void Z1;
 }
 /** solids nobody has drawn yet show as plain blocks, so nothing solid is ever invisible */
-const DRAWN = new Set(['parapet', 'kerb', 'grate', 'rail', 'deck', 'strut', 'netting', 'plant', 'pipes', 'landing', 'stair', 'heli', 'air', 'gurney', 'foam', 'crane-leg', 'platform', 'lookdeck', 'lookleg', 'lookside', 'lookroof', 'tank', ...INSIDE]);
+const DRAWN = new Set(['parapet', 'kerb', 'grate', 'rail', 'deck', 'strut', 'netting', 'plant', 'pipes', 'landing', 'stair', 'heli', 'air', 'gurney', 'foam', 'crane-leg', 'platform', 'lookdeck', 'lookleg', 'lookside', 'lookroof', 'tank', ...INSIDE, ...ROOFED]);
 
 export function rise(s: T.Scene) {
   const b = new Batch(), far = new Batch(), r = rng(61); s.background = new T.Color('#a4a3a2'); s.fog = new T.FogExp2('#b39d98', 0.0052); s.add(sky());
-  groundwork(b, s, r); brink(b); pad(b); buildings(b, s); city(far); smoke(s);
-  for (const q of RISE.solids) if (!DRAWN.has(q.kind) && q.kind !== 'ceiling' && !(['acbox', 'cargo'].includes(q.kind) && ((q.b ?? 0) > 1 || (Math.abs(q.x - PAD.x) < 7.7 && Math.abs(q.z - PAD.z) < 8)))) b.add(K.concrete(), uvBox(q.w, q.h - Math.max(-2, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(-2, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
+  groundwork(b, s, r); brink(b); pad(b); buildings(b, s); roofscape(b); city(far); smoke(s);
+  for (const q of RISE.solids) if (!DRAWN.has(q.kind) && q.kind !== 'ceiling') b.add(K.concrete(), uvBox(q.w, q.h - Math.max(-2, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(-2, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s); far.build(s, false);
-  s.add(new T.HemisphereLight('#a9bbd6', '#83706a', 1.55)); const l = new T.DirectionalLight('#ffb074', Q.shadow ? 5.2 : 3); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -42, right: 42, top: 34, bottom: -30, near: 5, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.05; }
+  s.add(new T.HemisphereLight('#a9bbd6', '#83706a', 1.55)); const l = new T.DirectionalLight('#ffb882', Q.shadow ? 4.9 : 3); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -42, right: 42, top: 34, bottom: -30, near: 5, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.05; }
   // lamps that matter: the ward's two, the lobby's
-  for (const [c, k, d, x, z] of [['#cfe6ee', 15, 13, -14.6, -22], ['#cfe6ee', 11, 11, -23, -18], ['#ffe2b8', 17, 13, 13.6, 17.4], ['#d8ecf0', 11, 11, 5.8, 20]] as [string, number, number, number, number][]) { const p = new T.PointLight(c, k, d, 1.5); p.position.set(x, 2.8, z); s.add(p); }
+  for (const [c, k, d, x, z] of [['#bfe0dc', 7, 12, -14.6, -20], ['#8fe8b4', 5, 6, -8.6, -25.2], ['#ffe2b8', 17, 13, 13.6, 17.4], ['#d8ecf0', 11, 11, 5.8, 20]] as [string, number, number, number, number][]) { const p = new T.PointLight(c, k, d, 1.5); p.position.set(x, z < -25 ? 1.5 : 2.8, z); s.add(p); }
   let t = 0; return { tick: (dt: number) => { t += dt; beat.tick(t); } };
 }
