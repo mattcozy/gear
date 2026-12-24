@@ -58,7 +58,7 @@ const ward: Solid[] = [
   // the ward itself: a row of bays under the north windows, the nurses' station in the middle
   bed(-16.4, -25.9), bed(-13.2, -25.9), bed(-9.4, -25.9), bed(-6.4, -25.9), curtain(-14.8, -26.1, 0.08, 1.9), curtain(-11.3, -26.1, 0.08, 1.9), curtain(-7.9, -26.1, 0.08, 1.9),
   s('station', -11.3, -18.7, 4.4, 0.75, 1.1, { label: '+z' }), s('station', -13.15, -20.1, 0.7, 2.1, 1.1, { label: '-x' }), s('station', -9.45, -20.1, 0.7, 2.1, 1.1, { label: '+x' }), s('files', -11.3, -22, 2.4, 0.5, 1.35),
-  bed(-16.2, -21.6, '+z'), s('trolley', -6.3, -22.3, 0.6, 1, 1), s('chairs', -5.05, -16.2, 0.6, 2.2, 0.85), s('trolley', -16.6, -16, 0.95, 0.55, 1),
+  bed(-16.2, -21.6, '+z'), s('wheelchair', -5.4, -17.85, 0.85, 0.62, 0.9, { r: 0, label: 'l' }), s('wheelchair', -13.9, -15.6, 0.62, 0.85, 0.9, { r: 0.6 }), s('trolley', -6.3, -22.3, 0.6, 1, 1), s('chairs', -5.05, -16.2, 0.6, 2.2, 0.85), s('trolley', -16.6, -16, 0.95, 0.55, 1),
   // east end: intensive care, and the medicine store behind it
   bed(2.6, -25.9), s('monitor', 1.4, -26.7, 0.6, 0.6, 1.7), curtain(0.6, -26, 0.08, 1.8), s('cabinet', -2.9, -22, 2.2, 0.5, 2), s('trolley', 2.9, -22.4, 0.95, 0.55, 1),
   s('shelf-med', -3.9, -16.1, 0.6, 2.2, 2), s('shelf-med', -0.3, -18, 2.4, 0.6, 2), s('cabinet', 3.4, -20.2, 0.5, 2, 2),
@@ -72,7 +72,7 @@ const suite: Solid[] = [
   s('desk', 7.7, 15.6, 0.8, 1.8, 0.75, { label: '-x' }), s('desk', 4.6, 18.6, 1.8, 0.8, 0.75, { label: '-z' }), s('files', 8.2, 18.95, 1.6, 0.5, 1.35),
   s('couch', 5.8, 22.6, 0.8, 2, 0.75), s('cabinet', 7.6, 19.85, 2.2, 0.5, 2), s('sinks', 3, 22.2, 0.6, 2, 0.95), s('monitor', 7, 23.6, 0.6, 0.6, 1.7), s('trolley', 8.9, 20.9, 0.55, 0.95, 1),
   // the lobby: desk under its sign, the pillar, waiting chairs
-  s('reception', 13.7, 17.2, 3.6, 0.8, 1.1), s('signwall', 13.7, 18.5, 3.2, 0.2, 2.5), s('pillar', 13.7, 21.7, 0.8, 0.8, ROOM), s('chairs', 11.1, 20.8, 0.6, 2.4, 0.85, { label: '+x' }), s('chairs', 16.3, 23.9, 2.2, 0.6, 0.85, { label: '-z' }), s('chairs', 16.95, 18, 0.6, 2.4, 0.85, { label: '-x' }), s('vend', 10.3, 14.65, 0.8, 0.9, 1.85), s('plantpot', 16.9, 14.6, 0.6, 0.6, 1.1),
+  s('reception', 13.7, 17.2, 3.6, 0.8, 1.1), s('signwall', 13.7, 18.5, 3.2, 0.2, 2.5), s('pillar', 13.7, 21.7, 0.8, 0.8, ROOM), s('chairs', 11.1, 20.8, 0.6, 2.4, 0.85, { label: '+x' }), s('chairs', 16.3, 23.9, 2.2, 0.6, 0.85, { label: '-z' }), s('chairs', 16.95, 18, 0.6, 2.4, 0.85, { label: '-x' }), s('wheelchair', 15.9, 21.9, 0.62, 0.85, 0.9, { r: 2.2 }), s('vend', 10.3, 14.65, 0.8, 0.9, 1.85), s('plantpot', 16.9, 14.6, 0.6, 0.6, 1.1),
   // washrooms: three stalls and the basins
   ...[14.2, 15.5, 16.8, 18.1].slice(1).map((z) => s('stall', 24, z - 0.02, 1.4, 0.06, 2)), ...[14.8, 16.15, 17.45].map((z) => s('wc', 24.35, z, 0.66, 0.45, 0.8)), s('sinks', 21, 14.4, 2.6, 0.6, 0.95), s('sluice', 22.4, 18.75, 1.6, 0.6, 0.95),
   // the stairs up to the lift motor room, and its landing
@@ -114,7 +114,7 @@ const yard: Solid[] = [
   s('acbox', -2.4, -1.2, 1.7, 1.7, -0.2, { b: low }), s('pumps', -2, 6.3, 2.6, 1.2, -0.6, { b: low }), s('panel', 12.55, -1.6, 0.6, 2, 0.2, { b: low }), s('pipe-post', -0.2, -8.6, 0.5, 0.5, 1.4, { b: low }),
 ];
 
-const generator = (z: number, label: string) => s('gen', 23.9, z, 2, 3.8, 2.2, { label });
+const generator = (z: number, label: string) => s(label === '1' ? 'tw' : 'gen', 23.9, z, 2, 3.8, 2.2, { label });
 const rooftop: Solid[] = [
   // north-west: the stair head with its step, and the strip in front of the ward
   s('shed', -20.6, -8.2, 4.6, 3.2, 2.7, { label: 'stairhead' }), s('chiller', -15.4, -7.2, 2.2, 3.4, 2.3), s('acbox', -9.2, -11.6, 1.9, 1.3, 2.1), s('acbox', 3.2, -12.2, 1.9, 1.3, 2.1), s('cargo', -14.6, -12.6, 1.2, 1, 1.05, { r: 0.2 }), s('screen', -25.2, -9.6, 3.2, 0.2, 2.5), s('ductrun', -11, -3.8, 1.1, 5, 2.2), s('vent', -15.4, 0.6, 1.1, 1.1, 1.1), s('ductrun', -19.4, -1.6, 4.6, 1.1, 2.2),
@@ -125,9 +125,9 @@ const rooftop: Solid[] = [
   // between the yard and the lobby
   s('screen', -2.2, 17.2, 0.2, 4.4, 2.5), s('vent', -6.4, 9.6, 1.2, 1.2, 1.25), s('chiller', 3.4, 11, 3.2, 1.6, 2.3), s('low', 8.2, 11.6, 2.8, 0.4, 1.05), s('chiller', 17.4, 11.2, 1.8, 2.6, 2.3), s('bench', 20.6, 12.9, 1.8, 0.5, 0.46), s('ductrun', -5.2, 19, 4.6, 1.1, 2.2),
   // east: the hut by the yard, rooflights, the other crane, oxygen, generator alley
-  s('shed', 14.8, 5.4, 3, 3.4, 2.7, { label: 'yardhut' }), s('skylight', 17.6, -2.6, 2, 3.4, 1.15, { r: 0.35 }), s('skylight', 19, 5, 2, 3.4, 1.15, { r: 0.35 }), s('skylight', 23.6, 7.6, 2, 3.4, 1.15, { r: 0.35 }), s('footing', CRANE_E.x, CRANE_E.z, 3.2, 3.2, 0.8), s('tw', CRANE_E.x, CRANE_E.z, 1.8, 1.8, CRANE_E.h),
+  s('shed', 14.8, 5.4, 3, 3.4, 2.7, { label: 'yardhut' }), s('skylight', 17.6, -2.6, 2, 3.4, 1.15, { r: 0.35 }), s('skylight', 19, 5, 2, 3.4, 1.15, { r: 0.35 }), s('skylight', 23.6, 7.6, 2, 3.4, 1.15, { r: 0.35 }), s('footing', CRANE_E.x, CRANE_E.z, 3.2, 3.2, 0.8), s('crane-leg', CRANE_E.x, CRANE_E.z, 1.8, 1.8, CRANE_E.h),
   s('oxygen', 18.4, -21.4, 2.3, 6.4, 3), s('oxygen', 23.8, -21.4, 2.3, 6.4, 3), s('shed', 6.1, -24, 4.2, 6.2, 2.7, { label: 'leanto' }), s('drums', 14, -19.4, 1.9, 1.3, 0.9), s('chiller', 9.6, -16.6, 3.4, 1.8, 2.3), generator(-4.6, '1'), generator(0.8, '2'), s('screen', 17.6, -7, 4.4, 0.2, 2.5), s('vent', 15.4, -13.4, 1.2, 1.2, 1.25), s('cargo', 24.6, -13.6, 1.2, 1.2, 1.2, { r: 0.12 }), s('screen', 12.6, -23.6, 0.2, 4.2, 2.5), s('screen', 26.7, 12.6, 1.8, 0.2, 2.5), s('acbox', 25.9, 26.4, 1.1, 1.1, 1.2), s('acbox', 5.2, 26.9, 1.6, 0.9, 1.1), s('walkover', 9.6, -11.3, 5, 1.7, 0.4),
-  s('courier', 8.9, 13.35, 0.62, 0.42, 0.4),
+  s('courier', 8.9, 13.35, 0.62, 0.42, 0.4, { label: 'MUJIN AUTO-RAIL', r: 0.12 }), s('courier', -9.4, 14.7, 0.62, 0.42, 0.4, { label: 'KESTREL POINT HOSPITAL', r: 0.6 }),
 ];
 const at = (list: number[][]): Spawn[] => list.map(([x, z, yaw]) => ({ x, y: 0, z, yaw }));
 export const RISE_MAP = {
