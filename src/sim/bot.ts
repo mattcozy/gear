@@ -18,7 +18,15 @@ export class Bot {
   constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
-  command(): Command {
+  command(): Command { const c = this.choose(); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
+  /** where there is a drop: never step, slide or jump towards it */
+  private mind(c: Command) {
+    const p = this.me, s = Math.sin(c.yaw), k = Math.cos(c.yaw), over = (dx: number, dz: number) => { const l = Math.hypot(dx, dz); return l > 0.01 && [0.45, 0.9, 1.4].some((d) => this.match.space.floor(p.x + (dx / l) * d, p.y, p.z + (dz / l) * d) < this.match.map.fall!); }, dx = -s * c.forward + k * c.right, dz = -k * c.forward - s * c.right;
+    if (over(dx, dz)) { if (!over(-s * c.forward, -k * c.forward)) c.right = 0; else { c.forward = c.right = 0; } this.strafe *= -1; c.sprint = c.jump = c.crouch = false; }
+    // carried towards it: push back
+    if (over(p.vx, p.vz) && Math.hypot(p.vx, p.vz) > 0.5) { const l = Math.hypot(p.vx, p.vz), bx = -p.vx / l, bz = -p.vz / l; c.forward = -s * bx - k * bz; c.right = k * bx - s * bz; c.sprint = c.jump = c.crouch = false; }
+  }
+  private choose(): Command {
     const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
     if (!p.alive) { this.wasAlive = false; return c; }
     if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; this.chaining = false; if (S.chain) this.chainWait = this.between(S.chain); }

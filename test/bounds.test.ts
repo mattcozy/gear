@@ -64,6 +64,7 @@ describe('every ledge under a low ceiling, attacked with every GEAR', () => {
       for (let i = 0; i < 150; i++) {
         const a = Math.atan2(-(s.x + (r() - 0.5) * 0.3 - p.x), -(s.z + (r() - 0.5) * 0.3 - p.z)), was = { x: p.x, z: p.z, reel: !!p.reel }; if (!gear && k % 3 === 0 && i === 40) Object.assign(p, { shove: 1.5, shoveX: -Math.sin(a), shoveZ: -Math.cos(a), shoveY: p.y + 1.1, mantle: null, cling: null, slide: 0 });
         m.step(new Map([[p.id, { ...idle(a, gear === 'kickback' ? -1.3 : 0), forward: 1, sprint: true, jump: i % 20 < 10, crouch: i > 10 && r() < 0.05, fire: gear === 'kickback' && i > 10 && i % 3 === 0, gear: gear === 'snapback' && i === 120 }]])); m.events = [];
+        if (!p.alive) break; // over the edge
         const where = `${gear} at ${s.kind} ${s.x},${s.z}: ${was.x.toFixed(2)},${was.z.toFixed(2)} to ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; if (!p.reel && !was.reel) expect(Math.hypot(p.x - was.x, p.z - was.z), where).toBeLessThan(0.7); expect(out(p.x, p.z), where).toBe(false); expect(p.y + p.eye, where).toBeLessThan(space.roof(p.x, p.y + 0.3, p.z, 0.2, true) - 0.1);
         if (p.grounded) expect(space.roof(p.x, p.y + 0.02, p.z, 0.1) - p.y, where).toBeGreaterThan(MOVE.crouchHeight - 0.01);
       }
@@ -74,10 +75,10 @@ describe('every ledge under a low ceiling, attacked with every GEAR', () => {
 
 describe('nobody is ever moved further than they could go', () => {
   for (const map of MAPS) it(map.name, () => {
-    const r = rng(77), m = new Match(map, r, open), ps = GEARS.map((g) => m.add(g.id, 0, false, kitOf(undefined, 'flash', ['carbon'], g.id))), yaw = ps.map(() => r() * 6.28), was = ps.map((p: Player) => ({ x: p.x, z: p.z, reel: false }));
+    const r = rng(77), m = new Match(map, r, open), ps = GEARS.map((g) => m.add(g.id, 0, false, kitOf(undefined, 'flash', ['carbon'], g.id))), yaw = ps.map(() => r() * 6.28), was = ps.map((p: Player) => ({ x: p.x, z: p.z, reel: false, deaths: 0 }));
     for (let i = 0; i < 60 * 240; i++) {
       const c = new Map<number, Command>(); ps.forEach((p, k) => { if (r() < 0.03) yaw[k] += (r() - 0.5) * 3; if (Math.hypot(p.vx, p.vz) < 1 && r() < 0.1) yaw[k] = r() * 6.28; c.set(p.id, { ...idle(yaw[k], 0), forward: 1, sprint: true, jump: r() < 0.03, crouch: r() < 0.03, fire: r() < 0.03, gear: r() < 0.002 }); }); m.step(c); m.events = [];
-      ps.forEach((p, k) => { const w = was[k], far = Math.hypot(p.x - w.x, p.z - w.z); if (!p.reel && !w.reel) expect(far, `${p.name} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`).toBeLessThan(0.7); was[k] = { x: p.x, z: p.z, reel: !!p.reel }; });
+      ps.forEach((p, k) => { const w = was[k], far = Math.hypot(p.x - w.x, p.z - w.z); if (!p.reel && !w.reel && p.deaths === w.deaths && p.alive) expect(far, `${p.name} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`).toBeLessThan(0.7); if (p.alive) was[k] = { x: p.x, z: p.z, reel: !!p.reel, deaths: p.deaths }; });
     }
   }, 60000);
 });

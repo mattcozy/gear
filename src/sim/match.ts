@@ -135,7 +135,7 @@ export class Match {
     // flying a missile, your body just stands there
     if (!this.echo && c.streak) this.strikes.press(p, c.streak - 1, c.yaw, c.pitch); if (p.steer) { if (!this.echo) this.strikes.steer(p, c); c = idle(p.yaw, p.pitch); }
     stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); }, () => this.coverFor(p));
-    this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
+    this.keepIn(p); if (this.map.fall !== undefined && p.y < this.map.fall) return this.fell(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
     if (p.knife > 0) this.stab(p);
     if (p.ready >= 0) this.hold(p, c.equip);
     if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.fire ? c.assisted : p.tapAssisted); if (wearing(p, 'kickback')) { const a = aimOf(p), d = forwardOf(a.yaw, a.pitch); if (flying(p, d)) p.ammo = Math.min(p.weapon.magazine, p.ammo + 1); kickback(p, d); } }
@@ -149,6 +149,10 @@ export class Match {
     return (seen.length ? null : findCover(p, this.space, all, true)) ?? findCover(p, this.space, all); }
   /** who threw whom, and from where */
   private thrown = new Map<number, { by: Player; x: number; z: number }>();
+  /** the last throw each player took, for `fell` */
+  private launched = new Map<number, { by: Player; time: number }>();
+  /** over the edge. It counts for whoever threw them in the last few seconds, or else against themselves */
+  private fell(q: Player) { const t = this.launched.get(q.id), by = t && this.time - t.time <= FELL.window && this.players.includes(t.by) ? t.by : q; q.protection = 0; this.damage(q, by, q.health + 1, false, { x: 0, y: -1, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, by === q ? FELL.name : gearOf('magnet').name); }
   /** a thrown player met something solid */
   private slammed(q: Player) { const t = this.thrown.get(q.id); this.thrown.delete(q.id); if (t && q.alive && Math.hypot(q.x - t.x, q.z - t.z) >= GX.magnet.far) this.damage(q, t.by, GX.magnet.wall, false, { x: q.shoveX, y: 0, z: q.shoveZ }, { x: q.x, y: q.y + 1, z: q.z }, 0, gearOf('magnet').name); }
   /** Magnetic Repulsion: whoever is closest to your crosshair goes flying, hurt. One try. */
@@ -159,7 +163,7 @@ export class Match {
       const miss = Math.acos(clampOne((dx * d.x + dy * d.y + dz * d.z) / l)); if (miss < M.cone + 0.55 / l && miss < off && this.space.clear(e, at)) { best = q; off = miss; }
     }
     this.events.push({ type: 'pulse', who: p.id, hit: best ? best.id : -1, from: e, dir: d, far: best ? Math.hypot(best.x - p.x, best.z - p.z) : 12 }); p.protection = 0; p.tossed = 0.42;
-    if (best) { const q = best, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; Object.assign(q, { shove: M.time, shoveX: l > 0.05 ? dx / l : d.x, shoveZ: l > 0.05 ? dz / l : d.z, shoveY: q.y + M.lift, cling: null, mantle: null, slide: 0, roll: 0, crouching: false, sprinting: false }); this.thrown.set(q.id, { by: p, x: q.x, z: q.z }); this.damage(q, p, M.damage, false, { x: q.shoveX, y: 0, z: q.shoveZ }, { x: q.x, y: q.y + 1, z: q.z }, l, gearOf('magnet').name); }
+    if (best) { const q = best, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; Object.assign(q, { shove: M.time, shoveX: l > 0.05 ? dx / l : d.x, shoveZ: l > 0.05 ? dz / l : d.z, shoveY: q.y + M.lift, cling: null, mantle: null, slide: 0, roll: 0, crouching: false, sprinting: false }); this.thrown.set(q.id, { by: p, x: q.x, z: q.z }); this.launched.set(q.id, { by: p, time: this.time }); this.damage(q, p, M.damage, false, { x: q.shoveX, y: 0, z: q.shoveZ }, { x: q.x, y: q.y + 1, z: q.z }, l, gearOf('magnet').name); }
     switchOff(p, (what) => this.events.push({ type: 'move', who: p.id, what, speed: 0 }));
   }
 
@@ -324,15 +328,17 @@ export class Match {
     if (!kill) return;
     // read what medals ask about now: death clears it
     const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }); if (!self) this.tally(q).killedBy = by.id;
-    q.health = 0; q.alive = false; q.active = 0; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
+    this.launched.delete(q.id); q.health = 0; q.alive = false; q.active = 0; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
     if (!self) { by.kills++; if (this.rules.mode !== 'practice') this.strikes.scored(by, weapon); if (head) by.headshots++; }
     // blowing yourself up gives the other side the point. On your own, it just costs you one
     if (this.phase === 'live') { if (this.rules.mode !== 'ffa') this.scores[self ? 1 - by.team : by.team]++; else this.scores[by.team] = Math.max(0, this.scores[by.team] + (self ? -1 : 1)); }
-    if (this.rules.mode !== 'practice' || q.bot) this.drops.push({ id: this.nextId++, x: q.x, y: this.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, weapon: q.weapon.id, camo: q.weapon.camo, age: 0 });
+    if ((this.rules.mode !== 'practice' || q.bot) && q.y > (this.map.fall ?? -Infinity)) this.drops.push({ id: this.nextId++, x: q.x, y: this.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, weapon: q.weapon.id, camo: q.weapon.camo, age: 0 });
     this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at, distance: far, ...pay });
   }
 }
 
+/** going over the edge of a map: its name in the kill feed, and how long a throw is to blame */
+export const FELL = { name: 'Fell', window: 4 };
 const clampOne = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** body is an upright cylinder, head is a ball on top */
