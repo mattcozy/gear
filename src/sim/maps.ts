@@ -2,6 +2,7 @@
 import type { Solid } from './solid';
 import { DOCKYARD, type GameMap, type Spawn, type TargetSpot } from './dockyard';
 import { BATHS_MAP, STACK_MAP, STORE_MAP } from './layouts.js';
+import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 
 type Raw = { x: number; z: number; w: number; d: number; h: number; b?: number; r?: number; soft?: boolean; k: string };
 const solids = (raw: unknown): Solid[] => (raw as Raw[]).map((s) => ({ x: s.x, z: s.z, w: s.w, d: s.d, h: s.h, b: s.b, r: s.r, soft: s.soft, kind: s.k }));
@@ -38,6 +39,9 @@ export const STORE: GameMap = {
   spawns: at([[8.6,-14.1,1.57],[10,-14,-2.88],[7.5,-15,-2.62],[7.5,-13,1.57],[-1.4,13.8,0],[-1,12.5,0],[-2.5,13,-0.52],[0,14,0],[-10.6,13.2,-0.79],[12.2,0,1.57],[-12,-7.5,3.14],[-1,-0.5,-1.83],[12.5,13,0.79],[-3.5,-14.5,-1.57],[-10.5,2,-2.36],[5.5,6,1.57],[5,-5.5,2.62],[-11,-15,3.14]]),
   targets: plates([[-4.5,-7,-2.88],[-4.5,6,-0.79],[12.5,-7,2.88],[12,6.5,1.31],[6.5,15,0.79],[4.5,0.5,1.83],[2,-13.5,1.57]]),
 };
-export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE];
+export const OFFICE: GameMap = {
+  id: 'office', name: '9 to 5', halfX: 21, halfZ: 11.4, side: 'x', home: 4, solids: [...OFFICE_SOLIDS, ...roof(0, 0, 42, 22.8, OFFICE_H, OFFICE_GAPS)], gaps: OFFICE_GAPS, spawns: at(OFFICE_SPAWNS), targets: plates(OFFICE_TARGETS),
+};
+export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE];
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;
 export type { GameMap };
