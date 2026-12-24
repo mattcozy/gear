@@ -121,3 +121,46 @@ export const lay = (b: Batch, m: Mat, cell: number, x: number, z: number, w: num
 export const hang = (b: Batch, m: Mat, cell: number, x: number, y: number, z: number, w: number, h: number, turn = 0) => b.add(m, pane(cell, w, h, 2, 2), x, y, z, 0, turn, 0);
 /** shadow gathered under something standing on the floor */
 export const contact = (b: Batch, x: number, z: number, w: number, d: number, turn = 0, y = 0) => lay(b, grime(), DIRT.blob, x, z, w * 1.5 + 0.15, d * 1.5 + 0.15, turn, y + 0.012);
+
+/* ---------- small things ---------- */
+/** A4 sheets lying about */
+export function papers(b: Batch, x: number, y: number, z: number, n: number, spread: number, r: () => number) { for (let i = 0; i < n; i++) b.add(printed(), print([0, 1, 2, 3, 0][Math.floor(r() * 5)], 0.21, 0.297), x + (r() - 0.5) * spread, y + 0.004 + i * 0.0012, z + (r() - 0.5) * spread, -PI / 2, r() * 6.28, 0); }
+/** a squared-up pile of paper, `h` high */
+export const stack = (p: Put, x: number, y: number, z: number, h = 0.05, turn = 0) => p.add(M.paper(), uvBox(0.21, h, 0.297), x, y + h / 2, z, 0, turn).add(printed(), print(h > 0.04 ? 0 : 2, 0.206, 0.29), x, y + h + 0.001, z, -PI / 2, turn);
+export const mug = (p: Put, x: number, y: number, z: number, m = M.cream()) => p.add(m, rod(0.04, 0.095, 10, 0.035), x, y + 0.048, z).add(M.black(), rod(0.034, 0.004, 8), x, y + 0.094, z).add(m, new T.TorusGeometry(0.026, 0.007, 4, 8), x + 0.045, y + 0.05, z);
+/** cardboard box, taped, with a label */
+export function box(b: Batch, x: number, y: number, z: number, a: number, w = 0.42, h = 0.3, d = 0.34, open = false) { const p = at(b, x, y, z, a); p.add(M.card(), cb(w, h, d, 0.006), 0, h / 2, 0).add(printed(), print(PRINT.label, 0.14, 0.12), 0, h * 0.55, d / 2 + 0.002); if (open) p.add(M.black(), uvBox(w - 0.03, 0.004, d - 0.03), 0, h + 0.001, 0).add(M.card(), uvBox(w, 0.005, 0.15), 0, h + 0.03, d / 2 + 0.05, 0.6).add(M.card(), uvBox(w, 0.005, 0.15), 0, h + 0.03, -d / 2 - 0.05, -0.6); else p.add(M.tape(), uvBox(0.05, 0.003, d + 0.003), 0, h, 0); }
+/** round bin, 30 cm across and 60 high */
+export function bin(b: Batch, x: number, y: number, z: number, m = M.grey()) { at(b, x, y, z).add(m, turned([[0.12, 0], [0.13, 0.01], [0.145, 0.52], [0.15, 0.54]], 16)).add(M.dark(), turned([[0.15, 0.54], [0.152, 0.56], [0.11, 0.6], [0, 0.61]], 16)); contact(b, x, z, 0.3, 0.3, 0, y); }
+/** a lead trailing along the floor through some points */
+export const cable = (b: Batch, pts: number[][], r = 0.008, m = M.black()) => b.add(m, tube(pts, r, pts.length * 5, 5));
+/** a 62 cm monitor on its stand. `n` picks what it shows */
+export function monitor(p: Put, x: number, y: number, z: number, n: number, turn = 0) {
+  const c = Math.cos(turn), s = Math.sin(turn), q = (m: Mat, g: T.BufferGeometry, X: number, Y: number, Z: number, rx = 0) => p.add(m, g, x + X * c + Z * s, y + Y, z - X * s + Z * c, rx, turn);
+  q(M.black(), cb(0.62, 0.37, 0.028, 0.006), 0, 0.33, 0); q(screens(), screen(n, 0.596, 0.336), 0, 0.336, 0.0155); q(M.dark(), cb(0.3, 0.2, 0.03, 0.008), 0, 0.33, -0.027); q(M.steel(), uvBox(0.05, 0.24, 0.018), 0, 0.15, -0.05, 0.08); q(M.steel(), cb(0.24, 0.012, 0.18, 0.004), 0, 0.006, -0.03);
+}
+
+/* ---------- desks and seats ---------- */
+/** where the monitors stand on a desk this wide, measured along it. A layout can give them collision from this */
+export const MONITORS = (w: number) => (w > 2.5 ? [-0.72, 0, 0.88] : w > 2.1 ? [-0.55, 0.12] : [-0.2]);
+/** office desk 74 high, `w` x `d`: steel frame, drawers, screens, everything that collects on one. The sitter is on the +z side */
+export function desk(b: Batch, x: number, y: number, z: number, a: number, o: { w: number; d: number; n?: number; top?: Mat }) {
+  const p = at(b, x, y, z, a), { w, d } = o, H = 0.74, n = o.n ?? 1, r = rng(n * 131 + 7), side = n % 2 ? 1 : -1, f = M.dark();
+  p.add(o.top ?? M.lam(), cb(w, 0.028, d, 0.006), 0, H - 0.014, 0).add(f, uvBox(w - 0.02, 0.006, d - 0.02), 0, H - 0.031, 0);
+  for (const e of [-1, 1]) p.add(f, cb(0.05, H - 0.06, 0.07, 0.006), e * (w / 2 - 0.09), (H - 0.03) / 2, -0.05).add(f, cb(0.055, 0.03, d - 0.08, 0.006), e * (w / 2 - 0.09), 0.015, 0).add(f, uvBox(0.04, 0.035, d - 0.12), e * (w / 2 - 0.09), H - 0.05, 0);
+  p.add(f, uvBox(w - 0.2, 0.04, 0.03), 0, H - 0.055, -d / 2 + 0.12).add(M.grey(), cb(w - 0.24, 0.34, 0.016, 0.004), 0, H - 0.27, -d / 2 + 0.06).add(f, uvBox(w * 0.6, 0.05, 0.1), 0, H - 0.1, -d / 2 + 0.2);
+  // drawers on castors
+  const dx = side * (w / 2 - 0.36); p.add(M.grey(), cb(0.42, 0.56, 0.56, 0.008), dx, 0.33, 0.04).add(M.black(), uvBox(0.36, 0.05, 0.48), dx, 0.025, 0.04); for (const [Y, h] of [[0.54, 0.13], [0.395, 0.13], [0.19, 0.25]]) p.add(M.white(), cb(0.4, h, 0.02, 0.005), dx, Y, 0.325).add(M.steel(), uvBox(0.13, 0.012, 0.02), dx, Y + h / 2 - 0.035, 0.343);
+  const ms = MONITORS(w), kx = ms.length > 1 ? (ms[0] + ms[1]) / 2 : ms[0]; ms.forEach((m, i) => monitor(p, m, H, -d * 0.2, n * 3 + i, ms.length > 1 && i !== 1 ? (m < 0 ? 0.24 : -0.24) : 0));
+  p.add(M.black(), cb(0.45, 0.018, 0.15, 0.005), kx, H + 0.009, d * 0.2).add(printed(), print(PRINT.keys, 0.43, 0.13), kx, H + 0.0185, d * 0.2, -PI / 2).add(M.black(), uvBox(0.22, 0.003, 0.19), kx + 0.38, H + 0.002, d * 0.2).add(f, soft(0.06, 0.03, 0.1, 0.014), kx + 0.38, H + 0.016, d * 0.2);
+  const free = -side * (w / 2 - 0.32); stack(p, free, H, -d * 0.12, 0.02 + r() * 0.09, r() - 0.5); mug(p, kx - 0.36, H, d * 0.1, r() < 0.5 ? M.cream() : M.red());
+  p.add(M.black(), cb(0.19, 0.42, 0.42, 0.008), -dx, 0.25, -0.08).add(M.led(), uvBox(0.012, 0.012, 0.004), -dx, 0.42, 0.133).add(f, uvBox(0.15, 0.2, 0.004), -dx, 0.24, 0.132);
+  if (full) {
+    const W = ms[ms.length - 1] + 0.45; if (Math.abs(W - free) > 0.3 && W < w / 2 - 0.15) p.add(f, cb(0.17, 0.035, 0.2, 0.01), W, H + 0.03, d * 0.08, 0.2, 0.2).add(M.black(), soft(0.05, 0.035, 0.2, 0.015), W - 0.055, H + 0.06, d * 0.08, 0.2, 0.2);
+    const q = free + 0.17 * side; p.add(f, rod(0.035, 0.1), q, H + 0.05, -d * 0.36); for (let i = 0; i < 4; i++) p.add(i % 2 ? M.red() : M.black(), uvBox(0.006, 0.14, 0.006), q + (r() - 0.5) * 0.03, H + 0.12, -d * 0.36, (r() - 0.5) * 0.4, 0, (r() - 0.5) * 0.4);
+    for (let i = 0; i < 3; i++) p.add(printed(), print(r() < 0.3 ? PRINT.form : Math.floor(r() * 4), 0.2, 0.28), free + (r() - 0.5) * 0.5, H + 0.003 + i * 0.001, d * 0.22 + (r() - 0.5) * 0.1, -PI / 2, (r() - 0.5) * 1.4);
+    for (const m of ms) p.add(M.black(), tube([[m, H + 0.1, -d * 0.2 - 0.05], [m + 0.03, H + 0.01, -d * 0.36], [m + 0.02, H - 0.06, -d * 0.42], [m * 0.8, H - 0.12, -d / 2 + 0.18]], 0.006, 8, 4));
+    p.add(M.black(), tube([[-dx, 0.2, -0.3], [-dx * 0.7, 0.04, -0.34], [-dx * 0.2, 0.02, -0.26], [0.1 * side, 0.3, -d / 2 + 0.16], [0.1 * side, H - 0.1, -d / 2 + 0.18]], 0.008, 20, 5));
+  }
+  contact(b, x, z, w * 0.86, d * 0.9, a, y);
+}
