@@ -14,11 +14,11 @@ const WALLS = new Set(['container', 'cont', 'wall', 'part', 'slab', 'pil', 'hut'
 
 /** where it got in: spread out, on things tall enough to see */
 function seedsOf(map: GameMap): Seed[] {
-  const R = rng(map.id.length * 7919 + map.id.charCodeAt(0) * 131), out: Seed[] = [], all = map.solids.filter((s) => WALLS.has(s.kind) && s.h - (s.b ?? 0) > 1.6 && (s.b ?? 0) < 1), inside = (x: number, z: number) => map.solids.some((q) => { if ((q.b ?? 0) > 1.6 || q.h < 0.6) return false; const c = Math.cos(q.r ?? 0), n = Math.sin(q.r ?? 0), dx = x - q.x, dz = z - q.z; return Math.abs(dx * c - dz * n) < q.w / 2 && Math.abs(dx * n + dz * c) < q.d / 2; });
+  const R = rng(map.id.length * 7919 + map.id.charCodeAt(0) * 131), out: Seed[] = [], all = map.solids.filter((s) => WALLS.has(s.kind) && s.h - (s.b ?? 0) > 1.6 && ((s.b ?? 0) < 1 || map.id === 'dockyard')), inside = (x: number, z: number) => map.solids.some((q) => { if ((q.b ?? 0) > 1.6 || q.h < 0.6) return false; const c = Math.cos(q.r ?? 0), n = Math.sin(q.r ?? 0), dx = x - q.x, dz = z - q.z; return Math.abs(dx * c - dz * n) < q.w / 2 && Math.abs(dx * n + dz * c) < q.d / 2; });
   for (let k = 0; k < 900 && out.length < SEEDS; k++) {
     const s = all[Math.floor(R() * all.length)]; if (!s) break; const r = s.r ?? 0, long = s.w > s.d, sg = R() < 0.5 ? 1 : -1, u = (R() - 0.5) * 0.7 * (long ? s.w : s.d), lx = long ? u : (sg * s.w) / 2, lz = long ? (sg * s.d) / 2 : u, c = Math.cos(r), n = Math.sin(r);
     const x = s.x + lx * c + lz * n, z = s.z - lx * n + lz * c, nx = long ? sg * n : sg * c, nz = long ? sg * c : -sg * n; if (Math.abs(x) > map.halfX || Math.abs(z) > map.halfZ || inside(x + nx * 0.7, z + nz * 0.7)) continue;
-    const gap = k < 400 ? Math.min(11, map.halfX * 0.46) : map.halfX * 0.3; if (out.some((q) => Math.hypot(q.x - x, q.z - z) < gap)) continue; out.push({ x, z, y: Math.min(s.h, 2.6) * (0.25 + R() * 0.6), r: 3.0 + R() * 2.4, nx, nz, top: s.h, s });
+    const gap = map.id === 'dockyard' ? 2.4 : k < 400 ? Math.min(11, map.halfX * 0.46) : map.halfX * 0.3; if (out.some((q) => Math.hypot(q.x - x, q.z - z) < gap)) continue; out.push({ x, z, y: Math.min(s.h, 2.6) * (0.25 + R() * 0.6), r: 3.0 + R() * 2.4, nx, nz, top: s.h, s });
   } return out;
 }
 
@@ -75,7 +75,7 @@ const SAYS: Record<string, [string, string][]> = {
   mayday: [['RACE CONTROL', 'DRIVERS NO LONGER NEEDED'], ['LAP TIMES', 'IMPROVING WITHOUT YOU']],
   rise: [['PATIENTS', '8 REMAIN'], ['NEW WING', 'REBUILDING 73%']],
   mujin: [['NO STAFF ON DUTY', 'None are needed'], ['TRAINS RUN ON TIME', 'With or without you'], ['DOORS ARE WATCHING', 'Stand clear']],
-  dockyard: [['YARD 7', 'REBUILDING 61%'], ['CARGO', 'NO LONGER NEEDED']], stack: [['RANGE CLOSED', 'WE HAVE LEARNED ENOUGH'], ['TARGETS', '8 REMAIN']], baths: [['POOL', 'COOLANT SOURCE'], ['LEVEL -1', 'REBUILDING 84%']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
+  stack: [['RANGE CLOSED', 'WE HAVE LEARNED ENOUGH'], ['TARGETS', '8 REMAIN']], baths: [['POOL', 'COOLANT SOURCE'], ['LEVEL -1', 'REBUILDING 84%']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
 };
 /** a notice on a wall, in its own words. The panel is solid so the seams behind it never run through the writing */
 function notice(a: string, b: string) {

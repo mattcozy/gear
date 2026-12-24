@@ -42,7 +42,7 @@ export function dockyard(s: T.Scene) {
   for (const q of DOCKYARD.solids) if (!DRAWN.has(q.kind)) b.add(K.concrete(), uvBox(q.w, q.h - (q.b ?? 0), q.d, 0.4), q.x, (q.h + (q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s); far.build(s, false); const span = new T.Group(), g = new Batch(); bridge(g); g.build(span); s.add(span);
   s.add(new T.HemisphereLight('#8aa8d8', '#5d5548', low ? 2.6 : 2.1)); const l = new T.DirectionalLight('#ffe3bd', Q.shadow ? 3.3 : 2.1); l.position.set(-34, 50, -40); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -42, right: 42, top: 36, bottom: -34, near: 8, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
-  const L: [string, number, number, number, number, number][] = [['#ffb765', 26, 14, -17.3, 5, 0.6], ['#dfeaff', 14, 9, 1.2, 5.1, -17], ['#ffe2b8', 14, 9, -12.5, 2.2, 23], ['#dbe8ff', 22, 13, 13.8, 3.3, 22.5], ['#ffb765', 22, 13, 1.2, 2.6, -17.4]]; for (const [c, k, d, x, y, z] of low ? L.slice(0, 3) : L) { const p = new T.PointLight(c, k, d, 1.4); p.position.set(x, y, z); s.add(p); }
+  const L: [string, number, number, number, number, number][] = [['#ffb765', 26, 14, -17.3, 5, 0.6], ['#dfeaff', 5, 8, 1.2, 4.7, -17.2], ['#e8eadf', 5.5, 8, -12.5, 1.9, 23], ['#dbe8ff', 22, 13, 13.8, 3.3, 22.5], ['#ffb765', 9, 7, 1.2, 1.5, -17.4]]; for (const [c, k, d, x, y, z] of low ? L.slice(0, 3) : L) { const p = new T.PointLight(c, k, d, 1.4); p.position.set(x, y, z); s.add(p); }
   let t = 0; return { moving: [span] as T.Object3D[], tick(dt: number) { t += dt; span.position.x = Math.sin(t * 0.045) * 11; sea.uniforms.time.value = pool.uniforms.time.value = t; } };
 }
 void HZ; void QUAY; void PI;
