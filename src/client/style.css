@@ -139,7 +139,7 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 /* killstreaks: the one from a crate, and room for four */
 .run.off { display: none; } .run.have .w { stroke: #14181a; } .run.have .d { fill: #14181a; } .run:nth-child(4) { margin-left: 6px; box-shadow: 0 0 0 2px #14181a, 0 0 0 4px #e9e6dc; }
 /* aiming or driving one yourself: your own buttons go, fire stays, and only the robot keeps the stick */
-.touch.seated > :not(.zone, .fire, .stick), .touch.seated:not(.driving) > .stick { display: none; }
+.touch.seated > :not(.zone, .fire, .stick, .pause), .touch.seated:not(.driving) > .stick { display: none; }
 .seat { inset: 0; display: none; color: #f2efe6; } #hud.flying .seat { display: block; } .reticle { position: absolute; left: 50%; top: 50%; width: 100vmin; height: 100vmin; translate: -50% -50%; fill: none; stroke: currentColor; stroke-width: 1; } .reticle .fine { stroke-width: .6; } .reticle .dot { fill: #ff5a2e; stroke: none; } #hud[data-seat=hellfall] :is(.reticle, .seat p) { display: none; }
 .seat .read { position: absolute; left: 50%; top: calc(74px + var(--t)); translate: -50% 0; display: grid; justify-items: center; gap: 4px; text-shadow: 0 1px 4px #000; } .read b { font: 700 40px/1 'Saira Condensed'; font-variant-numeric: tabular-nums; min-height: 40px; } .seat.late .read b { color: var(--foe); }
 .read div { display: flex; align-items: center; gap: 8px; } .read small { font-size: 17px; line-height: 1; } .read small:empty, .read small:empty + i { display: none; } .read i { width: 130px; height: 9px; background: linear-gradient(90deg, currentColor calc(var(--k, 0) * 100%), #0000 0), #0b0f10b0; outline: 1.5px solid #0b0f10b0; } .seat.bad .read div { color: #ff7a4d; }

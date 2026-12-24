@@ -12,7 +12,9 @@ export interface Gap { x: number; z: number; w: number; d: number }
 const roof = (x: number, z: number, w: number, d: number, b: number, gaps: Gap[]): Solid[] => {
   let sheets = [{ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }];
   for (const g of gaps) { const a = { x0: g.x - g.w / 2, x1: g.x + g.w / 2, z0: g.z - g.d / 2, z1: g.z + g.d / 2 }; sheets = sheets.flatMap((s) => { if (a.x0 >= s.x1 || a.x1 <= s.x0 || a.z0 >= s.z1 || a.z1 <= s.z0) return [s]; const z0 = Math.max(s.z0, a.z0), z1 = Math.min(s.z1, a.z1); return [{ ...s, z1: z0 }, { ...s, z0: z1 }, { x0: s.x0, x1: a.x0, z0, z1 }, { x0: a.x1, x1: s.x1, z0, z1 }].filter((q) => q.x1 - q.x0 > 0.01 && q.z1 - q.z0 > 0.01); }); }
-  return [...sheets.map((s) => ceiling((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.z1 - s.z0, b)), ...gaps.map((g) => ({ ...ceiling(g.x, g.z, g.w, g.d, b), soft: true }))];
+  return [...sheets.map((s) => ceiling((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.z1 - s.z0, b)), ...gaps.map((g) => ({ ...ceiling(g.x, g.z, g.w, g.d, b), soft: true })),
+    // nobody gets up on top: from there you could shoot down through the holes
+    { x, z, w, d, b: b + 0.4, h: 12, kind: 'ceiling', soft: true }];
 };
 /** where the sky shows: the pool and both halls of The Baths, a window over Morty's aisles and a hole over his checkout */
 const BATH_GAPS: Gap[] = [{ x: 0, z: 0.4, w: 7.4, d: 5.6 }, { x: -13.6, z: -0.6, w: 4, d: 6 }, { x: 13.6, z: -0.6, w: 4, d: 6 }];

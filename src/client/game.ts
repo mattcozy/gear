@@ -215,7 +215,7 @@ export function advance(dt: number) {
     // in a missile, your thumbs belong to the missile: look to steer, fire to split it
     const click = wish.fire && !splitHeld; if (me.steer) { const s = match.strikes.list.find((q) => q.id === me.steer), split = s?.kind === 'hellfall'; Object.assign(cmd, { jump: false, sprint: false, aim: false, equip: false, crouch: false, melee: false, gear: false, swap: false, reload: false, fire: !split && wish.fire && !fireLock, streak: streakPress || (split && click && flown.size ? 1 : 0) }); if (split) fireLock = true; if (s?.kind !== 'hotwire') cmd.forward = cmd.right = 0; }
     if (spot4 && click) { if (spot4.ok) { begin4(spot4.id, spot4.i); fireLock = true; } else { sound.nope(); fireLock = true; } } if (!wish.fire) fireLock = false; else if (fireLock || spot4 || calling) { cmd.fire = false; if (!me.steer) fireLock = true; } if (calling) Object.assign(cmd, { aim: false, reload: false, swap: false, melee: false, equip: false, gear: false }); splitHeld = wish.fire;
-    while (acc >= TICK) { acc -= TICK; tick(cmd, acc / TICK); cmd.crouch = cmd.reload = cmd.swap = cmd.melee = cmd.gear = false; cmd.streak = streakPress = 0; crouchPress = reloadPress = swapPress = meleePress = gearPress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
+    while (acc >= TICK) { acc -= TICK; const rode = me.steer; tick(cmd, acc / TICK); if (rode && !me.steer) { cmd.fire = false; fireLock = true; } cmd.crouch = cmd.reload = cmd.swap = cmd.melee = cmd.gear = false; cmd.streak = streakPress = 0; crouchPress = reloadPress = swapPress = meleePress = gearPress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
   }
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
   if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); draw(dt, wish.lookX, wish.lookY);
@@ -269,7 +269,7 @@ function calls(dt: number) {
 const clearStrikes = () => { for (const f of flown.values()) stage.remove(f.o); flown.clear(); for (const m of marks) { m.visible = false; m.removeFromParent(); } for (const g of aimMarks.values()) g.removeFromParent(); wasFlying = 0; spot4 = calling = null; dropAim = false; hands.call.stop(); gloom = swallowed = cooked = crateT = hole = 0; wasDark = false; world.swallow(0); hud.dark(false); hud.heat(0); hud.crate(0); hud.placing(null, false); hud.fly(me, null); };
 /** the machine you are steering, if any. Your eyes go with it, and come home to where you were looking */
 function flying() {
-  const s = me.alive && me.steer ? match.strikes.list.find((q) => q.id === me.steer) ?? null : null, id = s?.id ?? 0;
+  const s = me.alive && me.steer && match.phase === 'live' ? match.strikes.list.find((q) => q.id === me.steer) ?? null : null, id = s?.id ?? 0;
   if (s && id !== wasFlying) { if (!wasFlying) { homeYaw = yaw; homePitch = pitch; } input.stopAiming(); if (s.kind === 'hellfall') { pitch = -1.15; sound.split(); } else { sound.powerup(); if (s.kind !== 'hotwire') { yaw = Math.atan2(s.x || 0.01, s.z || 0.01); pitch = gm.gaps && s.kind === 'nest' ? -0.35 : s.kind === 'nest' ? -0.5 : -0.75; } else pitch = 0; } } else if (!id && wasFlying && me.alive) { yaw = homeYaw; pitch = homePitch; } wasFlying = id; return s;
 }
 /** a friend's copy of the match only knows where a machine is, so the rest is worked out here */
