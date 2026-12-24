@@ -56,7 +56,7 @@ export const OFFICE_THINGS: Thing[] = [
   ...put('desk', 2.6, 0.8, 0.74, [[230, 196, 0, 3], [279, 196, 0, 2.8], [326, 196, 0, 2.8], [208, 226.5, E, 2.8], [208, 273, E, 2.75], [330, 308.5, PI, 2.2], [346.5, 347, W, 2.4]]),
   ...put('rack', 0.8, 1, 2.05, [[213, 304.5, PI], [227, 304.5, PI]]),
   ...put('chair', 0.56, 0.56, 0.98, [[233, 214, PI], [279, 214, PI], [326, 214, PI], [227, 235, W], [227, 272, W], [330, 291, 0], [328, 348, E]]),
-  ...put('cab', 2.8, 0.45, 0.95, [[362.5, 347, E]]), ...put('sofa', 2.1, 0.85, 0.78, [[209, 352, E]]),
+  ...put('cab', 2.8, 0.45, 0.95, [[362.5, 347, E]]), ...put('easel', 1.9, 0.55, 1.88, [[262, 246, 0.35]]), ...put('cab', 2.4, 0.5, 1.02, [[290, 272, PI]]), ...put('sofa', 2.1, 0.85, 0.78, [[209, 352, E]]),
   // the alcove, the desks in the north hall, the nook
   ...put('desk', 2.2, 0.8, 0.74, [[362, 185, E], [459, 296, PI, 2.1], [495, 296, PI, 2.1], [461, 327, 0, 2.1], [496.5, 327, 0, 2.1]]), ...put('chair', 0.56, 0.56, 0.98, [[381, 186, W], [459, 278.5, 0], [495, 278.5, 0], [484, 345, PI]]),
   ...put('cab', 2.2, 0.45, 0.85, [[520, 435.5, PI]]),
@@ -82,7 +82,9 @@ export const OFFICE_BEDS: Box[] = ([[518, 266, 570, 300], [570, 266, 626, 282], 
 /** [from, to, along z]: garden rails and the bridge's balustrades, with a post at each of `OFFICE_POSTS` */
 export const OFFICE_RAILS: Box[] = [[518, 260, 632, 266], [712, 260, 826, 266], [518, 566, 632, 572], [712, 566, 826, 572]];
 export const OFFICE_BALUS: Box[] = [[550, 375, 794, 380.5], [550, 439.5, 794, 445]];
-export const OFFICE_POSTS: Box[] = [263, 569].flatMap((z) => [560, 627, 717, 784].map((x): Box => [x - 5, z - 5, x + 5, z + 5])).concat([377.5, 442].flatMap((z) => [554, 627, 717, 790].map((x): Box => [x - 4.5, z - 4.5, x + 4.5, z + 4.5])), [627, 717].map((x): Box => [x - 5.5, 638, x + 5.5, 649]));
+export const OFFICE_POSTS: Box[] = [263, 569].flatMap((z) => [560, 627, 717, 784].map((x): Box => [x - 5, z - 5, x + 5, z + 5])).concat([377.5, 442].flatMap((z) => [554, 627, 717, 790].map((x): Box => [x - 4.5, z - 4.5, x + 4.5, z + 4.5])));
+/** stone piers holding up the open walkway's roof, and the slim steel posts over the garden rails */
+export const OFFICE_PIERS: Box[] = [627, 717].map((x): Box => [x - 5.5, 638, x + 5.5, 649]), OFFICE_STEELS = OFFICE_POSTS.slice(0, 8).map(([x0, z0, x1, z1]): Box => [(x0 + x1) / 2 - 1.2, (z0 + z1) / 2 - 1.2, (x0 + x1) / 2 + 1.2, (z0 + z1) / 2 + 1.2]);
 export const OFFICE_IRON: Box = [540, 641.5, 804, 645.5];
 
 /** open sky over the gardens and the bridge, then broken skylights over the rooms */
@@ -98,7 +100,7 @@ export const OFFICE_SOLIDS: Solid[] = [
   // never drawn: the pockets outside the walls where the building steps in, so there is nowhere under the roof to end up
   ...all('fill', OFFICE_H, [[180, 657, 508, 680], [836, 657, 1160, 680], [330, 625, 508, 657], [836, 625, 1013, 657], [180, 625, 218, 657], [1126, 625, 1160, 657], [180, 130, 347, 181], [436, 130, 607, 198], [607, 130, 737, 173], [737, 130, 889, 198], [977, 130, 1160, 181], [347, 130, 436, 146], [889, 130, 977, 146]]),
   ...OFFICE_WALLS.flatMap(split), ...OFFICE_CORES.map(({ q, k }) => ({ ...area(q), h: OFFICE_H, kind: cores[k] })),
-  ...all('stone', 0.92, OFFICE_RAILS), ...all('balus', 0.95, OFFICE_BALUS), ...all('gpost', 1.2, OFFICE_POSTS), ...all('bed', 0.5, OFFICE_BEDS), ...all('iron', 1.05, [OFFICE_IRON], { soft: true }), ...all('edge', 12, [[506, 648, 838, 690]], { soft: true }),
+  ...all('stone', 0.92, OFFICE_RAILS), ...all('balus', 0.95, OFFICE_BALUS), ...all('gpost', 1.2, OFFICE_POSTS), ...all('stone', OFFICE_H, OFFICE_PIERS), ...all('leg', OFFICE_H, OFFICE_STEELS, { b: 1.2 }), ...all('bed', 0.5, OFFICE_BEDS), ...all('iron', 1.05, [OFFICE_IRON], { soft: true }), ...all('edge', 12, [[506, 648, 838, 690]], { soft: true }),
   ...OFFICE_THINGS.flatMap(stand),
 ];
 export const OFFICE_SPAWNS = ([
