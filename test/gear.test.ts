@@ -79,7 +79,7 @@ describe('GEAR on every map', () => {
     for (let i = 0; i < 60 * 150; i++) {
       ps.forEach((p, k) => { p.spare = p.spare.map(() => 99); if (i % 20 === k) c[k] = { ...c[k], forward: r() < 0.8 ? 1 : -1, right: r() * 2 - 1, yaw: r() * 6.28, pitch: r() < 0.4 ? -1.3 : r() - 0.5, jump: r() < 0.5, sprint: r() < 0.6, fire: r() < 0.4 }; c[k].crouch = r() < 0.03; c[k].gear = r() < 0.02; });
       m.step(new Map(ps.map((p, k) => [p.id, { ...c[k] }]))); m.events = [];
-      for (const p of ps) if (p.alive) { expect(Number.isFinite(p.x + p.y + p.z)).toBe(true); expect(Math.abs(p.x)).toBeLessThanOrEqual(map.halfX); expect(Math.abs(p.z)).toBeLessThanOrEqual(map.halfZ); high = Math.max(high, p.y); expect(p.y).toBeGreaterThan(-0.6); if (!p.reel && !p.mantle && m.space.blocked(p.x, p.y, p.z, 0.9, 0.5, 0.15)) stuck++; }
+      for (const p of ps) if (p.alive) { expect(Number.isFinite(p.x + p.y + p.z)).toBe(true); expect(Math.abs(p.x)).toBeLessThanOrEqual(map.halfX); expect(Math.abs(p.z)).toBeLessThanOrEqual(map.halfZ); high = Math.max(high, p.y); expect(p.y).toBeGreaterThan(Math.min(0, map.ground?.(p.x, p.z) ?? 0) - 0.6); if (!p.reel && !p.mantle && m.space.blocked(p.x, p.y, p.z, 0.9, 0.5, 0.15)) stuck++; }
     }
     console.log(map.name, 'highest', high.toFixed(1), 'ticks inside something', stuck); expect(stuck).toBeLessThan(60);
   }, 60000);

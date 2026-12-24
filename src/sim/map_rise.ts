@@ -65,6 +65,7 @@ const pad: Solid[] = [
   s('deck', PAD.x, PAD.z, PAD.w, PAD.d, PAD.h, { b: PAD.under }),
   // two crossing passages underneath, between four plant rooms
   span('plant', L + 0.3, -13.8, N + 0.3, -3.2, PAD.under, 0), span('plant', -11.6, R - 0.3, N + 0.3, -3.2, PAD.under, 0), span('plant', L + 0.3, -13.8, -1, S - 0.3, PAD.under, 0), span('plant', -11.6, R - 0.3, -1, S - 0.3, PAD.under, 0),
+  span('landing', R - 0.3, R, N, N + 2, PAD.under, 0),
   span('landing', R, R + 1.7, S - 2, S, PAD.h, 0), ...flight(R + 0.85, S + 3.6, 0, -0.45, 8, 0, PAD.h - 0.001, 1.7, 0), span('landing', R, R + 1.7, N + 2, N + 3.6, PAD.h, 0), ...flight(R + 0.85, N - 1.6, 0, 0.45, 8, 0, PAD.h - 0.001, 1.7, 0),
   ...[[N + 2, N + 3.6], [S - 2, S]].map(([a, e]) => span('rail', R + 1.62, R + 1.7, a, e, PAD.h + 1.05, PAD.h, { soft: true })),
   heli(0, 0, 1.9, 4.2, 2.1, 0), heli(0, 2.6, 1.5, 1, 1.5, 0), heli(0, -3.5, 0.5, 2.8, 1.9, 1.3), heli(0, -4.75, 0.16, 0.9, 2.9, 1.3), heli(0, 0.25, 1.9, 5.4, 7, 2.1, true),
@@ -98,7 +99,7 @@ const at = (list: number[][]): Spawn[] => list.map(([x, z, yaw]) => ({ x, y: 0, 
 export const RISE_MAP = {
   id: 'rise', name: 'Rise', halfX: 23, halfZ: 23.4, side: 'z' as const, home: 4, ground, fall: -5,
   solids: [...edge, ...ward, ...suite, ...pad, ...yard, ...rooftop],
-  spawns: at([[-5, -16.8, PI], [0.2, -17.2, PI], [4.6, -16.9, PI], [9.6, -17, PI], [-5.8, 15.8, 0], [2.2, 15.4, 0], [6.8, 15.9, 0], [10.6, 15.6, 0],
+  spawns: at([[-5, -16.8, PI], [0.2, -17.2, PI], [4.6, -16.9, PI], [9.6, -17, PI], [-5.8, 15.8, 0], [0, 16.6, 0], [6.8, 15.9, 0], [10.6, 15.6, 0],
     [-17.6, -17.4, PI], [-9.4, -18.3, PI], [13, -18.6, -PI / 2], [18.9, -10.6, PI], [18.6, 12.4, 0], [18, 18.4, PI / 2], [-18.4, 18.8, 0], [-12.4, 18.8, 0], [-18.8, 10, 0], [-18.9, -10.2, PI], [10.6, 9.2, 0]]),
   targets: [[1.4, 6.8, PI], [-5, -13, -PI / 2], [12, -3.6, PI / 2], [-12.7, 7, -2], [6.5, -16.9, 0], [2.2, 12.2, 0]].map(([x, z, yaw]): TargetSpot => ({ x, y: 0, z, yaw })),
 };
