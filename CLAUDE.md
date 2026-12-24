@@ -23,6 +23,7 @@ The goal is Alpha: Matt can easily host a match for friends, with a live player 
 - Features, content and design come first. No balance work yet. Gun feel, bot strength and map size stay as they are unless the brief says otherwise.
 
 ## Working here
+- Anything a player would notice gets a line at the top of `NEWS` in `src/ui/news.ts`, in a player's words.
 - Match the code around you: compact TypeScript, few comments, everything drawn or generated in code.
 - Stay inside the files your brief gives you. If you need a change elsewhere, write it in your report instead.
 - Nothing may build a new shader or load a model in the middle of a match. Show it once in `rehearse()` in `src/client/game.ts`.

@@ -9,7 +9,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 }
 
 /* ---------- controllers and arrow keys move between buttons ---------- */
-const usable = () => { const top = document.querySelector('.modal') ?? document.getElementById('ui')!; return [...top.querySelectorAll<HTMLElement>('button:not(:disabled),input')].filter((e) => e.offsetParent !== null); };
+const usable = () => { const top = document.querySelector('.modal') ?? document.getElementById('ui')!; return [...top.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea')].filter((e) => e.offsetParent !== null); };
 export function move(dx: number, dy: number) {
   const all = usable(), now = document.activeElement as HTMLElement; if (!all.includes(now)) { (all.find((e) => e.hasAttribute('data-first')) ?? all[0])?.focus(); return; }
   if (dx && now instanceof HTMLInputElement && now.type === 'range') { dx > 0 ? now.stepUp() : now.stepDown(); now.dispatchEvent(new Event('input')); return; }

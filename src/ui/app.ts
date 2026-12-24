@@ -25,6 +25,7 @@ import { cue, music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
 import { room } from '../net/room';
 import * as online from './online';
+import { newsBody, reportBody, unread } from './news';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank';
@@ -119,9 +120,12 @@ function frame(left: (HTMLElement | null)[], right: (HTMLElement | null)[], cls 
 function spin(e: Event) { const s = e as PointerEvent, n = s.currentTarget as HTMLElement; let x = s.clientX; n.setPointerCapture(s.pointerId); const mv = (q: PointerEvent) => { studio.drag(q.clientX - x); x = q.clientX; }, up = () => { n.removeEventListener('pointermove', mv); n.removeEventListener('pointerup', up); n.removeEventListener('pointercancel', up); }; n.addEventListener('pointermove', mv); n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); }
 
 let newest = 1; const mapPreview = () => mapCard(MAPS[newest++ % MAPS.length].id, `One of ${MAPS.length} maps`);
+const newsSheet = () => { modal('What’s New?', newsBody(), () => { if (screen === 'menu') draw(); }); root.querySelector('.sheet')!.scrollTop = 0; };
+const reportSheet = () => { const { match: m } = game.state(), at = screen === 'paused' ? `${m.map.id}, ${Math.round(m.time)}s in` : `menu, last map ${S.map}`; modal('Report a bug', reportBody(tap, profile.name, `${at} | ${view.w}x${view.h} | graphics ${settings.graphics} | ${TOUCH ? 'touch' : 'keys'} | ${navigator.userAgent}`)); };
+const extras = () => h('div', { class: 'extras' }, h('button', { class: unread() ? 'fresh' : '', onclick: tap(newsSheet) }, 'What’s New?'), h('button', { onclick: tap(reportSheet) }, 'Report a bug'));
 function playTab() {
   back = () => go('title');
-  return frame([h('div', { class: 'menu-list' }, item('Host a match', () => { openLobby(); online.host(S); }, 'Get a code for your friends', true), item('Join friends', () => online.joinSheet(), 'With their four-letter code'), item('Private match', () => openLobby(), 'Just you and bots')), online.countEl()], [mapPreview()]);
+  return frame([h('div', { class: 'menu-list' }, item('Host a match', () => { openLobby(); online.host(S); }, 'Get a code for your friends', true), item('Join friends', () => online.joinSheet(), 'With their four-letter code'), item('Private match', () => openLobby(), 'Just you and bots')), extras(), online.countEl()], [mapPreview()]);
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : 'None yet'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -195,7 +199,7 @@ game.whenOver((m, me) => {
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume;
-  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('div', { class: 'menu-list' }, item('Back to the match', resume, '', true), item('Change loadout', () => loadoutSheet(), 'Arrives with your next life'), item('Settings', () => settingsSheet()), item('Leave match', () => { const done = modal('Leave this match?', [h('p', {}, room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.'), h('button', { class: 'go second', onclick: tap(() => { done(); quit(); }) }, 'Leave')]); })));
+  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('div', { class: 'menu-list' }, item('Back to the match', resume, '', true), item('Change loadout', () => loadoutSheet(), 'Arrives with your next life'), item('Settings', () => settingsSheet()), item('Report a bug', () => reportSheet()), item('Leave match', () => { const done = modal('Leave this match?', [h('p', {}, room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.'), h('button', { class: 'go second', onclick: tap(() => { done(); quit(); }) }, 'Leave')]); })));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
 const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.status !== 'off') { room.leave(); lobby = null; } game.end(); if (lobby) { lobby.members.forEach((m) => { m.score = 0; }); go('lobby'); } else go('menu', 'play'); };
@@ -222,7 +226,7 @@ function place() {
 /* ---------- running it ---------- */
 const nav = new PadNav({ back: () => { const m = root.querySelector('.modal'); if (m) m.dispatchEvent(new Event('close')); else back(); }, tab: (d) => { if (screen !== 'menu' || root.querySelector('.modal')) return; const i = TABS.findIndex(([t]) => t === tab); go('menu', TABS[(i + d + TABS.length) % TABS.length][0]); }, any: () => { if (screen !== 'title') return false; root.querySelector<HTMLElement>('.title')?.click(); return true; } });
 addEventListener('keydown', (e) => {
-  if (screen === 'match' || screen === 'loading' || (e.target as HTMLElement).matches?.('input[type=text]')) return;
+  if (screen === 'match' || screen === 'loading' || (e.target as HTMLElement).matches?.('input[type=text],textarea') && e.key !== 'Escape') return;
   if (screen === 'title') { if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) { e.preventDefault(); root.querySelector<HTMLElement>('.title')?.click(); } return; }
   const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; if (d) { if (e.target instanceof HTMLInputElement && d[0]) return; e.preventDefault(); document.documentElement.classList.add('keys'); move(...d); } else if (e.key === 'Escape' && !e.repeat) { const m = root.querySelector('.modal'); if (m) m.dispatchEvent(new Event('close')); else back(); }
 });

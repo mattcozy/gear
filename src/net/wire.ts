@@ -8,7 +8,7 @@ import type { GameEvent, Impact } from '../sim/match';
 import type { Command, Player } from '../sim/player';
 import type { Vec3 } from '../sim/solid';
 
-export const NET = { /** goes up when old and new copies of the game can't talk */ version: 11, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
+export const NET = { /** goes up when old and new copies of the game can't talk */ version: 12, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
 
 export class Writer {
   private b = new DataView(new ArrayBuffer(4096)); n = 0;

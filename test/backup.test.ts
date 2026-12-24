@@ -25,6 +25,10 @@ describe('the backup server', () => {
     expect((await api(ask('PUT', '/api/save', code(1), blank(), { Origin: 'https://evil.test' }), env)).status).toBe(403); expect((await api(ask('GET', '/api/save', code(1)), env)).status).toBe(405); expect(db.raw.prepare('SELECT count(*) n FROM saves').get()!.n).toBe(0);
   });
   it('slows down a flood', async () => { await put(at({ a: 1 }, {})); expect((await put(at({ a: 2 }), NOW + 5000)).status).toBe(429); env.RESTORES = { limit: async () => ({ success: false }) }; expect(await back()).toBe(429); env.SAVES = { limit: async () => ({ success: false }) }; expect((await put(blank(), NOW + 9 * MIN)).status).toBe(429); });
+  it('takes a bug report, and turns away empty ones, floods and other sites', async () => {
+    const r = (b: unknown, head = {}) => api(ask('POST', '/api/report', null, b, head), env, NOW); expect((await r({ text: ' Stuck behind the fridge ', who: 'Matt', info: 'office' })).status).toBe(200); expect(db.raw.prepare('SELECT at, text, info, who FROM reports').all()).toEqual([{ at: NOW, text: 'Stuck behind the fridge', info: 'office', who: 'Matt' }]);
+    expect((await r({ text: 'no' })).status).toBe(400); expect((await r('{')).status).toBe(400); expect((await r({ text: 'x'.repeat(7000) })).status).toBe(413); expect((await r({ text: 'hello there' }, { Origin: 'https://evil.test' })).status).toBe(403); for (let i = 0; i < 205; i++) await r({ text: 'again and again' }); expect((await r({ text: 'one more' })).status).toBe(429); expect(db.raw.prepare('SELECT count(*) n FROM reports').get()!.n).toBe(200);
+  });
   it('deletes on request', async () => { await put(at({ dev1: 5 })); expect((await api(ask('DELETE', '/api/save', code(1)), env)).status).toBe(204); expect(await back()).toBe(404); });
   it('answers "off" with no database or with the switch off, and says so when the database fails', async () => {
     for (const e of [{}, { ...env, BACKUP: 'off' }] as Env[]) { const r = await api(ask('PUT', '/api/save', code(1), blank()), e); expect(r.status).toBe(503); expect((await r.json()).error).toBe('off'); }

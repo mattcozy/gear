@@ -2,12 +2,15 @@
 export const TICK = 1 / 60;
 
 export const MOVE = {
-  walk: 4.5,
-  sprint: 6.5,
-  crouch: 2.4,
-  aim: 2.5,
+  walk: 4.86,
+  sprint: 7.02,
+  crouch: 2.6,
+  aim: 2.7,
   backwards: 0.85,
   groundGrip: 14,
+  /** getting up to speed, and easing down from one speed to a slower one, are softer than turning around, so moves run into each other */
+  startGrip: 12.5,
+  easeGrip: 8.5,
   /** Air control. 14 would match the ground, 2 would be almost none. */
   airGrip: 9,
   gravity: 17,
@@ -27,8 +30,8 @@ export const MOVE = {
   sprintOut: 0.1,
 
   slideTime: 0.62,
-  slideSpeed: 9.3,
-  slideEndSpeed: 4.4,
+  slideSpeed: 10.05,
+  slideEndSpeed: 4.9,
   /** wait after a slide ends, however it ends, before the next one */
   slideCooldown: 0.2,
   /** pressing slide again this close to the end of one asks for the next. Earlier than that stands you up. */
@@ -36,7 +39,7 @@ export const MOVE = {
   /** full push only comes back this long after a slide. Straight away you only get `slideTired`: the one number for how much chaining pays.
       6.2 is no faster than sprinting, 7.2 about 3% (6% in a short dash), 8.4 about 6% (9%). */
   slideRest: 1.1,
-  slideTired: 7.2,
+  slideTired: 7.8,
   /** firing or aiming in a slide: 'ends' it once `slideGun` seconds have gone, 'waits' until it is over, or is 'free' for everyone. Evasion is always free. */
   slideFire: 'ends' as 'ends' | 'waits' | 'free',
   slideGun: 0.3,
@@ -58,7 +61,7 @@ export const MOVE = {
   mantleMin: 0.5,
   mantleMax: 1.42,
   mantleReach: 0.55,
-  mantleTime: 0.28,
+  mantleTime: 0.26,
 } as const;
 
 export const HEALTH = { max: 100, regenWait: 4, regenRate: 40, respawn: 2, protection: 1.1 } as const;

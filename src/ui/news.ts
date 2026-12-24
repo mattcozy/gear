@@ -1,0 +1,39 @@
+// "What's New?" and "Report a bug". Every release adds its lines to the top of NEWS, in words a player would use.
+import { h } from './dom';
+
+export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 24', title: 'New maps, faster feet', lines: [
+    'Rise is rebuilt: the roof of Kestrel Point Hospital at dawn, with an air ambulance you can run through and a very long way down.',
+    'Mayday Raceway is rebuilt around the crashed gunship, with a garage, a control tower, a grandstand and a footbridge.',
+    '9 to 5 is rebuilt: a whole office floor, two overgrown gardens and the open bridge between them.',
+    'You move about 8% faster, and speeding up, slowing down and landing out of a slide all run together more smoothly.',
+    'Every gun kicks about a quarter harder.',
+    "Crow's Nest hangs where it can see the most people, and swings to a better spot when they move out of view.",
+    'You can report a bug from the menu or the pause screen.',
+  ] },
+  { date: 'December 24', title: 'Killstreaks', lines: [
+    'Seventeen killstreaks. Pick three for each loadout.',
+    'Four more maps, broken roofs over the indoor ones, and music at the start and end of a match.',
+  ] },
+  { date: 'December 23', title: 'Play with friends', lines: [
+    'Host a match and send your friends the four-letter code.',
+    'Levels, prestiges and camos, with a code that backs up your progress.',
+    'Seven new guns, faster movement and medals.',
+  ] },
+];
+const latest = NEWS[0].date + NEWS[0].title + NEWS[0].lines.length, KEY = 'gear.news';
+export const unread = () => { try { return localStorage.getItem(KEY) !== latest; } catch { return false; } };
+export const newsBody = () => { try { localStorage.setItem(KEY, latest); } catch { /* private window */ } return [h('div', { class: 'news' }, ...NEWS.map((n) => h('section', {}, h('small', {}, n.date), h('h3', {}, n.title), h('ul', {}, ...n.lines.map((l) => h('li', {}, l))))))]; };
+
+/** the form itself. `about` is what it sends along, `who` the player's name */
+export function reportBody(tap: (f: () => void) => () => void, who: string, about: string) {
+  const box = h('textarea', { rows: 5, maxLength: 1000, placeholder: 'What happened, and where?', 'aria-label': 'What went wrong' }), say = h('p', { class: 'help', role: 'status' }, 'Your name, map, browser and screen size are sent with it.');
+  const send = h('button', { class: 'go send', onclick: tap(() => { void go(); }) }, 'Send report');
+  const go = async () => {
+    const text = box.value.trim(); if (text.length < 5) { say.textContent = 'Write a few words first.'; box.focus(); return; } send.disabled = true; send.textContent = 'Sending';
+    let why = 'That didn\u2019t send. Check your connection and try again.';
+    try { const r = await fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, who, info: about }) }); if (r.ok) { box.remove(); send.remove(); say.textContent = 'Sent. Thank you, it goes straight to the people building the game.'; return; } if (r.status === 429) why = 'That\u2019s a lot of reports. Try again in a minute.'; } catch { /* offline */ }
+    say.textContent = why; send.disabled = false; send.textContent = 'Send report';
+  };
+  return [box, say, send];
+}

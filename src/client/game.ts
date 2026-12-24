@@ -234,6 +234,7 @@ const bin = (g: T.Group) => { stage.remove(g); };
 /** the new guns say themselves when a casing leaves */
 hands.eject = (kind, n) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < n; i++) { const r = kind === 'red' ? (Math.random() - 0.5) * 0.12 : 0.16, d = kind === 'red' ? 0.3 : 0.34; fx.shell({ x: me.x + c * r - s * d, y: me.y + me.eye - (kind === 'red' ? 0.16 : 0.1), z: me.z - s * r - c * d }, yaw, me.y, kind); } };
 function rehearse() {
+  match.strikes.ready();
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
   const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), coverMark(), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), heatMark(FOE), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
@@ -254,7 +255,7 @@ function scan(dt: number) {
 }
 /* ---------- killstreaks ---------- */
 interface Flown { o: T.Group; x: number; y: number; z: number; puff: number; snd: number; yaw: number }
-const flown = new Map<number, Flown>(), marks = Array.from({ length: 8 }, () => heatMark(FOE)), fired = new Map<string, number>(), aimMarks = new Map<number, T.Group>(); let rotorT = 0, roarT = 0, sweepT = 0, wasFlying = 0, homeYaw = 0, homePitch = 0, gloom = 0, swallowed = 0, cooked = 0, crateT = 0, wasDark = false, hole = 0;
+const flown = new Map<number, Flown>(), marks = Array.from({ length: 8 }, () => heatMark(FOE)), fired = new Map<string, number>(), aimMarks = new Map<number, T.Group>(); let rotorT = 0, roarT = 0, sweepT = 0, wasFlying = 0, perch = { x: 0, z: 0 }, homeYaw = 0, homePitch = 0, gloom = 0, swallowed = 0, cooked = 0, crateT = 0, wasDark = false, hole = 0;
 /** choosing a spot, and the hands calling one in. The streak itself goes off when the hands say so */
 let spot4: { id: StreakId; i: number; ok: boolean } | null = null, calling: { id: StreakId; i: number; t: number; sent: boolean } | null = null, dropAim = false;
 const begin4 = (id: StreakId, i: number) => { spot4 = spot4 && { ...spot4 }; calling = { id, i, t: 0, sent: false }; hands.call.start(id); const s = streakOf(id); if (s.place) sound.toss_beacon(); else if (id === 'stray' || id === 'rats' || id === 'hound') sound.canister(); else sound.tablet(); };
@@ -273,7 +274,7 @@ const clearStrikes = () => { for (const f of flown.values()) stage.remove(f.o); 
 /** the machine you are steering, if any. Your eyes go with it, and come home to where you were looking */
 function flying() {
   const s = me.alive && me.steer && match.phase === 'live' ? match.strikes.list.find((q) => q.id === me.steer) ?? null : null, id = s?.id ?? 0;
-  if (s && id !== wasFlying) { if (!wasFlying) { homeYaw = yaw; homePitch = pitch; } input.stopAiming(); if (s.kind === 'hellfall') { pitch = -1.15; sound.split(); } else { sound.powerup(); if (s.kind !== 'hotwire') { yaw = Math.atan2(s.x || 0.01, s.z || 0.01); pitch = gm.gaps && s.kind === 'nest' ? -0.35 : s.kind === 'nest' ? -0.5 : -0.75; } else pitch = 0; } } else if (!id && wasFlying && me.alive) { yaw = homeYaw; pitch = homePitch; } wasFlying = id; return s;
+  if (s && id !== wasFlying) { if (!wasFlying) { homeYaw = yaw; homePitch = pitch; } input.stopAiming(); if (s.kind === 'hellfall') { pitch = -1.15; sound.split(); } else { sound.powerup(); if (s.kind !== 'hotwire') { yaw = Math.atan2(s.x || 0.01, s.z || 0.01); pitch = -0.75; if (s.kind === 'nest') { ({ yaw, pitch } = match.strikes.face(me, s)); perch = { x: s.x, z: s.z }; } } else pitch = 0; } } else if (s?.kind === 'nest' && Math.hypot(s.x - perch.x, s.z - perch.z) > 2) { ({ yaw, pitch } = match.strikes.face(me, s)); perch = { x: s.x, z: s.z }; sound.powerup(); } else if (!id && wasFlying && me.alive) { yaw = homeYaw; pitch = homePitch; } wasFlying = id; return s;
 }
 /** a friend's copy of the match only knows where a machine is, so the rest is worked out here */
 function dress(s: Strike) {
