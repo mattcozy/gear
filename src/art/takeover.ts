@@ -110,7 +110,7 @@ export function takeover(scene: T.Scene, map: GameMap) {
       drones.push({ g, fan, c: [(R() - 0.5) * X * 0.7, (R() - 0.5) * Z * 0.7], r: [X * (0.3 + R() * 0.35), Z * (0.3 + R() * 0.35)], y: 8.5 + i * 1.3, v: (0.07 + R() * 0.05) * (i % 2 ? -1 : 1), o: R() * 6.283 });
     }
   }
-  if (cols.length && map.fall === undefined) { const I = new T.InstancedMesh(new T.CylinderGeometry(0.96, 1, 1, 6), dark, cols.length); cols.forEach((m, i) => I.setMatrixAt(i, m)); I.castShadow = Q.level > 1; I.receiveShadow = true; I.computeBoundingSphere(); scene.add(I); }
+  if (cols.length && (map.fall === undefined || deep)) { const I = new T.InstancedMesh(new T.CylinderGeometry(0.96, 1, 1, 6), dark, cols.length); cols.forEach((m, i) => I.setMatrixAt(i, m)); I.castShadow = Q.level > 1; I.receiveShadow = true; I.computeBoundingSphere(); scene.add(I); }
   if (far.length) scene.add(new T.Mesh(mergeGeometries(far.map((g) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }))!, plate(dark.clone(), u, true))); // its own copy: one material can't serve both kinds of mesh without being rebuilt every frame
 
   // indoors it runs along the ceiling instead: ribbed cable, square turns, a lit joint at every corner

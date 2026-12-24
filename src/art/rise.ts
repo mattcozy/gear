@@ -7,15 +7,16 @@ import { K, bevel, grating, slabs, stain } from './kit_out';
 import { RISE } from '../sim/maps';
 import { BITE, PAD, PIT, ROOF, SUITE, WARD, ground } from '../sim/map_rise';
 import { X0, X1, Z0, Z1, all, felt, pad, rails, type B } from './rise_pad';
+import { INSIDE, beat, buildings } from './rise_ward';
 import { city, smoke } from './rise_city';
 
 const PI = Math.PI;
-const SUN = new T.Vector3(58, 27, 30);
+const SUN = new T.Vector3(62, 21, 27);
 /** clear dawn with thin cloud lit from underneath: rose and gold low in the east, slate blue overhead */
 function sky(): T.Mesh {
   const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), n = noise(256, 4, 6, 71), f = noise(256, 9, 5, 19), at = (g: Float32Array, u: number, v: number) => { const i = ((u % 256) + 256) % 256, j = ((v % 256) + 256) % 256, a = i | 0, b = j | 0, p = i - a, q = j - b, A = (a + 1) % 256, C = (b + 1) % 256; return (g[b * 256 + a] * (1 - p) + g[b * 256 + A] * p) * (1 - q) + (g[C * 256 + a] * (1 - p) + g[C * 256 + A] * p) * q; }, S = SUN.clone().normalize();
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const th = (i / w) * 2 * PI, sy = Math.sin((0.5 - j / h) * PI), el = Math.max(0.01, sy), k0 = Math.sqrt(1 - Math.min(1, el) ** 2), X = -Math.cos(th) * k0, Z = Math.sin(th) * k0, k = 26 / (el + 0.13), a = at(n, X * k + 40, Z * k * 1.9 + 90) * 0.6 + at(f, X * k * 1.8, Z * k * 3.4) * 0.4, cl = Math.min(1, Math.max(0, (a - 0.47) * 4.2)) * Math.min(1, el * 9), low = Math.exp(-el * 5.2), d = X * S.x + el * S.y + Z * S.z, side = Math.max(0, d) ** 2.4, disc = Math.max(0, d) ** 90, o = (j * w + i) * 4;
-    const R = 104 + low * 62 + side * 60 + cl * (26 + side * 74 + low * 22) + disc * 90, G = 124 + low * 38 + side * 22 + cl * (20 + side * 32) + disc * 70, Bl = 150 + low * 12 - side * 26 + cl * (18 - side * 4) + disc * 30; im.data[o] = R; im.data[o + 1] = G; im.data[o + 2] = Bl; im.data[o + 3] = 255; }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const th = (i / w) * 2 * PI, sy = Math.sin((0.5 - j / h) * PI), el = Math.max(0.01, sy), k0 = Math.sqrt(1 - Math.min(1, el) ** 2), X = -Math.cos(th) * k0, Z = Math.sin(th) * k0, k = 26 / (el + 0.13), a = at(n, X * k + 40, Z * k * 1.9 + 90) * 0.6 + at(f, X * k * 1.8, Z * k * 3.4) * 0.4, cl = Math.min(1, Math.max(0, (a - 0.47) * 4.2)) * Math.min(1, el * 9), low = Math.exp(-el * 5.2), d = X * S.x + el * S.y + Z * S.z, side = Math.max(0, d) ** 1.8, disc = Math.max(0, d) ** 90, o = (j * w + i) * 4;
+    const R = 98 + low * 88 + side * 70 + cl * (38 + side * 70 + low * 24) + disc * 90, G = 112 + low * 32 + side * 16 + cl * (14 + side * 26) + disc * 80, Bl = 146 + low * 22 - side * 34 + cl * (24 - side * 2) + disc * 40; im.data[o] = R; im.data[o + 1] = G; im.data[o + 2] = Bl; im.data[o + 3] = 255; }
   x.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; const m = new T.Mesh(new T.SphereGeometry(230, 40, 20), new T.MeshBasicMaterial({ map: t, side: T.BackSide, fog: false, depthWrite: false })); m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 /** a level sheet laid in world metres */
@@ -38,13 +39,15 @@ function brink(b: B) {
   for (const q of all('rail').filter((q) => !(q.b ?? 0))) rails(b, q); void X1; void Z0; void Z1;
 }
 /** solids nobody has drawn yet show as plain blocks, so nothing solid is ever invisible */
-const DRAWN = new Set(['parapet', 'kerb', 'grate', 'rail', 'deck', 'strut', 'netting', 'plant', 'pipes', 'landing', 'stair', 'heli', 'air', 'gurney', 'foam', 'crane-leg', 'platform', 'lookdeck', 'lookleg', 'lookside', 'lookroof', 'tank']);
+const DRAWN = new Set(['parapet', 'kerb', 'grate', 'rail', 'deck', 'strut', 'netting', 'plant', 'pipes', 'landing', 'stair', 'heli', 'air', 'gurney', 'foam', 'crane-leg', 'platform', 'lookdeck', 'lookleg', 'lookside', 'lookroof', 'tank', ...INSIDE]);
 
 export function rise(s: T.Scene) {
-  const b = new Batch(), far = new Batch(), r = rng(61); s.background = new T.Color('#a4a3a2'); s.fog = new T.FogExp2('#aaa5a2', 0.0056); s.add(sky());
-  groundwork(b, s, r); brink(b); pad(b); city(far); smoke(s);
+  const b = new Batch(), far = new Batch(), r = rng(61); s.background = new T.Color('#a4a3a2'); s.fog = new T.FogExp2('#b39d98', 0.0052); s.add(sky());
+  groundwork(b, s, r); brink(b); pad(b); buildings(b, s); city(far); smoke(s);
   for (const q of RISE.solids) if (!DRAWN.has(q.kind) && q.kind !== 'ceiling' && !(['acbox', 'cargo'].includes(q.kind) && ((q.b ?? 0) > 1 || (Math.abs(q.x - PAD.x) < 7.7 && Math.abs(q.z - PAD.z) < 8)))) b.add(K.concrete(), uvBox(q.w, q.h - Math.max(-2, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(-2, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s); far.build(s, false);
-  s.add(new T.HemisphereLight('#b3c3d6', '#7d746a', 1.75)); const l = new T.DirectionalLight('#ffc48c', Q.shadow ? 4.2 : 2.6); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -42, right: 42, top: 34, bottom: -30, near: 5, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.05; }
-  return { tick: (_dt: number) => {} };
+  s.add(new T.HemisphereLight('#a9bbd6', '#83706a', 1.55)); const l = new T.DirectionalLight('#ffb074', Q.shadow ? 5.2 : 3); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -42, right: 42, top: 34, bottom: -30, near: 5, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.05; }
+  // lamps that matter: the ward's two, the lobby's
+  for (const [c, k, d, x, z] of [['#cfe6ee', 15, 13, -14.6, -22], ['#cfe6ee', 11, 11, -23, -18], ['#ffe2b8', 17, 13, 13.6, 17.4], ['#d8ecf0', 11, 11, 5.8, 20]] as [string, number, number, number, number][]) { const p = new T.PointLight(c, k, d, 1.5); p.position.set(x, 2.8, z); s.add(p); }
+  let t = 0; return { tick: (dt: number) => { t += dt; beat.tick(t); } };
 }

@@ -7,7 +7,7 @@ import type { Spawn, TargetSpot } from './dockyard';
 const PI = Math.PI;
 /** the roof slab, the bite out of its south side that the catwalk crosses, and the yard */
 export const ROOF = { x0: -28, x1: 28, z0: -27.5, z1: 28 }, BITE = { x0: -10, x1: -1, z0: 20.5, z1: 28 }, PIT = { x0: -6.5, x1: 13, z0: -10, z1: 8, y: -1.8 }, STREET = -30, ROOM = 3.3;
-export const PAD = { x: -18.25, z: 11.5, w: 15.5, d: 16, h: 3.2, under: 2.85 }, WALK = { z0: 25.4, z1: 27.2 }, HELI = { x: -18.4, z: 10.4, r: PI / 2 - 0.22 }, CRANE_W = { x: -25.4, z: -0.6, h: 21 }, CRANE_E = { x: 20.8, z: -11.5, h: 23 }, LOOK = { x: -26.2, z: 24.6, w: 2.7, d: 2.6, h: 2.6 };
+export const PAD = { x: -18.25, z: 11.5, w: 15.5, d: 16, h: 3.2, under: 2.85 }, WALK = { z0: 25.4, z1: 27.2 }, HELI = { x: -18.2, z: 7.4, r: PI / 2 - 0.22 }, CRANE_W = { x: -25.4, z: -0.6, h: 21 }, CRANE_E = { x: 20.8, z: -11.5, h: 23 }, LOOK = { x: -26.2, z: 24.6, w: 2.7, d: 2.6, h: 2.6 };
 export const WARD = { x: -12, z: -21, w: 32, d: 13 }, SUITE = { x: 13.6, z: 19.5, w: 22.8, d: 11.4 };
 /** the ward's inside walls: across at xa and xb, and the split in each end. The same for the lobby block */
 export const WP = { xa: -18, xb: -4.5, zw: -21, ze: -21.5 }, SP = { xa: 9.6, xb: 17.8, zw: 19.4, ze: 19.2 };
@@ -95,7 +95,7 @@ const PR = R + 1.7, pad: Solid[] = [
   span('landing', R, PR, N, N + 1.7, PAD.h, 0), ...flight((R + PR) / 2, N - 3.6, 0, 0.4, 9, 0, PAD.h - 0.001, 1.7, 0),
   span('rail', PR - 0.08, PR, N, N + 1.7, PAD.h + 1.05, PAD.h, { soft: true }), span('rail', R, PR, N + 1.62, N + 1.7, PAD.h + 1.05, PAD.h, { soft: true }),
   // the helicopter: you can run through its cabin. Belly, roof, cockpit, rear with the engines, boom, fin, and the air over it that nobody climbs into
-  heli(0, 0.35, 2.1, 5.9, 0.42, 0), heli(0, 0.35, 2.1, 3.3, 2.75, 2.28), heli(0, 2.35, 2.1, 1.9, 2.3, 0.42), heli(0, 3.65, 1.7, 0.8, 1.5, 0.15), heli(0, -1.65, 2.1, 1.9, 2.75, 0.42), heli(-2.7, 0.7, 0.62, 2, 0.95, 0, 'gurney'), heli(0, -4.7, 0.6, 4.4, 2.25, 1.35), heli(0, -7.2, 0.2, 1.2, 3.7, 1.2), heli(0, -6.5, 2.4, 0.5, 1.95, 1.8), heli(0, 0.35, 2.1, 5.9, 7, 2.75, 'air', true),
+  heli(0, 0.35, 2.1, 5.9, 0.42, 0), heli(0, 0.35, 2.1, 3.3, 2.75, 2.28), heli(0, 2.35, 2.1, 1.9, 2.3, 0.42), heli(0, 3.65, 1.7, 0.8, 1.5, 0.15), heli(0, -1.65, 2.1, 1.9, 2.75, 0.42), heli(-2.2, -2.1, 0.62, 2, 0.95, 0, 'gurney'), heli(0, -4.7, 0.6, 4.4, 2.25, 1.35), heli(0, -7.2, 0.2, 1.2, 3.7, 1.2), heli(0, -6.5, 2.4, 0.5, 1.95, 1.8), heli(0, 0.35, 2.1, 5.9, 7, 2.75, 'air', true),
   s('cargo', -12.1, 17.6, 1.5, 1.1, PAD.h + 1.1, { b: PAD.h, r: 0.15 }), s('cargo', -24.4, 17.8, 1.2, 1.2, PAD.h + 1.2, { b: PAD.h }), s('cargo', -12.2, 5, 1, 1, PAD.h + 1, { b: PAD.h }), s('foam', -22.6, 4.3, 1.6, 0.8, PAD.h + 1.15, { b: PAD.h }),
   // the climbable crane: two steps from the pad to a platform round the mast
   s('crane-leg', CRANE_W.x, CRANE_W.z, 1.8, 1.8, CRANE_W.h), span('platform', -27.5, -23.3, -2.7, 1.5, 4, 3.8), span('platform', -25.2, -23.7, 2.5, N, 3.6, 3.4), span('platform', -25.2, -23.7, 1.5, 2.5, 3.98, 3.78),
