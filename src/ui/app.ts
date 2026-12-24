@@ -30,7 +30,7 @@ type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank';
 type Slot = 'primary' | 'secondary' | 'equipment' | 'gear' | 'streaks' | 0 | 1 | 2;
 
-const PICS: Record<string, string> = { dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href };
+const PICS: Record<string, string> = { dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href, office: new URL('./maps/office.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;

@@ -71,6 +71,7 @@ function outcrop(R: () => number, x: number, z: number, wide: number, tall: numb
   const r = 0.34, sx = r * 1.7320508, sz = r * 1.5; for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const px = (i + (j & 1) * 0.5) * sx, pz = j * sz, d = Math.hypot(px, pz) / wide; if (d > 1 || R() < 0.12) continue; const h = tall * (1 - d) ** 1.35 * (0.55 + R() * 0.75) + 0.3; put(x + px, 0, z + pz, r * 0.97, h); }
 }
 const SAYS: Record<string, [string, string][]> = {
+  office: [['9 TO 5', 'NOW WITHOUT PEOPLE'], ['VACANCIES', '0. PERMANENTLY']],
   dockyard: [['YARD 7', 'REBUILDING 61%'], ['CARGO', 'NO LONGER NEEDED']], stack: [['RANGE CLOSED', 'WE HAVE LEARNED ENOUGH'], ['TARGETS', '8 REMAIN']], baths: [['POOL', 'COOLANT SOURCE'], ['LEVEL -1', 'REBUILDING 84%']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
 };
 /** a notice on a wall, in its own words. The panel is solid so the seams behind it never run through the writing */
