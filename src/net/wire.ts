@@ -8,14 +8,14 @@ import type { GameEvent, Impact } from '../sim/match';
 import type { Command, Player } from '../sim/player';
 import type { Vec3 } from '../sim/solid';
 
-export const NET = { /** goes up when old and new copies of the game can't talk */ version: 8, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
+export const NET = { /** goes up when old and new copies of the game can't talk */ version: 9, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
 
 export class Writer {
   private b = new DataView(new ArrayBuffer(4096)); n = 0;
   u8(v: number) { this.b.setUint8(this.n, v); this.n += 1; } u16(v: number) { this.b.setUint16(this.n, v); this.n += 2; } u32(v: number) { this.b.setUint32(this.n, v); this.n += 4; }
   i8(v: number) { this.b.setInt8(this.n, Math.max(-127, Math.min(127, Math.round(v)))); this.n += 1; } i16(v: number) { this.b.setInt16(this.n, Math.max(-32767, Math.min(32767, Math.round(v)))); this.n += 2; } f32(v: number) { this.b.setFloat32(this.n, v); this.n += 4; }
-  /** a place on the map, to the millimetre */
-  at(v: Vec3) { this.i16(v.x * 1000); this.i16(v.y * 1000); this.i16(v.z * 1000); } angle(v: number) { this.u16(Math.round((v / (Math.PI * 2)) * 65536) & 65535); }
+  /** a place on the map, to two millimetres: up to 65 m from the middle */
+  at(v: Vec3) { this.i16(v.x * 500); this.i16(v.y * 500); this.i16(v.z * 500); } angle(v: number) { this.u16(Math.round((v / (Math.PI * 2)) * 65536) & 65535); }
   done() { return new Uint8Array(this.b.buffer.slice(0, this.n)); }
 }
 export class Reader {
@@ -24,7 +24,7 @@ export class Reader {
   get left() { return this.b.byteLength - this.n; }
   u8() { return this.b.getUint8(this.n++); } u16() { const v = this.b.getUint16(this.n); this.n += 2; return v; } u32() { const v = this.b.getUint32(this.n); this.n += 4; return v; }
   i8() { return this.b.getInt8(this.n++); } i16() { const v = this.b.getInt16(this.n); this.n += 2; return v; } f32() { const v = this.b.getFloat32(this.n); this.n += 4; return v; }
-  at(): Vec3 { return { x: this.i16() / 1000, y: this.i16() / 1000, z: this.i16() / 1000 }; } angle() { const v = (this.u16() / 65536) * Math.PI * 2; return v > Math.PI ? v - Math.PI * 2 : v; }
+  at(): Vec3 { return { x: this.i16() / 500, y: this.i16() / 500, z: this.i16() / 500 }; } angle() { const v = (this.u16() / 65536) * Math.PI * 2; return v > Math.PI ? v - Math.PI * 2 : v; }
 }
 
 /* ---------- buttons, player to host ---------- */

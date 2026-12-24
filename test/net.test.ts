@@ -26,7 +26,7 @@ function pair(lag = 6, loss = 0.02, seed = 4) {
 describe('online', () => {
   it('buttons survive the trip', () => {
     const c = { ...idle(2.5, -0.4), forward: 1, right: -0.5, fire: true, gear: true }, i = getInput(putInput({ seq: 9, heard: 4, fix: 2, view: 3.5, at: { x: 1.234, y: 0, z: -20 }, sum: 7, commands: [c, c] }))!;
-    expect(i.commands[1]).toEqual(rounded(c)); expect(i.view).toBe(3.5); expect(i.at.x).toBeCloseTo(1.234, 3); expect(i.commands[0].yaw).toBeCloseTo(2.5, 3);
+    expect(i.commands[1]).toEqual(rounded(c)); expect(i.view).toBe(3.5); expect(i.at.x).toBeCloseTo(1.234, 2); expect(i.commands[0].yaw).toBeCloseTo(2.5, 3);
   });
   it('a guest earns, calls and steers killstreaks over a bad line', () => {
     const g = pair(6, 0.05), [e, foe] = g.ends; for (let t = 0; t < 60; t++) g.step(() => ({}));
