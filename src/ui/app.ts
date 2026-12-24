@@ -22,7 +22,7 @@ import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
 import { music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
-import { invited, room } from '../net/room';
+import { room } from '../net/room';
 import * as online from './online';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
@@ -111,7 +111,7 @@ function spin(e: Event) { const s = e as PointerEvent, n = s.currentTarget as HT
 let newest = 1; const mapPreview = () => mapCard(MAPS[newest++ % MAPS.length].id, `One of ${MAPS.length} maps`);
 function playTab() {
   back = () => go('title');
-  return frame([h('div', { class: 'menu-list' }, item('Host a match', () => { openLobby(); online.host(S); }, 'Get a code and a link for your friends', true), item('Join friends', () => online.joinSheet(), 'With their five-letter code'), item('Private match', () => openLobby(), 'Just you and bots'), item('Public match', null, 'Coming later')), online.countEl()], [mapPreview()]);
+  return frame([h('div', { class: 'menu-list' }, item('Host a match', () => { openLobby(); online.host(S); }, 'Get a code for your friends', true), item('Join friends', () => online.joinSheet(), 'With their four-letter code'), item('Private match', () => openLobby(), 'Just you and bots')), online.countEl()], [mapPreview()]);
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : 'None yet'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -160,7 +160,7 @@ function matchSheet() {
   const paint = () => box.replaceChildren(mapPick(() => S.map, (id) => { S.map = id; keepSetup(); }), h('div', { class: 'rules' },
     seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all']]),
     seg('Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, S.mode === 'ffa' ? plain(10, 15, 25, 40) : plain(25, 50, 75, 100)),
-    ...(S.mode === 'ffa' ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Your bots', 'mates', plain(0, 1, 2, 3)), num('Enemy bots', 'foes', plain(0, 1, 2, 3, 4))]),
+    ...(room.hosting ? [seg('Fill with bots', () => (S.mode === 'ffa' ? S.rivals : S.foes && Math.max(S.mates + 1, S.foes)), (v) => { if (S.mode === 'ffa') S.rivals = v; else { S.foes = v; S.mates = Math.max(0, v - 1); } keepSetup(); }, S.mode === 'ffa' ? [[0, 'None'], [3, 'To 4'], [5, 'To 6'], [7, 'To 8']] : [[0, 'None'], [2, '2v2'], [3, '3v3'], [4, '4v4']])] : S.mode === 'ffa' ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Your bots', 'mates', plain(0, 1, 2, 3)), num('Enemy bots', 'foes', plain(0, 1, 2, 3, 4))]),
     seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy, 75% points'], ['normal', 'Normal']]), num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']])));
   paint(); modal('Match setup', [box], draw);
 }
@@ -188,11 +188,11 @@ function pauseScreen() {
   return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('div', { class: 'menu-list' }, item('Back to the match', resume, '', true), item('Change loadout', () => loadoutSheet(), 'Arrives with your next life'), item('Settings', () => settingsSheet()), item('Leave match', () => { const done = modal('Leave this match?', [h('p', {}, room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.'), h('button', { class: 'go second', onclick: tap(() => { done(); quit(); }) }, 'Leave')]); })));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
-const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.hosting) return room.again(); if (room.status !== 'off') { room.leave(); lobby = null; } game.end(); if (lobby) { lobby.members.forEach((m) => { m.score = 0; }); go('lobby'); } else go('menu', 'play'); };
+const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.status !== 'off') { room.leave(); lobby = null; } game.end(); if (lobby) { lobby.members.forEach((m) => { m.score = 0; }); go('lobby'); } else go('menu', 'play'); };
 
 function titleScreen() {
-  const enter = tap(() => { if (screen !== 'title') return; const join = () => { if (invited && room.status === 'off') room.join(invited, online.card()); }; go('menu', 'play'); if (profile.named) join(); else nameSheet(join); }); back = () => {};
-  return h('button', { class: 'title', onclick: enter, 'data-first': true, 'aria-label': 'Start GEAR' }, h('b', {}, 'GEAR'), h('span', {}, invited ? 'Join your friend' : TOUCH ? 'Tap to start' : 'Press any key'), online.countEl());
+  const enter = tap(() => { if (screen !== 'title') return; go('menu', 'play'); if (!profile.named) nameSheet(); }); back = () => {};
+  return h('button', { class: 'title', onclick: enter, 'data-first': true, 'aria-label': 'Start GEAR' }, h('b', {}, 'GEAR'), h('span', {}, TOUCH ? 'Tap to start' : 'Press any key'), online.countEl());
 }
 
 function draw() {
@@ -219,7 +219,7 @@ addEventListener('keydown', (e) => {
 addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
-online.setup({ modal, item, tap, sides: () => S.mode, lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !root.querySelector('.modal')) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
+online.setup({ modal, item, tap, sides: () => S.mode, lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)]); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !root.querySelector('.modal')) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
 addEventListener('pagehide', () => { if (screen === 'match' || screen === 'paused') bank(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'match' || screen === 'paused')) bank(); });
 whenChanged(() => { listKey = ''; if (screen === 'menu' && tab === 'stats' && !root.querySelector('.modal')) draw(); });
 const wearing = () => profile.loadouts.flatMap((l) => [[l.primary, l.camo1], [l.secondary, l.camo2]] as const).filter(([id, c]) => c && c !== WEAPONS[id].camo).map(([id, c]) => `${id}:${c}`);

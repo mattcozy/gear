@@ -46,7 +46,7 @@ export class Desk {
     if (m?.t === 'host') {
       const key = String(m.key ?? '').slice(0, 40), had = String(m.code ?? ''), owner = this.hostOf(had); if (key.length < 8) return; let code = '';
       // the same host coming back gets the same code, so a link that was sent stays good
-      if (/^[A-Z]{5}$/.test(had) && (!owner || this.who.get(owner)!.key === key)) { code = had; if (owner && owner !== s) { const o = this.who.get(owner)!; this.keep(owner, { ...o, room: '', host: false }); } } else do code = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); while (this.hostOf(code));
+      if (/^[A-Z]{4}$/.test(had) && (!owner || this.who.get(owner)!.key === key)) { code = had; if (owner && owner !== s) { const o = this.who.get(owner)!; this.keep(owner, { ...o, room: '', host: false }); } } else do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); while (this.hostOf(code));
       this.keep(s, { ...w, room: code, host: true, key }); this.say(s, { t: 'room', code });
     } else if (m?.t === 'join') {
       const code = String(m.code ?? '').toUpperCase(), h = this.hostOf(code); if (!h || h === s) return this.say(s, { t: 'no', why: 'gone' }); if (this.guests(code).filter(([g]) => g !== s).length >= FRIENDS) return this.say(s, { t: 'no', why: 'full' });

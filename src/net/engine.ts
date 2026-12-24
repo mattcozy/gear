@@ -1,6 +1,6 @@
 // The real match, on the host's device, with nothing drawn. The host's own screen is just another player of it.
 import { Match, type Rules } from '../sim/match';
-import type { MatchSheet } from '../sim/medals';
+import type { MatchSheet, Tally } from '../sim/medals';
 import { mapOf } from '../sim/maps';
 import { Nav } from '../sim/nav';
 import { Bot, EASY, NORMAL } from '../sim/bot';
@@ -15,7 +15,7 @@ export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.rando
 export interface Place { name: string; team: number; bot: boolean; op: string; kit: Kit | null }
 
 export class Engine {
-  readonly match: Match; readonly host: NetHost; private bots = new Map<number, Bot>(); private nav: Nav; private ops = new Map<number, string>();
+  readonly match: Match; readonly host: NetHost; private bots = new Map<number, Bot>(); private nav: Nav; private ops = new Map<number, string>(); private left = new Map<number, { kills: number; deaths: number; headshots: number; shotsFired: number; shotsHit: number; tally: Tally }>();
   /** the list of players changed; someone's next loadout; the end */
   onSeats: () => void = () => {}; onKit: (id: number, n: number, k: Kit) => void = () => {}; onOver: () => void = () => {}; over = false;
   constructor(readonly map: string, readonly rules: Rules, places: Place[], readonly skill: 'easy' | 'normal') {
@@ -30,7 +30,9 @@ export class Engine {
   /** connect a player's device to their body */
   plug(id: number, send: (a: Uint8Array) => void, every?: () => number) { const p = this.match.get(id); if (p) { p.bot = false; this.host.join(p, send, every); } }
   /** their device is gone. A bot carries on in their place until they are back or someone else wants it */
-  unplug(id: number) { const p = this.match.get(id); if (!p) return; this.host.leave(p); p.bot = true; this.onSeats(); }
+  unplug(id: number) { const p = this.match.get(id); if (!p) return; this.host.leave(p); if (!p.bot) this.left.set(id, structuredClone({ kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, tally: this.match.tally(p) })); p.bot = true; this.onSeats(); }
+  /** they are back, on the score they left: what the bot did in their place was not theirs */
+  back(id: number, k: Kit) { const p = this.match.get(id), was = this.left.get(id); if (!p) return; p.nextKit = k; p.bot = false; if (was) { const { tally, ...rest } = was; Object.assign(p, rest); Object.assign(this.match.tally(p), tally); this.left.delete(id); } }
   receive(id: number, a: Uint8Array) { const p = this.match.get(id); if (p) this.host.receive(p, a); }
   /** a loadout picked mid-match arrives with the next life */
   kitNext(id: number, k: Kit) { const p = this.match.get(id); if (p) p.nextKit = k; }
@@ -39,7 +41,7 @@ export class Engine {
   seat(n: Place, held: number[]): number {
     const m = this.match, ffa = this.rules.mode === 'ffa', count = (t: number) => m.players.filter((p) => !p.bot && p.team === t).length, bots = m.players.filter((p) => p.bot).sort((a, b) => +held.includes(a.id) - +held.includes(b.id) || (ffa ? 0 : count(a.team) - count(b.team))); let p = bots[0];
     if (!p || (held.includes(p.id) && m.players.length < 8)) { if (m.players.length >= 8) return -1; const used = new Set(m.players.map((q) => q.team)); let team = 0; if (ffa) while (used.has(team)) team++; else team = m.players.filter((q) => q.team === 0).length > m.players.filter((q) => q.team === 1).length ? 1 : 0; p = m.add(n.name, team, false, n.kit ?? undefined); this.bots.set(p.id, this.brain(p)); }
-    else { Object.assign(p, { kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, nextKit: n.kit }); m.forget(p); m.respawn(p); }
+    else { this.left.delete(p.id); Object.assign(p, { kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, nextKit: n.kit }); m.forget(p); m.respawn(p); }
     p.name = n.name; p.bot = false; this.ops.set(p.id, n.op); this.onSeats(); return p.id;
   }
   tick() {

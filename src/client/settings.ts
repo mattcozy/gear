@@ -9,7 +9,7 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 const one = <V extends string>(v: unknown, all: readonly V[], d: V) => (all.includes(v as V) ? (v as V) : d);
 function setup(v: unknown): Setup {
   const s = (typeof v === 'object' && v ? v : {}) as Record<string, unknown>, L = (s.limit ?? {}) as Record<string, unknown>, D = SETUP, pick = (x: unknown, all: number[], d: number) => (all.includes(x as number) ? (x as number) : d);
-  return { map: one(s.map, MAPS.map((m) => m.id), D.map), mode: one(s.mode, ['tdm', 'ffa'] as const, D.mode), mates: pick(s.mates, [0, 1, 2, 3], D.mates), foes: pick(s.foes, [0, 1, 2, 3, 4], D.foes), rivals: pick(s.rivals, [1, 3, 5, 7], D.rivals), skill: one(s.skill, ['easy', 'normal'] as const, D.skill), limit: { tdm: pick(L.tdm, [25, 50, 75, 100], D.limit.tdm), ffa: pick(L.ffa, [10, 15, 25, 40], D.limit.ffa) }, minutes: pick(s.minutes, [0, 5, 10], D.minutes) };
+  return { map: one(s.map, MAPS.map((m) => m.id), D.map), mode: one(s.mode, ['tdm', 'ffa'] as const, D.mode), mates: pick(s.mates, [0, 1, 2, 3], D.mates), foes: pick(s.foes, [0, 1, 2, 3, 4], D.foes), rivals: pick(s.rivals, [0, 1, 3, 5, 7], D.rivals), skill: one(s.skill, ['easy', 'normal'] as const, D.skill), limit: { tdm: pick(L.tdm, [25, 50, 75, 100], D.limit.tdm), ffa: pick(L.ffa, [10, 15, 25, 40], D.limit.ffa) }, minutes: pick(s.minutes, [0, 5, 10], D.minutes) };
 }
 function load(): Settings {
   let s: Record<string, unknown> = {}; try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* unreadable save: start fresh */ }

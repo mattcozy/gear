@@ -17,9 +17,11 @@ export interface Began { map: string; rules: Rules; seats: Seat[]; client: NetCl
 interface Pipe { kind: 'direct' | 'desk'; fast(a: Uint8Array): void; sure(m: object): void; close(): void; /** when something last came in on it */ heard: number }
 interface Peer { id: number; pc: RTCPeerConnection | null; /** straight to them, and through the desk. The first is better, the second always works */ direct: Pipe | null; desk: Pipe | null; /** whichever is good right now */ readonly pipe: Pipe | null; seat: number; key: string; me: Me; team: number; ready: boolean; body: number; heard: number; timer?: ReturnType<typeof setTimeout>; ping: number }
 
+/** letters in a code */
+export const CODE = 4;
 const PEOPLE = 8, STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }], enc = new TextEncoder(), dec = new TextDecoder();
 /** milliseconds: to get any line at all, to wait for a silent host, to hold a silent player's place, and how quiet a direct line may go in a match and outside one before the desk takes over */
-const WAIT = { line: 12000, host: 15000, guest: 60000, quiet: 800, idle: 3500 } as const;
+const WAIT = { line: 12000, host: 40000, /** how long to keep trying to get back in after that */ back: 60000, guest: 90000, quiet: 800, idle: 3500 } as const;
 const WHY: Record<string, string> = { gone: 'That code has no lobby. Check it, or ask for a new one.', full: 'That lobby is full.', old: 'You and the host have different versions. Reload the page.', relay: 'Your network blocks direct connections, and today’s free backup line is used up. Try Wi-Fi.', off: 'Online play isn’t available right now. You can still play against bots.', line: 'Could not reach the host. Try again, or try another network.', left: 'The host left, so the match is over. You keep the points you earned.', kicked: 'The host closed the lobby.' };
 
 export class Room {
@@ -39,9 +41,6 @@ export class Room {
   private ws: WebSocket | null = null; private queue: string[] = []; private tries = 0; private met = false; private me: Me | null = null; private peers = new Map<number, Peer>(); private engine: Engine | null = null; client: NetClient | null = null; private body = 0; private clockStop: () => void = () => {}; private bundle: { id: number; a: Uint8Array }[] = []; private held = new Map<string, number>(); private lastFacts = 0; private playing = false; private nextSeat = 1; private sheet: MatchSheet | null = null; private tickets = new Map<string, string>();
   private readonly key: string; private readonly mapReady = new Set<number>();
   constructor() { let k = ''; try { k = sessionStorage.getItem('gear.key') ?? ''; if (!k) sessionStorage.setItem('gear.key', (k = crypto.randomUUID())); } catch { k = k || Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); } this.key = k; }
-  get link() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('join', this.code); return u.href; }
-  /** the code in the address, when someone opened a link */
-  static get invited() { return (new URLSearchParams(location.search).get('join') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); }
 
   /* ---------- the front desk ---------- */
   /** say hello to the desk, so the live count works. Safe to call again */
@@ -49,15 +48,15 @@ export class Room {
     if (this.ws || (!asked && this.tries >= 99) || !/^https?:$/.test(location.protocol)) return; let ws: WebSocket, opened = false; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/online'); } catch { return; } this.ws = ws; ws.binaryType = 'arraybuffer';
     ws.onopen = () => { opened = this.met = true; if (this.hosting) this.tell({ t: 'host', key: this.key, code: this.code }); if (this.playing) this.tell({ t: 'play', on: true }); for (const q of this.queue.splice(0)) ws.send(q); };
     ws.onmessage = (e) => { this.tries = 0; if (typeof e.data === 'string') this.desk(JSON.parse(e.data)); else this.parcel(new Uint8Array(e.data)); };
-    ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4503 || (!opened && !this.met)) this.tries = 99; this.ws = null; this.count = null; this.queue.length = 0; if (this.status === 'opening' || (this.status === 'joining' && !this.peers.get(0)?.pipe)) this.fail('off'); else for (const p of [...this.peers.values()]) { p.desk = null; if (!this.hosting && !p.direct) this.lost(); } this.onChange();
+    ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4503 || (!opened && !this.met)) this.tries = 99; this.ws = null; this.count = null; this.queue.length = 0; if (this.trying && e.code !== 4503) { setTimeout(() => { if (!this.trying || this.ws) return; this.connect(true); this.tell({ t: 'join', code: this.code }); }, 3000); return this.onChange(); } if (this.status === 'opening' || (this.status === 'joining' && !this.peers.get(0)?.pipe)) this.fail('off'); else for (const p of [...this.peers.values()]) { p.desk = null; if (!this.hosting && !p.direct) this.lost(); } this.onChange();
       // never call back a desk that is off or full for today. Otherwise come back slowly, and give up after a few tries: every knock costs a little of the free allowance
-      if (this.tries++ < 6) setTimeout(() => { if (!document.hidden || this.hosting) this.connect(); }, this.tries === 1 ? 1000 : 4000 * 2 ** Math.min(4, this.tries)); };
+      if (this.tries++ < 6) setTimeout(() => { if (!document.hidden || this.hosting) this.connect(); }, 750 * 2 ** this.tries); };
   }
   private tell(m: object) { const s = JSON.stringify(m); if (this.ws?.readyState === 1) this.ws.send(s); else this.queue.push(s); }
   private desk(m: any) {
     if (m.t === 'count') { this.count = { online: m.online, playing: m.playing }; this.onChange(); }
     else if (m.t === 'room') { this.code = m.code; if (this.status === 'opening') this.status = 'lobby'; this.refresh(); }
-    else if (m.t === 'no') { if (m.why === 'gone' && this.returning && performance.now() - this.lostAt < 25000) return void setTimeout(() => { if (this.returning && this.status === 'joining') this.tell({ t: 'join', code: this.code }); }, 3000); if (m.why !== 'relay') return this.fail(m.why); this.noRelay = true; const p = this.peers.get(0); if (p) { p.desk = null; if (!p.direct && this.status !== 'joining') this.fail('relay'); } } else if (m.t === 'door') this.call(); else if (m.t === 'knock' && this.hosting) this.open(m.from); else if (m.t === 'sig') void this.signal(m.from, m.d);
+    else if (m.t === 'no') { if (m.why === 'gone' && this.trying) return void setTimeout(() => { if (this.trying) this.tell({ t: 'join', code: this.code }); }, 3000); if (m.why !== 'relay') return this.fail(m.why); this.noRelay = true; const p = this.peers.get(0); if (p) { p.desk = null; if (!p.direct && this.status !== 'joining') this.fail('relay'); } } else if (m.t === 'door') this.call(); else if (m.t === 'knock' && this.hosting) this.open(m.from); else if (m.t === 'sig') void this.signal(m.from, m.d);
     else if (m.t === 'relay') { const p = this.peers.get(this.hosting ? m.from : 0); if (p && !p.desk) this.pipe(p, this.viaDesk(p)); }
     else if (m.t === 'left') { const p = this.peers.get(m.from); if (p) { p.desk = null; if (!p.direct) this.drop(p); } } else if (m.t === 'hostgone' || m.t === 'shut') { const p = this.peers.get(0); if (!this.hosting && p) { p.desk = null; if (!p.direct) this.lost(); } }
   }
@@ -75,7 +74,7 @@ export class Room {
   private gathered(pc: RTCPeerConnection) { return new Promise<void>((r) => { const t = setTimeout(r, 1500); if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); }
   /** A guest rings the host. The desk line works at once and on every device, so everyone starts on it; the direct line takes over if and when it opens */
   private call() {
-    const p = this.peer(0); this.tell({ t: 'relay' }); p.timer = setTimeout(() => { if (!p.pipe) this.fail(this.noRelay ? 'relay' : 'line'); }, WAIT.line); if (typeof RTCPeerConnection === 'undefined' || Room.forceDesk) return;
+    const p = this.peer(0); this.tell({ t: 'relay' }); p.timer = setTimeout(() => { if (p.pipe || this.peers.get(0) !== p) return; if (this.trying) this.lost(); else this.fail(this.noRelay ? 'relay' : 'line'); }, WAIT.line); if (typeof RTCPeerConnection === 'undefined' || Room.forceDesk) return;
     try { const { pc, take } = this.line(p); take(pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })); take(pc.createDataChannel('sure')); void pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => this.gathered(pc)).then(() => this.tell({ t: 'sig', d: pc.localDescription })).catch(() => {}); } catch { /* this browser has no direct line */ }
   }
   private noRelay = false;
@@ -139,7 +138,7 @@ export class Room {
   }
   /** someone arrives while a match is running */
   private dropIn(p: Peer) {
-    const E = this.engine!, was = this.held.get(p.key), taken = [...this.peers.values()].some((q) => q !== p && q.body === was); if (was !== undefined && !taken && E.match.get(was)?.bot) { p.body = was; E.kitNext(was, p.me.kit); E.match.get(was)!.bot = false; } else { this.ticket(p.key, true); p.body = E.seat({ name: p.me.name, team: p.team, bot: false, op: p.me.op, kit: p.me.kit }, [...this.held.values()]); }
+    const E = this.engine!, was = this.held.get(p.key), taken = [...this.peers.values()].some((q) => q !== p && q.body === was); if (was !== undefined && !taken && E.match.get(was)?.bot) { p.body = was; E.back(was, p.me.kit); } else { this.ticket(p.key, true); p.body = E.seat({ name: p.me.name, team: p.team, bot: false, op: p.me.op, kit: p.me.kit }, [...this.held.values()]); }
     if (p.body < 0) return; for (const [k, b] of this.held) if (b === p.body && k !== p.key) this.held.delete(k); this.held.set(p.key, p.body); p.ready = false; E.onSeats(); p.pipe?.sure({ t: 'start', map: E.map, rules: wireRules(E.rules), seats: E.seats(), body: p.body, ticket: this.ticket(p.key) }); p.pipe?.sure({ t: 'facts', all: E.facts(), sheet: E.sheet(p.body) });
   }
   private ticket(key: string, fresh = false) { if (fresh || !this.tickets.has(key)) this.tickets.set(key, crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)); return this.tickets.get(key)!; }
@@ -178,17 +177,20 @@ export class Room {
   private stopClient() { this.client = null; if (this.playing) this.play(false); } private stopEngine() { this.flush(); this.clockStop(); this.clockStop = () => {}; this.engine = null; }
 
   /* ---------- joining and leaving ---------- */
-  join(code: string, me: Me) { code = code.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { this.note = 'A code has five letters.'; return this.onChange(); } this.leave(); this.me = me; this.code = code; this.status = 'joining'; this.note = ''; this.noRelay = false; this.connect(true); if (!this.ws) return this.fail('off'); this.tell({ t: 'join', code }); this.beat(); this.onChange(); }
+  join(code: string, me: Me) { code = code.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== CODE) { this.note = 'A code has four letters.'; return this.onChange(); } this.leave(); this.me = me; this.code = code; this.status = 'joining'; this.note = ''; this.noRelay = false; this.connect(true); if (!this.ws) return this.fail('off'); this.tell({ t: 'join', code }); this.beat(); this.onChange(); }
   leave() { if (this.hosting) { this.settle(); this.all({ t: 'bye' }); this.flush(); } else this.peers.get(0)?.pipe?.sure({ t: 'leave' }); if (this.status !== 'off') this.tell({ t: 'leave' }); this.stopEngine(); this.stopClient(); this.close(); this.status = 'off'; this.code = ''; this.list = []; this.waiting = 0; this.note = ''; this.onChange(); }
   /** hang up, after a moment for the last words to get out */
   private close() { clearInterval(this.pulse); const P = [...this.peers.values()]; this.peers.clear(); for (const p of P) { clearTimeout(p.timer); p.direct = p.desk = null; setTimeout(() => p.pc?.close(), 300); } this.hosting = false; }
   private fail(why: string) { const was = this.status; if ((why === 'gone' || why === 'line') && this.returning) why = 'left'; this.returning = false; this.close(); this.stopEngine(); this.stopClient(); this.status = 'off'; this.code = ''; this.list = []; this.note = WHY[why] ?? WHY.line; if (was === 'playing' || was === 'starting') this.onEnd(true); this.onChange(); }
   /** the line to the host broke. Try once to get back in; the host keeps your body for you */
-  private lost() { if (this.hosting || this.status === 'off') return; const { code, me, status } = this; if (!me || status === 'joining') return this.fail('line'); this.close(); this.stopClient(); if (status !== 'lobby') this.onEnd(true); this.status = 'joining'; this.lostAt = this.returning ? this.lostAt : performance.now(); this.returning = true; this.code = code; this.connect(); this.tell({ t: 'join', code }); this.beat(); this.onChange(); }
-  private returning = false; private lostAt = 0; private pulse: ReturnType<typeof setInterval> | undefined;
+  private lost() { if (this.hosting || this.status === 'off') return; const { code, me, status } = this; if (!me || (status === 'joining' && !this.trying)) return this.fail('line'); this.close(); this.stopClient(); if (status === 'playing' || status === 'starting') this.onEnd(true); this.status = 'joining'; this.lostAt = this.returning ? this.lostAt : performance.now(); this.returning = true; this.code = code; this.connect(true); this.tell({ t: 'join', code }); this.beat(); this.onChange(); }
+  /** on the way back in after a break */ returning = false; private get trying() { return this.returning && this.status === 'joining' && performance.now() - this.lostAt < WAIT.back; }
+  /** this device was away for a while. Phones quietly drop a sleeping page's line, so a host takes a fresh one under the same code */
+  woke(ms: number) { if (this.hosting && this.ws && ms > 8000) { const old = this.ws; this.ws = null; old.close(); this.tries = 0; } this.connect(this.hosting); }
+  private lostAt = 0; private pulse: ReturnType<typeof setInterval> | undefined;
   private beat() {
     clearInterval(this.pulse); let last = performance.now(); this.pulse = setInterval(() => {
-      const now = performance.now(), slept = now - last > 4000; last = now; const away = slept ? now - 9000 : 0;
+      const now = performance.now(), slept = now - last > 4000; last = now; const away = slept ? now - WAIT.host + 6000 : 0;
       for (const p of [...this.peers.values()]) {
         // it was this device that went quiet, not them: a closed guide, a call, a locked phone. Give them a moment to be heard again
         if (slept) p.heard = this.hosting ? now : away;
@@ -203,6 +205,6 @@ export class Room {
 }
 /** "no time limit" doesn't survive JSON */
 const wireRules = (r: Rules) => ({ ...r, seconds: Number.isFinite(r.seconds) ? r.seconds : null });
-export const room = new Room(); export const invited = Room.invited; export const forceDesk = () => { Room.forceDesk = true; };
+export const room = new Room(); export const forceDesk = () => { Room.forceDesk = true; };
 // closing the tab says goodbye, so friends are not left waiting for a host who has gone
 addEventListener('pagehide', () => { if (room.hosting) room.leave(); });

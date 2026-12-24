@@ -26,7 +26,7 @@ npm run build    # type check and build into dist/
 - Every icon, and which button does what: `src/ui/icons.ts`, and the lists above `controls()` in `src/ui/app.ts`.
 - Levels, prestige, unlocks and the save format: `src/sim/levels.ts`. Keeping it on the device: `src/client/progress.ts`. Backing it up: `src/client/backup.ts`. The screens: `src/ui/career.ts`. If the save format changes, add a step and a sample to `test/saves.json`; never edit an old one.
 - Operators: `src/art/operators.ts`. Looks only, one draw call each.
-- Online: `npx vite build`, then `tools/net/local.sh` for the whole game with its desk at localhost:8799. `tools/net/lab.sh rooms` plays the friends flow without a browser, `tools/net/friends.mjs` with real ones.
+- Online: `npx vite build`, then `tools/net/local.sh` for the whole game with its desk at localhost:8799. `tools/net/lab.sh rooms` puts eight people in one match without a browser, `tools/net/friends.mjs` with real ones.
 - Add `?debug` to the address to expose `window.__gear` for testing.
 
 GEAR grew out of the 1v1 Gunfight mini game in Paranoia. That repo and its worker are separate and must not be touched from here.
