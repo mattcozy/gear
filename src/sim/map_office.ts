@@ -38,6 +38,8 @@ const chairs: Box[] = [
 const SKY: Box[] = [[519, 262, 826, 303], [551, 303, 794, 444], [519, 444, 826, 570], [236, 222, 306, 284], [230, 584, 312, 650], [1036, 462, 1118, 530], [372, 216, 432, 300], [846, 212, 958, 278], [372, 550, 506, 608], [848, 552, 958, 606]];
 export const OFFICE_GAPS = SKY.map(area);
 export const OFFICE_SOLIDS: Solid[] = [
+  // solid behind the outer walls wherever the building steps in, so there is no hollow under the roof to end up in
+  ...all('fill', OFFICE_H, [[184, 632, 211, 667], [329, 632, 516, 667], [834, 632, 1006, 667], [1134, 632, 1160, 667], [184, 137, 341, 174], [444, 137, 601, 191], [601, 137, 744, 166], [744, 137, 883, 191], [984, 137, 1160, 174]]),
   ...all('wall', OFFICE_H, shell), ...all('part', OFFICE_H, inner),
   ...all('slab', OFFICE_H, [[432, 456, 511, 526], [900, 455, 1018, 526]]), ...all('pil', OFFICE_H, [[834, 444, 858, 490]]),
   ...all('sill', 1, glazed), ...all('pane', OFFICE_H, glazed, { b: 1, soft: true }),

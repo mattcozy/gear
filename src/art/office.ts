@@ -35,6 +35,7 @@ export function office(s: T.Scene) {
     switch (q.kind) {
       case 'wall': case 'part': case 'sill': box(plaster, q.w, h, q.d, h / 2); box(skirt, q.w + 0.02, 0.12, q.d + 0.02, 0.06); if (q.kind === 'part') box(accent, q.w + 0.012, 0.09, q.d + 0.012, 1.1); break;
       case 'slab': case 'pil': box(accent, q.w, h, q.d, h / 2); box(skirt, q.w + 0.02, 0.14, q.d + 0.02, 0.07); for (let o = -L / 2 + 0.25; o < L / 2; o += 0.5) long ? box(dark, 0.025, h, q.d + 0.02, h / 2, o) : box(dark, q.w + 0.02, h, 0.025, h / 2, 0, o); break;
+      case 'fill': box(con, q.w, h, q.d, h / 2); break;
       case 'pane': b.add(glass, new T.BoxGeometry(q.w, h, 0.03), q.x, y0 + h / 2, q.z); for (let i = 0; i <= 2; i++) box(dark, 0.06, h, 0.1, h / 2, (i - 1) * (q.w / 2 - 0.03)); for (const y of [0.03, 1.2, h - 0.04]) box(dark, q.w, 0.06, 0.09, y); break;
       case 'screen': box(dark, q.w, h, q.d, h / 2); for (const e of [-1, 1]) { box(wood, 0.02, h - 0.3, q.d - 0.2, h / 2, e * (q.w / 2)); b.add(sign((q.x < 0) === (e < 0) ? 'REPLACED,|NOT RETIRED' : '9 TO 5|NOW 0 TO 24', '#14201f', '#e8d9b4', 512, 256), new T.PlaneGeometry(1.7, 0.85), q.x + e * (q.w / 2 + 0.016), 1.62, q.z, 0, (e * PI) / 2); } break;
       case 'stone': box(stone, q.w, h - 0.08, q.d - 0.04, h / 2 - 0.04); box(slab, q.w, 0.08, q.d, h - 0.04); break;
