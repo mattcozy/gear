@@ -27,6 +27,15 @@ describe('online', () => {
     const c = { ...idle(2.5, -0.4), forward: 1, right: -0.5, fire: true, gear: true }, i = getInput(putInput({ seq: 9, heard: 4, fix: 2, view: 3.5, at: { x: 1.234, y: 0, z: -20 }, sum: 7, commands: [c, c] }))!;
     expect(i.commands[1]).toEqual(rounded(c)); expect(i.view).toBe(3.5); expect(i.at.x).toBeCloseTo(1.234, 3); expect(i.commands[0].yaw).toBeCloseTo(2.5, 3);
   });
+  it('a guest earns, calls and steers killstreaks over a bad line', () => {
+    const g = pair(6, 0.05), [e, foe] = g.ends; for (let t = 0; t < 60; t++) g.step(() => ({}));
+    e.p.earned = [1, 1, 1]; for (let t = 0; t < 30; t++) g.step(() => ({})); expect(e.c.me.earned).toEqual([1, 1, 1]);
+    const seen = new Set<string>(), other = new Set<string>(), call = (n: number) => { for (let t = 0; t < 40; t++) { g.step((i) => (i === 0 && t === 0 ? { streak: n } : {})); for (const s of e.c.match.strikes.list) seen.add(s.kind); for (const s of foe.c.match.strikes.list) other.add(s.kind); } };
+    call(3); call(1); call(2); expect(e.p.earned).toEqual([0, 0, 0]); expect(e.c.me.earned).toEqual([0, 0, 0]);
+    for (const s of [seen, other]) for (const k of ['overwatch', 'signal', 'hellfall']) expect([...s]).toContain(k);
+    expect(e.c.me.steer).toBeGreaterThan(0); const spot = [e.p.x, e.p.z]; for (let t = 0; t < 420; t++) g.step((i) => (i === 0 ? { forward: e.c.me.steer ? 1 : 0 } : {}));
+    expect(e.p.steer).toBe(0); expect(e.c.me.steer).toBe(0); expect(e.c.match.strikes.list.some((s) => s.kind === 'hellfall')).toBe(false); expect(Math.hypot(e.p.x - spot[0], e.p.z - spot[1])).toBeLessThan(1.5);
+  });
   it('ignores junk', () => {
     const R = rng(2), { host, ends } = pair(); for (let n = 0; n < 4000; n++) { const a = Uint8Array.from({ length: Math.floor(R() * 300) }, () => Math.floor(R() * 256)); a[0] = 1 + (n & 1); getInput(a); getSnap(a); host.receive(ends[0].p, a); ends[0].c.receive(a.slice(0, 5)); }
     expect(Number.isFinite(ends[0].p.x)).toBe(true);
@@ -58,9 +67,9 @@ describe('playing with friends', () => {
     expect(new Set(taken).size).toBe(7); expect(taken[6]).toBe(1); expect(E.seat(n, [])).toBe(-1); for (let i = 0; i < 120; i++) E.tick();
   });
   it('a correction carries everything that moves you, so a new movement field cannot be forgotten', () => {
-    const { p } = pair(0, 0).ends[0], q = structuredClone(p) as unknown as Record<string, any>, o = p as unknown as Record<string, any>, skip = new Set(['id', 'team', 'bot', 'name', 'kills', 'deaths', 'headshots', 'shotsFired', 'shotsHit', 'pinged']); let n = 1;
+    const { p } = pair(0, 0).ends[0], q = structuredClone(p) as unknown as Record<string, any>, o = p as unknown as Record<string, any>, skip = new Set(['id', 'team', 'bot', 'name', 'kills', 'deaths', 'headshots', 'shotsFired', 'shotsHit', 'pinged', /* sent with every picture instead */ 'streak', 'steer']); let n = 1;
     for (const k of Object.keys(o)) if (!skip.has(k)) { if (typeof o[k] === 'number' && !['slot', 'gear', 'power', 'ammo', 'shots'].includes(k)) o[k] = n++ / 4; else if (typeof o[k] === 'boolean') o[k] = n++ % 2 > 0; } p.early.melee = 0.25;
-    getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, clock: 1, phase: 1, scores: [0], poses: [], moving: [], still: null, events: [] }, { id: 1, kit: 1, p }))!.fix!.put(q as never);
+    getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, streak: 0, earned: 0, clock: 1, phase: 1, scores: [0], poses: [], moving: [], still: null, events: [] }, { id: 1, kit: 1, p }))!.fix!.put(q as never);
     for (const k of Object.keys(o)) if (!skip.has(k) && ['number', 'boolean'].includes(typeof o[k])) expect([k, q[k]]).toEqual([k, o[k]]); expect(q.early).toEqual(p.early);
   });
   it('the front desk stops itself, and only passes on what belongs to a room', async () => {

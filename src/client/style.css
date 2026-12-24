@@ -125,3 +125,13 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 
 .feed .how { display: flex; align-items: center; gap: 5px; } .feed .how .gunpic { height: 26px; width: 69px; display: block; filter: brightness(1.8) contrast(.92); } .feed .how svg { width: 22px; height: 22px; display: block; color: var(--paper, #ece8dc); } .feed .how .hs { width: 17px; height: 17px; fill: none; stroke: var(--foe); stroke-width: 2.2; }
 #hud.touching .feed .how .gunpic { height: 22px; width: 58px; }
+
+.runs { left: calc(14px + var(--l)); top: calc(188px + var(--t)); display: flex; gap: 6px; pointer-events: auto; }
+.run { position: relative; width: 48px; height: 48px; padding: 0; border: 1.5px solid #e9e6dc33; border-radius: 4px; background: linear-gradient(0deg, #e9e6dc2b calc(var(--k, 0) * 100%), #14181ab8 0); color: #e9e6dc; opacity: .72; display: grid; place-items: center; }
+.run svg { width: 27px; height: 27px; opacity: .6; display: block; } .run em { position: absolute; right: 4px; bottom: 1px; font: 700 15px/1 'Saira Condensed'; font-style: normal; }
+.run.have { opacity: 1; background: var(--hazard); border-color: var(--hazard); color: #14181a; animation: runin .35s ease-out; } .run.have svg { opacity: 1; } @keyframes runin { from { transform: scale(1.35); } }
+#hud.touching .runs { left: calc(10px + var(--l)); top: calc(132px + var(--t)); gap: 5px; } #hud.touching .run { width: 44px; height: 44px; }
+.seeker { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, #0b0f10d0 100%), repeating-linear-gradient(0deg, #ffffff0d 0 1px, transparent 1px 4px); } #hud.flying .seeker { opacity: 1; } #hud.flying :is(.cross, .slots, .ammo, .map, .runs, .lens) { opacity: 0 !important; }
+.seeker i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border: solid #ffd9a0; border-width: 2px 0 0 2px; } .seeker i:nth-child(1) { transform: translate(-60px, -60px); } .seeker i:nth-child(2) { transform: translate(60px, -60px) rotate(90deg); } .seeker i:nth-child(3) { transform: translate(60px, 60px) rotate(180deg); } .seeker i:nth-child(4) { transform: translate(-60px, 60px) rotate(270deg); }
+.seeker b { position: absolute; left: calc(50% + 100px); top: calc(50% - 14px); font: 700 24px/1 'Saira Condensed'; color: #ffd9a0; } .seeker span { position: absolute; left: 0; right: 0; top: calc(50% + 104px); text-align: center; font-size: 19px; color: #f2efe6; text-shadow: 0 1px 3px #000; }
+@media (prefers-reduced-motion: reduce) { .run.have { animation: none; } }

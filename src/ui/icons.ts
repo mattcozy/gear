@@ -1,5 +1,6 @@
 // Every small picture in the game, drawn as plain strokes so they stay clear at thumb size: GEAR, equipment, thumb buttons and medals.
 import type { EquipId, GearId } from '../sim/kit';
+import type { StreakId } from '../sim/streaks';
 import { medalOf, type MedalId } from '../sim/medals';
 
 const P: Record<GearId, string> = {
@@ -66,3 +67,12 @@ export function medalBadge(id: MedalId): string {
   const [lit, shade] = TONE[medalOf(id).points], clip = 'mb' + uid++;
   return `<svg class="badge" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${clip}"><path d="M0 0H100L0 100z"/></clipPath></defs><path d="${washer}" fill="${shade}" stroke="#14181a" stroke-width="3"/><path d="${washer}" fill="${lit}" clip-path="url(#${clip})"/><circle cx="50" cy="50" r="34.5" fill="#14181a"/><circle cx="50" cy="50" r="31.5" fill="none" stroke="${lit}" stroke-width="1.6" opacity=".55"/><svg x="28" y="28" width="44" height="44" viewBox="0 0 48 48" class="gi" style="color:#f4f2ea;stroke-width:3.6">${M[id]}</svg></svg>`;
 }
+const ST: Record<StreakId, string> = {
+  // a dish listening
+  signal: '<path d="M8 16a18 18 0 0 0 22 22z"/><path d="M19 27l9-9"/><circle cx="30" cy="16" r="2.5"/><path d="M27 6a15 15 0 0 1 14 14M28 41h-14l5-8" class="w"/>',
+  // a missile coming down
+  hellfall: '<path d="M24 44l-6-9V15h12v20z"/><path d="M18 25l-7-6V9l7 5M30 25l7-6V9l-7 5"/><path d="M24 11V4M19 9V5M29 9V5" class="t"/><path d="M18 30h12" class="t"/>',
+  // a gunship between two rotors
+  overwatch: '<path d="M17 19h14l3 8-5 9h-10l-5-9z"/><path d="M3 13h16M29 13h16" class="w"/><path d="M11 13v8l6 2M37 13v8l-6 2"/><path d="M24 36v7M21 28h6" class="t"/>',
+};
+export const streakIcon = (id: StreakId) => svg(ST[id]);

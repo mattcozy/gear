@@ -20,7 +20,7 @@ export const MEDALS: Medal[] = [
 export const medalOf = (id: MedalId) => MEDALS.find((m) => m.id === id)!;
 export const MX = { far: 30, thread: 20, two: 4, room: 6 } as const;
 
-const KNIVES = ['Knife', 'Throwing knife'], TRAPS = ['Frag', 'Thermite', 'Landmine', 'Broken glass', 'Virtual Bucker'];
+const KNIVES = ['Knife', 'Throwing knife'], TRAPS = ['Frag', 'Thermite', 'Landmine', 'Broken glass', 'Virtual Bucker', 'Hellfall', 'Overwatch'];
 
 /** one player's match so far */
 export interface Tally { points: number; medals: Partial<Record<MedalId, number>>; /** who killed them last, until they get even. -1 for nobody */ killedBy: number; /** recent kills, and whether each has already counted towards Two Down */ recent: { t: number; paired: boolean }[]; /** which minutes of the match they hurt an enemy in, counting from 0 */ minutes: Set<number> }

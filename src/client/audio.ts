@@ -3,6 +3,8 @@ import strip from '../audio/sfx.json';
 import stripUrl from '../audio/sfx.m4a?url';
 import strip2 from '../audio/guns.json';
 import strip2Url from '../audio/guns.m4a?url';
+import strip3 from '../audio/strikes.json';
+import strip3Url from '../audio/strikes.m4a?url';
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
@@ -41,10 +43,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
-const tapes: (AudioBuffer | null)[] = [null, null], shifts = [0, 0];
+const REELS = [strip, strip2, strip3] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const tapes: (AudioBuffer | null)[] = [null, null, null], shifts = [0, 0, 0];
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const raw = (await reels[k]) ?? (await fetch(URLS[k]).then((r) => r.arrayBuffer()).catch(() => null)); if (!raw) return;
@@ -55,7 +57,7 @@ async function load(c: AudioContext, k: number) {
 interface How { when?: number; rate?: number; wander?: number; cut?: number }
 /** play one take, never the same one twice running, at a slightly different speed each time */
 function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander = 0.04, cut = 0 }: How = {}) {
-  const k = REELS[1][name] ? 1 : 0, tape = tapes[k], shift = shifts[k]; if (!o || !tape || !ac) return; const all = REELS[k][name]; if (!all) return; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === last[name]) i = (i + 1) % all.length; last[name] = i;
+  const k = REELS[2][name] ? 2 : REELS[1][name] ? 1 : 0, tape = tapes[k], shift = shifts[k]; if (!o || !tape || !ac) return; const all = REELS[k][name]; if (!all) return; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === last[name]) i = (i + 1) % all.length; last[name] = i;
   const [at, long] = all[i], s = ac.createBufferSource(), g = ac.createGain(), t = o.t + when, r = rate * (1 + (Math.random() - 0.5) * 2 * wander), play = cut ? Math.min(cut, long / r) : long / r; s.buffer = tape; s.playbackRate.value = r; g.gain.setValueAtTime(gain, t); if (cut && cut < long / r) { g.gain.setValueAtTime(gain, t + play * 0.7); g.gain.linearRampToValueAtTime(0, t + play); }
   s.connect(g).connect(o.node); s.start(t, Math.max(0, at + shift - 0.001), long + 0.002);
 }
@@ -67,6 +69,10 @@ const RIG_LOUD = 0.75;
 
 export const sound = {
   shoot(gun: string, at?: Vec3) { const [name, reach, wet, gain] = GUNS[gun] ?? GUNS.amx27, o = near(at, reach, at ? wet * 1.4 : wet); hit(o, name, gain * (at ? 0.9 : 1), { wander: 0.03 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); } },
+  /** the gunship, played end to end for as long as it is up there */
+  rotor(at: Vec3) { hit(near(at, 75, 0.2), 'rotor', 0.75, { wander: 0.01 }); }, cannon(at: Vec3) { hit(near(at, 120, 0.4), 'cannon', 0.85, { wander: 0.03 }); },
+  roar(at?: Vec3) { hit(near(at, 120, 0.3), 'roar', at ? 0.9 : 0.55, { wander: 0.03 }); }, inbound() { hit(near(undefined, 1, 0.2), 'inbound', 0.5); }, split(at?: Vec3) { hit(near(at, 120, 0.4), 'split', 0.8); },
+  earned() { hit(near(undefined, 1, 0.1), 'earned', 0.7, { wander: 0 }); }, called(mine: boolean, kind: string) { hit(near(undefined, 1, 0.15), !mine ? 'alarm' : kind === 'signal' ? 'sweep' : 'earned', mine ? 0.75 : 0.55, { wander: 0 }); }, sweep() { hit(near(undefined, 1, 0.1), 'sweep', 0.22, { wander: 0 }); },
   boom(at: Vec3) { const o = near(at, 140, 0.5); hit(o, 'boom', 1.25, { rate: 1 - (o?.far ?? 0) * 0.2 }); },
   bang(at: Vec3) { hit(near(at, 100, 0.5), 'bang', 1.1); },
   /** ears after a flashbang */

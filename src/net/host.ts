@@ -2,6 +2,7 @@
 import type { GameEvent, Match } from '../sim/match';
 import type { Command, Player } from '../sim/player';
 import { TICK } from '../sim/tuning';
+import { wrap } from '../sim/solid';
 import type { Kit } from '../sim/kit';
 import { GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
 
@@ -65,10 +66,10 @@ export class NetHost {
 
   private tell(poses: Pose[]) {
     if (this.tick % 16 === 0) this.snaps++; const due = [...this.seats.values()].filter((s) => this.tick % s.every() === 0); if (!due.length) return;
-    const m = this.match, turn = (v: number) => Math.round((v / Math.PI) * 127), moving: Item[] = [...m.rounds.map((r) => ({ id: r.id, kind: 'round', who: r.who, x: r.x, y: r.y, z: r.z, a: 0, b: 0 })), ...m.things.filter((t) => t.stuck < 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) }))], still: Item[] = [...m.things.filter((t) => t.stuck >= 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.drops.map((d) => ({ id: d.id, kind: 'ammo', who: 0, x: d.x, y: d.y, z: d.z, a: GUNS.indexOf(d.weapon), b: PAINTS.indexOf(d.camo as never) }))];
+    const m = this.match, turn = (v: number) => Math.round((v / Math.PI) * 127), moving: Item[] = [...m.rounds.map((r) => ({ id: r.id, kind: 'round', who: r.who, x: r.x, y: r.y, z: r.z, a: 0, b: 0 })), ...m.things.filter((t) => t.stuck < 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.strikes.list.map((s) => ({ id: s.id, kind: s.kind, who: s.who, x: s.x, y: s.y, z: s.z, a: turn(wrap(s.yaw)), b: turn(s.pitch) }))], still: Item[] = [...m.things.filter((t) => t.stuck >= 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.drops.map((d) => ({ id: d.id, kind: 'ammo', who: 0, x: d.x, y: d.y, z: d.z, a: GUNS.indexOf(d.weapon), b: PAINTS.indexOf(d.camo as never) }))];
     for (const s of due) {
       const full = s.stilled !== this.snaps; s.stilled = this.snaps; s.events = s.events.filter((e) => this.tick - e.at < (matters(e.e) ? 240 : s.every() * 2));
-      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, poses: poses.filter((p) => p.id !== s.p.id), moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
+      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, poses: poses.filter((p) => p.id !== s.p.id), moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
     }
   }
 }
