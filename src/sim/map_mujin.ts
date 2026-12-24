@@ -126,7 +126,9 @@ const plaza: Solid[] = [
   up(-9.4, 22.8, 2.3, 6, 2.8, 'bus', { r: 0.1 }), lid(-9.4, 22.8, 3, 6.4, P + 2.8), up(-12.6, 17, 0.8, 2.6, 2.3, 'shelter'), up(-5.4, 26.2, 1.8, 0.8, 1.1, 'planter'), up(0, 26, 1.6, 1.6, 0.9, 'planter'),
   up(11.2, 23.4, 3.6, 4, 2.7, 'hub'), lid(11.2, 23.4, 3.6, 4, P + 2.7), up(8.2, 25.6, 1.1, 1.1, 1.1, 'crate', { r: 0.2 }), up(8.4, 20.6, 1.7, 3, 1.35, 'pod', { r: 0.25 }), up(12.3, 16, 1.2, 1.4, 1.2, 'crate'), up(-8.5, 15.2, 1, 1.4, 1.2, 'planter'), up(8.5, 14.6, 0.8, 1.2, 1.1, 'planter'), up(5, 27, 1.8, 0.8, 1.1, 'planter'),
 ];
-const edges: Solid[] = [lid(0, -HZ - 0.5, 28, 1, 0), lid(0, HZ + 0.5, 28, 1, 0), lid(-HX - 0.5, -21.5, 1, 14, 0), lid(HX + 0.5, -21.5, 1, 14, 0), lid(-HX - 0.5, 20.8, 1, 15.6, 0), lid(HX + 0.5, 20.8, 1, 15.6, 0)];
+const edges: Solid[] = [lid(0, -HZ - 0.5, 28, 1, 0), lid(0, HZ + 0.5, 28, 1, 0), lid(-HX - 0.5, -21.5, 1, 14, 0), lid(HX + 0.5, -21.5, 1, 14, 0), lid(-HX - 0.5, 20.8, 1, 15.6, 0), lid(HX + 0.5, 20.8, 1, 15.6, 0),
+  // the ground carries on outside, so a killstreak aimed over the edge still finds the street
+  S(-28, 28, -44, -HZ - 0.6, P, 'apron'), S(-28, 28, HZ + 0.6, 44, P, 'apron'), ...[-1, 1].flatMap((s) => [S(s < 0 ? -28 : HX, s < 0 ? -HX : 28, -HZ - 0.6, Z.portal, P, 'apron'), S(s < 0 ? -28 : HX, s < 0 ? -HX : 28, Z.hall, HZ + 0.6, P, 'apron')])];
 
 const at = (x: number, z: number, yaw: number, y = 0): Spawn => ({ x, y, z, yaw }), SO = Math.PI, W = Math.PI / 2;
 export const MUJIN_RAW = {
