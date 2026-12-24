@@ -67,9 +67,9 @@ describe('playing with friends', () => {
     expect(new Set(taken).size).toBe(7); expect(taken[6]).toBe(1); expect(E.seat(n, [])).toBe(-1); for (let i = 0; i < 120; i++) E.tick();
   });
   it('a correction carries everything that moves you, so a new movement field cannot be forgotten', () => {
-    const { p } = pair(0, 0).ends[0], q = structuredClone(p) as unknown as Record<string, any>, o = p as unknown as Record<string, any>, skip = new Set(['id', 'team', 'bot', 'name', 'kills', 'deaths', 'headshots', 'shotsFired', 'shotsHit', 'pinged', /* sent with every picture instead */ 'streak', 'steer']); let n = 1;
+    const { p } = pair(0, 0).ends[0], q = structuredClone(p) as unknown as Record<string, any>, o = p as unknown as Record<string, any>, skip = new Set(['id', 'team', 'bot', 'name', 'kills', 'deaths', 'headshots', 'shotsFired', 'shotsHit', 'pinged', /* sent with every picture instead */ 'streak', 'bonus', 'steer']); let n = 1;
     for (const k of Object.keys(o)) if (!skip.has(k)) { if (typeof o[k] === 'number' && !['slot', 'gear', 'power', 'ammo', 'shots'].includes(k)) o[k] = n++ / 4; else if (typeof o[k] === 'boolean') o[k] = n++ % 2 > 0; } p.early.melee = 0.25;
-    getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, streak: 0, earned: 0, clock: 1, phase: 1, scores: [0], poses: [], moving: [], still: null, events: [] }, { id: 1, kit: 1, p }))!.fix!.put(q as never);
+    getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, streak: 0, earned: 0, bonus: 0, clock: 1, phase: 1, scores: [0], poses: [], moving: [], still: null, events: [] }, { id: 1, kit: 1, p }))!.fix!.put(q as never);
     for (const k of Object.keys(o)) if (!skip.has(k) && ['number', 'boolean'].includes(typeof o[k])) expect([k, q[k]]).toEqual([k, o[k]]); expect(q.early).toEqual(p.early);
   });
   it('the front desk stops itself, and only passes on what belongs to a room', async () => {

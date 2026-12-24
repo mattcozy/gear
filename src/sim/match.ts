@@ -30,7 +30,7 @@ export type GameEvent =
   | { type: 'target'; index: number; up: boolean }
   | { type: 'phase'; phase: Phase }
   | { type: 'streak'; who: number; kind: StreakId; what: 'ready' | 'call' | 'down' }
-  | { type: 'strafe'; who: number; from: Vec3; to: Vec3 };
+  | { type: 'strafe'; who: number; kind: StreakId; from: Vec3; to: Vec3 };
 
 /** where one bullet or pellet ended up */
 export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky'; kind: string }
@@ -133,7 +133,7 @@ export class Match {
     if (!p.alive) return; this.seen = c.seen ?? 0;
     if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
     // flying a missile, your body just stands there
-    if (!this.echo && c.streak) this.strikes.press(p, c.streak - 1); if (p.steer) { if (!this.echo) this.strikes.steer(p, c); c = idle(p.yaw, p.pitch); }
+    if (!this.echo && c.streak) this.strikes.press(p, c.streak - 1, c.yaw, c.pitch); if (p.steer) { if (!this.echo) this.strikes.steer(p, c); c = idle(p.yaw, p.pitch); }
     stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); }, () => this.coverFor(p));
     this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
     if (p.knife > 0) this.stab(p);
@@ -223,7 +223,7 @@ export class Match {
       if (!q.alive || (q.team === by.team && q !== by)) continue; const amount = Math.max(reach(q.x, q.y + q.height * 0.6, q.z), reach(q.x, q.y + 0.25, q.z)) * (q === by ? self : 1); if (amount < 1) continue;
       const dx = q.x - at.x, dy = q.y + 0.9 - at.y, dz = q.z - at.z, l = Math.hypot(dx, dy, dz) || 1; if (q !== by) any = true; this.damage(q, by, amount, false, { x: (dx / l) * 1.9, y: 0.9, z: (dz / l) * 1.9 }, { x: q.x, y: q.y + 1, z: q.z }, l, b.name);
     }
-    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && b.name === 'Virtual Bucker') by.shotsHit++;
+    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && b.name === 'Virtual Bucker') by.shotsHit++; if (!this.echo) this.strikes.blast(at, by, damage, radius);
   }
 
   /* ---------- equipment ---------- */

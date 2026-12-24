@@ -35,7 +35,7 @@ export class Bot {
     if (f) {
       this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
       // the aim error shrinks the longer they track you, and grows again when you move across them
-      const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (0.28 + shrink) * (1 + across * 0.09);
+      const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (0.28 + shrink) * (1 + across * 0.09) * (this.match.strikes.dark(p.team) ? 2.8 : 1);
       wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * 0.6; turn = S.turn;
       const off = Math.abs(wrap(wantYaw - p.yaw)), w = p.weapon, slow = w.scope ? 0.45 : 0, close = !!w.pellets;
       if (p.ammo === 0 && p.spare[p.slot] === 0 && p.swap <= 0 && p.carry.some((_, i) => i !== p.slot && (p.mags[i] > 0 || p.spare[i] > 0))) c.swap = true;
