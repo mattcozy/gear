@@ -94,12 +94,14 @@ export function takeover(scene: T.Scene, map: GameMap) {
   });
 
   const dark = plate(new T.MeshStandardMaterial({ color: '#15191c', roughness: 0.4, metalness: 0.6, envMapIntensity: 1.1 }), u, true), M = new T.Matrix4(), cols: T.Matrix4[] = [], put = (x: number, y: number, z: number, r: number, h: number) => { cols.push(M.clone().makeScale(r, h, r).setPosition(x, y + h / 2 - 0.2, z)); };
-  const X = map.halfX, Z = map.halfZ, far: T.BufferGeometry[] = [], drones: { g: T.Group; c: [number, number]; r: [number, number]; y: number; v: number; o: number; fan: T.Mesh }[] = [];
+  const deep = map.id === 'rise' ? 38 : 0, X = map.halfX, Z = map.halfZ, far: T.BufferGeometry[] = [], drones: { g: T.Group; c: [number, number]; r: [number, number]; y: number; v: number; o: number; fan: T.Mesh }[] = [];
   if (open) {
     // it broke ground outside the walls
-    const ring = map.id === 'office' || map.id === 'mayday' ? 0 : map.id === 'store' ? 7 : 9; for (let i = 0; i < ring; i++) { const a = (i / ring) * 6.283 + R() * 0.5, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (X + 3.6), Math.abs(s) / (Z + 3.6)); outcrop(R, c * k * (1 + R() * 0.16), s * k * (1 + R() * 0.16), 1.6 + R() * 1.3, 4.5 + R() * 6.5, put); }
+    const ring = ['office', 'mayday', 'rise'].includes(map.id) ? 0 : map.id === 'store' ? 7 : 9; for (let i = 0; i < ring; i++) { const a = (i / ring) * 6.283 + R() * 0.5, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (X + 3.6), Math.abs(s) / (Z + 3.6)); outcrop(R, c * k * (1 + R() * 0.16), s * k * (1 + R() * 0.16), 1.6 + R() * 1.3, 4.5 + R() * 6.5, put); }
+    // the new wing it is building on to the hospital: cells rising from the street beside the east wall, still going up
+    if (map.id === 'rise') for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) { const x = 38.5 + i * 3.5 + (j & 1) * 1.75, z = -30 + j * 3.03, k = 1 - Math.hypot(i / 4.4, (j - 3.4) / 6.5), h = 38 + (k > 0.55 ? 3 + R() * 7 : -4 - (1 - k) * 22 - R() * 8); put(x, -38, z, 1.98, h); }
     // and it is a long way further on over there
-    for (let i = 0; i < 9; i++) { const a = R() * 6.283, d = 62 + R() * 46, h = 26 + R() ** 2 * 62, w = 3 + R() * 6, g = new T.CylinderGeometry(w * 0.55, w, h, 6).rotateY(R() * 2).translate(Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d); far.push(g); if (R() < 0.6) far.push(new T.CylinderGeometry(w * 1.7, w * 1.7, 1.1, 6).translate(Math.cos(a) * d, h * (0.5 + R() * 0.4), Math.sin(a) * d)); }
+    for (let i = 0; i < 9; i++) { const a = R() * 6.283, d = 62 + R() * 46 + deep * 1.2, h = 26 + R() ** 2 * 62 + deep, w = 3 + R() * 6, g = new T.CylinderGeometry(w * 0.55, w, h, 6).rotateY(R() * 2).translate(Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d); far.push(g); if (R() < 0.6) far.push(new T.CylinderGeometry(w * 1.7, w * 1.7, 1.1, 6).translate(Math.cos(a) * d, h * (0.5 + R() * 0.4) - deep, Math.sin(a) * d)); }
     const a = 0.9, d = 92; far.push(new T.TorusGeometry(26, 1.5, 6, 6).rotateY(-a + 1.57).translate(Math.cos(a) * d, 38, Math.sin(a) * d));
     const shell = new T.MeshStandardMaterial({ color: '#0d1012', roughness: 0.35, metalness: 0.7 }), eye = new T.MeshBasicMaterial({ color: COLD.clone().multiplyScalar(2.4) }), beam = new T.MeshBasicMaterial({ color: COLD.clone().multiplyScalar(0.32), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, vertexColors: true });
     for (let i = 0; i < (Q.level > 0 ? 3 : 2); i++) {
