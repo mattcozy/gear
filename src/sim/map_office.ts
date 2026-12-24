@@ -27,7 +27,7 @@ export const OFFICE_WALLS: Wall[] = [
   wall(326, 621, 508, 621, O, win(407, 2.4)), wall(326, 621, 326, 653, O), wall(222, 653, 326, 653, O, win(272, 4)), wall(222, 621, 222, 653, O), wall(197, 621, 222, 621, O),
   { ...wall(197, 185, 197, 440, O, win(248, 4), entry), source: true }, wall(197, 440, 197, 621, O, win(537, 3, 1.2, 2.3)),
   // tech lab, the T-wall, west entry, pantry
-  wall(351, 185, 351, 303, I, door(245, 284)), { ...wall(197, 318, 262, 318, I), source: true }, wall(262, 318, 356, 318, I, door(262, 303)), wall(356, 303, 356, 455, I, way(384, 434)), wall(197, 455, 356, 455, I, door(262, 304)), wall(356, 455, 356, 621, I, door(545, 584)),
+  wall(351, 185, 351, 303, I, door(245, 284)), { ...wall(197, 318, 262, 318, I), source: true }, wall(262, 318, 356, 318, I, door(262, 303)), wall(356, 303, 356, 455, I, way(384, 434)), wall(197, 455, 356, 455, I, door(262, 304)), wall(356, 455, 356, 621, I, door(541, 577)),
   // desk nook and the way on to the bridge
   wall(436, 316, 436, 456, I, way(384, 434)), wall(547, 303, 547, 442, I, win(345, 1.6), way(381, 439)), wall(515, 202, 515, 303, I, way(209, 254)), wall(515, 442, 515, 621, I, blind(485, 1.5), win(552, 1.3), way(581, 616)), wall(515, 442, 547, 442, I),
   // the same on the east, with the kitchen
@@ -76,8 +76,6 @@ export const OFFICE_THINGS: Thing[] = [
   ...put('divider', 3.2, 0.5, 2, [[397, 409, E], [1018, 409, E]]),
   // halls and walkways
   ...put('bench', 2.4, 0.5, 0.46, [[672, 188, 0, 3], [570, 212], [774, 212], [407, 611, PI], [900, 611, PI]]), ...put('planter', 2.2, 0.55, 0.85, [[468, 533, 0], [594, 386.5], [750, 433.5], [586, 634.5], [757, 579.5]]),
-  // the gardens' own trees, each in a square stone seat
-  ...put('tree', 1.9, 1.9, 0.52, [[652, 326], [694, 503]]),
 ];
 /** beds with a stone edge you can sit on */
 export const OFFICE_BEDS: Box[] = ([[518, 266, 570, 300], [570, 266, 626, 282], [549.5, 300, 570, 374], [517.5, 446, 545, 545], [517.5, 545, 626, 566]] as Box[]).flatMap((q) => [q, flip(q)]);
@@ -105,6 +103,6 @@ export const OFFICE_SOLIDS: Solid[] = [
 ];
 export const OFFICE_SPAWNS = ([
   [232, 410, W], [282, 352, W], [250, 372, W], [285, 436, W], [1110, 410, E], [1062, 356, E], [1110, 374, E], [1060, 440, E],
-  [290, 262, W], [262, 610, W], [1012, 300, E], [1100, 600, E], [408, 176, PI], [935, 178, PI], [462, 366, PI], [840, 360, PI], [878, 508, PI], [384, 500, W], [366, 604, W], [946, 580, E],
+  [290, 262, W], [262, 610, W], [1012, 300, E], [1100, 600, E], [408, 176, PI], [935, 178, PI], [420, 332, PI], [928, 332, PI], [878, 508, PI], [384, 500, W], [366, 604, W], [946, 580, E],
 ] as number[][]).map(([x, z, yaw]) => [OFFICE_X(x), OFFICE_Z(z), yaw]);
 export const OFFICE_TARGETS = ([[480, 236, 1.57], [672, 354, 0], [860, 240, -1.57], [660, 470, PI], [880, 588, -1.57], [420, 570, 1.57], [250, 600, 0], [1036, 590, 1.2]] as number[][]).map(([x, z, yaw]) => [OFFICE_X(x), OFFICE_Z(z), yaw]);
