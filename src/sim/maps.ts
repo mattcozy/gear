@@ -5,7 +5,7 @@ import { MAYDAY } from './map_mayday';
 import { BATHS_MAP, STACK_MAP, STORE_MAP } from './layouts.js';
 import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 import { RISE_MAP, ROOM, SUITE, SUITE_GAPS, WARD, WARD_GAPS } from './map_rise';
-import { MUJIN_RAW, H as MUJIN_H, ROOFS as MUJIN_ROOFS, WELLS as MUJIN_WELLS } from './map_mujin';
+import { MUJIN_RAW } from './map_mujin';
 
 type Raw = { x: number; z: number; w: number; d: number; h: number; b?: number; r?: number; soft?: boolean; k: string };
 const solids = (raw: unknown): Solid[] => (raw as Raw[]).map((s) => ({ x: s.x, z: s.z, w: s.w, d: s.d, h: s.h, b: s.b, r: s.r, soft: s.soft, kind: s.k }));
@@ -47,7 +47,7 @@ export const OFFICE: GameMap = {
 };
 /** open air between two roofed buildings, so it has no `gaps`: machines treat it as outdoors, and what falls still needs sky above it */
 export const RISE: GameMap = { ...RISE_MAP, solids: [...RISE_MAP.solids, ...roof(WARD.x, WARD.z, WARD.w, WARD.d, ROOM, WARD_GAPS), ...roof(SUITE.x, SUITE.z, SUITE.w, SUITE.d, ROOM, SUITE_GAPS)] };
-export const MUJIN: GameMap = { ...MUJIN_RAW, solids: [...MUJIN_RAW.solids, ...MUJIN_ROOFS.flatMap(([x, z, w, d], i) => roof(x, z, w, d, MUJIN_H, i ? [] : MUJIN_WELLS))] };
+export const MUJIN: GameMap = MUJIN_RAW;
 export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN];
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;
 export type { GameMap };
