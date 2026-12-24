@@ -7,7 +7,7 @@ import type { Device, TouchButtons } from './input';
 import { sound } from './audio';
 import { EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
-import { STREAKS } from '../sim/streaks';
+import { STREAKS, streakOf, type StreakId } from '../sim/streaks';
 import { HEALTH } from '../sim/tuning';
 import { Q } from '../art/materials.js';
 import { gunPicture, gunThumb } from '../art/gunpic';
@@ -15,7 +15,17 @@ import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge, streakIcon } from '../ui/icons';
 
 const add = (cls: string, html = '') => { const e = document.createElement('div'); e.className = 'abs ' + cls; e.innerHTML = html; return e; };
+/** while you fly, drive or aim something: which, metres up, seconds left, and health or reload from 0 to 1 */
+export interface Seat { kind: StreakId; high: number; left: number; health?: number; reload?: number }
+const SEATS: Partial<Record<StreakId, { fire: string; bar: string }>> = { hellfall: { fire: 'Fire to split', bar: '' }, nest: { fire: 'Fire to shoot. One hit kills', bar: '' }, gunner: { fire: 'Fire to shoot. Rounds explode', bar: 'Heat' }, hotwire: { fire: 'Fire the cannon', bar: 'Health' } };
 interface Blip { x: number; z: number; t: number; far?: boolean }
+
+/** what sits in the middle of each view. A tenth of the short side is 10 units */
+const RETICLE: Record<string, string> = {
+  nest: `<path d="M-78 0H-14M14 0H78M0 14V78M0-78V-14"/><path d="M-7 0H7M0-7V7" class="fine"/><path d="${[1, 2, 3, 4].map((i) => `M-3 ${14 + i * 8}h6M${14 + i * 8}-3v6M${-14 - i * 8}-3v6`).join('')}" class="fine"/><circle r="1" class="dot"/>`,
+  gunner: '<path d="M-26-16V-26H-16M26-16V-26H16M-26 16V26H-16M26 16V26H16"/><path d="M-60 0H-10M10 0H60M0 10V34M0-34V-10"/><path d="M-60-4v8M60-4v8" class="fine"/><circle r="1.4" class="dot"/>',
+  hotwire: '<path d="M-14 12L0 0 14 12"/><path d="M-9 24L0 15 9 24M-6 35l6-6 6 6" class="fine"/><path d="M-84-52V-64H-72M84-52V-64H72M-84 52V64H-72M84 52V64H72"/>',
+};
 
 export class Hud {
   readonly root = document.getElementById('hud')!;
@@ -33,14 +43,45 @@ export class Hud {
   }
   /** a tap on the score opens the scoreboard on phones */
   onScoreTap: () => void = () => {}; /** a tap on one of the killstreaks */ onStreak: (i: number) => void = () => {};
+  /** Cancel, while choosing a spot on a phone */ onCancel: () => void = () => {};
   private runs = add('runs'); private seeker = add('seeker', '<i></i><i></i><i></i><i></i><b></b><span>Fire to split</span>'); private runText = '';
-  /** what this life has earned so far, and what is ready to use */
-  private streaks(me: Player, high: number) {
-    const key = me.streak + '/' + me.earned.join(); if (key !== this.runText) { this.runText = key; STREAKS.forEach((s, i) => { const e = this.runs.children[i] as HTMLElement, n = me.earned[i]; e.classList.toggle('have', n > 0); e.style.setProperty('--k', String(Math.min(1, me.streak / s.kills))); e.children[1].textContent = n > 1 ? '×' + n : n ? '' : String(Math.max(0, s.kills - me.streak) || ''); }); }
-    this.root.classList.toggle('flying', high >= 0); if (high >= 0) this.seeker.querySelector('b')!.textContent = Math.max(0, Math.round(high)) + ' m';
+  /** what this life has earned so far, and what is ready to use. The fourth is one from a crate */
+  private streaks(me: Player) {
+    const has = me.kit.streaks, key = [me.streak, me.earned, has, me.bonus].join('/'); if (key === this.runText) return; this.runText = key;
+    for (let i = 0; i < 4; i++) {
+      const e = this.runs.children[i] as HTMLElement, s = i < 3 ? streakOf(has[i]) : STREAKS[me.bonus - 1], n = i < 3 ? me.earned[i] : 1; e.classList.toggle('off', !s); if (!s) continue;
+      if (e.dataset.s !== s.id) { e.dataset.s = s.id; e.setAttribute('aria-label', s.name); e.innerHTML = streakIcon(s.id) + '<em></em>'; }
+      e.classList.toggle('have', n > 0); e.style.setProperty('--k', String(Math.min(1, me.streak / s.kills))); e.children[1].textContent = n > 1 ? '×' + n : n ? '' : String(Math.max(0, s.kills - me.streak) || '');
+    }
   }
-  /** `high`: metres up, while your eyes are in a missile. -1 otherwise */
-  fly(me: Player, high: number) { this.streaks(me, high); } private fade = add('fade'); private cheap = add('cheap');
+  private seat = add('seat', '<svg class="reticle" viewBox="-100 -100 200 200"></svg><div class="read"><b></b><div><small></small><i></i></div></div><p></p>'); private seatText = '';
+  /** what you are flying, driving or aiming, or null for your own eyes */
+  fly(me: Player, view: Seat | null) {
+    this.streaks(me); const kind = view?.kind ?? '', S = this.seat, read = S.children[1], key = view ? [kind, Math.max(0, Math.ceil(view.left)), Math.round(view.high)].join() : '', k = view?.kind === 'gunner' ? view.reload : view?.health;
+    if (k !== undefined) { S.style.setProperty('--k', Math.max(0, Math.min(1, k)).toFixed(2)); S.classList.toggle('bad', kind === 'gunner' ? k > 0.8 : k < 0.3); }
+    if (key === this.seatText) return; const was = this.seatText.split(',')[0]; this.seatText = key;
+    if (was !== kind) {
+      this.root.classList.toggle('flying', !!view); if (kind) this.root.dataset.seat = kind; else delete this.root.dataset.seat; this.pad.classList.toggle('seated', !!view); this.pad.classList.toggle('driving', kind === 'hotwire');
+      const say = view && SEATS[view.kind]; S.children[2].textContent = say?.fire ?? 'Fire to shoot'; read.querySelector('small')!.textContent = say?.bar ?? ''; S.children[0].innerHTML = RETICLE[kind] ?? '';
+    }
+    if (!view) return; const s = Math.ceil(view.left); read.children[0].textContent = s > 0 ? String(s) : ''; S.classList.toggle('late', s > 0 && s <= 5); this.seeker.querySelector('b')!.textContent = Math.max(0, Math.round(view.high)) + ' m';
+  }
+  private spot = add('spot', '<b></b><span></span><button type="button" tabindex="-1">Cancel</button>'); private spotText = ''; private device: Device = 'mouse';
+  /** choosing where a streak goes: its name, or null when you are done, and whether it fits where you are looking */
+  placing(name: string | null, ok: boolean) {
+    const key = name ? name + ok + this.device : ''; if (key === this.spotText) return; this.spotText = key; this.root.classList.toggle('placing', !!name); if (!name) return;
+    this.spot.classList.toggle('no', !ok); this.spot.children[0].textContent = ok ? `Fire to place ${name}` : 'No room here'; this.spot.children[1].textContent = this.device === 'pad' ? 'B to cancel' : 'Right click to cancel';
+  }
+  private hiss = add('hiss'); private isDark = false;
+  /** an enemy Blackout: your displays break up and go out */
+  dark(on: boolean) { if (on === this.isDark) return; this.isDark = on; this.root.classList.toggle('dark', on); this.hiss.classList.remove('on'); void this.hiss.offsetWidth; this.hiss.classList.add('on'); }
+  private hot = add('hot'); private hotK = 0;
+  /** 0 to 1: how badly Overclock is cooking you */
+  heat(k: number) { const q = Math.round(Math.max(0, Math.min(1, k)) * 25) / 25; if (q === this.hotK) return; this.hotK = q; this.hot.style.opacity = String(Math.min(1, q * 1.6)); this.hot.style.setProperty('--k', String(q)); }
+  private box = add('box', `<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle cx="23" cy="23" r="20"/></svg>${streakIcon('care')}`); private boxK = 0;
+  /** 0 to 1: opening a care crate */
+  crate(k: number) { const q = Math.round(Math.max(0, Math.min(1, k)) * 100) / 100; if (q === this.boxK) return; this.boxK = q; this.box.classList.toggle('on', q > 0); this.box.style.setProperty('--k', String(q)); }
+  private fade = add('fade'); private cheap = add('cheap');
   private map = document.createElement('canvas'); private g = this.map.getContext('2d')!; private plan: HTMLCanvasElement; private blips = new Map<number, Blip>(); private shown = ''; private gap = -1; private noteT = 0;
 
   private white = add('white');
@@ -75,8 +116,12 @@ export class Hud {
     while (this.queue.length && this.shownMeds.length < 2) { const id = this.queue.shift()!, e = this.badges.get(id)!; this.shownMeds.push({ id, t: 2.1 }); this.meds.append(e); e.classList.add('on'); }
   }
   private clearMedals() { this.queue = []; while (this.shownMeds.length) this.dropMedal(0); this.ptsT = 0; this.pts.classList.remove('on'); }
-  constructor(private gm: GameMap, touch: HTMLElement) {
-    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } STREAKS.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run'; b.setAttribute('aria-label', s.name); b.innerHTML = streakIcon(s.id) + '<em></em>'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); }); this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
+  constructor(private gm: GameMap, private pad: HTMLElement) {
+    const touch = pad;
+    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.hot, this.seat, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.spot, this.box, this.hiss, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run off'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); } this.spot.children[2].addEventListener('pointerdown', (e) => { e.preventDefault(); this.onCancel(); });
+    // one small square of static, drawn once
+    const n = document.createElement('canvas'); n.width = n.height = 96; const q = n.getContext('2d')!, d = q.createImageData(96, 96); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = Math.random() * 235; } q.putImageData(d, 0, 0); this.root.style.setProperty('--static', `url(${n.toDataURL()})`);
+    this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
   }
   private drawPlan() {
     const S = 8, c = document.createElement('canvas'); c.width = (this.gm.halfX * 2 + 4) * S; c.height = (this.gm.halfZ * 2 + 4) * S; const g = c.getContext('2d')!; g.scale(S, S); g.translate(this.gm.halfX + 2, this.gm.halfZ + 2);
@@ -122,7 +167,7 @@ export class Hud {
   private v = new T.Vector3();
 
   update(match: Match, me: Player, x: number, z: number, yaw: number, dt: number, device: Device, charge: number, fovScale: number, cheapHurt: number) {
-    this.root.classList.toggle('touching', device === 'touch');
+    this.root.classList.toggle('touching', device === 'touch'); this.device = device;
     const gap = Math.round(3 + spreadOf(me) * fovScale); if (gap !== this.gap) { this.gap = gap; this.cross.style.setProperty('--g', gap + 'px'); }
     this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
     const spare = me.spare[me.slot], low = me.ammo <= me.weapon.magazine * 0.27, text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && spare === 0 ? 'Out of ammo' : me.weapon.name, s = [me.ammo, spare, text, me.gear, me.kit.equipment].join('/'), B = this.btn;

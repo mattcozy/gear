@@ -91,9 +91,12 @@ export class Input {
   private down(id: number | string, x: number, y: number, target: Element | null, fresh: boolean) {
     const b = fresh ? this.buttons.find((q) => target && q.node.contains(target)) : undefined; this.device = 'touch';
     if (b) { this.fingers.set(id, { kind: 'button', x, y, b }); b.node.classList.add('down'); b.press(); }
-    else if (x < innerWidth * 0.42) this.grabStick(id, x, y); else this.fingers.set(id, { kind: [...this.fingers.values()].some((f) => f.kind === 'look') ? 'idle' : 'look', x, y });
+    else if (x < innerWidth * 0.42 && !this.lookOnly) this.grabStick(id, x, y); else this.fingers.set(id, { kind: [...this.fingers.values()].some((f) => f.kind === 'look') ? 'idle' : 'look', x, y });
   }
+  /** aiming a killstreak: there is nothing to walk, so the whole screen looks */
+  private get lookOnly() { const c = this.pad.classList; return c.contains('seated') && !c.contains('driving'); }
   private slideTo(f: Finger, x: number, y: number) {
+    if (f.kind === 'stick' && this.lookOnly) { this.dropStick(); f.kind = 'look'; f.x = x; f.y = y; return; }
     if (f.kind === 'stick') {
       const s = this.stick, R = 46; let dx = x - s.x, dy = y - s.y; const l = Math.hypot(dx, dy), slack = R * 1.35;
       // the stick trails a thumb that wanders, so turning back always answers at once
@@ -104,9 +107,10 @@ export class Input {
   }
   private up(id: number | string) {
     const f = this.fingers.get(id); if (!f) return; this.fingers.delete(id);
-    if (f.kind === 'stick') { this.stick.on = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
+    if (f.kind === 'stick') this.dropStick();
     if (f.b && ![...this.fingers.values()].some((q) => q.b === f.b)) { f.b.node.classList.remove('down'); f.b.lift(); }
   }
+  private dropStick() { this.stick.on = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
   private lift() { for (const id of [...this.fingers.keys()]) this.up(id); }
 
   private buildTouch() {
