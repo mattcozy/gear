@@ -853,7 +853,7 @@ export function cine(scene, cam, x, y, w, h, o = {}) {
   fsq.material = mOut;
   R.render(fsc, fcam);
 }
-export { rng, T };
+export { rng, T, surface, noise, std, hex, mix, sat, ss };
 
 /** plain painted or bare metal, no texture */
 export const flatMetal = (color, roughness, metalness) => std('flat' + color + roughness + metalness, () => new T.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 1.2 }));
