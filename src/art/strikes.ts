@@ -1,6 +1,7 @@
 // What killstreaks put in the sky: a pilotless gunship, a missile and the marks a missile's camera draws on people.
 import * as T from 'three';
 import { metal, poly } from './materials.js';
+import type { Strike } from '../sim/streaks';
 
 const glow = (c: T.ColorRepresentation, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1, toneMapped: false, side: T.DoubleSide });
 /** a box that narrows towards one end: `n` is how much of the far end (-z) is left */
@@ -20,6 +21,6 @@ function make() {
   put(missile, new T.CylinderGeometry(0.17, 0.17, 1.7, 14), hull, 0, 0, 0, Math.PI / 2); put(missile, new T.ConeGeometry(0.17, 0.5, 14), steel, 0, 0, -1.1, -Math.PI / 2); put(missile, new T.CylinderGeometry(0.175, 0.175, 0.07, 14), red, 0, 0, -0.55, Math.PI / 2); for (let i = 0; i < 4; i++) { const f = put(missile, wedge(0.03, 0.42, 0.5, 1, 0.4), dark, 0, 0, 0.62); f.rotation.z = (i * Math.PI) / 2 + 0.78; f.position.set(-Math.sin(f.rotation.z) * 0.32, Math.cos(f.rotation.z) * 0.32, 0.62); } put(missile, new T.ConeGeometry(0.15, 0.9, 12), glow('#ffb45c', 0.85), 0, 0, 1.3, Math.PI / 2);
   for (const g of [ship, missile]) g.traverse((o) => { o.frustumCulled = false; }); return { ship, missile };
 }
-export const strikeModel = (kind: 'overwatch' | 'hellfall' | 'bomblet'): T.Group => { const g = (made ??= make())[kind === 'overwatch' ? 'ship' : 'missile'].clone(); if (kind === 'bomblet') g.scale.setScalar(0.6); return g; };
+export const strikeModel = (kind: Strike['kind']): T.Group => { const g = (made ??= make())[kind === 'overwatch' ? 'ship' : 'missile'].clone(); if (kind === 'bomblet') g.scale.setScalar(0.6); return g; };
 /** corner brackets round someone, seen from above through anything */
 export function heatMark(color: T.ColorRepresentation): T.Mesh { const p: number[] = [], bar = (x0: number, y0: number, x1: number, y1: number) => p.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y0, 0, x1, y1, 0, x0, y1, 0); for (const x of [-1, 1]) for (const y of [-1, 1]) { bar(x, y, x * 0.55, y * 0.88); bar(x, y, x * 0.88, y * 0.55); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); const m = glow(color, 0.95); m.depthTest = false; const o = new T.Mesh(g, m); o.renderOrder = 20; o.frustumCulled = false; o.visible = false; return o; }

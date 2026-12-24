@@ -53,6 +53,34 @@ export const GX = {
   snapback: { speed: 30, longest: 1.1, gap: 0.35 },
 } as const;
 
+/* Killstreaks: pick three. What each one does is in streaks.ts. */
+export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';
+export interface Streak { id: StreakId; name: string; kills: number; about: string; /** you choose the spot first */ place?: boolean; /** you fly, drive or aim it yourself */ pilot?: boolean }
+/** cheapest first */
+export const STREAKS: Streak[] = [
+  { id: 'signal', name: 'Dead Signal', kills: 3, about: 'A hijacked satellite shows every enemy on your side\'s radar for 20 seconds.' },
+  { id: 'stray', name: 'Stray', kills: 4, about: 'A stray drone follows you for 30 seconds and shoots whoever it sees. They can shoot it down.' },
+  { id: 'care', name: 'Care Drop', kills: 4, place: true, about: 'Marks a spot for a crate with a random killstreak inside. Stand by it to open it. Enemies can steal it.' },
+  { id: 'rats', name: 'Rat Pack', kills: 4, about: 'Three wheeled robots hunt down the nearest enemies and blow up.' },
+  { id: 'turncoat', name: 'Turncoat', kills: 5, place: true, about: 'An enemy turret that changed sides. Put it down and it guards the spot for 45 seconds.' },
+  { id: 'hotwire', name: 'Hotwire', kills: 5, pilot: true, about: 'Drive a stolen delivery robot with a cannon on top for 25 seconds. It blows up at the end.' },
+  { id: 'gridlock', name: 'Gridlock', kills: 5, place: true, about: 'A pylon electrifies the ground around it for 16 seconds. Enemies inside are slowed and shocked.' },
+  { id: 'hellfall', name: 'Hellfall', kills: 5, pilot: true, about: 'Steer a missile down from the sky. Fire to split it into a cluster.' },
+  { id: 'nest', name: 'Crow\'s Nest', kills: 6, pilot: true, about: 'Look through a sniper rifle hung high over the map for 20 seconds. One hit kills.' },
+  { id: 'overclock', name: 'Overclock', kills: 6, place: true, about: 'Drops a giant reactor barrel that slowly cooks every enemy near it, even through walls, for 25 seconds.' },
+  { id: 'overwatch', name: 'Overwatch', kills: 7, about: 'A pilotless gunship circles the map and fires on enemies. They can shoot it down.' },
+  { id: 'gunner', name: 'Door Gunner', kills: 8, pilot: true, about: 'Take over the cannon of a circling gunship for 22 seconds. Its rounds explode.' },
+  { id: 'hound', name: 'Hound', kills: 8, about: 'A four-legged robot runs enemies down for 35 seconds. It takes a lot of bullets to stop.' },
+  { id: 'blackout', name: 'Blackout', kills: 9, about: 'Kills the enemy\'s displays, radar and machines, and leaves them in the dark for 15 seconds.' },
+  { id: 'takeover', name: 'Takeover', kills: 10, about: 'Nano-tech swallows the map for 20 seconds. Spikes burst out of any wall an enemy gets close to.' },
+  { id: 'reaper', name: 'Reaper Grid', kills: 12, about: 'Six lasers from orbit chase enemies across the map for 16 seconds. Only a solid floor above stops them.' },
+  { id: 'singularity', name: 'Singularity', kills: 20, about: 'The machine opens a black hole over the map. Your side wins.' },
+];
+export const streakOf = (id: string) => STREAKS.find((s) => s.id === id) ?? STREAKS[0];
+export const USUAL: StreakId[] = ['signal', 'hellfall', 'overwatch'];
+/** three different ones, cheapest first, whatever came in */
+export const threeOf = (v: unknown): StreakId[] => { const got = (Array.isArray(v) ? v : []).filter((x, i, a) => STREAKS.some((s) => s.id === x) && a.indexOf(x) === i).slice(0, 3) as StreakId[]; for (const s of [...USUAL, ...STREAKS.map((q) => q.id)]) if (got.length < 3 && !got.includes(s)) got.push(s); return got.sort((a, b) => STREAKS.findIndex((s) => s.id === a) - STREAKS.findIndex((s) => s.id === b)); };
+
 /** a full loadout, as the match sees it */
-export interface Kit { guns: Weapon[]; equipment: EquipId; augments: AugmentId[]; gear: GearId }
-export const kitOf = (guns: Weapon[] = [AMX27, PISTOL], equipment: EquipId = 'frag', augments: AugmentId[] = [], gear: GearId = 'boots'): Kit => ({ guns, equipment, augments, gear });
+export interface Kit { guns: Weapon[]; equipment: EquipId; augments: AugmentId[]; gear: GearId; streaks: StreakId[] }
+export const kitOf = (guns: Weapon[] = [AMX27, PISTOL], equipment: EquipId = 'frag', augments: AugmentId[] = [], gear: GearId = 'boots', streaks: readonly unknown[] = USUAL): Kit => ({ guns, equipment, augments, gear, streaks: threeOf(streaks) });

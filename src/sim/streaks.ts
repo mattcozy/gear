@@ -5,14 +5,8 @@ import { eyeOf, forwardOf } from './player';
 import { Space, clamp, wrap, type Vec3 } from './solid';
 import { TICK } from './tuning';
 
-export type StreakId = 'signal' | 'hellfall' | 'overwatch';
-export interface Streak { id: StreakId; name: string; kills: number; about: string }
-/** cheapest first */
-export const STREAKS: Streak[] = [
-  { id: 'signal', name: 'Dead Signal', kills: 3, about: 'A hijacked satellite shows every enemy on your side\'s radar for 20 seconds.' },
-  { id: 'hellfall', name: 'Hellfall', kills: 5, about: 'Steer a missile down from the sky. Fire to split it into a cluster.' },
-  { id: 'overwatch', name: 'Overwatch', kills: 7, about: 'A pilotless gunship circles the map and fires on enemies. They can shoot it down.' },
-];
+import { STREAKS, type StreakId } from './kit';
+export { STREAKS, streakOf, type StreakId } from './kit';
 export const SX = {
   signal: { time: 20 },
   hellfall: { height: 72, speed: 19, gain: 4, turn: 1.7, damage: 260, radius: 7.5, self: 0.6 },
@@ -20,8 +14,8 @@ export const SX = {
   overwatch: { time: 24, high: 15, round: 0.42, health: 700, size: 1.8, damage: 14, burst: 9, every: 0.085, rest: 0.95, spread: 0.34 },
 } as const;
 /** something a streak has put in the sky */
-export interface Strike { id: number; kind: StreakId | 'bomblet'; who: number; x: number; y: number; z: number; yaw: number; pitch: number; age: number; health: number; wait: number; left: number; foe: number }
-export const STRIKE_KINDS: Strike['kind'][] = ['signal', 'hellfall', 'overwatch', 'bomblet'];
+export interface Strike { id: number; kind: StreakId | 'bomblet' | 'spike'; who: number; x: number; y: number; z: number; yaw: number; pitch: number; age: number; health: number; wait: number; left: number; foe: number }
+export const STRIKE_KINDS: Strike['kind'][] = [...STREAKS.map((s) => s.id), 'bomblet', 'spike'];
 const NAMES = new Set(STREAKS.map((s) => s.name));
 
 export class Strikes {

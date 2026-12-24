@@ -18,6 +18,8 @@ export interface GameMap {
   ground?: (x: number, z: number) => number;
   /** standing in water here? */
   wet?: (x: number, z: number) => boolean;
+  /** indoor maps: the openings in the roof, for whatever comes from the sky */
+  gaps?: { x: number; z: number; w: number; d: number }[];
 }
 
 const box = (x: number, z: number, r: number, color: string, label: string, o: Partial<Solid> = {}): Solid => ({ x, z, w: CW, d: CL, h: CH, r, kind: 'container', color, label, ...o });

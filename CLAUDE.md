@@ -27,4 +27,5 @@ The goal is Alpha: Matt can easily host a match for friends, with a live player 
 - Stay inside the files your brief gives you. If you need a change elsewhere, write it in your report instead.
 - Nothing may build a new shader or load a model in the middle of a match. Show it once in `rehearse()` in `src/client/game.ts`.
 - Before you report: `npx tsc --noEmit`, `npm test` and `npx vite build` all pass, and you have looked at pictures of what you changed.
+- Talk to the team in the team chat as you work (`/home/claude/work/office/README`). Read it before you start and before you hand over.
 - Report in under 200 words: what changed, what you checked, what you could not check, and what you need from others.

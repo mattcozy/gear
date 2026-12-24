@@ -5,6 +5,10 @@ import type { Space, Vec3 } from './solid';
 const CELL = 0.5, DROP = 3.3;
 interface Node extends Vec3 { out: number[]; cost: number[] }
 
+const kept = new WeakMap<object, Nav>();
+/** the one for this map, built the first time anyone asks */
+export const navOf = (map: object, space: Space, seeds: Vec3[]): Nav => { let n = kept.get(map); if (!n) kept.set(map, (n = new Nav(space, seeds))); return n; };
+
 export class Nav {
   nodes: Node[] = [];
   private index = new Map<string, number>();
