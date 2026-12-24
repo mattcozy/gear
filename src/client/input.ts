@@ -5,7 +5,7 @@ import { actionIcon } from '../ui/icons';
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
 export type Device = 'touch' | 'mouse' | 'pad';
 export interface Wish { lookX: number; lookY: number; forward: number; right: number; jump: boolean; sprint: boolean; aim: boolean; fire: boolean; equip: boolean }
-export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee' | 's1' | 's2' | 's3' | 'cheap' | 'best';
+export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee' | 's1' | 's2' | 's3' | 's4' | 'cheap' | 'best';
 
 const el = (cls: string, label = '', parent: HTMLElement | null = null) => { const e = document.createElement('button'); e.type = 'button'; e.tabIndex = -1; e.className = cls; e.innerHTML = label; parent?.append(e); return e; };
 
@@ -25,7 +25,7 @@ export class Input {
   onLockLost: () => void = () => {};
 
   constructor(private surface: HTMLElement) {
-    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
+    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release());
     // a controller that drops out mid-match lets go of everything and pauses, so nothing it held stays held
     addEventListener('gamepaddisconnected', () => { if (this.device !== 'pad') return; this.release(true); this.padWas = []; if (this.active) this.onLockLost(); });

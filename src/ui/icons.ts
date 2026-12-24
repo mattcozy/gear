@@ -67,12 +67,40 @@ export function medalBadge(id: MedalId): string {
   const [lit, shade] = TONE[medalOf(id).points], clip = 'mb' + uid++;
   return `<svg class="badge" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${clip}"><path d="M0 0H100L0 100z"/></clipPath></defs><path d="${washer}" fill="${shade}" stroke="#14181a" stroke-width="3"/><path d="${washer}" fill="${lit}" clip-path="url(#${clip})"/><circle cx="50" cy="50" r="34.5" fill="#14181a"/><circle cx="50" cy="50" r="31.5" fill="none" stroke="${lit}" stroke-width="1.6" opacity=".55"/><svg x="28" y="28" width="44" height="44" viewBox="0 0 48 48" class="gi" style="color:#f4f2ea;stroke-width:3.6">${M[id]}</svg></svg>`;
 }
-const ST: Partial<Record<StreakId, string>> = {
+const ST: Record<StreakId, string> = {
   // a dish listening
   signal: '<path d="M8 16a18 18 0 0 0 22 22z"/><path d="M19 27l9-9"/><circle cx="30" cy="16" r="2.5"/><path d="M27 6a15 15 0 0 1 14 14M28 41h-14l5-8" class="w"/>',
   // a missile coming down
   hellfall: '<path d="M24 44l-6-9V15h12v20z"/><path d="M18 25l-7-6V9l7 5M30 25l7-6V9l-7 5"/><path d="M24 11V4M19 9V5M29 9V5" class="t"/><path d="M18 30h12" class="t"/>',
   // a gunship between two rotors
   overwatch: '<path d="M17 19h14l3 8-5 9h-10l-5-9z"/><path d="M3 13h16M29 13h16" class="w"/><path d="M11 13v8l6 2M37 13v8l-6 2"/><path d="M24 36v7M21 28h6" class="t"/>',
+  // a quadcopter from above, one eye
+  stray: '<path d="M14 14l20 20M34 14L14 34"/><circle cx="10" cy="10" r="6.5"/><circle cx="38" cy="10" r="6.5"/><circle cx="10" cy="38" r="6.5"/><circle cx="38" cy="38" r="6.5"/><circle cx="24" cy="24" r="6" class="d"/>',
+  // a crate under a parachute
+  care: '<path d="M5 20C6 9 14 4 24 4s18 5 19 16c-4-3-8-3-11 0-5-4-11-4-16 0-3-3-7-3-11 0z"/><path d="M6 21l10 9M42 21l-10 9" class="t"/><path d="M15 30h18v14H15z" class="w"/>',
+  // a rat on wheels: ear, nose, tail
+  rats: '<path d="M10 33c0-11 7-17 17-17 6 3 12 8 18 17z"/><circle cx="25" cy="14" r="5.5"/><circle cx="18" cy="38" r="5" style="fill:currentColor"/><circle cx="36" cy="38" r="5" style="fill:currentColor"/><path d="M10 33C2 33 1 25 6 23s6-8 1-11" class="w"/>',
+  // a gun on a tripod, spun round to face the other way
+  turncoat: '<path d="M10 20h17v10H10zM27 25h17"/><path d="M19 30v5M19 35L8 45M19 35l11 10"/><path d="M34 14C30 4 14 3 9 11M8 3v9h9" class="w"/>',
+  // a delivery box on wheels with a cannon on the roof
+  hotwire: '<path d="M5 22h33v14H5z"/><circle cx="13" cy="40" r="5" style="fill:currentColor"/><circle cx="31" cy="40" r="5" style="fill:currentColor"/><path d="M14 21v-6h10v6" /><path d="M24 15l19-8" class="w" style="stroke-width:5"/>',
+  // a pylon throwing current both ways
+  gridlock: '<path d="M24 4l-8 40M24 4l8 40M20 22h8M18 33h12M11 44h26"/><path d="M12 8L5 18h7L5 29M36 8l7 10h-7l7 11" class="w"/>',
+  // a long scoped rifle hung on two cables
+  nest: '<path d="M4 5h40M12 5v22M36 5v24" class="t"/><path d="M3 41V29h17l3 3v5h-9z"/><path d="M23 33h23" style="stroke-width:4"/><path d="M16 21h16" class="w" style="stroke-width:6.5"/>',
+  // a banded reactor barrel giving off heat
+  overclock: '<path d="M9 21v18c0 3 7 6 15 6s15-3 15-6V21"/><ellipse cx="24" cy="21" rx="15" ry="5"/><path d="M9 31c0 3 7 6 15 6s15-3 15-6"/><path d="M16 11c-3-4 3-4 0-9M24 11c-3-4 3-4 0-9M32 11c-3-4 3-4 0-9" class="w"/>',
+  // three spinning barrels on a mount, firing
+  gunner: '<path d="M4 11h13v18H4zM17 13h16M17 20h16M17 27h16M28 11v18"/><path d="M12 29l-5 15M12 29l6 15"/><path d="M39 20h6M38 12l5-5M38 28l5 5" class="w"/>',
+  // four bent legs and a sensor for a head
+  hound: '<path d="M9 17h23v8H9z"/><path d="M12 25l-6 8 5 10M17 25l-1 9 6 9M27 25l-3 9 5 9M31 25l4 9-1 9"/><path d="M32 18l6-9h7v7l-9 5z"/><circle cx="41" cy="12" r="3" class="d"/>',
+  // a screen struck out
+  blackout: '<path d="M4 9h40v26H4zM24 35v8M14 43h20"/><path d="M12 29L36 15" class="w" style="stroke-width:5"/>',
+  // shards bursting out of a surface
+  takeover: '<path d="M3 43h42"/><path d="M8 43L4 24l13 19M31 43l13-23-3 23"/><path d="M15 38L22 4l11 32" class="w"/><path d="M9 13v0M36 9v0" style="stroke-width:5"/>',
+  // a satellite ruling beams straight down
+  reaper: '<path d="M18 4h12v11H18zM3 6h9v7H3zM36 6h9v7h-9zM12 9.5h6M30 9.5h6"/><path d="M10 21v20M24 21v20M38 21v20" class="w"/><path d="M5 45h10M19 45h10M33 45h10"/>',
+  // a black sphere inside a bright tilted ring
+  singularity: '<circle cx="24" cy="24" r="11" style="fill:currentColor"/><path d="M14 29C5 35 1 40 4 43c5 4 20-6 29-15S47 9 44 5c-3-3-9 1-15 6" class="w"/>',
 };
-export const streakIcon = (id: StreakId) => svg(ST[id] ?? ST.signal!);
+export const streakIcon = (id: StreakId) => svg(ST[id] ?? ST.signal);

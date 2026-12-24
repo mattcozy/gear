@@ -2,6 +2,8 @@
 import { T, Q, wall, tile, ceil, metal, poly, skin, glow, paint, uvBox, rbox, Batch, puff, rng, earth } from './materials.js';
 import { at, cyl, puddles, sky, sign, crate, pallet, fences } from './pieces.js';
 import { STORE_MAP } from '../sim/layouts.js';
+import { roofs, spans, cutX, cutZ, open } from './roofs.js';
+import { STORE as MAP } from '../sim/maps';
 const PI = Math.PI,
   { solids: STORE, OZ, H } = STORE_MAP;
 const BR = [
@@ -343,11 +345,20 @@ export function market(s) {
   for (let x = -8.3; x < 9; x += 1.22)
     for (let z = -6.9; z < 7.4; z += 1.22) {
       if (r() < 0.07) continue;
-      b.add(ce, uvBox(1.18, 0.05, 1.18, 0.42), x, H - 0.06 - (r() < 0.04 ? 0.14 : 0), z + OZ, r() < 0.04 ? 0.15 : 0);
+      const drop = r() < 0.04 ? 0.14 : 0,
+        tip = r() < 0.04 ? 0.15 : 0;
+      if (!open(MAP.gaps, x, z + OZ, 1.1)) b.add(ce, uvBox(1.18, 0.05, 1.18, 0.42), x, H - 0.06 - drop, z + OZ, tip);
     }
-  for (let x = -9; x <= 9; x += 1.22) b.add(steel, uvBox(0.04, 0.05, 15), x, H - 0.07, OZ);
-  for (let z = -7.5; z <= 7.5; z += 1.22) b.add(steel, uvBox(18, 0.05, 0.04), 0, H - 0.07, z + OZ);
-  b.add(dark, uvBox(18.3, 0.1, 15.3, 0.2), 0, H + 0.1, OZ);
+  for (let x = -9; x <= 9; x += 1.22) for (const [a, c] of spans(OZ - 7.5, OZ + 7.5, cutZ(MAP.gaps, x))) b.add(steel, uvBox(0.04, 0.05, c - a), x, H - 0.07, (a + c) / 2);
+  for (let z = -7.5; z <= 7.5; z += 1.22) for (const [a, c] of spans(-9, 9, cutX(MAP.gaps, z + OZ))) b.add(steel, uvBox(c - a, 0.05, 0.04), (a + c) / 2, H - 0.07, z + OZ);
+  // the ceiling came down with the roof: panels and rails still dangling round the hole
+  const G = MAP.gaps[1];
+  for (let i = 0; i < 9; i++) {
+    const q = i % 2 ? 1 : -1,
+      z = G.z - G.d / 2 + 0.5 + i * 0.66;
+    b.add(i % 3 ? ce : steel, i % 3 ? uvBox(0.9, 0.05, 0.6, 0.42) : uvBox(0.9, 0.04, 0.04), G.x + q * (G.w / 2 - 0.1), H - 0.3, z, 0, 0.1 * i, q * (0.7 + (i % 4) * 0.15));
+  }
+  roofs(s, b, MAP, H, { kinds: ['glass', 'hole'], slab: dark, broken: con, lean: [-0.35, -0.3], sky: ['#4c6482', '#b4c4d4', '#3f4852'], light: '#b9cbe6' });
   for (const [x, z, w, d] of [
     [0, 7.6, 18.6, 0.25],
     [0, -7.6, 18.6, 0.25],
@@ -355,7 +366,7 @@ export function market(s) {
     [9.1, 0, 0.25, 15.4],
   ])
     b.add(con, uvBox(w, 0.5, d, 0.3), x, H + 0.3, z + OZ);
-  b.add(steel, uvBox(1.8, 1, 1.4, 0.5), 4, H + 0.65, -2 + OZ);
+  b.add(steel, uvBox(1.8, 1, 1.4, 0.5), 4, H + 0.65, -4 + OZ);
   b.add(steel, cyl(0.07, 0.07, H, 8), 9.25, H / 2, -7 + OZ);
   b.add(steel, uvBox(0.35, 0.6, 0.25), 9.3, 1.5, 2.4 + OZ);
   for (let i = 0; i < 40; i++) {
@@ -455,22 +466,23 @@ export function market(s) {
     moon.shadow.bias = -0.0006;
     moon.shadow.normalBias = 0.05;
   }
-  const tube = (x, z, k) => {
+  // the first one's light stays where it was and now stands in for the moon through the skylight; its tube hangs beside it
+  const tube = (x, z, k, lz = z) => {
     const m = new T.Mesh(uvBox(1.4, 0.05, 0.3), new T.MeshStandardMaterial({ color: '#e8f5ea', emissive: '#dff2e2', emissiveIntensity: 4.5 }));
     m.position.set(x, H - 0.13, z + OZ);
     s.add(m);
     if (k === 9) return;
     const l = new T.PointLight('#e2f3e2', 34, 15, 1.6);
-    l.position.set(x, H - 0.5, z + OZ);
+    l.position.set(x, H - 0.5, lz + OZ);
     s.add(l);
     up.fl.push([m, l, k]);
   };
-  tube(-4.2, 1.5, 0);
-  tube(4.6, 2.2, 1);
+  tube(-4.2, -1.6, 0, 1.5);
+  tube(4.6, 4.9, 1);
   tube(0, -2.6, 9);
   tube(-6.8, -3.2, 9);
   tube(0, 5.4, 9);
-  tube(6.6, -2, 9);
+  tube(6.6, -2.7, 9);
   tube(4, -6, 9);
   const cl = new T.PointLight('#ffe0a8', 60, 19, 1.5);
   cl.position.set(-1.3, 3.7, 15.5 + OZ);
