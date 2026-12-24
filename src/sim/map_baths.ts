@@ -52,9 +52,9 @@ const shell: Solid[] = [
     // south side, on to the plant door
     ...wall('x', HALL.z1, T, 6.4, E, [[17.9, 20.1]]),
     // the partition: a wide way through, wall, a low planted wall you can vault, a pier, a way through
-    ...wall('z', HALL.x1, T, -4.6, 2.4), span('ledge', HALL.x1 - T / 2, HALL.x1 + T / 2, 2.4, 4.2, 0.9), span('bwall', HALL.x1 - T / 2, HALL.x1 + T / 2, 4.2, 5.2, LOW),
+    ...wall('z', HALL.x1, T, -5.4, 2.4), span('ledge', HALL.x1 - T / 2, HALL.x1 + T / 2, 2.4, 4.2, 0.9), span('bwall', HALL.x1 - T / 2, HALL.x1 + T / 2, 4.2, 5.2, LOW),
     // the corner bays off each hall
-    ...wall('z', 15.9, T, HALL.z0 + T / 2, -3.5), ...wall('z', 16.8, T, 2, HALL.z1 - T / 2),
+    ...wall('z', 15.9, T, HALL.z0 + T / 2, -3.5), ...wall('z', 16.8, T, 1.3, HALL.z1 - T / 2),
     // smashed wall between the plunge and the showers or the sauna
     span('broke', B, B + T, -10.1, HALL.z0 - T / 2, 1.7),
     // the slatted screen reaching out to the pool, ending in a column
@@ -83,9 +83,9 @@ const things: Solid[] = [
   span('tier', SAUNA.x0 + 0.12, 13.6, -12.3, -11.75, 0.42), span('tier', SAUNA.x0 + 0.12, 13.6, SAUNA.z0, -12.3, 0.84), span('stove', 13.7, SAUNA.x1 - 0.12, SAUNA.z0, -12.05, 0.95),
   s('icewell', 18.4, -12.55, 1.7, 0.9, 0.9), s('boxbench', 16.2, -11.6, 0.45, 2, 0.45),
   // garden hall
-  s('isle', ISLE.x, ISLE.z, ISLE.w, ISLE.w, ISLE.h), span('gbed', -15.75, -14.2, -8.25, -5, 0.5), span('gbed', -14.2, -13, -8.25, -7, 0.5), s('lounger', -19.6, -5.4, 0.72, 1.95, 0.42), s('lounger', -18.5, -5.4, 0.72, 1.95, 0.42), s('fridge', -14.2, 7.35, 1.9, 0.75, 1.9), s('teabar', -15.9, 4.4, 0.7, 2.4, 1.05), s('gbed', -20.6, 5, 1, 2.6, 0.5),
+  s('isle', ISLE.x, ISLE.z, ISLE.w, ISLE.w, ISLE.h), s('livewall', ISLE.x, ISLE.z, 0.4, ISLE.w, 2.5), span('gbed', -15.75, -14.2, -8.25, -5, 0.5), span('gbed', -14.2, -13, -8.25, -7, 0.5), s('lounger', -19.6, -5.4, 0.72, 1.95, 0.42), s('lounger', -18.5, -5.4, 0.72, 1.95, 0.42), s('fridge', -14.2, 7.35, 1.9, 0.75, 1.9), s('teabar', -15.9, 4.4, 0.7, 2.4, 1.05), s('gbed', -20.6, 5, 1, 2.6, 0.5),
   // hot tub hall
-  s('tub', TUB.x, TUB.z, TUB.w, TUB.w, TUB.h), s('tubstep', TUB.x, TUB.z + TUB.w / 2 + 0.25, 1.4, 0.5, 0.45), s('hotbed', 14.4, -6, 1.9, 0.75, 0.42), s('hotbed', 14.4, -7.3, 1.9, 0.75, 0.42), s('footbath', 14.2, 7.25, 2.6, 0.9, 0.5), s('towelwall', 16.35, 4.6, 0.6, 2.2, 2), s('gbed', 20.6, 5, 1, 2.6, 0.5),
+  s('tub', TUB.x, TUB.z, TUB.w, TUB.w, TUB.h), s('headwall', TUB.x - TUB.w / 2 - 0.17, TUB.z, 0.34, TUB.w + 0.6, 2.5), s('tubstep', TUB.x, TUB.z + TUB.w / 2 + 0.25, 1.4, 0.5, 0.45), s('hotbed', 14.4, -6, 1.9, 0.75, 0.42), s('hotbed', 14.4, -7.3, 1.9, 0.75, 0.42), s('footbath', 14.2, 7.25, 2.6, 0.9, 0.5), s('towelwall', 16.35, 4.6, 0.6, 2.2, 2), s('gbed', 20.6, 5, 1, 2.6, 0.5),
   // reception
   s('desk', -24.9, -2.75, 3.4, 0.8, 1.1), ...[-1.9, -0.45, 1].map((z) => s('gate', -21.6, z, 1.25, 0.26, 1.02)), s('sofa', -26.7, -5.4, 0.85, 2.1, 0.78), s('lowtable', -24.9, -5.6, 0.9, 0.9, 0.38), s('towelwall', -24.6, 6.4, 3.4, 0.55, 2), s('rackisle', -24.4, 4.5, 1.9, 0.7, 1.35),
   // changing rooms
@@ -97,7 +97,7 @@ const things: Solid[] = [
 export const BATHS_SOLIDS: Solid[] = [...shell, ...things];
 export const BATHS_SPAWNS: number[][] = [
   [-25.6, -0.4, -1.57], [-26, 1.2, -1.57], [-24, 0.6, -1.57], [-24, -1.4, -1.57], [25.6, -0.4, 1.57], [25.6, 0.9, 1.57], [24, 0.6, 1.57], [24, -1.4, 1.57],
-  [-19.4, 10.2, -1.57], [19, -10.6, 1.57], [-19.4, -10.6, -1.57], [19.4, 10, 1.57], [-24, -4.6, -1.57], [24.6, 5.6, 1.57], [-12.6, 9.7, -1.57], [8.4, 9.4, 1.57], [-26.4, -4, -1.57], [26.6, -5.5, 1.57], [-16.4, -9.6, -1.57], [13.2, -5, 0], [-15.6, 6.6, 0], [-23.4, 5.5, -1.57], [23.4, -6.4, 1.57],
+  [-19.4, 10.2, -1.57], [19, -10.6, 1.57], [-19.4, -10.6, -1.57], [19.4, 10, 1.57], [-24, -4.6, -1.57], [24.6, 5.6, 1.57], [-26.4, -4, -1.57], [26.6, -5.5, 1.57], [-23.4, 5.5, -1.57], [23.4, -6.4, 1.57],
 ];
 export const BATHS_TARGETS: number[][] = [[13.5, 2.6, 1.83], [-13.4, -2.4, -0.79], [-2.4, 5.2, -0.52], [1.6, -7, 2.88], [12.4, -9.6, 1.57], [8.3, 11.8, 0.79], [-9.2, -9.4, -2.36]];
 
