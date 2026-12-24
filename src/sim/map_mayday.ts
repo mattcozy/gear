@@ -90,7 +90,7 @@ const west: Solid[] = [
   // Jalal's Auto: a lower shed and a taller one with its corner knocked out, two open bays, a side door to the pit yard
   ...wall('x', G.z1, G.x0, G.mid, 0, G.low, [[-36, -32.6, 0, 3]], 'garage', 1), ...wall('x', G.z1, G.mid, G.x1, 0, G.high, [[-30.6, -27.1, 0, 3.1]], 'garage2', 1), ...wall('x', G.z0, G.x0, G.mid, 0, G.low, [[-35, -33.2, 1.5, 2.6]], 'garage', -1), ...wall('x', G.z0, G.mid, G.x1, 0, G.high, [[-29.8, -28, 1.5, 2.6]], 'garage2', -1),
   ...wall('z', G.x1, G.z0, G.z1, 0, G.high, [[-15.2, -14, 1.4, 2.6], [-13.3, -11.7], [-10.6, -9.4, 1.4, 2.6]], 'garage2', 1), ...wall('z', G.x0, G.z0, G.z1, 0, G.low, [], 'garage', -1), ...wall('z', G.mid, G.z0, G.z1, 0, G.high, [[-12.6, -9.6, 0, 2.8]], 'garage2'),
-  s('slab', (G.x0 + G.mid) / 2, gz, G.mid - G.x0, gd + 0.3, G.low + 0.35, { b: G.low, label: 'garage' }), s('slab', (G.mid + G.x1) / 2, gz, G.x1 - G.mid + 0.3, gd + 0.3, G.high + 0.35, { b: G.high, label: 'garage2' }), lid((G.x0 + G.x1) / 2, gz, G.x1 - G.x0 + 0.3, gd + 0.3, G.low + 0.35),
+  s('rooftop', (G.x0 + G.mid) / 2, gz, G.mid - G.x0, gd + 0.3, G.low + 0.35, { b: G.low, label: 'garage' }), s('rooftop', (G.mid + G.x1) / 2, gz, G.x1 - G.mid + 0.3, gd + 0.3, G.high + 0.35, { b: G.high, label: 'garage2' }), lid((G.x0 + G.x1) / 2, gz, G.x1 - G.x0 + 0.3, gd + 0.3, G.low + 0.35),
   s('car', -34.3, -11.4, 1.85, 4.4, 1.4, { r: 0.05, color: '#6b322b', label: 'stripped' }), s('lift', -28.8, -11.2, 2.9, 0.5, 2.6, { label: 'posts' }), s('bench', -28.8, -15.4, 3.2, 0.8, 0.95), s('drawers', -26.6, -8, 0.7, 1, 1.15), s('tyres', -36.1, -15.3, 0.9, 0.9, 1.3), s('drums', -32.1, -8, 0.65, 0.65, 0.95),
   // pit yard and the curved wall round it
   ...hoard(TRACK.west, 5.4, -14.6, -14.4, -17.2, -7, 2.4), s('car', -24.2, -13.6, 1.8, 4.1, 1.42, { r: 0.12, color: '#8f8b80', label: 'hatch' }), s('car', -24.5, -8.2, 1.95, 4.8, 1.75, { r: -0.04, color: '#46565e', label: 'pickup' }),
@@ -113,17 +113,17 @@ const K = NORTH, tw = K.t1 - K.m1, tc = (K.t1 + K.m1) / 2, td = K.tz - K.back, t
 const north: Solid[] = [
   // the burger shop: front door, back door, and a door into the alley
   ...wall('x', K.front, K.b0, K.b1, 0, K.bh, [[-7.9, -5.5, 0.9, 2.6], [-4.9, -3.3], [-2.7, -1.3, 0.9, 2.6]], 'burger', 1), ...wall('x', K.back, K.b0, K.b1, 0, K.bh, [[-4.2, -2.7]], 'burger', -1), ...wall('z', K.b0, K.back, K.front, 0, K.bh, [[-23.2, -20.9, 0.9, 2.6]], 'burger', -1), ...wall('z', K.b1, K.back, K.front, 0, K.f1 + 3, [[-23.4, -21.8]], 'burger', 1),
-  s('slab', (K.b0 + K.b1) / 2, (K.back + K.front) / 2, K.b1 - K.b0 + 0.3, K.front - K.back + 0.3, K.bh + 0.35, { b: K.bh, label: 'burger' }), lid((K.b0 + K.b1) / 2, (K.back + K.front) / 2, K.b1 - K.b0 + 0.3, K.front - K.back + 0.3, K.bh + 0.35),
+  s('rooftop', (K.b0 + K.b1) / 2, (K.back + K.front) / 2, K.b1 - K.b0 + 0.3, K.front - K.back + 0.3, K.bh + 0.35, { b: K.bh, label: 'burger' }), lid((K.b0 + K.b1) / 2, (K.back + K.front) / 2, K.b1 - K.b0 + 0.3, K.front - K.back + 0.3, K.bh + 0.35),
   s('counter', -5.2, -23.4, 4, 0.7, 1.08), s('grill', -6.4, -25.8, 2.6, 0.8, 0.95), s('fridge', -1.55, -25.4, 0.8, 1.2, 2.1), s('booth', -7.6, -21.1, 1, 1.4, 1.05), s('table', -10.4, -23.4, 1, 1, 0.78, { label: 'parasol' }), s('table', -11.4, -25.4, 1, 1, 0.78, { label: 'parasol' }), s('table', -14.4, -26.2, 1, 1, 0.78, { label: 'parasol', r: 0.4 }),
   // the alley: an arch under the middle building, which has lost its roof and half its front
   ...wall('x', K.front, K.b1, K.m1, 0, K.f1 - 0.25, [[0.2, 2.6, 0, 2.7]], 'alley', 1), ...wall('x', K.back, K.b1, K.m1, 0, K.f1 - 0.25, [[0.2, 2.6, 0, 2.7]], 'alley', -1), s('deck', (K.b1 + K.m1) / 2, (K.back + K.front) / 2, K.m1 - K.b1 + 0.3, K.front - K.back + 0.3, K.f1, { b: K.f1 - 0.25, label: 'alley' }),
   ...wall('x', K.front, K.b1, 1, K.f1, K.f1 + 2.9, [[-0.2, 0.7, 1, 2.3]], 'alley', 1), ...wall('x', K.back, K.b1, K.m1, K.f1, K.f1 + 2.9, [[-0.1, 1.2, 1, 2.3], [1.9, 3.1, 1, 2.3]], 'alley', -1), lid((K.b1 + K.m1) / 2, K.back, K.m1 - K.b1, 0.3, K.f1 + 2.9), lid(0.1, K.front, 1.8, 0.3, K.f1 + 2.9), lid(K.b1, (K.back + K.front) / 2, 0.3, K.front - K.back, K.f1 + 3), rail(1, K.front + 0.05, 2.2, K.front + 0.05, K.f1), s('rubble', 1.4, -25.6, 1.6, 0.9, K.f1 + 0.55, { b: K.f1 }),
-  s('dump', 2.9, -21.4, 1.1, 1.9, 1.4), s('bin', -0.3, -25.7, 0.65, 0.75, 1.1), s('dump', -6.8, -28.6, 2, 1.1, 1.4), ...capped(s('crates', 4.6, -28.4, 1.4, 1.4, 2.5, { r: 0.05 })), s('acbox', 7.6, -28.6, 1.6, 0.9, 1.3),
+  s('skip', 2.9, -21.4, 1.1, 1.9, 1.4), s('bin', -0.3, -25.7, 0.65, 0.75, 1.1), s('skip', -6.8, -28.6, 2, 1.1, 1.4), ...capped(s('crates', 4.6, -28.4, 1.4, 1.4, 2.5, { r: 0.05 })), s('acbox', 7.6, -28.6, 1.6, 0.9, 1.3),
   // control tower: a room on the ground, a room up the outside stairs, scenery above that
   ...wall('x', K.tz, K.m1, K.t1, 0, K.f1 - 0.25, [[4.3, 5.9, 1, 2.4], [7, 8.6]], 'tower', 1), ...wall('x', K.back, K.m1, K.t1, 0, K.f1 - 0.25, [[5.6, 7.6, 1.3, 2.4]], 'tower', -1), ...wall('z', K.m1, K.back, K.tz, 0, K.f1 - 0.25, [[-25, -23.4]], 'tower', -1), ...wall('z', K.t1, K.back, K.tz, 0, K.f1 - 0.25, [], 'tower', 1),
   s('deck', tc, tzc, tw + 0.3, td + 0.3, K.f1, { b: K.f1 - 0.25, label: 'tower' }),
   ...wall('x', K.tz, K.m1, K.t1, K.f1, K.f2 - 0.25, [[4.1, 5.8, 1, 2.4], [6.8, 8.4]], 'tower', 1), ...wall('x', K.back, K.m1, K.t1, K.f1, K.f2 - 0.25, [[4.4, 6, 1, 2.4], [7, 8.6, 1, 2.4]], 'tower', -1), ...wall('z', K.m1, K.back, K.tz, K.f1, K.f2 - 0.25, [[-24.4, -22.8]], 'tower', -1), ...wall('z', K.t1, K.back, K.tz, K.f1, K.f2 - 0.25, [[-25.8, -24.3], [-23, -20.6, 1, 2.4]], 'tower', 1),
-  s('slab', tc, tzc, tw + 0.3, td + 0.3, K.cab, { b: K.f2 - 0.25, label: 'tower' }),
+  s('rooftop', tc, tzc, tw + 0.3, td + 0.3, K.cab, { b: K.f2 - 0.25, label: 'tower' }),
   ...stairs(10.35, -19.3, 0, -0.46, 10, K.f1, 1.55, 't'), s('deck', 10.35, -25, 1.55, 2.24, K.f1, { b: K.f1 - 0.2, label: 'grate' }), rail(11.1, -26.1, 11.1, -23.9, K.f1), rail(9.6, -26.1, 11.1, -26.1, K.f1), s('leg', 11, -26, 0.16, 0.16, K.f1 - 0.2), s('leg', 11, -24.1, 0.16, 0.16, K.f1 - 0.2),
   // the balcony: the second way out, down on to the road
   s('deck', 7.2, -18.3, 3.6, 1.5, K.f1, { b: K.f1 - 0.2, label: 'grate' }), rail(5.44, -17.6, 7.5, -17.6, K.f1), rail(5.44, -19, 5.44, -17.6, K.f1), rail(8.96, -19, 8.96, -17.6, K.f1), s('leg', 5.55, -17.7, 0.16, 0.16, K.f1 - 0.2), s('leg', 8.85, -17.7, 0.16, 0.16, K.f1 - 0.2),
@@ -138,17 +138,17 @@ export const RUIN = { x0: -9.4, x1: -0.8, z0: 11.8, z1: 20.4, h: 3.2 };
 export const HUTS = [{ x: 4.3, z: 14.2, w: 6.2, d: 4.4, h: 2.9 }, { x: 3.9, z: 22.8, w: 6.6, d: 5.6, h: 3 }];
 export const BRIDGE = { ...frame(15.7, 12.5, -0.99), top: 3.2, half: 5.8, width: 2.1, n: 10, run: 0.38 };
 const U = RUIN, B = BRIDGE, step = B.top / B.n;
-const hut = (i: number, doors: Hole[][], label: string): Solid[] => { const q = HUTS[i], x0 = q.x - q.w / 2, x1 = q.x + q.w / 2, z0 = q.z - q.d / 2, z1 = q.z + q.d / 2; return [...wall('x', z0, x0, x1, 0, q.h, doors[0], label, -1), ...wall('x', z1, x0, x1, 0, q.h, doors[1], label, 1), ...wall('z', x0, z0, z1, 0, q.h, doors[2], label, -1), ...wall('z', x1, z0, z1, 0, q.h, doors[3], label, 1), s('slab', q.x, q.z, q.w + 0.3, q.d + 0.3, q.h + 0.3, { b: q.h, label }), lid(q.x, q.z, q.w + 0.3, q.d + 0.3, q.h + 0.3)]; };
+const hut = (i: number, doors: Hole[][], label: string): Solid[] => { const q = HUTS[i], x0 = q.x - q.w / 2, x1 = q.x + q.w / 2, z0 = q.z - q.d / 2, z1 = q.z + q.d / 2; return [...wall('x', z0, x0, x1, 0, q.h, doors[0], label, -1), ...wall('x', z1, x0, x1, 0, q.h, doors[1], label, 1), ...wall('z', x0, z0, z1, 0, q.h, doors[2], label, -1), ...wall('z', x1, z0, z1, 0, q.h, doors[3], label, 1), s('rooftop', q.x, q.z, q.w + 0.3, q.d + 0.3, q.h + 0.3, { b: q.h, label }), lid(q.x, q.z, q.w + 0.3, q.d + 0.3, q.h + 0.3)]; };
 const south: Solid[] = [
   // ruined corner building: half its upper floor is left, up the inside stairs, and you can drop off the broken edge
   ...wall('x', U.z0, U.x0, U.x1, 0, U.h - 0.25, [[-8.6, -7, 1, 2.4], [-6, -4], [-3.2, -1.7, 1, 2.4]], 'ruin', -1), ...wall('x', U.z1, U.x0, U.x1, 0, U.h - 0.25, [[-8.4, -6.8, 1, 2.4], [-5.6, -3.9]], 'ruin', 1), ...wall('z', U.x0, U.z0, U.z1, 0, U.h - 0.25, [[12.8, 14.4, 1, 2.4], [15.4, 17], [18, 19.4, 1, 2.4]], 'ruin', -1), ...wall('z', U.x1, U.z0, 15, 0, 2.3, [], 'ruin', 1), ...wall('z', U.x1, 18.6, U.z1, 0, 1.5, [], 'ruin', 1), s('rubble', -0.6, 16.8, 2, 2.6, 0.75, { r: 0.2 }), s('rubble', -1.7, 19.5, 1.4, 1.3, 1.1, { r: 0.3 }),
   s('deck', -7, 15.2, 4.8, 6.8, U.h, { b: U.h - 0.25, label: 'ruin' }), s('deck', -5.9, 19.5, 7, 1.8, U.h, { b: U.h - 0.25, label: 'ruin' }),
   ...stairs(-2.8, 13.1, 0, 0.5, 11, U.h, 1.25, 'c'),
   ...wall('x', U.z0, U.x0, -4.6, U.h, U.h + 3, [[-8.6, -7, 1, 2.4]], 'ruin', -1), ...wall('z', U.x0, U.z0, U.z1, U.h, U.h + 3, [[12.8, 14.4, 1, 2.4], [15.4, 17, 1, 2.4], [18, 19.4, 1, 2.4]], 'ruin', -1), ...wall('x', U.z1, U.x0, -6.2, U.h, U.h + 2.2, [], 'ruin', 1), ...wall('x', U.z1, -6.2, -2.4, U.h, U.h + 0.9, [], 'ruin', 1),
-  lid(-7, U.z0, 4.8, THICK, U.h + 3), lid(U.x0, 16.1, THICK, 8.6, U.h + 3), lid(-7.8, U.z1, 3.2, THICK, U.h + 2.2), s('desk', -8.6, 13.6, 0.8, 1.6, 0.8), s('sofa', -7.3, 12.8, 2, 0.9, U.h + 0.8, { b: U.h }), s('shelf', -8.8, 18.8, 0.5, 1.8, 2),
+  lid(-7, U.z0, 4.8, THICK, U.h + 3), lid(U.x0, 16.1, THICK, 8.6, U.h + 3), lid(-7.8, U.z1, 3.2, THICK, U.h + 2.2), s('desk', -8.6, 13.6, 0.8, 1.6, 0.8), s('sofa', -7.3, 12.8, 2, 0.9, U.h + 0.8, { b: U.h }), s('racking', -8.8, 18.8, 0.5, 1.8, 2),
   // two huts, each with two doors
   ...hut(0, [[[1.9, 3.4], [4.7, 6.5, 1, 2.2]], [[5.1, 6.6]], [], [[13.4, 15, 1, 2.2]]], 'hut0'), ...hut(1, [[[5.1, 6.6], [1.5, 3.1, 1, 2.2]], [[2.9, 4.7, 1, 2.2]], [[22.2, 23.7]], [[21.8, 23.4, 1, 2.2]]], 'hut1'),
-  s('locker', 1.65, 15.7, 0.55, 1, 2), s('desk', 6.4, 13.2, 0.8, 1.6, 0.8), s('genset', 5.7, 24.4, 1.8, 1.1, 1.35), s('shelf', 2, 20.6, 1.8, 0.5, 2),
+  s('locker', 1.65, 15.7, 0.55, 1, 2), s('desk', 6.4, 13.2, 0.8, 1.6, 0.8), s('genset', 5.7, 24.4, 1.8, 1.1, 1.35), s('racking', 2, 20.6, 1.8, 0.5, 2),
   // the footbridge
   B.box('bridge', 0, 0, B.half * 2, B.width, B.top, { b: B.top - 0.25 }),
   ...[-1, 1].flatMap((q) => Array.from({ length: B.n - 1 }, (_, i) => { const h = B.top - step * (i + 1); return B.box('bridge-step', q * (B.half + B.run * (i + 0.5)), 0, B.run, B.width, h, { b: Math.max(0, h - 0.36), label: q > 0 ? '-u' : '+u' }); })),
@@ -170,7 +170,7 @@ const east: Solid[] = [
     S.box('standback', u + q * 1, back - 0.12, w - 2, 0.24, S.roof), S.box('standside', q * (S.half + 0.12), -1.3, 0.24, 3.4, S.roof), S.box('mast', q * (S.half - 0.4), deep / 2 - 0.4, 0.22, 0.22, S.roof, { b: S.rise }), S.box('mast', q * (S.gap + 0.4), deep / 2 - 0.4, 0.22, 0.22, S.roof, { b: S.rise })]; }),
   ...capped(S.box('standroof', 0, -0.4, S.half * 2 + 1, deep + 2.8, S.roof + 0.3, { b: S.roof })),
   // the alley's far side: the back of somebody else's building
-  ...capped(S.box('backs', 0, back - 6.4, 26, 7.4, 7.5)), S.box('dump', -5.4, back - 0.85, 2, 1, 1.4), S.box('acbox', 7, back - 2.4, 1.2, 0.6, 1.2),
+  ...capped(S.box('backs', 0, back - 6.4, 26, 7.4, 7.5)), S.box('skip', -5.4, back - 0.85, 2, 1, 1.4), S.box('acbox', 7, back - 2.4, 1.2, 0.6, 1.2),
   ...beside(TRACK.east, 5.3, 19.4, -15.4, 20.8, -12.8, 'krail', 2.4), ...hoard(TRACK.east, 5.3, 22.6, -9.8, 24.6, -5.2, 2.4),
   // the plaza wall and the ticket cabin behind it: between them nobody on the track can see the east end
   ...capped(s('pwall', 31.2, -1.8, 0.35, 8, 3, { label: 'e' })), ...capped(s('cabin', 35, 4.8, 2.5, 4.4, 2.8, { label: 'e' })),

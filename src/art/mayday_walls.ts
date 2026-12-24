@@ -21,6 +21,8 @@ function leaf(w: Wall, thick: number, s: number, torn: number, lo = w.b, hi = w.
 /** the stretches of a wall's foot that no door cuts */
 const feet = (w: Wall) => { const o: [number, number][] = []; let p = w.from; for (const [c, d, sill = 0] of [...w.holes].sort((m, n) => m[0] - n[0])) if (!sill) { o.push([p, c]); p = d; } o.push([p, w.to]); return o.filter(([a, c]) => c - a > 0.05); };
 
+/** is there bare wall beside this door for its leaf to fold back against? Nobody can walk through a leaf that lies flat */
+const clear = (w: Wall, c: number, d: number) => { const up = ((w.out || 1) > 0) === (w.along === 'z'), a = up ? d : c - 1, e = up ? d + 1 : c; return a >= w.from + 0.05 && e <= w.to - 0.05 && !w.holes.some(([p, q]) => (p !== c || q !== d) && q > a && p < e); };
 /** the cab's glass: sky at the top, the dark room behind it lower down */
 const cabGlass = () => std('maycab', () => new T.MeshStandardMaterial({ color: '#7f9ba6', roughness: 0.14, metalness: 0.55, emissive: '#33454c', side: T.DoubleSide }));
 /** a ceiling catches the light off the floor, which nothing here works out for real */
@@ -39,7 +41,7 @@ export function buildings(b: B) {
     for (const [c, d, sill = 0, head = 2.4] of w.holes) {
       const m = (c + d) / 2, W = d - c, [x, z, t] = face(w, m, w.out || 1, 0); if (sill) { windowFrame(b, x, w.b + sill, z, t, W, head - sill, 0.32, { bars: W > 1.7 ? 3 : 2, sill: L.trim, frame: ruin ? boards('#54473a') : dark, glass: ruin && r() < 0.5 ? 'none' : 'shards', blind: w.label === 'tower' && r() < 0.6 ? 0.18 : 0 }); if (w.b < 6 && !ruin) at(b, x, 0, z, t).add(L.trim, bevel(W + 0.3, 0.2, 0.08, 0.02, 0.5), 0, w.b + head + 0.13, 0.17); continue; }
       if (W > 2) { if (w.label.startsWith('garage')) { rollerDoor(b, x, w.b, z, t, W, head, w.label === 'garage' ? 0.93 : 0.9, '#767b7a'); at(b, x, 0, z, t).add(steel, bevel(0.14, head, 0.36, 0.02), -W / 2 - 0.02, head / 2, 0).add(steel, bevel(0.14, head, 0.36, 0.02), W / 2 + 0.02, head / 2, 0).add(steel, bevel(W + 0.3, 0.22, 0.36, 0.02), 0, head + 0.09, 0); for (const q of [-1, 1]) at(b, x, 0, z, t).add(K.yellow(), cyl(0.09, 0.09, 1, 10), q * (W / 2 + 0.05), 0.5, 0.42).add(K.black(), cyl(0.092, 0.092, 0.2, 10), q * (W / 2 + 0.05), 0.7, 0.42); } else at(b, x, 0, z, t).add(conc, bevel(W + 0.4, 0.3, 0.38, 0.03, 0.5), 0, w.b + head + 0.14, 0); continue; }
-      doorFrame(b, x, w.b, z, t, W, head, 0.32, w.label === 'ruin' ? 0 : 1.9 + r() * 0.5, L.door, 1); if (w.b < 0.5 && w.out) at(b, x, 0, z, t).add(conc, bevel(W + 0.3, 0.035, 0.5, 0.012, 0.5), 0, 0.012, 0.4);
+      doorFrame(b, x, w.b, z, t, W, head, 0.32, w.label === 'ruin' || !clear(w, c, d) ? 0 : 3.06, L.door, 1); if (w.b < 0.5 && w.out) at(b, x, 0, z, t).add(conc, bevel(W + 0.3, 0.035, 0.5, 0.012, 0.5), 0, 0.012, 0.4);
     }
   }
   /** a flat roof: felt, gravel stops, parapet of height `ph`, flashing */
