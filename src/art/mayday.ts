@@ -4,6 +4,8 @@ import { Q, Batch, noise, paint, puff, rng } from './materials.js';
 import { puddles } from './pieces.js';
 import { K, bevel, slabs, tarmac } from './kit_out';
 import { gunship } from './mayday_plane';
+import { places } from './mayday_places';
+import { buildings } from './mayday_walls';
 import { MAYDAY, PLANE, TRACK, type Path } from '../sim/map_mayday';
 
 const PI = Math.PI;
@@ -46,7 +48,7 @@ function circuit(b: B, r: () => number) {
 export function mayday(scene: T.Scene) {
   const b = new Batch(), r = rng(51);
   scene.background = new T.Color('#8f9699'); scene.fog = new T.FogExp2('#8b9091', 0.0085); scene.add(sky());
-  circuit(b, r); puddles(scene, b, Array.from({ length: 30 }, () => [(r() - 0.5) * 70, (r() - 0.5) * 54, 0.7 + r() * 1.9, r() * 9])); gunship(b);
+  circuit(b, r); puddles(scene, b, Array.from({ length: 30 }, () => [(r() - 0.5) * 70, (r() - 0.5) * 54, 0.7 + r() * 1.9, r() * 9])); gunship(b); buildings(b); places(b);
   b.build(scene);
   void puff; void PLANE; void MAYDAY;
   // light: a low break in the cloud from the south-west, cool sky everywhere else
