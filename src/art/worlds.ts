@@ -1,7 +1,7 @@
 // One entry point for every map's look. Only one map is kept in memory at a time.
 import * as T from 'three';
 import { Q, release } from './materials.js';
-import { buildYard } from './yard';
+import { dockyard } from './dockyard';
 import { stack } from './stack.js';
 import { baths } from './baths.js';
 import { market } from './market.js';
@@ -27,7 +27,7 @@ function finish(s: T.Scene, moving: T.Object3D[], flicker: T.Object3D[] = []) {
   fuse(s, moving, new Set(flicker)); s.traverse((o) => { for (const m of [(o as T.Mesh).material].flat()) if (m?.transparent && m.side === T.DoubleSide) m.forceSinglePass = true; });
 }
 export function buildWorld(id: string): World {
-  if (id === 'dockyard') { const y = buildYard(), over = takeover(y.scene, mapOf(id)); finish(y.scene, [...over.moving, y.bridge]); return { scene: y.scene, env: 0.4, expo: 1.12, swallow: over.swallow, update: (t) => { y.update(t); over.update(t); } }; }
+  if (id === 'dockyard') { const scene = new T.Scene(), m = dockyard(scene), over = takeover(scene, mapOf(id)); m.tick(0); finish(scene, [...over.moving, ...m.moving]); return { scene, env: 0.4, expo: 1.2, swallow: over.swallow, update: (t, dt) => { m.tick(dt); over.update(t); } }; }
   if (id === 'mujin') { const scene = new T.Scene(), m = mujin(scene), over = takeover(scene, mapOf(id)); m.tick(0); finish(scene, [...over.moving, ...m.moving]); return { scene, env: 0.42, expo: 1.2, swallow: over.swallow, update: (t, dt) => { m.tick(dt); over.update(t); } }; }
   if (id === 'mayday') { const scene = new T.Scene(), m = mayday(scene), over = takeover(scene, mapOf(id)); finish(scene, over.moving); return { scene, env: 0.46, expo: 1.24, swallow: over.swallow, update: (t) => { m.update(t); over.update(t); } }; }
   const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'baths' ? baths(scene) : id === 'office' ? office(scene) : id === 'rise' ? rise(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'baths' || id === 'office' ? 4 : 3); const over = takeover(scene, mapOf(id)); old.tick(0); finish(scene, over.moving, old.fl?.filter((f) => f[2]).map((f) => f[0]));

@@ -7,7 +7,7 @@ const PI = Math.PI;
 export const UP = 3, CL = 6.06, CW = 2.44, CH = 2.6, FORTY = 12.19;
 export const HX = 30.5, HZ = 27.5, QUAY = 27.1;
 /** the glass cabin over the north lane, the office made of two containers, the carrier you run under, where the crane stands */
-export const CABIN = { x: 1.2, z: -17.8, w: 10, d: 4, top: 5.6, door: [2.2, 3.8] }, OFFICE = { x: -12.5, z: 22.6, w: 9.2, d: 4.9, top: 2.55, doors: [21.5, 23.6], north: [-15, -10.6], south: [-13.8, -11.2] }, STRADDLE = { x: 14.6, z: 22.5, L: 9, gap: 3.5, side: 0.8, low: 3.7 }, LEGS = [[-21, -19.8], [21, -17.8], [-21, 18.8], [21, 19.4]];
+export const CABIN = { x: 1.2, z: -17.8, w: 10, d: 4, top: 5.6, door: [2.2, 3.8] }, OFFICE = { x: -12.5, z: 22.6, w: 9.2, d: 4.9, top: 2.55, doors: [21.5, 23.6], north: [-15, -10.6], south: [-13.8, -11.2] }, STRADDLE = { x: 13.8, z: 22.5, L: 9, gap: 3.5, side: 0.8, low: 3.7 }, LEGS = [[-21, -19.6], [21, -19.6], [-21, 19.2], [21, 19.2]];
 
 const s = (kind: string, x: number, z: number, w: number, d: number, h: number, o: Partial<Solid> = {}): Solid => ({ x, z, w, d, h, kind, ...o });
 /** `label` is number, then what it is: dry, reefer or flat-sided */
@@ -75,7 +75,7 @@ const outer: Solid[] = [
   barrier(-24.4, 8.2, 0.12), cage(-26.2, -18.4, 0.2), pack(-20.8, -4.2, 0.1), cage(-27.2, 20.6, 0.3),
   // east, the same idea turned round
   box(23.4, 14, 0, '#74463a', 'KRGU 5523'), box(23.4, 14, -0.04, '#46596b', 'NORR 4410', TOP), box(23.7, 1, -0.02, '#6a7164', 'TIDE 9034', { d: FORTY }), box(23.7, 2.8, 0.03, '#a3a7a5', 'NORR 2266 reefer', TOP), box(23.4, -14.6, 0.05, '#93805a', 'KRGU 2719'),
-  barrier(24.4, -8.2, 0.1), cage(26, 18.4, -0.2), pack(20.8, 4, 0.2), cage(27.3, -20.6, -0.2),
+  barrier(24.4, -8.2, 0.1), cage(26.6, 11, -0.2), pack(20.8, 4, 0.2), cage(27.3, -20.6, -0.2),
   // charging bays, one in each far corner
   agv(-27.4, -23.6, 0, 'dock'), charger(-24.4, -26.4), agv(27.4, 23.2, 0, 'dock'), charger(24.6, 26.2, PI),
   // north lane, behind port control, and the stack the machine has welded together
@@ -95,7 +95,7 @@ export const DOCKYARD: GameMap = {
   spawns: [
     at(-28, -16.4, W), at(-28.3, -12, W), at(-28, -4.2, W), at(-28.3, 1, W), at(-28, 10.4, W), at(-28, 16, W),
     at(28, 14.8, E), at(28.3, 5.8, E), at(28, 1.6, E), at(28.3, -3, E), at(28, -12.2, E), at(28, -16, E),
-    at(-17.8, -25.6, W), at(-2.4, -25.9, SO), at(20.6, -25.4, E), at(-19.6, 25.4, W), at(4.6, 21.2, E), at(22.2, 23.4, E), at(-20.8, -14.4, W), at(20.6, 16.2, E), at(20.8, -14.6, N),
+    at(-17.8, -25.6, W), at(-2.4, -25.9, SO), at(20.6, -25.4, E), at(-19.6, 25.4, W), at(4.6, 21.2, E), at(22.2, 23.4, E), at(-20.8, -14.4, W), at(25.8, 18.6, E), at(20.8, -14.6, N),
   ],
   targets: [
     { x: -7.6, y: 0, z: -5.6, yaw: 1.2 }, { x: 6.2, y: 0, z: 2.6, yaw: 2.4 }, { x: -17.3, y: UP, z: -6.2, yaw: 2.2 }, { x: 8, y: UP, z: -8.2, yaw: PI / 2 }, { x: 15.6, y: 0, z: -2.4, yaw: PI / 2 },
