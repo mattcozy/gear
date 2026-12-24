@@ -97,7 +97,7 @@ export class Strikes {
       case 'gridlock': this.add(p, id, at).wait = 0.7; break;
       case 'hotwire': ride(this.add(p, id, this.beside(p, 0, 1.4), p.yaw)); break;
       case 'nest': {
-        const g = M.gaps?.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], c = g ? { x: g.x, y: 2.95, z: g.z } : { x: (p.x < 0 ? -1 : 1) * M.halfX * 0.78, y: SX.nest.high, z: (p.z < 0 ? -1 : 1) * M.halfZ * 0.78 }; const s = this.add(p, id, c, Math.atan2(c.x, c.z), g ? 0 : -0.5); s.wait = 0.6; ride(s); break;
+        const net = (q: { x: number; z: number }) => M.solids.filter((k) => k.kind === 'ceiling' && k.soft && k.x === q.x && k.z === q.z).sort((a, b) => a.b! - b.b!)[0], g = M.gaps?.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], c = g ? { x: g.x, y: net(g) ? net(g).b! - 0.45 : this.m.space.floor(g.x, 6, g.z) + 5, z: g.z } : { x: (p.x < 0 ? -1 : 1) * M.halfX * 0.78, y: SX.nest.high, z: (p.z < 0 ? -1 : 1) * M.halfZ * 0.78 }; const s = this.add(p, id, c, Math.atan2(c.x, c.z), g ? 0 : -0.5); s.wait = 0.6; ride(s); break;
       }
       case 'overwatch': case 'gunner': { const s = this.add(p, id, { x: 0, y: SX.overwatch.high, z: 0 }); s.yaw = this.random() * 6.28; s.wait = 1.8; this.circle(s, SX[id].time); if (id === 'gunner') ride(s); break; }
       case 'hound': this.add(p, id, this.beside(p, 0, 1.5), p.yaw).wait = 0.5; break;

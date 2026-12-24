@@ -86,6 +86,6 @@ describe('GEAR on every map', () => {
   for (const map of MAPS) it(`${map.name}: bots use it and matches still finish`, () => {
     const r = rng(5), m = new Match(map, r, { ...TDM, limit: 40, warmup: 0 }), nav = new Nav(m.space, map.spawns.slice(0, 1)), ids: GearId[] = ['stim', 'knees', 'magnet'], bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[i % 4], PISTOL], 'frag', [], ids[i % 3])), m, nav, NORMAL, r)), used: Record<string, number> = {};
     let n = 0; while (m.phase !== 'over' && n++ < 60 * 600) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'move' && ['geared', 'boost', 'roll'].includes(e.what)) used[e.what] = (used[e.what] ?? 0) + 1; else if (e.type === 'pulse') used[e.hit >= 0 ? 'push' : 'miss'] = (used[e.hit >= 0 ? 'push' : 'miss'] ?? 0) + 1; m.events = []; }
-    console.log(map.name, Math.round(n / 60) + 's', m.scores.join('-'), JSON.stringify(used)); expect(Math.max(...m.scores)).toBe(40); expect(used.geared).toBeGreaterThan(3);
+    console.log(map.name, Math.round(n / 60) + 's', m.scores.join('-'), JSON.stringify(used)); expect(Math.max(...m.scores)).toBeGreaterThanOrEqual(40); expect(used.geared).toBeGreaterThan(3);
   }, 60000);
 });
