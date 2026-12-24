@@ -49,8 +49,8 @@ const run = (a: number, b: number, holes: readonly Hole[], put: (a: number, b: n
   for (const [f, t] of holes) { if (f - at > 0.01) res.push(put(at, f)); res.push(put(f, t, { b: D, kind: 'lintel' })); at = t; }
   if (b - at > 0.01) res.push(put(at, b)); return res;
 };
-const alongX = (z: number, a: number, b: number, holes: readonly Hole[] = [], kind = 'wall', h = H, base = 0) => run(a, b, holes, (p, q, o) => S(p, q, z - T, z + T, h, kind, o ? { ...o, b: base + D } : base ? { b: base } : {}));
-const alongZ = (x: number, a: number, b: number, holes: readonly Hole[] = [], kind = 'wall', h = H, base = 0) => run(a, b, holes, (p, q, o) => S(x - T, x + T, p, q, h, kind, o ? { ...o, b: base + D } : base ? { b: base } : {}));
+const alongX = (z: number, a: number, b: number, holes: readonly Hole[] = [], kind = 'swall', h = H, base = 0) => run(a, b, holes, (p, q, o) => S(p, q, z - T, z + T, h, kind, o ? { ...o, b: base + D } : base ? { b: base } : {}));
+const alongZ = (x: number, a: number, b: number, holes: readonly Hole[] = [], kind = 'swall', h = H, base = 0) => run(a, b, holes, (p, q, o) => S(x - T, x + T, p, q, h, kind, o ? { ...o, b: base + D } : base ? { b: base } : {}));
 /** twelve even rises to street level: eleven boxes, the twelfth is the street. (x, z) is the middle of the low edge, dx/dz the way up */
 export const RISE = 12, stair = (x: number, z: number, dx: number, dz: number, width: number, tread: number, kind = 'step'): Solid[] => Array.from({ length: RISE - 1 }, (_, i) => { const t = tread * (i + 0.5); return { x: x + dx * t, z: z + dz * t, w: dx ? tread : width, d: dz ? tread : width, h: (P * (i + 1)) / RISE, kind }; });
 const on = (x: number, z: number, w: number, d: number, h: number, kind: string, o: Partial<Solid> = {}): Solid => ({ x, z, w, d, h, kind, ...o });
@@ -69,7 +69,7 @@ const park: Solid[] = [
   ...turned([S(-ST.out, ST.out + 0.1, ST.top - 2.2, ST.top, P, 'ground')]),
   ...ISLES.map(([x, z, r]) => up(x, z, r * 1.7, r * 1.7, 0, 'isle', { b: P - 0.42, r: 0.5 })), up(ISLES[0][0], ISLES[0][1], 0.36, 0.36, 4, 'tree'), up(ISLES[1][0], ISLES[1][1], 0.36, 0.36, 4, 'tree'),
   ...TREES.map(([x, z, h]) => up(x, z, 0.4, 0.4, h * 0.6, 'tree')),
-  ...CANOPIES.flatMap(([x, z, w, d, r]): Solid[] => { const c = Math.cos(r), n = Math.sin(r); return [up(x, z, w, d, 2.72, 'canopy', { b: P + 2.45, r }), ...[-1, 0, 1].map((i) => up(x + i * (w / 2 - 0.5) * c, z - i * (w / 2 - 0.5) * n, 0.2, 0.2, 2.45, 'post', { r })), up(x + c * w * 0.23, z - n * w * 0.23, 1.5, 0.62, 1.15, 'battery', { r })]; }),
+  ...CANOPIES.flatMap(([x, z, w, d, r]): Solid[] => { const c = Math.cos(r), n = Math.sin(r); return [up(x, z, w, d, 2.72, 'canopy', { b: P + 2.45, r }), ...[-1, 0, 1].map((i) => up(x + i * (w / 2 - 0.5) * c, z - i * (w / 2 - 0.5) * n, 0.2, 0.2, 2.45, 'canpost', { r })), up(x + c * w * 0.23, z - n * w * 0.23, 1.5, 0.62, 1.15, 'battery', { r })]; }),
   // the solar grid hub, the station's air intake, low cover along the paths
   up(-5, -37.6, 2.2, 1.1, 1.35, 'gridhub', { r: 0.12 }), up(-0.9, -36.6, 3, 1.5, 1.3, 'panels', { r: -0.2 }), up(5.4, -36.2, 2, 2, 1.9, 'intake'), up(-2.8, -23.4, 1.7, 1.7, 1.5, 'intake'),
   up(-22.6, -41.6, 2.4, 0.8, 0.95, 'hedge', { r: 0.3 }), up(-25.6, -36.6, 0.8, 2.4, 0.95, 'hedge'), up(-24.2, -26, 0.8, 2.6, 0.95, 'hedge', { r: -0.2 }), up(-20, -16.4, 2.8, 0.8, 0.95, 'hedge'), up(-15.2, -18.6, 2.4, 0.8, 0.95, 'hedge', { r: 0.2 }), up(-9.4, -24.6, 0.8, 2.2, 0.95, 'hedge', { r: 0.2 }),
@@ -91,7 +91,7 @@ const inStation: Solid[] = [
     S(...(s < 0 ? [-W - T, -2.9] : [2.9, W + T]) as [number, number], ST.top - 0.3, ST.top, P + 1.05, 'parapet', { b: P - 0.5 }), S(...(s < 0 ? [-U - 0.4, -U] : [U, U + 0.4]) as [number, number], ST.top - 0.2, ST.mouth, 16, 'edge', { b: P, soft: true })]),
   S(-U - 0.4, U + 0.4, ST.mouth, ST.mouth + 0.5, P + 1.7, 'fascia', { b: H }), S(-U - 0.4, U + 0.4, ST.mouth + 0.1, ST.end + 0.4, 16, 'edge', { b: P + 1.2, soft: true }),
   ...alongX(ST.mouth + T, -U, -W, [[-10.1, -8.5]]), ...alongX(ST.mouth + T, W, U, [[8.5, 10.1]]),
-  S(-U - 0.3, -U, ST.mouth, ST.end + 0.2, H, 'wall'), S(U, U + 0.3, ST.mouth, ST.end + 0.2, H, 'glasswall'),
+  S(-U - 0.3, -U, ST.mouth, ST.end + 0.2, H, 'swall'), S(U, U + 0.3, ST.mouth, ST.end + 0.2, H, 'glasswall'),
   // trains, screen doors and the walls behind them
   ...([[-1, ST.west, DOORS.west], [1, ST.east, DOORS.east]] as const).flatMap(([s, [v0, v1], d]) => {
     const m = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]), side = (a: number, b: number, holes: readonly Hole[], x0: number, x1: number, kind: string, h: number) => run(a, b, holes, (p, q, o) => S(...m(x0, x1), p, q, h, o ? 'lintel2' : kind, o ? { b: D - 0.05 } : {})), X = m(ST.t0, ST.t1), cx = (s * (ST.t0 + ST.t1)) / 2;
@@ -99,7 +99,7 @@ const inStation: Solid[] = [
     return [
       ...side(ST.mouth + 0.5, v0, s > 0 ? [] : [[-4.6, -2.6]], E, E + 0.12, 'psd', 2.5), ...side(v1, ST.end - T, s > 0 ? [[6.6, 8.8]] : [], E, E + 0.12, 'psd', 2.5), ...side(v0, v1, d.front, E, ST.t0 + 0.12, 'trainside', 3.05), ...side(v0, v1, d.back, ST.t1 - 0.12, ST.t1, 'trainback', 3.05),
       ...end(v0 + 0.1), ...end(v1 - 0.1), S(...X, v0, v1, 3.05, 'carroof', { b: 2.42 }), S(...X, v0, v1, 0, 'cardeck', { b: -BED }),
-      ...run(ST.mouth + 2 * T, ST.end - T, s > 0 ? [[-5.6, -4.1 + 0.2], d.back[0], d.back[1], [7.4, 9]] : [[-4.4, -2.6], d.back[0], d.back[1]], (p, q, o) => S(...m(W - T, W + T), p, q, H, o ? 'lintel' : 'wall', o ? { b: D } : {})),
+      ...run(ST.mouth + 2 * T, ST.end - T, s > 0 ? [[-5.6, -4.1 + 0.2], d.back[0], d.back[1], [7.4, 9]] : [[-4.4, -2.6], d.back[0], d.back[1]], (p, q, o) => S(...m(W - T, W + T), p, q, H, o ? 'lintel' : 'swall', o ? { b: D } : {})),
       S(...m(ST.t0 + 0.12, ST.t0 + 0.58), d.front[0][1] + 0.35, d.front[1][0] - 0.35, 0.46, 'seat'), S(...m(ST.t1 - 0.58, ST.t1 - 0.12), v0 + 0.5, d.back[0][0] - 0.35, 0.46, 'seat'),
     ];
   }),
@@ -108,9 +108,9 @@ const inStation: Solid[] = [
   on(0, -4.4, 2.4, 0.5, 2.3, 'mapboard'), on(-1.5, 2.1, 0.7, 2.2, 0.95, 'platbench'), on(1.4, 5.8, 0.7, 2.2, 0.95, 'platbench'), on(0.4, -1.6, 1.9, 0.7, 0.95, 'platbench'), on(-0.7, 7.9, 1.1, 0.8, 1.9, 'vend'), on(0.45, 7.9, 1.1, 0.8, 1.9, 'vend'), on(2.2, 2.1, 0.7, 0.9, 1.3, 'bot'), on(-3, 5.4, 0.8, 0.7, 1.25, 'bot'), on(1.9, -2.2, 0.62, 0.42, 0.42, 'courier'),
   // west: the robot service bays. East: the maintenance side
   ...[-3, 0.6, 4.2, 7.8].map((v) => S(-U, -9.3, v - 0.1, v + 0.1, 2.3, 'baywall')), on(-10.2, -1.2, 1, 1.5, 1.3, 'bot'), on(-10.2, 2.4, 1, 1.5, 1.3, 'bot'), on(-10.2, 6, 1, 1.5, 1.3, 'bot'), on(-10.3, -4.4, 0.8, 1.4, 1.1, 'crate'), on(-8.3, 0.8, 0.7, 1.1, 1.05, 'toolcart'), on(-8.3, 6.4, 0.7, 1.1, 1.05, 'toolcart'),
-  on(10.3, -3.4, 0.9, 1.8, 2, 'power'), on(8.3, 1.9, 0.7, 1.4, 1.1, 'crate'), on(10.4, 2.8, 0.7, 2.4, 1, 'pipes'), on(10.3, 8.2, 0.9, 1.6, 2, 'power'), on(8.3, 6.5, 0.8, 0.9, 1.1, 'crate'),
+  on(10.3, -3.4, 0.9, 1.8, 2, 'plantbox'), on(8.3, 1.9, 0.7, 1.4, 1.1, 'crate'), on(10.4, 2.8, 0.7, 2.4, 1, 'pipes'), on(10.3, 8.2, 0.9, 1.6, 2, 'plantbox'), on(8.3, 6.5, 0.8, 0.9, 1.1, 'crate'),
   // end wall
-  ...run(-U, U, [[-10.2, -8.4], [-7.3, -4.4], [-3, 3], [4.4, 7.3], [8.4, 10.2]], (p, q, o) => S(p, q, ST.end - T, ST.end + T, H, o ? 'lintel' : 'wall', o ? { b: D + 0.25 } : {})),
+  ...run(-U, U, [[-10.2, -8.4], [-7.3, -4.4], [-3, 3], [4.4, 7.3], [8.4, 10.2]], (p, q, o) => S(p, q, ST.end - T, ST.end + T, H, o ? 'lintel' : 'swall', o ? { b: D + 0.25 } : {})),
 ];
 /* ---------- the curved tunnels ---------- */
 export const FACETS = 5;
@@ -118,23 +118,23 @@ export const FACETS = 5;
 export const WAYS: number[][] = [[], [], [1, 2], [2], [2], []];
 const tunnels: Solid[] = RING.lines.flatMap((R, k) => Array.from({ length: FACETS }, (_, i): Solid => { const a = TURN * (1 - (i + 0.5) / FACETS), g = WAYS[k].includes(i); return { x: RING.x + R * Math.cos(a), z: RING.z - R * Math.sin(a), w: 0.3, d: 2 * R * Math.tan(TURN / FACETS / 2) + 0.06, h: H, r: a, kind: g ? 'archtop' : 'arc', ...(g ? { b: D } : {}) }; }));
 const ringed = (R: number, deg: number, w: number, d: number, h: number, kind: string, more = 0): Solid => { const a = (deg * Math.PI) / 180; return { x: RING.x + R * Math.cos(a), z: RING.z - R * Math.sin(a), w, d, h, r: a + more, kind }; };
-const inTunnels: Solid[] = [ringed(12.6, 17, 2.2, 0.9, 1.05, 'barrier', 0.2), ringed(9.3, 30, 0.8, 1.1, 1.3, 'bot'), ringed(14.9, 5, 0.9, 1.2, 1.1, 'crate'), ringed(21.9, 28, 0.8, 1.6, 1.1, 'pipes'), ringed(21.8, 7, 0.9, 1.2, 2, 'power')];
+const inTunnels: Solid[] = [ringed(12.6, 17, 2.2, 0.9, 1.05, 'barrier', 0.2), ringed(9.3, 30, 0.8, 1.1, 1.3, 'bot'), ringed(14.9, 5, 0.9, 1.2, 1.1, 'crate'), ringed(21.9, 28, 0.8, 1.6, 1.1, 'pipes'), ringed(21.8, 7, 0.9, 1.2, 2, 'plantbox')];
 
 /* ---------- the concourse ---------- */
 const X0 = -3, X1 = 24, PW = 3, PE = 18;
 export const ROOMS = { x0: X0, x1: X1, west: PW, east: PE, drive: 9, main: 14, charge: 9.5, esc: 13.5 };
 const concourse: Solid[] = [
-  ...alongX(Z.wall, X0 - T, X1 + T, [[0.2, 1.9], [3.5, 6.2], [7.9, 13.1], [14.8, 17.5], [19, 20.8]]), S(X0 - 0.3, X0, Z.wall, Z.hall, H, 'wall'), S(X1, X1 + 0.3, Z.wall, 9.6, H, 'wall'), S(X1, X1 + 0.3, 13.4, Z.hall, H, 'wall'),
+  ...alongX(Z.wall, X0 - T, X1 + T, [[0.2, 1.9], [3.5, 6.2], [7.9, 13.1], [14.8, 17.5], [19, 20.8]]), S(X0 - 0.3, X0, Z.wall, Z.hall, H, 'swall'), S(X1, X1 + 0.3, Z.wall, 9.6, H, 'swall'), S(X1, X1 + 0.3, 13.4, Z.hall, H, 'swall'),
   // west rooms: the tunnel drives, the mainframe, power
   ...alongZ(PW, Z.wall + T, Z.hall - T, [[6.5, 8.2], [10.4, 12.6], [15.3, 17]]), ...alongX(9, X0, PW - T, [[-2.2, -0.7]]), ...alongX(14, X0, PW - T, [[0.8, 2.3]]),
   on(-2.3, 6.9, 1, 1.6, 1.5, 'drive'),
-  on(-0.7, 11.6, 1.7, 1.7, H, 'core'), ...[10, 11.3, 12.6].map((z) => on(-2.55, z, 0.8, 1, 2.1, 'rack')), on(1.7, 9.6, 1, 0.8, 2.1, 'rack'), on(2.3, 13.4, 0.9, 0.7, 1.05, 'console'),
-  on(-2.4, 15.2, 0.9, 1.6, 2.1, 'power'), on(-2.4, 17.2, 0.9, 1.6, 2.1, 'power'), on(0.1, 16.2, 0.9, 1.5, 1.4, 'transformer'),
+  on(-0.7, 11.6, 1.7, 1.7, H, 'tw'), ...[10, 11.3, 12.6].map((z) => on(-2.55, z, 0.8, 1, 2.1, 'rack')), on(1.7, 9.6, 1, 0.8, 2.1, 'rack'), on(2.3, 13.4, 0.9, 0.7, 1.05, 'console'),
+  on(-2.4, 15.2, 0.9, 1.6, 2.1, 'plantbox'), on(-2.4, 17.2, 0.9, 1.6, 2.1, 'plantbox'), on(0.1, 16.2, 0.9, 1.5, 1.4, 'transformer'),
   // east rooms: robots charging, the escalators, the maintenance shafts
   ...alongZ(PE, Z.wall + T, 9.65, [[6.4, 8.1]]), ...alongX(9.5, PE + T, X1, []), ...alongX(13.5, PE - T, X1, []), ...alongZ(PE, 13.65, Z.hall - T, [[14.8, 16.5]]),
   on(23.2, 6.7, 1.2, 1.1, 1.35, 'bot'), on(23.2, 8.4, 1.2, 1.1, 1.35, 'bot'), on(20.7, 8.9, 1.6, 0.8, 2, 'charger'),
   ...stair(19.35, 11.5, 1, 0, 3.6, 0.42, 'esc'), S(23.97, X1 + 0.3, 9.65, 13.35, P, 'landing'),
-  on(22.6, 15.9, 1.8, 1.8, 1, 'shaft'), on(20.2, 17.6, 1.4, 0.8, 1.1, 'crate'), on(23.4, 14.2, 0.8, 0.9, 2, 'power'),
+  on(22.6, 15.9, 1.8, 1.8, 1, 'shaft'), on(20.2, 17.6, 1.4, 0.8, 1.1, 'crate'), on(23.4, 14.2, 0.8, 0.9, 2, 'plantbox'),
   // the ticket hall: gates, boards, machines
   ...GATES.map((x) => on(x, GATE_Z, 0.32, 1.7, 1.05, 'gate')), S(PW + T, 3.9, GATE_Z - 0.05, GATE_Z + 0.05, 1.15, 'gatefence'), S(17.2, PE - T, GATE_Z - 0.05, GATE_Z + 0.05, 1.15, 'gatefence'),
   on(MID, 8.4, 3.4, 0.55, 2.35, 'mapboard'), on(6.6, 9.4, 1.2, 1.2, H, 'column'), on(14.4, 9.4, 1.2, 1.2, H, 'column'), on(6.6, 16, 1.2, 1.2, H, 'column'), on(14.4, 16, 1.2, 1.2, H, 'column'),
@@ -148,7 +148,7 @@ const hall: Solid[] = [
   ...[-1, 1].flatMap((s): Solid[] => { const m = (a: number, b: number): [number, number] => (s > 0 ? [MID + a, MID + b] : [MID - b, MID - a]); return [
     S(...m(HALL.w, HALL.w + 0.3), Z.hall + T, 26.3, TALL, 'hwall'), S(...m(HALL.w, HALL.w + 0.3), 27.9, Z.exit + T, TALL, 'hwall'), S(...m(HALL.w, HALL.w + 0.3), 26.3, 27.9, TALL, 'lintel', { b: P + D }), S(...m(HALL.w - 0.02, HALL.w + 0.3), 26.3, 27.9, P, 'landing'),
     // the little rooms in the neck, with a lid nobody climbs on
-    ...alongZ(MID + s * HALL.neck, Z.hall + T, Z.stair + T, [[19, 20.6]]), ...run(...m(HALL.neck + T, HALL.w), [m(HALL.lane + 0.3, HALL.stair + 1.7)], (p, q, o) => S(p, q, Z.stair - T, Z.stair + T, H, o ? 'lintel' : 'wall', o ? { b: D } : {})), S(...m(HALL.neck, HALL.w), Z.hall + T, Z.stair + T, H + 0.1, 'neckroof', { b: H - 0.25 }), S(...m(HALL.neck, HALL.w), Z.hall, Z.stair + T, 16, 'edge', { b: H + 0.1, soft: true }),
+    ...alongZ(MID + s * HALL.neck, Z.hall + T, Z.stair + T, [[19, 20.6]]), ...run(...m(HALL.neck + T, HALL.w), [m(HALL.lane + 0.3, HALL.stair + 1.7)], (p, q, o) => S(p, q, Z.stair - T, Z.stair + T, H, o ? 'lintel' : 'swall', o ? { b: D } : {})), S(...m(HALL.neck, HALL.w), Z.hall + T, Z.stair + T, H + 0.1, 'neckroof', { b: H - 0.25 }), S(...m(HALL.neck, HALL.w), Z.hall, Z.stair + T, 16, 'edge', { b: H + 0.1, soft: true }),
     ...stair(MID + s * HALL.stair, Z.stair + T + 0.1, 0, 1, 3.9, 0.42, s > 0 ? 'esc' : 'step'), S(...m(HALL.lane - 0.15, HALL.w), 26.07, Z.exit - T, P, 'landing'), S(...m(HALL.lane - 0.21, HALL.lane - 0.13), 26.07, Z.exit - T, P + 1.05, 'rail', { b: P, soft: true }),
     on(MID + s * 4.6, 24.4, 0.7, 1.9, 0.95, 'platbench'), on(MID + s * 3.6, 21.6, 0.8, 0.8, TALL, 'hcolumn'), on(MID + s * 3.6, 26.4, 0.8, 0.8, TALL, 'hcolumn'),
   ]; }),
