@@ -220,6 +220,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     tx = (side * cos - fwd * sin) * v; tz = (-side * sin - fwd * cos) * v;
     // letting go of the stick mid-air keeps your momentum
     if (!p.grounded && mag < 0.1) { tx = p.vx; tz = p.vz; }
+    if (p.grounded && mag > 0.1 && tx * p.vx + tz * p.vz >= 0) grip = Math.hypot(tx, tz) < Math.hypot(p.vx, p.vz) - 0.3 ? MOVE.easeGrip : MOVE.startGrip;
   }
   // a shot from Kickback Gloves carries you instead of being braked at once
   if (p.thrust > 0) grip = p.grounded ? 5 : 1.6; else if (!p.grounded && wearing(p, 'kickback')) grip = 3;
@@ -302,6 +303,8 @@ function tryMantle(p: Player, space: Space): boolean {
   const tx = p.x + dx * (MOVE.radius * 2 + 0.12), tz = p.z + dz * (MOVE.radius * 2 + 0.12);
   if (space.blocked(tx, top, tz, MOVE.crouchHeight, 0.16) || space.roof(p.x, p.y + 1, p.z) < top + MOVE.crouchHeight) return false;
   if (space.floor(tx, top, tz, 0.05) < top - 0.05) return false;
+  // the way over has to be clear too: a ceiling can end right beside a gap that is open
+  if (space.blocked((p.x + tx) / 2, top, (p.z + tz) / 2, MOVE.crouchHeight, 0.16)) return false;
   p.mantle = { t: 0, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: top, z: tz } };
   // only room to crouch up there: tuck in on the way, not once your head is in the ceiling
   if (space.blocked(tx, top, tz, MOVE.height, 0.16)) { p.crouching = true; p.height = Math.min(p.height, MOVE.crouchHeight); }
@@ -358,8 +361,10 @@ export function tryFire(p: Player, c: Command): boolean {
   if (held && !w.auto) return false;
   p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; return true;
 }
+/** how hard every gun kicks, over the pattern it was given */
+const KICK = 1.25;
 export function kick(p: Player) {
-  const [u, r] = recoilAt(p.weapon, p.shots), s = 1 - p.aim * 0.15;
+  const [u, r] = recoilAt(p.weapon, p.shots), s = KICK * (1 - p.aim * 0.15);
   p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + 0.17);
 }
 export function spreadOf(p: Player): number {

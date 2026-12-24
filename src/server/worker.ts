@@ -36,9 +36,21 @@ async function store(req: Request, db: NonNullable<Env['DB']>, id: string, now: 
   return no(429, 'busy', 60);
 }
 
+/** a bug report from the menu. Plain words in, nothing ever read back out here; at most 200 a day are kept */
+async function report(req: Request, env: Env, now: number) {
+  try {
+    if (env.RESTORES && !(await env.RESTORES.limit({ key: 'r' + (req.headers.get('CF-Connecting-IP') ?? 'none') })).success) return no(429, 'slow down', 60);
+    const raw = await req.text(); if (raw.length > 6000) return no(413, 'too big'); let m: any; try { m = JSON.parse(raw); } catch { return no(400, 'not a report'); }
+    const word = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : ''), text = word(m?.text, 1000); if (text.length < 5) return no(400, 'too short');
+    const done = await env.DB!.prepare('INSERT INTO reports (at, text, info, who) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM reports WHERE at > ?) < 200').bind(now, text, word(m.info, 400), word(m.who, 14), now - 864e5).run();
+    return done.meta.changes ? say(200, { ok: true }) : no(429, 'full for today', 3600);
+  } catch { return no(503, 'database unavailable', 3600); }
+}
+
 export async function api(req: Request, env: Env, now = Date.now()): Promise<Response> {
-  const url = new URL(req.url), from = req.headers.get('Origin'); if (from && from !== url.origin) return no(403, 'not from here'); if (env.BACKUP === 'off' || !env.DB) return no(503, 'off');
-  const code = readCode(req.headers.get('Authorization')?.replace(/^Bearer /, '')); if (!code) return no(400, 'no code'); const id = await digest(code), is = (m: string, p: string) => req.method === m && url.pathname === p;
+  const url = new URL(req.url), from = req.headers.get('Origin'); if (from && from !== url.origin) return no(403, 'not from here'); if (!env.DB) return no(503, 'off');
+  if (req.method === 'POST' && url.pathname === '/api/report') return report(req, env, now);
+  if (env.BACKUP === 'off') return no(503, 'off'); const code = readCode(req.headers.get('Authorization')?.replace(/^Bearer /, '')); if (!code) return no(400, 'no code'); const id = await digest(code), is = (m: string, p: string) => req.method === m && url.pathname === p;
   try {
     if (is('POST', '/api/restore')) { if (env.RESTORES && !(await env.RESTORES.limit({ key: req.headers.get('CF-Connecting-IP') ?? 'none' })).success) return no(429, 'slow down', 60); const row = await find(env.DB, id); return row ? say(200, { save: read(row) }) : no(404, 'no such code'); }
     if (env.SAVES && !(await env.SAVES.limit({ key: id })).success) return no(429, 'slow down', 60);

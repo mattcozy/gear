@@ -40,6 +40,7 @@ const NAMES = new Set<string>(STREAKS.map((s) => s.name));
 export interface Spot extends Vec3 { ok: boolean }
 interface Gun { range: number; damage: number; burst: number; every: number; rest: number; spread: number }
 
+const PERCHES = new Map<string, { at: Vec3; share: number }[]>();
 export class Strikes {
   list: Strike[] = []; private n = 1; private open: Space | null = null;
   constructor(private m: Match, private random: () => number) {}
@@ -97,7 +98,7 @@ export class Strikes {
       case 'gridlock': this.add(p, id, at).wait = 0.7; break;
       case 'hotwire': ride(this.add(p, id, this.beside(p, 0, 1.4), p.yaw)); break;
       case 'nest': {
-        const net = (q: { x: number; z: number }) => M.solids.filter((k) => k.kind === 'ceiling' && k.soft && k.x === q.x && k.z === q.z).sort((a, b) => a.b! - b.b!)[0], g = M.gaps?.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], c = g ? { x: g.x, y: net(g) ? net(g).b! - 0.45 : this.m.space.floor(g.x, 6, g.z) + 5, z: g.z } : { x: (p.x < 0 ? -1 : 1) * M.halfX * 0.78, y: SX.nest.high, z: (p.z < 0 ? -1 : 1) * M.halfZ * 0.78 }; const s = this.add(p, id, c, Math.atan2(c.x, c.z), g ? 0 : -0.5); s.wait = 0.6; ride(s); break;
+        const c = this.lookout(p), f = this.face(p, c); const s = this.add(p, id, c, f.yaw, 0); s.wait = 0.6; ride(s); break;
       }
       case 'overwatch': case 'gunner': { const s = this.add(p, id, { x: 0, y: SX.overwatch.high, z: 0 }); s.yaw = this.random() * 6.28; s.wait = 1.8; this.circle(s, SX[id].time); if (id === 'gunner') ride(s); break; }
       case 'hound': this.add(p, id, this.beside(p, 0, 1.5), p.yaw).wait = 0.5; break;
@@ -137,6 +138,26 @@ export class Strikes {
   private aimAt(from: Vec3, to: Vec3): Vec3 { const x = to.x - from.x, y = to.y - from.y, z = to.z - from.z, l = Math.hypot(x, y, z) || 1; return { x: x / l, y: y / l, z: z / l }; }
   /** one round, straight. Says where it ended and whom it met */
   private fire(by: Player, kind: StreakId, from: Vec3, d: Vec3, most = 90): { at: Vec3; v: Player | null; t: number } { let t = Math.min(most, this.m.space.ray(from, d, most).t), v: Player | null = null; for (const f of this.foes(by)) { const h = this.m.meets(from, d, f); if (h !== null && h < t) { t = h; v = f; } } const at = { x: from.x + d.x * t, y: from.y + d.y * t, z: from.z + d.z * t }; this.m.events.push({ type: 'strafe', who: by.id, kind, from, to: at }); return { at, v, t }; }
+  private count(by: Player, from: Vec3) { return this.foes(by).filter((q) => this.sees(from, q, 90)).length; }
+  /** which way to look from a perch: at whoever has the most company there, or the middle of the map */
+  face(by: Player, from: Vec3): { yaw: number; pitch: number } {
+    const all = this.foes(by).filter((q) => this.sees(from, q, 90)), near = (q: Player) => all.filter((o) => Math.hypot(o.x - q.x, o.z - q.z) < 9).length, q = all.sort((a, b) => near(b) - near(a))[0], d = this.aimAt(from, q ? { x: q.x, y: q.y + 1, z: q.z } : { x: 0, y: 0.5, z: Math.abs(from.x) + Math.abs(from.z) < 1 ? 6 : 0 });
+    return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.max(-1.3, Math.asin(d.y)) };
+  }
+  /** worked out once a map, before a match starts: it takes a phone a moment */
+  private get perches() { return PERCHES.get(this.m.map.id); } private set perches(v) { PERCHES.set(this.m.map.id, v!); }
+  ready() { const p = this.m.players[0]; if (p && !this.perches) this.lookout(p); }
+  /** Where the Crow's Nest hangs. Every perch over the map is scored once by how much ground it can see; the pick is the one that sees the most people right now, on the best ground. */
+  private lookout(p: Player): Vec3 {
+    const M = this.m.map, S = this.m.space;
+    if (!this.perches) {
+      const floor: Vec3[] = [], at: Vec3[] = [], levels = [...new Set(M.spawns.map((q) => Math.round(q.y)))]; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const x = (i / 8 - 0.5) * 1.84 * M.halfX, z = (j / 8 - 0.5) * 1.84 * M.halfZ; for (const l of levels) { const y = S.floor(x, l + 0.6, z); if (Math.abs(y - l) < 1 && !S.blocked(x, y, z, 1.7)) floor.push({ x, y: y + 1.1, z }); } }
+      for (const g of M.gaps ?? []) { const net = M.solids.filter((k) => k.kind === 'ceiling' && k.soft && k.x === g.x && k.z === g.z).sort((a, b) => a.b! - b.b!)[0], y = net ? net.b! - 0.45 : S.floor(g.x, 6, g.z) + 5; for (const u of g.w > 7 ? [-0.36, 0, 0.36] : [0]) for (const v of g.d > 7 ? [-0.36, 0, 0.36] : [0]) at.push({ x: g.x + u * g.w, y, z: g.z + v * g.d }); }
+      for (const u of [-0.78, -0.4, 0, 0.4, 0.78]) for (const v of [-0.78, 0, 0.78]) for (const y of [SX.nest.high, SX.nest.high + 6]) if (S.ground(u * M.halfX, v * M.halfZ) < y - 2) at.push({ x: u * M.halfX, y, z: v * M.halfZ });
+      this.perches = at.map((a) => ({ at: a, share: floor.filter((f) => Math.hypot(f.x - a.x, f.z - a.z) < 85 && S.clear(a, f)).length / (floor.length || 1) })).sort((a, b) => b.share - a.share).slice(0, 14);
+    }
+    const n = this.foes(p).length; const all = this.perches!; let best = all[0], top = -1; for (const q of all) { const v = this.count(p, q.at) + q.share * Math.max(2, n * 0.6); if (v > top) { top = v; best = q; } } return { ...best.at };
+  }
   private sees(from: Vec3, q: Player, range: number) { return Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range && this.m.space.clear(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
   /** bursts at whoever it can see. It lags behind anyone who keeps moving */
   private strafe(s: Strike, by: Player, from: Vec3, G: Gun, ready: (q: Player) => boolean = () => true) {
@@ -183,6 +204,9 @@ export class Strikes {
           if (this.list.includes(s)) s.pitch = clamp(s.health / HULL.hotwire![0], 0, 1); if (shoot && s.wait <= 0) { s.wait = H.every; s.left = 1; const h = this.fire(by, 'hotwire', from, look, 60); m.explode({ x: h.at.x - look.x * 0.15, y: h.at.y - look.y * 0.15, z: h.at.z - look.z * 0.15 }, by, { damage: H.damage, radius: H.radius, self: 0.4, name: 'Hotwire' }); } break;
         }
         case 'nest': {
+          // nobody to shoot at for a moment, or most of them somewhere it can't see: it swings to a better perch
+          const seen = this.count(by, s), all = this.foes(by).length; s.left = all && seen < Math.ceil(all / 2) ? s.left + TICK : 0;
+          if (s.left > (seen ? 3 : 1)) { s.left = 0; const c = this.lookout(by); if (this.count(by, c) > seen && Math.hypot(c.x - s.x, c.z - s.z) > 2.5) { Object.assign(s, c); s.wait = Math.max(s.wait, 0.35); } }
           s.wait -= TICK; s.pitch = clamp(s.wait / SX.nest.every, 0, 1); let d: Vec3 | null = null; if (auto) { if (s.wait < -1) { const q = this.foes(by).find((f) => this.sees(s, f, 80)); if (q) { const k = this.random() < 0.55 ? 0 : 0.7; d = this.aimAt(s, { x: q.x + (this.random() - 0.5) * k, y: q.y + 0.9, z: q.z + k }); s.yaw = Math.atan2(-d.x, -d.z); } } } else if (c) { s.yaw = c.yaw; if (c.fire) d = forwardOf(c.yaw, c.pitch); }
           if (!d || s.wait > 0) break; s.wait = SX.nest.every; const h = this.fire(by, 'nest', { x: s.x + d.x * 0.6, y: s.y + d.y * 0.6, z: s.z + d.z * 0.6 }, d, 120); if (h.v) m.damage(h.v, by, 200, false, d, h.at, h.t, "Crow's Nest"); break;
         }
