@@ -43,7 +43,7 @@ export const STORE: GameMap = {
   targets: plates([[-4.5,-7,-2.88],[-4.5,6,-0.79],[12.5,-7,2.88],[12,6.5,1.31],[6.5,15,0.79],[4.5,0.5,1.83],[2,-13.5,1.57]]),
 };
 export const OFFICE: GameMap = {
-  id: 'office', name: '9 to 5', halfX: 21, halfZ: 11.4, side: 'x', home: 4, solids: [...OFFICE_SOLIDS, ...roof(0, 0, 42, 22.8, OFFICE_H, OFFICE_GAPS)], gaps: OFFICE_GAPS, spawns: at(OFFICE_SPAWNS), targets: plates(OFFICE_TARGETS),
+  id: 'office', name: '9 to 5', halfX: 29, halfZ: 15.6, side: 'x', home: 4, solids: [...OFFICE_SOLIDS, ...roof(0, 0, 59, 32, OFFICE_H, OFFICE_GAPS)], gaps: OFFICE_GAPS, spawns: at(OFFICE_SPAWNS), targets: plates(OFFICE_TARGETS),
 };
 /** open air between two roofed buildings, so it has no `gaps`: machines treat it as outdoors, and what falls still needs sky above it */
 export const RISE: GameMap = { ...RISE_MAP, solids: [...RISE_MAP.solids, ...roof(WARD.x, WARD.z, WARD.w, WARD.d, ROOM, WARD_GAPS), ...roof(SUITE.x, SUITE.z, SUITE.w, SUITE.d, ROOM, SUITE_GAPS)] };
