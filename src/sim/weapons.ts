@@ -1,5 +1,7 @@
 // The one place weapon numbers live. Client, bots and (later) the server all read this table.
-export type Category = 'Assault rifle' | 'SMG' | 'Shotgun' | 'Sniper' | 'Launcher' | 'Pistol';
+import { ARSENAL } from './arsenal';
+
+export type Category = 'Assault rifle' | 'SMG' | 'LMG' | 'Shotgun' | 'Sniper' | 'Launcher' | 'Pistol';
 
 export interface Weapon {
   id: string;
@@ -20,6 +22,8 @@ export interface Weapon {
   /** seconds between shots */
   interval: number;
   reload: number;
+  /** some guns take longer from empty, because the action has to be worked too */
+  reloadEmpty?: number;
   aimTime: number;
   aimFov: number;
   moveScale: number;
@@ -41,8 +45,9 @@ export interface Weapon {
   camo: Camo;
 }
 
+/** 'issue' is how a gun leaves the factory. Only guns that have a factory finish offer it. */
 export type Pattern = 'soot' | 'rebar' | 'hazard' | 'fracture' | 'takeover';
-export type Camo = 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold' | Pattern | `${Pattern}-dark` | `${Pattern}-lit`;
+export type Camo = 'issue' | 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold' | Pattern | `${Pattern}-dark` | `${Pattern}-lit`;
 export const CAMOS: [Camo, string][] = [['silver', 'Silver'], ['red', 'Red'], ['walnut', 'Wood'], ['obsidian', 'Obsidian'], ['gold', 'Gold']];
 /** the five you earn for every gun at once. Prestige adds a blacked-out and then a glowing finish to each */
 export const PATTERNS: [Pattern, string][] = [['soot', 'Soot'], ['rebar', 'Rebar'], ['hazard', 'Hazard'], ['fracture', 'Fracture'], ['takeover', 'Takeover']];
@@ -134,7 +139,7 @@ export const BUCKER: Weapon = {
   recoil: [[0.034, 0.003], [0.034, -0.004]], recoilLoop: 2, camo: 'gold',
 };
 
-export const PRIMARIES = [AMX27, RIPPER, S769, SNPR67, BUCKER];
+export const PRIMARIES = [AMX27, RIPPER, S769, SNPR67, BUCKER, ...ARSENAL];
 export const SECONDARIES = [PISTOL];
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));
 /** seconds to put one gun away and bring the other up */

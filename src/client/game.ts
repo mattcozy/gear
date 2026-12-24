@@ -14,7 +14,7 @@ import { MAPS, mapOf, type GameMap } from '../sim/maps';
 import { EQUIPMENT, kitOf, type EquipId, type GearId, type Kit } from '../sim/kit';
 import { wearing } from '../sim/gear';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
-import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo } from '../sim/weapons';
+import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
 import { Nav } from '../sim/nav';
 import { Bot, EASY, NORMAL } from '../sim/bot';
 import { TICK } from '../sim/tuning';
@@ -62,7 +62,8 @@ export let onPause: () => void = () => {}; export const whenPaused = (f: () => v
 
 /** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
-const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(['stim', 'knees', 'magnet'] as GearId[]));
+const botGun = (w: Weapon) => (w.camo === 'issue' && Math.random() < 0.45 ? w : withCamo(w, any(CAMOS)[0]));
+const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(['stim', 'knees', 'magnet'] as GearId[]));
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {
@@ -128,10 +129,10 @@ function handle(e: GameEvent) {
     else if (e.what === 'stick') { sound.stick(at); if (mine) { shake = Math.min(1.4, shake + 0.35); } } else if (e.what === 'unstick') sound.unstick(at);
     else if (e.what === 'snap') { sound.reel(at); fx.ring(p, '#9a9488', 0.8); } else if (e.what === 'snapped') { sound.snapped(at); fx.ring(p, '#9a9488', 1); if (mine) { shake = Math.min(1.4, shake + 0.6); hands.land(true); } }
     else if (e.what === 'thud') { sound.thud(at); fx.ring({ x: p.x, y: p.y + 0.8, z: p.z }, '#b5b0a4', 0.8); if (mine) shake = Math.min(2.2, shake + 1.4); }
-    else if (e.what === 'jump') { if (wearing(p, 'boots')) { sound.spring(at); fx.ring(p, '#a29b8c', 1.1); fx.spray(p, 14, '#ffb45c', 3, 0.35, { x: 0, y: 0.4, z: 0 }); if (mine) shake = Math.min(1.4, shake + 0.3); } else sound.jump(at); } else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'ready') { if (mine) sound.pin(); } else if (e.what === 'reload') sound.reload(p.reloadAll, at, holdOf(p.weapon.id).reload); else if (e.what === 'knife') sound.knife(at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
+    else if (e.what === 'jump') { if (wearing(p, 'boots')) { sound.spring(at); fx.ring(p, '#a29b8c', 1.1); fx.spray(p, 14, '#ffb45c', 3, 0.35, { x: 0, y: 0.4, z: 0 }); if (mine) shake = Math.min(1.4, shake + 0.3); } else sound.jump(at); } else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'ready') { if (mine) sound.pin(); } else if (e.what === 'reload') sound.reload(p.reloadAll, at, holdOf(p.weapon.id).reload, holdOf(p.weapon.id)[p.ammo ? 'cues' : 'cuesEmpty']); else if (e.what === 'knife') sound.knife(at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
   } else if (e.type === 'shot') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, w = p.weapon, H = holdOf(w.id); sound.shoot(w.id, mine ? undefined : p); let whiz = false;
-    if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.3 * H.kick); if (H.reload !== 'break') { const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); } }
+    if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.3 * H.kick); if (H.reload !== 'break' && H.reload !== 'rig') { const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); } }
     const g = ghosts.get(p.id), m = mine ? hands.muzzle.clone() : g ? new T.Vector3(...(H.muzzle as [number, number, number])).applyQuaternion(g.fig.gunQuat).add(g.fig.gunPos) : new T.Vector3(e.from.x, e.from.y, e.from.z);
     if (!mine) { if (!w.silenced) { fx.smoke(m, 0.12, w.pellets ? 0.5 : 0.3, 0.05, '#ffd9a0', 1, 0); if (p.team !== me.team) hud.ping(p, match.time); } }
     e.impacts.forEach((q, i) => {
@@ -208,13 +209,15 @@ const anchors = new Map<number, T.Group>(), jackets: { g: T.Group; t: number }[]
 const bin = (g: T.Group) => { stage.remove(g); };
 /** draw everything a match can show, once, behind the loading picture: abilities and what they leave, smoke, flashes, both guns, whatever anyone can throw.
     A picture or shape met for the first time mid-fight has to be sent to the graphics card on the spot, and phones hitch on that. */
+/** the new guns say themselves when a casing leaves */
+hands.eject = (kind, n) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < n; i++) { const r = kind === 'red' ? (Math.random() - 0.5) * 0.12 : 0.16, d = kind === 'red' ? 0.3 : 0.34; fx.shell({ x: me.x + c * r - s * d, y: me.y + me.eye - (kind === 'red' ? 0.16 : 0.1), z: me.z - s * r - c * d }, yaw, me.y, kind); } };
 function rehearse() {
   hud.rehearse(match.players.filter((p) => p.team !== me.team));
   const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
-  hands.gear.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
+  hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
-  for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } hands.gear.parade(false); for (const g of extra) stage.remove(g);
+  for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } hands.gear.parade(false); hands.parade(false); for (const g of extra) stage.remove(g);
 }
 function dropJacket(p: Player) { const g = jacketModel(); g.position.set(p.x, match.space.floor(p.x, p.y, p.z), p.z); g.rotation.y = p.yaw + 0.5; g.traverse((o) => { o.receiveShadow = true; }); /* flat on the floor, so no shadow: a two-sided one needs its own shader */ stage.add(g); jackets.push({ g, t: 15 }); while (jackets.length > 4) bin(jackets.shift()!.g); }
 function clearGear() { for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }

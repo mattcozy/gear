@@ -120,5 +120,5 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 @media (orientation: portrait) { .meds { top: calc(181px + var(--t)); flex-direction: column; } } @media (orientation: portrait) and (max-height: 700px) { .meds { top: calc(130px + var(--t)); scale: .86; transform-origin: 0 0; } }
 @media (orientation: landscape) and (max-width: 740px) { .meds { scale: .8; transform-origin: 0 0; } }
 /* during the countdown everything above is painted once, too faint to see, so nothing is met for the first time in a fight */
-#hud.warming :is(.dead, .med) { opacity: .01; } #hud.warming :is(.dead, .pic > *) { visibility: visible; animation: none; } #hud.warming .med { display: flex; position: absolute; }
+#hud.warming :is(.dead, .med) { opacity: .01; } #hud.warming :is(.dead, .pic > *) { visibility: visible; animation: none; } #hud.warming .med { display: flex; position: absolute; } #hud.warming .meds { opacity: .02; }
 @media (prefers-reduced-motion: reduce) { #hud.gone .dead, .med.on, .tb.knife.near { animation: none; transition: none; } }
