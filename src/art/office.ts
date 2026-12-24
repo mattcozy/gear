@@ -11,7 +11,7 @@ export function office(s: T.Scene) {
   const b = new Batch(), r = rng(905), gaps = OFFICE.gaps!, sky = gaps.slice(0, 3), low = !Q.shadow;
   // without shadows the sun can't be kept out of the rooms, so on phones the gold is mixed into what stands outside instead
   const gold = (m: T.MeshStandardMaterial) => { if (!low) return m; const c = m.clone(); c.color.multiply(new T.Color(1.55, 1.2, 0.8)); return c; };
-  const plaster = poly('#a9aca8', 0.86), accent = poly('#2f4a4c', 0.8), skirt = poly('#24292b', 0.6), wood = poly('#7d5f42', 0.6), top = poly('#c3c0b6', 0.5), dark = poly('#1d2123', 0.55), steel = metal('#8b9294', 0.12), iron = metal('#1c1f20', 0.2), seat = cloth('#2d3a40'), stone = gold(earth('plaster')), slab = gold(earth('concrete')), soil = gold(earth('dirt')), con = earth('concrete'), white = poly('#d6d6cf', 0.45), clay = poly('#8a5138', 0.8);
+  const flat = (c: string, k: number) => flatMetal(c, k, 0) as T.MeshStandardMaterial, plaster = earth('plaster'), accent = flat('#2f4a4c', 0.8), skirt = flat('#24292b', 0.6), wood = poly('#7d5f42', 0.6), top = flat('#c3c0b6', 0.5), dark = flat('#1d2123', 0.55), steel = metal('#8b9294', 0.12), iron = metal('#1c1f20', 0.2), seat = cloth('#2d3a40'), stone = gold(earth('plaster')), slab = gold(earth('concrete')), soil = gold(earth('dirt')), con = earth('concrete'), white = flat('#d6d6cf', 0.45), clay = poly('#8a5138', 0.8);
   const leaves = ['#3f5a2c', '#587236', '#77803a'].map((c) => gold(flatMetal(c, 0.75, 0) as T.MeshStandardMaterial));
   const carpet = paint((g: CanvasRenderingContext2D, w: number, h: number) => { const q = rng(7); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#454d52' : '#3d454a'; g.fillRect((i * w) / 2, (j * h) / 2, w / 2, h / 2); } for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(${q() < 0.5 ? '150,160,165' : '10,14,16'},.13)`; g.fillRect(q() * w, q() * h, q() * 5, 1); } }, 256, 256, { roughness: 0.96 }) as T.MeshStandardMaterial;
   const tiles = paint((g: CanvasRenderingContext2D, w: number, h: number) => { g.fillStyle = '#6f716c'; g.fillRect(0, 0, w, h); const q = rng(3); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 172 + q() * 26; g.fillStyle = `rgb(${v},${v},${v - 9})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); } }, 256, 256, { roughness: 0.4 }) as T.MeshStandardMaterial;
@@ -63,7 +63,7 @@ export function office(s: T.Scene) {
   for (const [x, z, e] of [[519, 275, 1], [519, 290, 1], [826, 280, -1], [551, 330, 1], [551, 355, 1], [794, 355, -1], [519, 480, 1], [519, 548, 1], [826, 470, -1], [826, 545, -1]]) for (let k = 0; k < 4; k++) plant(X(x) + e * 0.05, 1.1 + k * 0.55, Z(z) + (r() - 0.5) * 0.7, 0.42, 6);
 
   // lights in the ceiling, kept clear of the openings
-  const lamp = glow('#dcefff', 1.9), dead = poly('#8d9494', 0.6);
+  const lamp = glow('#dcefff', 1.9), dead = flat('#8d9494', 0.6);
   for (const [x, z] of [[285, 200], [285, 305], [335, 250], [240, 350], [240, 420], [320, 410], [270, 490], [270, 560], [395, 160], [395, 330], [395, 480], [475, 220], [475, 290], [490, 365], [575, 228], [672, 215], [770, 228], [850, 345], [870, 295], [935, 350], [880, 500], [930, 165], [1050, 215], [1050, 300], [1050, 400], [1120, 260], [1110, 400], [1070, 610], [1075, 560], [575, 610], [672, 610], [770, 610], [420, 535], [900, 535]]) if (!gaps.some((g) => Math.abs(X(x) - g.x) < g.w / 2 + 0.75 && Math.abs(Z(z) - g.z) < g.d / 2 + 0.3)) b.add(dark, uvBox(1.3, 0.05, 0.4), X(x), H - 0.02, Z(z)).add(r() < 0.17 ? dead : lamp, uvBox(1.2, 0.03, 0.3), X(x), H - 0.05, Z(z));
   // windows: evening on the west and south, blank sky on the rest
   const win = (x: number, z: number, w: number, ry: number, warm: boolean) => { const p = at(b, X(x), 0, Z(z), ry); p.add(dark, uvBox(w + 0.14, 1.34, 0.06), 0, 1.75, 0).add(glow(warm ? '#ffbf70' : '#9fb9c8', warm ? 1.5 : 0.75), uvBox(w, 1.2, 0.04), 0, 1.75, 0.025); for (const o of [-w / 6, w / 6]) p.add(dark, uvBox(0.05, 1.2, 0.05), o, 1.75, 0.035); for (let i = 0; i < 4; i++) p.add(white, uvBox(w, 0.02, 0.07), 0, 2.32 - i * 0.07, 0.05); };
@@ -76,7 +76,7 @@ export function office(s: T.Scene) {
   // the city it answers to
   for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28, d = 48 + r() * 30, h = 8 + r() * 24; b.add(i % 3 ? con : plaster, uvBox(7 + r() * 8, h, 7 + r() * 6, 0.1), Math.cos(a) * d, h / 2 - 0.5, Math.sin(a) * d); }
 
-  roofs(s, b, { ...OFFICE, gaps: gaps.slice(3) } as never, H, { kinds: ['hole', 'glass', 'glass', 'glass', 'glass', 'hole', 'glass'], slab: poly('#8f9493', 0.9), broken: con, lean: [0.45, -0.4], sky: ['#6f87a0', '#f2c890', '#e6a868'], light: '#ffd9a0' });
+  roofs(s, b, { ...OFFICE, gaps: gaps.slice(3) } as never, H, { kinds: ['hole', 'glass', 'glass', 'glass', 'glass', 'hole', 'glass'], slab: con, broken: con, lean: [0.45, -0.4], sky: ['#6f87a0', '#f2c890', '#e6a868'], light: '#ffd9a0' });
   // a coping round the open middle
   for (const [x0, z0, x1, z1] of [[519, 262, 826, 262], [519, 570, 826, 570], [519, 262, 519, 303], [826, 262, 826, 303], [551, 303, 551, 444], [794, 303, 794, 444], [519, 444, 519, 570], [826, 444, 826, 570]]) b.add(white, uvBox((x1 - x0) * 0.043 + 0.12, 0.5, (z1 - z0) * 0.043 + 0.12, 0.5), X((x0 + x1) / 2), H + 0.22, Z((z0 + z1) / 2));
   b.build(s);
