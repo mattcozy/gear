@@ -8,7 +8,7 @@ import type { GameEvent, Impact } from '../sim/match';
 import type { Command, Player } from '../sim/player';
 import type { Vec3 } from '../sim/solid';
 
-export const NET = { /** goes up when old and new copies of the game can't talk */ version: 6, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
+export const NET = { /** goes up when old and new copies of the game can't talk */ version: 7, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** older commands repeated in each packet, so a lost one costs nothing */ repeat: 6, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15 } as const;
 
 export class Writer {
   private b = new DataView(new ArrayBuffer(4096)); n = 0;
@@ -67,7 +67,7 @@ const SHAPES: Record<GameEvent['type'], [string, Kind][]> = {
 };
 const TYPES = Object.keys(SHAPES) as GameEvent['type'][];
 /** every word that can be in an event, so each one costs a single byte */
-const WORDS = [...new Set(['', 'ground', /* what a bullet can hit that isn't metal */ 'crate', 'barrier', 'pallets', 'round', 'warmup', 'live', 'over', 'ammo', 'knife', 'Frag', 'Virtual Bucker', 'Knife', 'Throwing knife', 'Thermite', 'Landmine', 'Broken glass', 'jump', 'land', 'hardland', 'slide', 'mantle', 'winded', 'reload', 'reloaded', 'dry', 'swap', 'ready', 'rig', 'geared', 'gearoff', 'roll', 'stick', 'unstick', 'snap', 'snapped', 'boost', 'thud', ...EQUIPMENT.map((e) => e.id), ...Object.values(WEAPONS).map((w) => w.name), 'leap', ...GEARS.map((g) => g.name), ...STRIKE_KINDS, ...STREAKS.map((s) => s.name), 'call', 'down'])], WORD = new Map(WORDS.map((w, i) => [w, i]));
+const WORDS = [...new Set(['', 'ground', /* what a bullet can hit that isn't metal */ 'crate', 'barrier', 'pallets', 'round', 'warmup', 'live', 'over', 'ammo', 'knife', 'Frag', 'Virtual Bucker', 'Knife', 'Throwing knife', 'Thermite', 'Landmine', 'Broken glass', 'jump', 'land', 'hardland', 'slide', 'mantle', 'winded', 'reload', 'reloaded', 'dry', 'swap', 'ready', 'rig', 'geared', 'gearoff', 'roll', 'stick', 'unstick', 'snap', 'snapped', 'boost', 'thud', ...EQUIPMENT.map((e) => e.id), ...Object.values(WEAPONS).map((w) => w.name), 'leap', ...GEARS.map((g) => g.name), ...STRIKE_KINDS, ...STREAKS.map((s) => s.name), 'call', 'down', 'Fell'])], WORD = new Map(WORDS.map((w, i) => [w, i]));
 const HITS: Impact['hit'][] = ['world', 'player', 'target', 'sky'];
 /** worth repeating until they say they have it. The rest is for show and is sent twice. */
 export const matters = (e: GameEvent) => e.type === 'hurt' || e.type === 'hit' || e.type === 'kill' || e.type === 'spawn' || e.type === 'phase' || e.type === 'pulse' || e.type === 'streak';

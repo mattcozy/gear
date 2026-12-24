@@ -18,6 +18,8 @@ export interface GameMap {
   ground?: (x: number, z: number) => number;
   /** standing in water here? */
   wet?: (x: number, z: number) => boolean;
+  /** drop below this height and you die. Only maps with an edge to go over have one */
+  fall?: number;
   /** indoor maps: the openings in the roof, for whatever comes from the sky */
   gaps?: { x: number; z: number; w: number; d: number }[];
 }

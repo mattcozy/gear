@@ -184,6 +184,14 @@ describe('Augments', () => {
   });
 });
 
+it('going over the edge kills you by your own hand, or for whoever threw you in the last four seconds', () => {
+  for (const [wait, mine] of [[-1, false], [0, true], [260, false]] as const) {
+    const m = new Match(mapOf('rise'), rng(4), { ...TDM, warmup: 0, limit: 99 }), a = m.add('a', 0, false), b = m.add('b', 1, false), kills: unknown[] = [], go = (n: number) => { for (let i = 0; i < n; i++) { m.step(new Map()); kills.push(...m.events.filter((e) => e.type === 'kill')); m.events = []; } };
+    Object.assign(a, { x: -7.7, y: 0, z: 14, yaw: Math.PI / 2, protection: 0 }); Object.assign(b, { x: -8.4, y: 0, z: 14, protection: 0 }); if (wait >= 0) (m as unknown as { repel(p: unknown): void }).repel(a); Object.assign(b, { shove: 0, x: 10, y: 0, z: 9 }); go(Math.max(0, wait));
+    Object.assign(b, { x: -12, y: 0, z: 14, vx: 0, vz: 0, protection: 0 }); go(90); expect(kills).toMatchObject([{ who: b.id, by: mine ? a.id : b.id, weapon: mine ? 'Magnetic Repulsion' : 'Fell' }]); expect(a.kills).toBe(mine ? 1 : 0); expect(m.drops.length).toBe(0);
+  }
+});
+
 describe('every map', () => {
   for (const map of MAPS) it(map.name, () => {
     const space = new Space(map.solids, map.ground), nav = new Nav(space, map.spawns.slice(0, 1)); expect(map.spawns.length).toBeGreaterThanOrEqual(18); expect(mapOf(map.id)).toBe(map);
@@ -192,7 +200,7 @@ describe('every map', () => {
     for (const t of map.targets) expect(space.blocked(t.x, t.y, t.z, 1.7, 0.1, 0.25), `target ${t.x},${t.z}`).toBe(false);
     const kinds: EquipId[] = ['frag', 'flash', 'thermite'], r = rng(900), m = new Match(map, r, { ...TDM, limit: 50 }), bots: Bot[] = []; for (let i = 0; i < 8; i++) bots.push(new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[(i >> 1) % 4], PISTOL], kinds[i % 3])), m, nav, NORMAL, r));
     const how: Record<string, number> = {}; let out = 0, tossed = 0; const still = bots.map(() => 0), pos = bots.map((b) => ({ x: b.me.x, z: b.me.z }));
-    for (let i = 0; m.phase !== 'over'; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') how[e.weapon] = (how[e.weapon] ?? 0) + 1; else if (e.type === 'toss') tossed++; m.events = []; for (const p of m.players) { if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); if (Math.abs(p.x) > map.halfX + 0.3 || Math.abs(p.z) > map.halfZ + 0.3 || p.y < -0.5) out++; } if (i % 300 === 299) bots.forEach((b, k) => { if (b.me.alive && Math.hypot(b.me.x - pos[k].x, b.me.z - pos[k].z) < 0.3) still[k]++; pos[k] = { x: b.me.x, z: b.me.z }; }); }
+    for (let i = 0; m.phase !== 'over'; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'kill') how[e.weapon] = (how[e.weapon] ?? 0) + 1; else if (e.type === 'toss') tossed++; m.events = []; for (const p of m.players) { if (![p.x, p.y, p.z, p.yaw].every(Number.isFinite)) throw Error('NaN'); if (Math.abs(p.x) > map.halfX + 0.3 || Math.abs(p.z) > map.halfZ + 0.3 || p.y < Math.min(0, map.ground?.(p.x, p.z) ?? 0, map.fall ?? 0) - 0.5) out++; } if (i % 300 === 299) bots.forEach((b, k) => { if (b.me.alive && Math.hypot(b.me.x - pos[k].x, b.me.z - pos[k].z) < 0.3) still[k]++; pos[k] = { x: b.me.x, z: b.me.z }; }); }
     console.log('MAP', map.name, m.time.toFixed(0) + 's', m.scores.join('-'), 'tossed', tossed, JSON.stringify(how), 'stuck', still.join('')); expect(out).toBe(0); expect(Math.max(...still)).toBeLessThan(6); expect(Math.max(...m.scores)).toBeGreaterThanOrEqual(50);
   }, 30000);
   it('The Baths: you can walk into the pool and back out, and shoot its floor', () => { const map = mapOf('baths'), space = new Space(map.solids, map.ground), p = fresh(space, 0, 0, 3.2).p; run(p, space, 0.5, { forward: 1 }); expect(p.y).toBeCloseTo(-0.44, 2); run(p, space, 2, { forward: -1 }); expect(p.y).toBeCloseTo(0, 2); const h = space.ray({ x: 0, y: 1.6, z: 4 }, { x: 0, y: -0.5, z: -Math.sqrt(0.75) }); expect(1.6 - 0.5 * h.t).toBeCloseTo(-0.44, 1); });
