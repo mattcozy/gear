@@ -71,7 +71,10 @@ export const OFFICE_THINGS: Thing[] = [
   ...put('cab', 3.8, 0.5, 0.8, [[1041, 193.5, 0]]), ...put('cab', 2, 0.5, 1.1, [[1107, 193.5, 0]]), ...put('cab', 1, 0.45, 0.9, [[1139.8, 306, W]]),
   // admin office
   ...put('files', 3.3, 0.45, 1.75, [[1139.8, 484, W]]), ...put('desk2', 2.8, 1.4, 0.74, [[1075, 558, E]]), ...put('chair', 0.56, 0.56, 0.98, [[1055, 558, E], [1095, 557, W]]), ...put('cab', 3.2, 0.5, 0.85, [[1057, 636, PI]]), ...put('cab', 2.4, 0.45, 1, [[1022, 492, E]]), ...put('cab', 2.6, 0.5, 0.9, [[930, 533.5, 0]]),
-  ...put('pot', 0.5, 0.5, 0.52, [[986, 203], [986, 312], [986, 341], [1112, 341], [344, 438], [386, 160 + 45], [962, 156 + 8], [1112, 610], [234, 640], [505, 354]]),
+  ...put('pot', 0.5, 0.5, 0.52, [[986, 203], [986, 312], [986, 341], [1112, 341], [344, 438], [386, 160 + 45], [1112, 610], [234, 640], [505, 354]]),
+  // small things that still stop you
+  ...put('bin', 0.3, 0.3, 0.6, [[341, 205], [341, 296], [201.5, 402], [441, 330], [431, 449], [913, 449], [979, 246], [1111, 197], [350, 531], [961, 612], [521, 249], [823, 249]]), ...put('cooler', 0.34, 0.34, 1.26, [[348, 522.5, W], [446, 210, 0], [1013, 462, 0]]), ...put('courier', 0.8, 0.6, 0.55, [[1136, 368, W - 0.12]]),
+  ...put('boxes', 0.9, 0.7, 0.62, [[961, 160, W], [980, 610, 0.1], [426, 160, -0.2], [838, 512, E]]), ...put('units', 4.2, 0.36, 2.2, [[866, 323.4, 0]], 1.45),
   // dividers with plants in them stand where a visitor turns off, and stop anyone shooting from one street door to the other
   ...put('divider', 3.2, 0.5, 2, [[397, 409, E], [1018, 409, E]]),
   // halls and walkways
@@ -94,7 +97,7 @@ const all = (kind: string, h: number, list: Box[], o: Partial<Solid> = {}): Soli
 /** a quarter turn just swaps the sides; anything else keeps its angle */
 const stand = (t: Thing): Solid[] => {
   const q = t.a / (PI / 2), sq = Math.abs(q - Math.round(q)) < 0.01, side = sq && Math.round(q) % 2 !== 0, at = { x: t.x, z: t.z, w: side ? t.d : t.w, d: side ? t.w : t.d, ...(sq ? {} : { r: t.a }) };
-  return [{ ...at, h: t.h, kind: t.k, ...(t.b ? { b: t.b } : {}) }];
+  return [{ ...at, h: t.h, kind: t.k === 'shelf' ? 'cabinet' : t.k, ...(t.b ? { b: t.b } : {}) }];
 };
 export const OFFICE_SOLIDS: Solid[] = [
   // never drawn: the pockets outside the walls where the building steps in, so there is nowhere under the roof to end up
