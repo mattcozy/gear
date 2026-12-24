@@ -34,22 +34,22 @@ export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback
 export interface Gear { id: GearId; name: string; short: string; about: string; /** seconds to put it on, gun down */ rig: number; time: number }
 export const GEARS: Gear[] = [
   { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
-  { id: 'stim', name: 'Stim Slide', short: 'STIM', about: 'Jet thrusters on your ankles. Slides are faster, longer and steerable for 15 seconds, with no wait between them.', rig: 0.95, time: 15 },
-  { id: 'stick', name: 'Sentry Stick', short: 'STICK', about: 'Jump at a wall or ceiling to stick to it and shoot. Jump, slide or walk away to let go. 15 seconds.', rig: 0.95, time: 15 },
-  { id: 'knees', name: 'Teflon Knees', short: 'KNEES', about: 'For 15 seconds, slide becomes a fast roll to the nearest cover from whoever can see you.', rig: 0.8, time: 15 },
-  { id: 'magnet', name: 'Magnetic Repulsion', short: 'MAGNET', about: 'Raise a charged fist, then fire to throw one enemy across the map. One try, and it does no damage.', rig: 0.75, time: 15 },
-  { id: 'kickback', name: 'Kickback Gloves', short: 'KICK', about: 'For 15 seconds every shot shoves you the other way. Shoot the floor to fly.', rig: 0.85, time: 15 },
-  { id: 'snapback', name: 'Snapback Belt', short: 'SNAP', about: 'Drops an anchor. Press again within 15 seconds and the cable reels you back to it.', rig: 0.65, time: 15 },
+  { id: 'stim', name: 'Stim Slide', short: 'STIM', about: 'Jet thrusters on your ankles. Slides are faster, longer and steerable for 10 seconds, with a breath between them.', rig: 0.95, time: 10 },
+  { id: 'stick', name: 'Sentry Stick', short: 'STICK', about: 'Leap like a frog for 20 seconds. Stick to any wall or ceiling, look where you want to go, and jump to launch off.', rig: 0.95, time: 20 },
+  { id: 'knees', name: 'Teflon Knees', short: 'KNEES', about: 'For 15 seconds your suit scans for the nearest cover and marks it. Slide to be rolled straight there.', rig: 0.8, time: 15 },
+  { id: 'magnet', name: 'Magnetic Repulsion', short: 'MAGNET', about: 'Raise a charged fist, then fire to throw one enemy across the map for 75 damage, and more if they hit a wall hard. One try.', rig: 0.75, time: 15 },
+  { id: 'kickback', name: 'Kickback Gloves', short: 'KICK', about: 'Every shot shoves you the other way for 12 seconds. Keep firing at the floor to fly: those shots cost no ammo.', rig: 0.85, time: 12 },
+  { id: 'snapback', name: 'Snapback Belt', short: 'SNAP', about: 'Drops an anchor. Press again and the cable reels you back to it, as often as you like for 20 seconds.', rig: 0.65, time: 20 },
 ];
 export const gearOf = (id: string) => GEARS.find((g) => g.id === id) ?? GEARS[0];
 export const GX = {
   /** height goes up with the square of the speed, so three times as high is 1.73 times as fast */
   boots: { height: 3 },
-  stim: { time: 1.15, speed: 14.5, end: 9, steer: 3.4 },
-  stick: { again: 0.32, hop: 5.4, push: 3.6, /** seconds of walking away from the wall that also let go */ pull: 0.35 },
-  knees: { speed: 13, reach: 8, plain: 4.6, wait: 0.3 },
-  magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1 },
-  kickback: { force: 25, most: 10.5, ground: 0.35, up: 11, side: 15 },
+  stim: { time: 1.15, speed: 14.5, end: 9, steer: 3.4, /** seconds after one ends before the next */ wait: 0.8 },
+  stick: { again: 0.22, /** launch speed off a wall, the least of it that goes up, and how fast and high a leap from the ground is */ leap: 17, up: 4.5, run: 11.5, rise: 7.4, /** how near a wall your hands reach */ grab: 0.3, glide: 0.8, /** seconds of walking away from the wall that also let go */ pull: 0.35 },
+  knees: { speed: 13, reach: 9, plain: 4.6, wait: 0.3, /** with nobody in sight it hides you from this far ahead */ ahead: 16 },
+  magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1, damage: 75, /** for hitting something solid after flying at least this far */ wall: 15, far: 3 },
+  kickback: { force: 52, most: 15, ground: 0.6, up: 7.5, side: 16, /** above this it only holds you up, so nobody fights from the clouds */ ceiling: 4, /** aim lower than this in the air and it is flight, not fighting */ down: -0.6 },
   snapback: { speed: 30, longest: 1.1, gap: 0.35 },
 } as const;
 

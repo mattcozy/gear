@@ -15,6 +15,7 @@ import type { Summary } from '../sim/levels';
 import { matchBank, matchBegin, start as startProgress, whenChanged, type Gain } from '../client/progress';
 import { backUp, catchUp } from '../client/backup';
 import * as career from './career';
+import { gunSlot } from '../art/gunpic';
 import { actionIcon, equipIcon, gearIcon } from './icons';
 import { PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Camo, type Weapon } from '../sim/weapons';
 import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile } from '../client/profile';
@@ -84,12 +85,12 @@ function loadouts(changed: () => void): HTMLElement[] {
   const name: HTMLElement = custom ? h('input', { type: 'text', class: 'rename', maxLength: 16, value: L.name, 'aria-label': 'Loadout name', spellcheck: false, onchange: (e: Event) => { L.name = cleanName((e.target as HTMLInputElement).value, `Loadout ${profile.active + 1}`, 16); keep(); } }) : h('b', { class: 'rename' }, L.name);
   const icon = (id: GearId) => { const i = h('i', { class: 'ico' }); i.innerHTML = gearIcon(id); return i; }, augment = (n: number) => AUGMENTS.find((x) => x.id === L.augments[n]);
   const tile = (k: Slot, label: string, value: string, extra: HTMLElement | null = null, cls = '') => h('button', { class: `tile ${cls}${at === k ? ' on' : ''}`, 'data-first': k === 'primary', 'aria-pressed': String(at === k), onclick: open(k) }, extra, h('div', {}, h('small', {}, label), h('span', { class: value === 'Empty' ? 'none' : '' }, value)));
-  const dot = (k: 'primary' | 'secondary') => h('i', { class: 'dot ' + gunOf(L, k).camo });
-  const tiles = h('div', { class: 'tiles' }, tile('primary', 'Primary', gunOf(L, 'primary').name, dot('primary'), 'half'), tile('secondary', 'Secondary', gunOf(L, 'secondary').name, dot('secondary'), 'half'), tile('gear', 'GEAR', gearOf(L.gear).name, icon(L.gear), 'half'), tile('equipment', 'Equipment', equipOf(L.equipment).name, null, 'half'), ...([0, 1, 2] as const).map((n) => tile(n, `Augment ${n + 1}`, augment(n)?.name ?? 'Empty')));
+  const dot = (k: 'primary' | 'secondary') => { const g = gunOf(L, k); return gunSlot(g.id, g.camo); };
+  const tiles = h('div', { class: 'tiles' }, tile('primary', 'Primary', gunOf(L, 'primary').name, dot('primary'), 'half gunny'), tile('secondary', 'Secondary', gunOf(L, 'secondary').name, dot('secondary'), 'half gunny'), tile('gear', 'GEAR', gearOf(L.gear).name, icon(L.gear), 'half'), tile('equipment', 'Equipment', equipOf(L.equipment).name, null, 'half'), ...([0, 1, 2] as const).map((n) => tile(n, `Augment ${n + 1}`, augment(n)?.name ?? 'Empty')));
   // one choice in the panel on the right. On a ready-made loadout they show, but can't be changed.
   const opt = (label: string, on: boolean, f: () => void, extra: HTMLElement | null = null, note = '') => h('button', { class: 'opt' + (on ? ' on' : ''), disabled: !custom && !on, 'aria-pressed': String(on), onclick: tap(() => { if (custom) f(); }) }, extra, h('span', {}, label), note ? h('small', {}, note) : null);
   const panel = (title: string, ...kids: (HTMLElement | null)[]) => h('div', { class: 'pick' }, h('h3', {}, title), ...kids, custom || at === 'ready' ? null : h('p', { class: 'help' }, 'Ready-made. Pick 1 to 5 to build your own.'));
-  const gun = (k: 'primary' | 'secondary', all: Weapon[]) => { const w = gunOf(L, k), c = k === 'primary' ? 'camo1' : 'camo2'; return panel(w.name, all.length > 1 ? h('div', { class: 'opts three guns' }, ...all.map((g) => opt(g.name, g.id === w.id, () => { L[k] = g.id; L[c] = undefined; keep(); }))) : null, ...career.camos(w.id, w.camo, custom, (x) => { L[c] = x; keep(); }, changed, tap), gunFacts(w)); };
+  const gun = (k: 'primary' | 'secondary', all: Weapon[]) => { const w = gunOf(L, k), c = k === 'primary' ? 'camo1' : 'camo2'; return panel(w.name, all.length > 1 ? h('div', { class: 'opts three guns' }, ...all.map((g) => opt(g.name, g.id === w.id, () => { L[k] = g.id; L[c] = undefined; keep(); }, gunSlot(g.id, g.id === w.id ? w.camo : g.camo)))) : null, ...career.camos(w.id, w.camo, custom, (x) => { L[c] = x; keep(); }, changed, tap), gunFacts(w)); };
   let right: HTMLElement;
   if (at === 'ready') right = panel('Ready-made', h('div', { class: 'opts two' }, ...READY.map((l, i) => h('button', { class: 'opt tall' + (profile.active === CUSTOM + i ? ' on' : ''), onclick: tap(() => pick(CUSTOM + i)) }, icon(l.gear), h('span', {}, l.name), h('small', {}, `${gunOf(l, 'primary').name}, ${gearOf(l.gear).name}`)))));
   else if (at === 'primary') right = gun('primary', PRIMARIES); else if (at === 'secondary') right = gun('secondary', SECONDARIES);

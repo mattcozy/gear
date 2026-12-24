@@ -23,3 +23,15 @@ export function gunPicture(id: string, camo: Camo): HTMLCanvasElement {
   const g = c.getContext('2d')!, out = g.createImageData(W, H); for (let y = 0; y < H; y++) out.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
   g.putImageData(out, 0, 0); kept.set(key, c); return c;
 }
+/** a small copy to put on the page. With `ready`, only if the picture already exists, so nothing is drawn in the middle of a match */
+export function gunThumb(id: string, camo: Camo, ready = false): HTMLCanvasElement | null {
+  const from = kept.get(id + camo) ?? (ready ? null : gunPicture(id, camo)); if (!from) return null;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 240; c.height = 90; c.className = 'gunpic'; g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, 240, 90); return c;
+}
+const line: (() => void)[] = []; let busy = false;
+/** the same for menus: the picture appears a moment later, one gun at a time, so opening a list never stalls */
+export function gunSlot(id: string, camo: Camo): HTMLElement {
+  const box = document.createElement('i'); box.className = 'gunbox'; const had = gunThumb(id, camo, true); if (had) { box.append(had); return box; }
+  const next = () => { const f = line.shift(); if (!f) { busy = false; return; } f(); requestAnimationFrame(() => setTimeout(next)); };
+  line.push(() => { if (box.isConnected) box.append(gunThumb(id, camo)!); }); if (!busy) { busy = true; requestAnimationFrame(() => setTimeout(next)); } return box;
+}

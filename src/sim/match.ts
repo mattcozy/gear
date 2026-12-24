@@ -4,8 +4,8 @@ import { Space, type Vec3 } from './solid';
 import { wrap } from './solid';
 import { aimOf, eyeOf, forwardOf, idle, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
 import { KNIFE, THROW_TIME, damageAt } from './weapons';
-import { findCover, kickback, switchOff, wearing } from './gear';
-import { FX, GX, equipOf, kitOf, type EquipId, type Kit } from './kit';
+import { findCover, flying, kickback, switchOff, threats, wearing } from './gear';
+import { FX, GX, equipOf, gearOf, kitOf, type EquipId, type Kit } from './kit';
 import { KNIFE_OFFER, award, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
 import type { GameMap } from './dockyard';
 
@@ -127,16 +127,24 @@ export class Match {
   drive(p: Player, c: Command) {
     if (!p.alive) return; this.seen = c.seen ?? 0;
     if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
-    stepPlayer(p, c, this.space, TICK, (what) => this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }), () => findCover(p, this.space, this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map((q) => { const at = this.pose(p, q) ?? q; return eyeOf({ ...q, x: at.x, y: at.y, z: at.z }); }).filter((e) => this.space.clear(e, eyeOf(p)))));
-    this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < 14.95) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
+    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); }, () => this.coverFor(p));
+    this.keepIn(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
     if (p.knife > 0) this.stab(p);
     if (p.ready >= 0) this.hold(p, c.equip);
-    if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.fire ? c.assisted : p.tapAssisted); if (wearing(p, 'kickback')) { const a = aimOf(p); kickback(p, forwardOf(a.yaw, a.pitch)); } }
+    if (tryFire(p, c)) { p.weapon.blast ? this.launch(p) : this.shoot(p, c.fire ? c.assisted : p.tapAssisted); if (wearing(p, 'kickback')) { const a = aimOf(p), d = forwardOf(a.yaw, a.pitch); if (flying(p, d)) p.ammo = Math.min(p.weapon.magazine, p.ammo + 1); kickback(p, d); } }
   }
 
   /** boots, gloves and magnets can lift you over a wall, but never out of the map */
   private keepIn(p: Player) { const X = this.map.halfX - MOVE.radius, Z = this.map.halfZ - MOVE.radius; if (Math.abs(p.x) > X) { p.x = Math.sign(p.x) * X; p.vx = 0; if (p.shove > 0) p.shove = 0; } if (Math.abs(p.z) > Z) { p.z = Math.sign(p.z) * Z; p.vz = 0; if (p.shove > 0) p.shove = 0; } if (p.y > 9 && p.vy > 0) p.vy = 0; }
-  /** Magnetic Repulsion: whoever is closest to your crosshair goes flying. No damage, one try. */
+  /** Teflon Knees: where the suit would take you right now. Null means nowhere near hides you */
+  coverFor(p: Player): Vec3 | null { const seen = this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map((q) => { const at = this.pose(p, q) ?? q; return eyeOf({ ...q, x: at.x, y: at.y, z: at.z }); }).filter((e) => this.space.clear(e, eyeOf(p))), all = threats(p, seen);
+    // with nobody about, somewhere you can see beats somewhere behind you
+    return (seen.length ? null : findCover(p, this.space, all, true)) ?? findCover(p, this.space, all); }
+  /** who threw whom, and from where */
+  private thrown = new Map<number, { by: Player; x: number; z: number }>();
+  /** a thrown player met something solid */
+  private slammed(q: Player) { const t = this.thrown.get(q.id); this.thrown.delete(q.id); if (t && q.alive && Math.hypot(q.x - t.x, q.z - t.z) >= GX.magnet.far) this.damage(q, t.by, GX.magnet.wall, false, { x: q.shoveX, y: 0, z: q.shoveZ }, { x: q.x, y: q.y + 1, z: q.z }, 0, gearOf('magnet').name); }
+  /** Magnetic Repulsion: whoever is closest to your crosshair goes flying, hurt. One try. */
   private repel(p: Player) {
     const M = GX.magnet, a = aimOf(p), d = forwardOf(a.yaw, a.pitch), e = eyeOf(p); let best: Player | null = null, off = Infinity;
     for (const q of this.players) {
@@ -144,7 +152,7 @@ export class Match {
       const miss = Math.acos(clampOne((dx * d.x + dy * d.y + dz * d.z) / l)); if (miss < M.cone + 0.55 / l && miss < off && this.space.clear(e, at)) { best = q; off = miss; }
     }
     this.events.push({ type: 'pulse', who: p.id, hit: best ? best.id : -1, from: e, dir: d, far: best ? Math.hypot(best.x - p.x, best.z - p.z) : 12 }); p.protection = 0; p.tossed = 0.42;
-    if (best) { const q = best, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; Object.assign(q, { shove: M.time, shoveX: l > 0.05 ? dx / l : d.x, shoveZ: l > 0.05 ? dz / l : d.z, shoveY: q.y + M.lift, cling: null, mantle: null, slide: 0, roll: 0, crouching: false, sprinting: false }); this.events.push({ type: 'hit', by: p.id, head: false, kill: false, target: false, distance: l }); }
+    if (best) { const q = best, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; Object.assign(q, { shove: M.time, shoveX: l > 0.05 ? dx / l : d.x, shoveZ: l > 0.05 ? dz / l : d.z, shoveY: q.y + M.lift, cling: null, mantle: null, slide: 0, roll: 0, crouching: false, sprinting: false }); this.thrown.set(q.id, { by: p, x: q.x, z: q.z }); this.damage(q, p, M.damage, false, { x: q.shoveX, y: 0, z: q.shoveZ }, { x: q.x, y: q.y + 1, z: q.z }, l, gearOf('magnet').name); }
     switchOff(p, (what) => this.events.push({ type: 'move', who: p.id, what, speed: 0 }));
   }
 

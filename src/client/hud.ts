@@ -5,11 +5,11 @@ import { spreadOf } from '../sim/player';
 import type { GameMap } from '../sim/dockyard';
 import type { Device, TouchButtons } from './input';
 import { sound } from './audio';
-import { EQUIPMENT, equipOf, gearOf } from '../sim/kit';
+import { EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { HEALTH } from '../sim/tuning';
 import { Q } from '../art/materials.js';
-import { gunPicture } from '../art/gunpic';
+import { gunPicture, gunThumb } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge } from '../ui/icons';
 
@@ -41,15 +41,15 @@ export class Hud {
   private dead = add('dead', '<div class="whom"><span class="by"></span><b class="nm"></b></div><div class="it gun"><div class="pic"></div><b></b></div><div class="it has"><div class="disc"></div><b></b></div><i class="drain"></i>'); private pts = add('pts'); private meds = add('meds');
   private pics = new Map<string, HTMLElement>(); private badges = new Map<MedalId, HTMLElement>(); private queue: MedalId[] = []; private shownMeds: { id: MedalId; t: number }[] = []; private ptsT = 0; private paidSum = 0; private warmT = 0; private newMatch = true;
   /** put every death and medal picture this match can need on the page, unseen, during the countdown */
-  rehearse(foes: Player[]) {
-    if (!this.newMatch) return; this.newMatch = false;
+  rehearse(foes: Player[], all: Player[]) {
+    for (const p of all) for (const w of p.kit.guns) gunPicture(w.id, w.camo); if (!this.newMatch) return; this.newMatch = false;
     const pic = this.dead.querySelector('.pic')!, put = (key: string, make: () => HTMLElement) => { let e = this.pics.get(key); if (!e) this.pics.set(key, (e = make())); if (!e.isConnected) pic.append(e); }, icon = (html: string) => () => { const e = document.createElement('div'); e.innerHTML = html; return e; };
-    for (const p of foes) for (const w of p.kit.guns) put(w.id + w.camo, () => gunPicture(w.id, w.camo)); for (const e of EQUIPMENT) put(e.id, icon(equipIcon(e.id))); put('knife', icon(actionIcon('knife')));
+    for (const p of foes) for (const w of p.kit.guns) put(w.id + w.camo, () => gunPicture(w.id, w.camo)); for (const e of EQUIPMENT) put(e.id, icon(equipIcon(e.id))); put('knife', icon(actionIcon('knife'))); put('magnet', icon(gearIcon('magnet')));
     this.root.classList.add('warming'); this.warmT = 1;
   }
   /** who got you, with what, and the GEAR they carry. Gone the moment you are back. */
   died(by: Player, me: Player, weapon: string) {
-    const self = by === me, D = this.dead, gun = by.kit.guns.find((w) => w.name === weapon), key = gun ? gun.id + gun.camo : EQUIPMENT.find((e) => e.name === weapon)?.id ?? 'knife', G = gearOf(by.kit.gear), nm = D.querySelector<HTMLElement>('.nm')!;
+    const self = by === me, D = this.dead, gun = by.kit.guns.find((w) => w.name === weapon), key = gun ? gun.id + gun.camo : EQUIPMENT.find((e) => e.name === weapon)?.id ?? (weapon === gearOf('magnet').name ? 'magnet' : 'knife'), G = gearOf(by.kit.gear), nm = D.querySelector<HTMLElement>('.nm')!;
     D.querySelector('.by')!.textContent = self ? 'Your own' : 'Killed by'; nm.textContent = self ? weapon : by.name; nm.style.setProperty('--len', String(Math.max(5, nm.textContent.length))); D.classList.toggle('self', self);
     for (const [k, e] of this.pics) e.classList.toggle('on', k === key); D.querySelector('.gun b')!.textContent = weapon; D.querySelector('.disc')!.innerHTML = gearIcon(G.id); D.querySelector('.has b')!.textContent = G.name;
   }
@@ -84,6 +84,8 @@ export class Hud {
   hit(kill: boolean) { this.mark.className = 'abs mark'; void this.mark.offsetWidth; this.mark.classList.add(kill ? 'kill' : 'hit'); }
   kill(by: Player, who: Player, weapon: string, head: boolean, me: Player) {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
+    const gun = by.kit.guns.find((g) => g.name === weapon), art = by === who ? null : gun ? gunThumb(gun.id, gun.camo, true) : null, id = EQUIPMENT.find((q) => q.name === weapon)?.id, G = GEARS.find((g) => g.name === weapon), icon = by === who || art ? '' : id ? equipIcon(id) : G ? gearIcon(G.id) : weapon === 'Knife' ? actionIcon('knife') : '';
+    if (art || icon) { w.className = 'how'; w.textContent = ''; w.setAttribute('role', 'img'); w.setAttribute('aria-label', weapon + (head ? ', headshot' : '')); if (art) w.append(art); else w.innerHTML = icon; if (head) w.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" class="hs"><circle cx="12" cy="12" r="7"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7"/></svg>'); }
     if (by === who) w.textContent = 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
   empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }

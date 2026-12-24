@@ -14,7 +14,7 @@ export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) =
   const g = gearOf(p.kit.gear);
   if (p.active > 0) {
     p.active -= dt; if (g.id === 'snapback' && !p.reel) leaveTrail(p);
-    if (c.gear && g.id === 'snapback' && p.anchor && !p.reel && !p.mantle && p.shove <= 0) { startReel(p); on('snap'); }
+    if (c.gear && g.id === 'snapback' && p.anchor && !p.reel && p.trail.length > 4 && !p.mantle && p.shove <= 0) { startReel(p); on('snap'); }
     if (p.active <= 0 && !p.reel) switchOff(p, on); return;
   }
   if (p.rig >= 0) { p.rig += dt; if (p.rig >= g.rig) { p.rig = -1; p.active = g.time; if (g.id === 'snapback') { p.anchor = { x: p.x, y: p.y, z: p.z }; p.trail = [{ ...p.anchor }]; } on('geared'); } return; }
@@ -37,17 +37,18 @@ function startReel(p: Player) {
 export function stepReel(p: Player, dt: number, on: (e: MoveEvent) => void) {
   const r = p.reel!, all = r.at[r.at.length - 1]; r.gone = Math.min(all, r.gone + r.speed * dt); let i = 1; while (i < r.at.length - 1 && r.at[i] < r.gone) i++;
   const a = r.path[i - 1], b = r.path[i], k = clamp((r.gone - r.at[i - 1]) / (r.at[i] - r.at[i - 1] || 1), 0, 1); p.x = a.x + (b.x - a.x) * k; p.y = a.y + (b.y - a.y) * k; p.z = a.z + (b.z - a.z) * k; p.vx = p.vy = p.vz = 0; p.grounded = false;
-  if (r.gone >= all) { p.reel = null; p.airTime = 0; on('snapped'); switchOff(p, on); }
+  // the anchor stays put, so you can go out and come back again until the time is up
+  if (r.gone >= all) { p.reel = null; p.airTime = 0; on('snapped'); if (p.active > 0 && p.anchor) p.trail = [{ ...p.anchor }]; else switchOff(p, on); }
 }
 
 /* ---------- Teflon Knees ---------- */
 /** nearest spot you can roll straight to where none of `foes` can see you crouched */
-export function findCover(p: Player, space: Space, foes: Vec3[]): Vec3 | null {
+export function findCover(p: Player, space: Space, foes: Vec3[], inView = false): Vec3 | null {
   if (!foes.length) return null;
   for (let r = 1; r <= GX.knees.reach; r += 0.5) {
     let best: Vec3 | null = null, score = Infinity; const n = Math.max(12, Math.round(r * 7));
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = space.floor(x, p.y, z);
+      const a = (i / n) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (inView && -Math.cos(a) * Math.sin(p.yaw) - Math.sin(a) * Math.cos(p.yaw) < 0.4) continue; const y = space.floor(x, p.y, z);
       if (Math.abs(y - p.y) > 0.45 || space.blocked(x, y, z, MOVE.crouchHeight)) continue;
       if (foes.some((f) => [0.95, 0.35].some((h) => space.clear(f, { x, y: y + h, z })))) continue; if (!lane(p, x, z, space)) continue;
       // of the equally close ones, the least like running at them
@@ -65,10 +66,15 @@ export function startRoll(p: Player, c: Command, cover: Vec3 | null) {
   p.slideX = dx / l; p.slideZ = dz / l; p.roll = p.rollAll = l / GX.knees.speed; p.rollCover = !!cover; p.slideCooldown = p.roll + GX.knees.wait; p.sprinting = false; p.reload = 0; p.aim = 0; p.crouching = false;
 }
 
+/** what the suit looks for cover from: whoever can see you, or else whatever lies ahead */
+export const threats = (p: Player, seen: Vec3[]): Vec3[] => (seen.length ? seen : [{ x: p.x - Math.sin(p.yaw) * GX.knees.ahead, y: p.y + MOVE.eye, z: p.z - Math.cos(p.yaw) * GX.knees.ahead }]);
+
 /* ---------- Kickback Gloves ---------- */
+/** in the air and firing at the ground: the shot is fuel */
+export const flying = (p: Player, dir: Vec3) => !p.grounded && wearing(p, 'kickback') && dir.y < GX.kickback.down;
 /** one shot's worth of push, opposite to where it went */
 export function kickback(p: Player, dir: Vec3) {
   const K = GX.kickback; let f = Math.min(K.most, K.force * Math.max(0.08, p.weapon.interval)); if (p.grounded && dir.y > -0.45) f *= K.ground;
-  p.vx -= dir.x * f; p.vz -= dir.z * f; const up = p.vy - dir.y * f; p.vy = up > 0 ? Math.min(K.up, up) : Math.max(p.vy, up); p.thrust = 0.3; if (p.vy > 0.6) { p.grounded = false; p.airTime = 1; }
+  p.vx -= dir.x * f; p.vz -= dir.z * f; const up = p.vy - dir.y * f; p.vy = up > 0 ? Math.min(p.y > K.ceiling ? 1.2 : K.up, up) : Math.max(p.vy, up); p.thrust = 0.3; if (p.vy > 0.6) { p.grounded = false; p.airTime = 1; }
   const h = Math.hypot(p.vx, p.vz); if (h > K.side) { p.vx *= K.side / h; p.vz *= K.side / h; }
 }

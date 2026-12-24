@@ -16,7 +16,7 @@ const rules = { ...PRACTICE, mode: 'tdm' as const, limit: 999, seconds: 9999 };
 const make = (gear: GearId, solids: Solid[] = [], guns = [AMX27, PISTOL]) => { const m = new Match(flat(solids), rng(7), rules), a = m.add('a', 0, false, kitOf(guns, 'frag', [], gear)), log: string[] = []; a.protection = 0; Object.assign(a, { x: 0, z: 0, yaw: 0 }); return { m, a, log }; };
 type S = ReturnType<typeof make>;
 const go = (s: S, seconds: number, c: Partial<Command> = {}, each?: () => void) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { s.m.step(new Map([[s.a.id, { ...idle(s.a.yaw, 0), ...c }]])); for (const e of s.m.events) s.log.push(e.type === 'move' ? `${e.who}:${e.what}` : e.type); s.m.events = []; c = { ...c, gear: false, crouch: false }; each?.(); } return s.log; };
-const wear = (s: S) => { go(s, gearOf(s.a.kit.gear).rig + 0.1, { gear: true }); expect(s.a.active).toBeGreaterThan(14); };
+const wear = (s: S) => { go(s, gearOf(s.a.kit.gear).rig + 0.1, { gear: true }); expect(s.a.active).toBeGreaterThan(gearOf(s.a.kit.gear).time - 1); };
 const foe = (s: S, x: number, z: number): Player => { const b = s.m.add('b', 1, false); Object.assign(b, { x, z, y: 0, protection: 0 }); return b; };
 
 describe('GEAR', () => {
@@ -25,13 +25,18 @@ describe('GEAR', () => {
     go(s, 15); expect(s.a.active).toBe(0); expect(s.log).toContain('0:gearoff'); go(s, 0.2, { gear: true }); expect(s.a.rig).toBe(-1); s.m.respawn(s.a); expect(s.a.power).toBe(1);
   });
   it('Jump Boots: three times the height', () => { const top = (on: boolean) => { const s = make('boots'); if (on) wear(s); let h = 0; go(s, 0.05); go(s, 1.6, { jump: true }, () => { h = Math.max(h, s.a.y); }); return h; }; expect(top(true) / top(false)).toBeGreaterThan(2.8); expect(top(true) / top(false)).toBeLessThan(3.2); });
-  it('Stim Slide: longer, chained and steerable', () => {
-    const s = make('stim'); wear(s); go(s, 0.4, { forward: 1 }); const z = s.a.z; go(s, 1.1, { crouch: true }); expect(z - s.a.z).toBeGreaterThan(11);
-    go(s, 0.1, { forward: 1, crouch: true }); expect(s.log.filter((e) => e === '0:boost').length).toBe(2); go(s, 0.6, { right: 1 }); expect(s.a.vx).toBeGreaterThan(8);
+  it('Stim Slide: longer and steerable, with a wait before the next one that a jump does not skip', () => {
+    const s = make('stim'); wear(s); go(s, 0.4, { forward: 1 }); const z = s.a.z, boosts = () => s.log.filter((e) => e === '0:boost').length; go(s, 1.1, { crouch: true }); expect(z - s.a.z).toBeGreaterThan(11);
+    go(s, 0.2, { forward: 1 }); go(s, 0.1, { forward: 1, crouch: true }); expect(boosts()).toBe(1); go(s, 0.8, { forward: 1 }); expect(boosts()).toBe(2); expect(s.a.crouching).toBe(false); go(s, 0.5, { right: 1 }); expect(s.a.vx).toBeGreaterThan(8);
+    const j = make('stim'); wear(j); go(j, 0.4, { forward: 1 }); go(j, 0.3, { crouch: true }); go(j, 0.05, { forward: 1, jump: true }); go(j, 0.4, { forward: 1 }); go(j, 0.05, { forward: 1, crouch: true }); expect(j.a.slide).toBeLessThanOrEqual(0);
   });
-  it('Sentry Stick: holds a wall, shoots from it, hops off, and lets go when time is up', () => {
-    const s = make('stick', [{ x: 0, z: -3, w: 8, d: 1, h: 6, kind: 'w' }]); wear(s); go(s, 0.7, { forward: 1 }); go(s, 0.7, { forward: 1, jump: true }); expect(s.log).toContain('0:stick'); go(s, 0.05); const y = s.a.y; expect(y).toBeGreaterThan(0.2);
-    go(s, 2); expect(s.a.y).toBe(y); const n = s.a.ammo; go(s, 0.3, { fire: true }); expect(s.a.ammo).toBeLessThan(n); go(s, 0.4, { jump: true, forward: 1 }); go(s, 0.3, { forward: 1 }); expect(s.a.cling).toBeTruthy(); expect(s.a.y).toBeGreaterThan(y + 0.3); go(s, 14); expect(s.a.cling).toBeNull(); expect(s.a.y).toBe(0);
+  it('Sentry Stick: leaps like a frog, holds a wall, shoots from it, and launches where you look', () => {
+    const f = make('stick'); wear(f); go(f, 0.4, { forward: 1 }); const z = f.a.z; go(f, 0.05, { forward: 1, jump: true }); go(f, 1.4, { forward: 1 }); expect(z - f.a.z).toBeGreaterThan(8);
+    const s = make('stick', [{ x: 0, z: -3, w: 8, d: 1, h: 6, kind: 'w' }, { x: 0, z: 9, w: 8, d: 1, h: 6, kind: 'w' }]); wear(s); go(s, 0.05, { jump: true, forward: 1 }); go(s, 0.7, { forward: 1 }); expect(s.a.cling).toBeTruthy(); const y = s.a.y; expect(y).toBeGreaterThan(0.4);
+    go(s, 2); expect(s.a.y).toBe(y); const n = s.a.ammo; go(s, 0.3, { fire: true }); expect(s.a.ammo).toBeLessThan(n);
+    // turn round and jump: across to the far wall, and stuck to it
+    s.log.length = 0; go(s, 0.05, { yaw: Math.PI, pitch: 0.2 }); go(s, 0.05, { yaw: Math.PI, pitch: 0.2, jump: true }); go(s, 1, { yaw: Math.PI, pitch: 0.2, forward: 1 }); expect(s.log).toContain('0:leap'); expect(s.a.cling).toBeTruthy(); expect(s.a.z).toBeGreaterThan(7);
+    go(s, 20); expect(s.a.cling).toBeNull(); go(s, 1); expect(s.a.y).toBe(0);
   });
   it('Sentry Stick: holds a ceiling, and still climbs crates', () => {
     const s = make('stick', [{ x: 0, z: 0, w: 20, d: 20, b: 2.7, h: 3, kind: 'c' }]); wear(s); go(s, 0.05); go(s, 0.6, { jump: true }); expect(s.a.cling?.y).toBe(-1); go(s, 0.1, { crouch: true }); go(s, 0.7); expect(s.a.y).toBe(0);
@@ -45,21 +50,26 @@ describe('GEAR', () => {
     const o = make('knees'); foe(o, 0, -10); wear(o); go(o, 0.4, { crouch: true, right: 1 }); expect(o.a.x).toBeGreaterThan(3.5); expect(o.a.crouching).toBe(false);
     const e = make('knees'); wear(e); go(e, 0.5, { crouch: true }); expect(e.a.z).toBeLessThan(-4);
   });
-  it('Magnetic Repulsion: throws the one you look at, no damage, stops at walls, one try', () => {
-    const s = make('magnet'), b = foe(s, 0, -6); wear(s); go(s, 0.1, { fire: true }); go(s, 2.6); expect(b.z).toBeLessThan(-45); expect(b.health).toBe(100); expect(s.a.active).toBe(0);
-    const w = make('magnet', [{ x: 0, z: -14, w: 10, d: 0.3, h: 4, kind: 'w' }]), c = foe(w, 0, -6); wear(w); go(w, 0.1, { fire: true }); go(w, 1.5); expect(c.z).toBeGreaterThan(-14); expect(c.health).toBe(100); expect(w.log).toContain('1:thud');
-    const x = make('magnet', [{ x: 0, z: -3, w: 10, d: 0.3, h: 4, kind: 'w' }]), d = foe(x, 0, -6); wear(x); go(x, 0.5, { fire: true }); expect(d.z).toBe(-6); expect(x.a.active).toBe(0);
+  it('Magnetic Repulsion: throws the one you look at for 75, more for hitting a wall, one try', () => {
+    const s = make('magnet'), b = foe(s, 0, -6); wear(s); go(s, 0.1, { fire: true }); go(s, 2.6); expect(b.z).toBeLessThan(-45); expect(b.health).toBe(25); expect(s.a.active).toBe(0);
+    const w = make('magnet', [{ x: 0, z: -14, w: 10, d: 0.3, h: 4, kind: 'w' }]), c = foe(w, 0, -6); wear(w); go(w, 0.1, { fire: true }); go(w, 1.5); expect(c.z).toBeGreaterThan(-14); expect(c.health).toBe(10); expect(w.log).toContain('1:thud');
+    const n = make('magnet', [{ x: 0, z: -8, w: 10, d: 0.3, h: 4, kind: 'w' }]), e = foe(n, 0, -6.5); wear(n); go(n, 0.1, { fire: true }); go(n, 1); expect(e.health).toBe(25);
+    const k = make('magnet'), h = foe(k, 0, -6); wear(k); h.health = 60; go(k, 0.2, { fire: true }); expect(h.alive).toBe(false); expect(k.a.kills).toBe(1);
+    const x = make('magnet', [{ x: 0, z: -3, w: 10, d: 0.3, h: 4, kind: 'w' }]), d = foe(x, 0, -6); wear(x); go(x, 0.5, { fire: true }); expect(d.z).toBe(-6); expect(d.health).toBe(100); expect(x.a.active).toBe(0);
   });
-  it('Kickback Gloves: shooting the floor lifts you, shooting back drives you forward, and it stops when it ends', () => {
-    const up = make('kickback'); wear(up); let h = 0; go(up, 1.2, { fire: true, pitch: -1.4 }, () => { h = Math.max(h, up.a.y); }); expect(h).toBeGreaterThan(2); expect(up.a.health).toBe(100);
-    const g = make('kickback', [], [S769, PISTOL]); wear(g); go(g, 0.1, { jump: true }); go(g, 0.4, { fire: true, yaw: Math.PI, pitch: -0.2 }); expect(g.a.vz).toBeLessThan(-4);
+  it('Kickback Gloves: firing at the floor flies for free, shooting back drives you forward, and every gun pushes alike', () => {
+    const up = make('kickback'); wear(up); let h = 0, low = 99; go(up, 1, { fire: true, pitch: -1.4 }, () => { h = Math.max(h, up.a.y); }); expect(h).toBeGreaterThan(2.5); const left = up.a.ammo; go(up, 2, { fire: true, pitch: -1.4 }, () => { low = Math.min(low, up.a.y); }); expect(low).toBeGreaterThan(1.5); expect(up.a.ammo).toBe(left); expect(up.a.health).toBe(100);
+    const g = make('kickback', [], [S769, PISTOL]); wear(g); go(g, 0.1, { jump: true }); go(g, 0.4, { fire: true, yaw: Math.PI, pitch: -0.2 }); expect(g.a.vz).toBeLessThan(-4); expect(g.a.ammo).toBeLessThan(S769.magazine);
     const off = make('kickback'); go(off, 0.5, { fire: true, pitch: -1.4 }); expect(off.a.y).toBe(0);
   });
   it('Snapback Belt: brings you back the way you came, round corners', () => {
     const s = make('snapback', [{ x: 3, z: -4, w: 10, d: 0.5, h: 4, kind: 'w' }]); wear(s); go(s, 0.8, { right: -1 }); go(s, 2.2, { forward: 1 }); go(s, 1.2, { right: 1 }); const far = Math.hypot(s.a.x, s.a.z); expect(far).toBeGreaterThan(7);
-    let hit = false; go(s, 1.3, { gear: true }, () => { if (s.m.space.blocked(s.a.x, s.a.y, s.a.z, 1.5, 0.45, 0.25)) hit = true; }); expect(Math.hypot(s.a.x, s.a.z)).toBeLessThan(0.5); expect(hit).toBe(false); expect(s.a.active).toBe(0); expect(s.a.reel).toBeNull();
-    const n = make('snapback'); wear(n); go(n, 15.2, { forward: 0.3 }); expect(n.a.anchor).toBeNull(); expect(Math.hypot(n.a.x, n.a.z)).toBeGreaterThan(5);
+    let hit = false; go(s, 1.3, { gear: true }, () => { if (s.m.space.blocked(s.a.x, s.a.y, s.a.z, 1.5, 0.45, 0.25)) hit = true; }); expect(Math.hypot(s.a.x, s.a.z)).toBeLessThan(0.5); expect(hit).toBe(false); expect(s.a.active).toBeGreaterThan(5); expect(s.a.reel).toBeNull();
+    // out and back a second time, to the same anchor
+    go(s, 1, { right: -1 }); expect(Math.hypot(s.a.x, s.a.z)).toBeGreaterThan(3); go(s, 1.3, { gear: true }); expect(Math.hypot(s.a.x, s.a.z)).toBeLessThan(0.5); expect(s.log.filter((e) => e === '0:snapped').length).toBe(2); go(s, 14); expect(s.a.active).toBe(0); expect(s.a.anchor).toBeNull();
+    const n = make('snapback'); wear(n); go(n, 20.2, { forward: 0.3 }); expect(n.a.anchor).toBeNull(); expect(Math.hypot(n.a.x, n.a.z)).toBeGreaterThan(5);
   });
+  it('Teflon Knees: with nobody in sight it still finds cover from what lies ahead', () => { const s = make('knees', [{ x: 2.5, z: -2, w: 3, d: 0.6, h: 1.3, kind: 'barrier' }]); wear(s); expect(s.m.coverFor(s.a)).toBeTruthy(); go(s, 0.8, { crouch: true }); expect(s.a.crouching).toBe(true); expect(s.a.x).toBeGreaterThan(0.6); });
   it('every one is described', () => { expect(GEARS.length).toBe(7); for (const g of GEARS) expect(g.about.length).toBeGreaterThan(30); expect(GX.boots.height).toBe(3); });
 });
 

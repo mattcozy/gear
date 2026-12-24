@@ -113,10 +113,10 @@ export class Space {
     for (const s of this.near(x, z)) if (s.h > top && s.h <= y + step && this.touches(s, x, z, r)) top = s.h;
     return top;
   }
-  /** lowest underside above `y` */
-  roof(x: number, y: number, z: number, r = 0.2): number {
+  /** lowest underside above `y`. `hard` leaves out railings and the like, which you can see through */
+  roof(x: number, y: number, z: number, r = 0.2, hard = false): number {
     let low = Infinity;
-    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && this.touches(s, x, z, r)) low = s.bottom;
+    for (const s of this.near(x, z)) if (s.bottom > y && s.bottom < low && !(hard && s.soft) && this.touches(s, x, z, r)) low = s.bottom;
     return low;
   }
 

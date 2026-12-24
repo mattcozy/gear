@@ -122,3 +122,6 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 /* during the countdown everything above is painted once, too faint to see, so nothing is met for the first time in a fight */
 #hud.warming :is(.dead, .med) { opacity: .01; } #hud.warming :is(.dead, .pic > *) { visibility: visible; animation: none; } #hud.warming .med { display: flex; position: absolute; } #hud.warming .meds { opacity: .02; }
 @media (prefers-reduced-motion: reduce) { #hud.gone .dead, .med.on, .tb.knife.near { animation: none; transition: none; } }
+
+.feed .how { display: flex; align-items: center; gap: 5px; } .feed .how .gunpic { height: 26px; width: 69px; display: block; filter: brightness(1.8) contrast(.92); } .feed .how svg { width: 22px; height: 22px; display: block; color: var(--paper, #ece8dc); } .feed .how .hs { width: 17px; height: 17px; fill: none; stroke: var(--foe); stroke-width: 2.2; }
+#hud.touching .feed .how .gunpic { height: 22px; width: 58px; }

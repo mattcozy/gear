@@ -89,7 +89,7 @@ export interface Player {
   pinged: number;
 }
 
-export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap' | 'knife' | 'ready' | 'rig' | 'geared' | 'gearoff' | 'roll' | 'stick' | 'unstick' | 'snap' | 'snapped' | 'boost' | 'thud';
+export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap' | 'knife' | 'ready' | 'rig' | 'geared' | 'gearoff' | 'roll' | 'stick' | 'unstick' | 'snap' | 'snapped' | 'boost' | 'thud' | 'leap';
 
 export function makePlayer(id: number, name: string, team: number, bot: boolean, kit: Kit): Player {
   const carry = kit.guns;
@@ -119,7 +119,7 @@ export const forwardOf = (yaw: number, pitch: number): Vec3 => ({ x: -Math.sin(y
 export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null = () => null): void {
   move(p, c, space, dt, on, cover);
   // your eyes never go through a ceiling, however you got up there
-  p.eye = Math.min(p.eye, Math.max(0.3, space.roof(p.x, p.y + 0.3, p.z) - p.y - MOVE.eyeRoom));
+  p.eye = Math.min(p.eye, Math.max(0.3, space.roof(p.x, p.y + 0.3, p.z, 0.2, true) - p.y - MOVE.eyeRoom));
 }
 function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null): void {
   p.yaw = c.yaw; p.pitch = clamp(c.pitch, -1.45, 1.45);
@@ -145,7 +145,12 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     const away = p.cling.x * (c.right * Math.cos(p.yaw) - c.forward * Math.sin(p.yaw)) + p.cling.z * (-c.right * Math.sin(p.yaw) - c.forward * Math.cos(p.yaw)); p.clingPull = away > 0.6 ? p.clingPull + dt : 0; const walked = p.clingPull > GX.stick.pull; if (walked) p.clingPull = 0;
     if (jumpPressed || c.crouch || walked) {
       const n = p.cling, S = GX.stick; p.cling = null; p.clingWait = S.again; p.jumpWait = 0; p.airTime = 1; on('unstick');
-      if (jumpPressed && n.y > -0.5) { const s = Math.sin(p.yaw), k = Math.cos(p.yaw); p.vy = S.hop; p.vx = n.x * S.push * 0.5 + (c.right * k - c.forward * s) * S.push; p.vz = n.z * S.push * 0.5 + (-c.right * s - c.forward * k) * S.push; }
+      if (jumpPressed) {
+        // off you go where you are looking. Looking into the wall turns that into along it and away.
+        let x = -Math.sin(p.yaw) * Math.cos(p.pitch), y = Math.sin(p.pitch), z = -Math.cos(p.yaw) * Math.cos(p.pitch); const into = x * n.x + y * n.y + z * n.z;
+        if (into < 0.25) { const o = 0.25 - into; x += n.x * o; y += n.y * o; z += n.z * o; } const l = Math.hypot(x, y, z) || 1;
+        p.vx = (x / l) * S.leap; p.vz = (z / l) * S.leap; p.vy = n.y < -0.5 ? Math.min(0, (y / l) * S.leap) : Math.min(11, Math.max(S.up, (y / l) * S.leap + S.up)); p.thrust = S.glide; on('leap');
+      }
     }
     if (p.cling) { stepHands(p, c, dt, on, false); return; }
   }
@@ -157,15 +162,15 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
 
   // a slide asked for too early waits until it can happen: when you land, or when the last one is over
   const stim = wearing(p, 'stim'), knees = wearing(p, 'knees'); let crouch = c.crouch;
-  if (crouch && (p.grounded ? !stim && (p.slide > 0 ? p.slide < MOVE.slideBuffer && c.sprint : p.slideCooldown > 0 && p.roll <= 0 && !p.crouching && (knees || (c.sprint && !p.winded))) : p.sprinting || p.hop || stim || knees)) p.slideAsked = true;
+  if (crouch && (p.grounded ? (p.slide > 0 ? !stim && p.slide < MOVE.slideBuffer && c.sprint : p.slideCooldown > 0 && p.roll <= 0 && !p.crouching && (knees || stim || (c.sprint && !p.winded))) : p.sprinting || p.hop || stim || knees)) p.slideAsked = true;
   if (p.slideAsked) { crouch = p.grounded && p.slide <= 0 && p.roll <= 0 && p.slideCooldown <= 0; if (crouch) p.slideAsked = false; }
 
   // crouch button: slide if sprinting, otherwise toggle the stance
   if (crouch) {
     if (knees && p.grounded && p.roll <= 0 && p.slideCooldown <= 0 && !handsOnGear(p)) { startRoll(p, c, cover()); on('roll'); }
     else if (p.roll > 0) { /* already rolling */ }
-    else if (stim && p.grounded && Math.hypot(p.vx, p.vz) > 1.5) {
-      const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = 0; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
+    else if (stim && p.grounded && p.slideCooldown <= 0 && Math.hypot(p.vx, p.vz) > 1.5) {
+      const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = p.slide + GX.stim.wait; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
     } else if ((p.sprinting || (p.hop && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3)) && p.grounded && p.slideCooldown <= 0) {
       const l = Math.hypot(p.vx, p.vz) || 1, full = has(p, 'evasion') ? AUG.slideSpeed : MOVE.slideSpeed; p.slidePace = full + (MOVE.slideTired - full) * clamp(p.slideRest / MOVE.slideRest, 0, 1);
       p.slide = slideTime(p); p.slideCooldown = p.slide + MOVE.slideCooldown; p.slideRest = p.slide + MOVE.slideRest; p.slideX = p.vx / l; p.slideZ = p.vz / l;
@@ -217,7 +222,10 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   // jump. Out of a slide it keeps the slide's speed, which settles to a sprint in the air.
   if (p.jumpWait > 0 && (p.grounded || p.airTime < MOVE.coyote) && p.vy <= 0.01 && p.roll <= 0) {
     if (p.crouching && canStand(p, space)) p.crouching = false;
-    if (!p.crouching) { p.vy = MOVE.jump * (wearing(p, 'boots') ? Math.sqrt(GX.boots.height) : 1); p.grounded = false; p.airTime = 1; p.jumpWait = 0; p.hop = p.slide > 0 && !stim; if (p.hop) endSlide(p); p.slide = 0; on('jump'); }
+    if (!p.crouching) { p.vy = MOVE.jump * (wearing(p, 'boots') ? Math.sqrt(GX.boots.height) : 1); p.grounded = false; p.airTime = 1; p.jumpWait = 0; p.hop = p.slide > 0 && !stim; if (p.hop) endSlide(p); else if (p.slide > 0) p.slideCooldown = GX.stim.wait; p.slide = 0;
+      // Sentry Stick: a frog's leap, the way you are heading
+      if (wearing(p, 'stick')) { const S = GX.stick; p.vy = S.rise; if (mag > 0.1) { const wx = side * cos - fwd * sin, wz = -side * sin - fwd * cos, l = Math.hypot(wx, wz) || 1; p.vx = (wx / l) * S.run; p.vz = (wz / l) * S.run; p.thrust = S.glide; } on('leap'); }
+      on('jump'); }
   }
 
   // no headroom (just climbed up, let go, or been reeled in): duck before moving, or the ceiling shoves you out sideways through every wall on the way
@@ -233,11 +241,15 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   // Sentry Stick: grab whatever you just bumped into. Ledges you could climb still get climbed.
   // Not until the jump is nearly spent, so you don't stick at ankle height.
   const grabs = wearing(p, 'stick') && !p.grounded && p.clingWait <= 0 && p.rig < 0;
-  if (grabs && p.vy < 1.6 && pl > 1e-5 && !(fwd > 0.3 && tryMantle(p, space))) { p.cling = { x: px / pl, y: 0, z: pz / pl }; p.vx = p.vy = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; }
+  let near: Vec3 | null = grabs && pl > 1e-5 ? { x: px / pl, y: 0, z: pz / pl } : null;
+  // hands reach a little further than your shoulders
+  if (grabs && !near && p.airTime > 0.05) for (let i = 0; i < 8 && !near; i++) { const x = Math.cos((i * Math.PI) / 4), z = Math.sin((i * Math.PI) / 4), r = GX.stick.grab; if (p.vx * x + p.vz * z < -0.5 && space.blocked(p.x - x * r, p.y, p.z - z * r, p.height, 0.5, MOVE.radius - 0.03)) near = { x, y: 0, z }; }
+  if (near && (p.vy < 1.6 || (p.thrust > 0 && p.thrust < GX.stick.glide - 0.12)) && !(fwd > 0.3 && tryMantle(p, space))) { p.cling = near; p.thrust = 0; p.vx = p.vy = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; }
   if (p.mantle) { on('mantle'); return; }
   if (!p.grounded && fwd > 0.3 && p.airTime > 0.05 && tryMantle(p, space)) { on('mantle'); return; }
 
-  p.vy -= MOVE.gravity * dt; p.y += p.vy * dt;
+  // flying on Kickback Gloves, you fall more slowly between shots
+  p.vy -= MOVE.gravity * (p.thrust > 0 && wearing(p, 'kickback') ? 0.6 : 1) * dt; p.y += p.vy * dt;
   if (p.vy > 0) { const r = space.roof(p.x, p.y + 0.5, p.z) - p.height - CLEAR; if (p.y > r) { p.y = r; p.vy = 0; if (grabs) { p.cling = { x: 0, y: -1, z: 0 }; p.vx = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; } } }
   const floor = space.floor(p.x, p.y, p.z, step);
   if (p.y <= floor) {

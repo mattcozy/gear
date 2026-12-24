@@ -4,14 +4,14 @@ import { R, canvas, resize, view } from '../art/renderer';
 import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
 import { itemModel, shards } from '../art/items';
-import { anchorModel, cable, jacketModel } from '../art/gearview';
+import { anchorModel, cable, coverMark, jacketModel } from '../art/gearview';
 import { Corpse, Crowd, Figure } from '../art/figures';
 import { Effects } from '../art/effects';
 import { ViewModel } from '../art/viewmodel';
 import { holdOf, worldGun } from '../art/armory';
 import { OPERATORS, type OperatorId } from '../art/operators';
 import { MAPS, mapOf, type GameMap } from '../sim/maps';
-import { EQUIPMENT, kitOf, type EquipId, type GearId, type Kit } from '../sim/kit';
+import { EQUIPMENT, GX, kitOf, type EquipId, type GearId, type Kit } from '../sim/kit';
 import { wearing } from '../sim/gear';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
 import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
@@ -125,7 +125,7 @@ function handle(e: GameEvent) {
     if (e.what === 'rig') sound.rig(p.kit.gear, at);
     else if (e.what === 'geared') { sound.geared(p.kit.gear, at); if (p.kit.gear === 'stick') dropJacket(p); }
     else if (e.what === 'gearoff') { if (mine && me.alive) sound.gearoff(); }
-    else if (e.what === 'boost') sound.boost(at); else if (e.what === 'roll') { sound.roll(at); fx.ring(p, '#9a9488', 0.7); }
+    else if (e.what === 'boost') sound.boost(at); else if (e.what === 'roll') { sound.roll(at); fx.ring(p, '#9a9488', 0.7); if (mine && spot) hud.say('Moving to cover', 0.6); } else if (e.what === 'leap') { sound.spring(at); sound.unstick(at); fx.ring(p, '#8d9a8a', 0.9); if (mine) shake = Math.min(1.2, shake + 0.3); }
     else if (e.what === 'stick') { sound.stick(at); if (mine) { shake = Math.min(1.4, shake + 0.35); } } else if (e.what === 'unstick') sound.unstick(at);
     else if (e.what === 'snap') { sound.reel(at); fx.ring(p, '#9a9488', 0.8); } else if (e.what === 'snapped') { sound.snapped(at); fx.ring(p, '#9a9488', 1); if (mine) { shake = Math.min(1.4, shake + 0.6); hands.land(true); } }
     else if (e.what === 'thud') { sound.thud(at); fx.ring({ x: p.x, y: p.y + 0.8, z: p.z }, '#b5b0a4', 0.8); if (mine) shake = Math.min(2.2, shake + 1.4); }
@@ -212,17 +212,27 @@ const bin = (g: T.Group) => { stage.remove(g); };
 /** the new guns say themselves when a casing leaves */
 hands.eject = (kind, n) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < n; i++) { const r = kind === 'red' ? (Math.random() - 0.5) * 0.12 : 0.16, d = kind === 'red' ? 0.3 : 0.34; fx.shell({ x: me.x + c * r - s * d, y: me.y + me.eye - (kind === 'red' ? 0.16 : 0.1), z: me.z - s * r - c * d }, yaw, me.y, kind); } };
 function rehearse() {
-  hud.rehearse(match.players.filter((p) => p.team !== me.team));
-  const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
+  hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
+  const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), coverMark(), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
   for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } hands.gear.parade(false); hands.parade(false); for (const g of extra) stage.remove(g);
 }
 function dropJacket(p: Player) { const g = jacketModel(); g.position.set(p.x, match.space.floor(p.x, p.y, p.z), p.z); g.rotation.y = p.yaw + 0.5; g.traverse((o) => { o.receiveShadow = true; }); /* flat on the floor, so no shadow: a two-sided one needs its own shader */ stage.add(g); jackets.push({ g, t: 15 }); while (jackets.length > 4) bin(jackets.shift()!.g); }
-function clearGear() { for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }
+/** Teflon Knees: the suit sweeps the floor around you and marks the spot it would take you to */
+let mark: T.Group | null = null, scanT = 0, sweep = 0, spot: { x: number; y: number; z: number } | null = null;
+function scan(dt: number) {
+  const on = playing && me.alive && wearing(me, 'knees'); if (!on) { if (mark) mark.visible = false; spot = null; scanT = sweep = 0; return; }
+  if (!mark) mark = coverMark(); if (!mark.parent) stage.add(mark); mark.visible = true; sweep = (sweep + dt / 0.9) % 1;
+  if (me.roll <= 0 && (scanT -= dt) <= 0) { scanT = 0.25; const was = !!spot; spot = match.coverFor(me); if (spot && !was) hud.say('Cover marked. Slide to go', 1.2); }
+  const [ring, pad, beam] = mark.children as T.Mesh[], glow = (m: T.Mesh, v: number) => { (m.material as T.MeshBasicMaterial).opacity = v; };
+  ring.position.set(me.x, match.space.floor(me.x, me.y, me.z) + 0.05, me.z); ring.scale.setScalar(0.4 + sweep * GX.knees.reach); glow(ring, (1 - sweep) * 0.5);
+  pad.visible = beam.visible = !!spot; if (spot) { const beat = 1 + Math.sin(clock * 9) * 0.08; pad.position.set(spot.x, spot.y + 0.06, spot.z); pad.scale.setScalar(0.42 * beat); pad.rotation.y = clock * 1.6; beam.position.set(spot.x, spot.y + 0.75, spot.z); glow(pad, 0.95); glow(beam, 0.22 + Math.sin(clock * 9) * 0.05); }
+}
+function clearGear() { if (mark) { mark.visible = false; mark.removeFromParent(); } spot = null; for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }
 function drawGear(dt: number, x: number, y: number, z: number, eye: number) {
-  line.visible = false;
+  line.visible = false; scan(dt);
   for (const p of match.players) {
     let g = anchors.get(p.id); if (p.anchor && !g) { g = anchorModel(); stage.add(g); anchors.set(p.id, g); } else if (!p.anchor && g) { bin(g); anchors.delete(p.id); }
     if (g && p.anchor) { g.position.set(p.anchor.x, match.space.floor(p.anchor.x, p.anchor.y, p.anchor.z), p.anchor.z); g.rotation.y = clock * 1.5; }

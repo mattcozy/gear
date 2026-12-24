@@ -116,3 +116,13 @@ export function jacketModel(): T.Group {
 }
 let cableM: T.Mesh | null = null;
 export const cable = () => (cableM ??= mesh(new T.CylinderGeometry(0.012, 0.012, 1, 6).rotateX(Math.PI / 2), glow('#c9c2b0', 0.9)));
+/** the suit's cover marker: a sweep over the floor, a target pad and a column of light. Unlit and see-through */
+export function coverMark(): T.Group {
+  const g = new T.Group(), mat = () => new T.MeshBasicMaterial({ color: '#7fe3ff', transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false }), flat = (q: T.BufferGeometry) => q.rotateX(-Math.PI / 2);
+  const ring = new T.Mesh(flat(new T.RingGeometry(0.965, 1, 64)), mat()), dash: number[] = [], pad = new T.BufferGeometry();
+  const arc = (r0: number, r1: number, a0: number, a1: number) => { for (let i = 0; i < 6; i++) { const a = a0 + ((a1 - a0) * i) / 6, b = a0 + ((a1 - a0) * (i + 1)) / 6, P = (r: number, t: number) => [Math.cos(t) * r, 0, Math.sin(t) * r]; dash.push(...P(r0, a), ...P(r1, a), ...P(r1, b), ...P(r0, a), ...P(r1, b), ...P(r0, b)); } };
+  for (let k = 0; k < 4; k++) { arc(0.86, 1, k * 1.5708 + 0.15, k * 1.5708 + 1.42); arc(0.1, 0.62, k * 1.5708 + 0.72, k * 1.5708 + 0.85); } arc(0, 0.09, 0, 6.2832); pad.setAttribute('position', new T.Float32BufferAttribute(dash, 3));
+  // bright at the floor, gone at the top
+  const beam = () => { const q = new T.CylinderGeometry(0.4, 0.42, 1.5, 24, 1, true), y = q.getAttribute('position'), c: number[] = []; for (let i = 0; i < y.count; i++) { const v = y.getY(i) < 0 ? 1 : 0; c.push(v, v, v); } q.setAttribute('color', new T.Float32BufferAttribute(c, 3)); const m = mat(); m.vertexColors = true; return new T.Mesh(q, m); };
+  g.add(ring, new T.Mesh(pad, mat()), beam()); g.traverse((o) => { o.frustumCulled = false; }); return g;
+}

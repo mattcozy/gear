@@ -64,7 +64,7 @@ describe('every ledge under a low ceiling, attacked with every GEAR', () => {
       for (let i = 0; i < 150; i++) {
         const a = Math.atan2(-(s.x + (r() - 0.5) * 0.3 - p.x), -(s.z + (r() - 0.5) * 0.3 - p.z)), was = { x: p.x, z: p.z, reel: !!p.reel }; if (!gear && k % 3 === 0 && i === 40) Object.assign(p, { shove: 1.5, shoveX: -Math.sin(a), shoveZ: -Math.cos(a), shoveY: p.y + 1.1, mantle: null, cling: null, slide: 0 });
         m.step(new Map([[p.id, { ...idle(a, gear === 'kickback' ? -1.3 : 0), forward: 1, sprint: true, jump: i % 20 < 10, crouch: i > 10 && r() < 0.05, fire: gear === 'kickback' && i > 10 && i % 3 === 0, gear: gear === 'snapback' && i === 120 }]])); m.events = [];
-        const where = `${gear} at ${s.kind} ${s.x},${s.z}: ${was.x.toFixed(2)},${was.z.toFixed(2)} to ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; if (!p.reel && !was.reel) expect(Math.hypot(p.x - was.x, p.z - was.z), where).toBeLessThan(0.7); expect(out(p.x, p.z), where).toBe(false); expect(p.y + p.eye, where).toBeLessThan(space.roof(p.x, p.y + 0.3, p.z) - 0.1);
+        const where = `${gear} at ${s.kind} ${s.x},${s.z}: ${was.x.toFixed(2)},${was.z.toFixed(2)} to ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; if (!p.reel && !was.reel) expect(Math.hypot(p.x - was.x, p.z - was.z), where).toBeLessThan(0.7); expect(out(p.x, p.z), where).toBe(false); expect(p.y + p.eye, where).toBeLessThan(space.roof(p.x, p.y + 0.3, p.z, 0.2, true) - 0.1);
         if (p.grounded) expect(space.roof(p.x, p.y + 0.02, p.z, 0.1) - p.y, where).toBeGreaterThan(MOVE.crouchHeight - 0.01);
       }
     }
