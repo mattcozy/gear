@@ -75,6 +75,8 @@ export const OFFICE_THINGS: Thing[] = [
   // small things that still stop you
   ...put('bin', 0.3, 0.3, 0.6, [[341, 205], [341, 296], [201.5, 402], [441, 330], [431, 449], [913, 449], [979, 246], [1111, 197], [350, 531], [961, 612], [521, 249], [823, 249]]), ...put('cooler', 0.34, 0.34, 1.26, [[348, 522.5, W], [446, 210, 0], [1013, 462, 0]]), ...put('courier', 0.8, 0.6, 0.55, [[1136, 368, W - 0.12]]),
   ...put('boxes', 0.9, 0.7, 0.62, [[961, 160, W], [980, 610, 0.1], [426, 160, -0.2], [838, 512, E]]), ...put('units', 4.2, 0.36, 2.2, [[866, 323.4, 0]], 1.45),
+  // a big stone planter somebody ran into the middle of the bridge and never picked up
+  ...put('toppled', 1.35, 1.1, 0.78, [[678, 410.5, 0.5]]),
   // dividers with plants in them stand where a visitor turns off, and stop anyone shooting from one street door to the other
   ...put('divider', 3.2, 0.5, 2, [[397, 409, E], [1018, 409, E]]),
   // halls and walkways
