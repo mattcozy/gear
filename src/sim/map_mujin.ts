@@ -35,8 +35,8 @@ const run = (a: number, b: number, holes: Hole[], put: (a: number, b: number, o?
   for (const [f, t, high] of holes) { if (f - at > 0.01) out.push(put(at, f)); if (!high) out.push(put(f, t, { b: D, kind: 'lintel' })); at = t; }
   if (b - at > 0.01) out.push(put(at, b)); return out;
 };
-const alongX = (z: number, a: number, b: number, holes: Hole[] = [], kind = 'wall', h = H) => run(a, b, holes, (p, q, o) => S(p, q, z - T, z + T, h, kind, o));
-const alongZ = (x: number, a: number, b: number, holes: Hole[] = [], kind = 'wall', h = H) => run(a, b, holes, (p, q, o) => S(x - T, x + T, p, q, h, kind, o));
+const alongX = (z: number, a: number, b: number, holes: Hole[] = [], kind = 'wall', h = H) => run(a, b, holes, (p, q, o) => S(p, q, z - T, z + T, h, kind, kind === 'wall' ? o : o && { b: o.b }));
+const alongZ = (x: number, a: number, b: number, holes: Hole[] = [], kind = 'wall', h = H) => run(a, b, holes, (p, q, o) => S(x - T, x + T, p, q, h, kind, kind === 'wall' ? o : o && { b: o.b }));
 /** six even rises to street level. (x, z) is the middle of the low edge, dx/dz the way up */
 const stair = (x: number, z: number, dx: number, dz: number, width: number, kind = 'step'): Solid[] => Array.from({ length: 5 }, (_, i) => { const t = 0.4 * (i + 0.5), h = (P * (i + 1)) / 6; return { x: x + dx * t, z: z + dz * t, w: dx ? 0.4 : width, d: dz ? 0.4 : width, h, kind, label: `${dx},${dz}` }; });
 /** something standing on the street level */

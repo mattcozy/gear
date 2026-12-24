@@ -1,15 +1,15 @@
 // Mujin Auto-Rail's look: a Japanese metro that runs itself. White tile and blue-white light below, a maple park at dusk at one end, wet neon streets at the other.
 // Every solid in the layout is drawn from the layout itself, so what looks solid is solid. The rest is trim, scenery and light.
-import { T, Q, skin, tile, glow, uvBox, rbox, rng, Batch } from './materials.js';
+import { T, Q, flatMetal, glow, uvBox, rbox, rng, Batch } from './materials.js';
 import { cyl, sun } from './pieces.js';
 import { mapOf } from '../sim/maps';
 import { COURT, D, H, HX, HZ, P, POND, POND_Z, TRAIN, WELLS, Z } from '../sim/map_mujin';
 import type { Solid } from '../sim/solid';
 
 const M = {
-  white: () => skin('#c9d0d2', 0.42), body: () => skin('#b7c0c4', 0.3, 0.55), dark: () => skin('#15191d', 0.35, 0.2), glass: () => skin('#0a1118', 0.08, 0.5), steel: () => skin('#6c767c', 0.42, 0.65), slate: () => skin('#363f46', 0.6), grey: () => skin('#7e888c', 0.7),
-  floor: () => skin('#8d979a', 0.32), bed: () => skin('#23282b', 0.9), wet: () => skin('#1b2027', 0.16, 0.15), kerb: () => skin('#5a6167', 0.3), ramp: () => skin('#6d7276', 0.35), roof: () => skin('#20262b', 0.85), ceil: () => skin('#aab4b8', 0.7), sand: () => skin('#6f6657', 0.95), stone: () => skin('#57595a', 0.9), bark: () => skin('#2f241d', 0.95), hedge: () => skin('#26372a', 1), wood: () => skin('#6b4c33', 0.7), amber: () => skin('#c98a1e', 0.5), blue: () => skin('#2c5872', 0.7), solar: () => skin('#0e1f3d', 0.12, 0.6),
-  leaf: (i: number) => skin(['#8f2a1b', '#b4461d', '#c4702a'][i % 3], 0.95), lamp: () => glow('#dcefff', 1.5), route: () => glow('#ffa726', 1.1), cyan: () => glow('#5fd8ff', 1.3), red: () => glow('#ff5a2a', 1.8),
+  white: () => flatMetal('#c9d0d2', 0.42, 0), body: () => flatMetal('#b7c0c4', 0.3, 0.55), dark: () => flatMetal('#15191d', 0.35, 0.2), glass: () => flatMetal('#0a1118', 0.08, 0.5), steel: () => flatMetal('#6c767c', 0.42, 0.65), slate: () => flatMetal('#363f46', 0.6, 0), grey: () => flatMetal('#7e888c', 0.7, 0),
+  floor: () => flatMetal('#8d979a', 0.32, 0), bed: () => flatMetal('#23282b', 0.9, 0), wet: () => flatMetal('#1b2027', 0.16, 0.15), kerb: () => flatMetal('#5a6167', 0.3, 0), ramp: () => flatMetal('#6d7276', 0.35, 0), roof: () => flatMetal('#20262b', 0.85, 0), ceil: () => flatMetal('#aab4b8', 0.7, 0), sand: () => flatMetal('#6f6657', 0.95, 0), stone: () => flatMetal('#57595a', 0.9, 0), bark: () => flatMetal('#2f241d', 0.95, 0), hedge: () => flatMetal('#26372a', 1, 0), wood: () => flatMetal('#6b4c33', 0.7, 0), amber: () => flatMetal('#c98a1e', 0.5, 0), blue: () => flatMetal('#2c5872', 0.7, 0), solar: () => flatMetal('#0e1f3d', 0.12, 0.6),
+  leaf: (i: number) => flatMetal(['#8f2a1b', '#b4461d', '#c4702a'][i % 3], 0.95, 0), lamp: () => glow('#dcefff', 1.5), route: () => glow('#ffa726', 1.1), cyan: () => glow('#5fd8ff', 1.3), red: () => glow('#ff5a2a', 1.8),
 };
 const canvas = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 /** every sign on one sheet, so they all cost one draw */
@@ -17,13 +17,15 @@ const SIGNS = [['自動運行線', 'Automated Transit Line', '#0f2a3d', '#eaf6ff
 const sheet = () => { const t = canvas(1024, 1024, (x) => { x.textAlign = 'center'; x.textBaseline = 'middle'; SIGNS.forEach(([ja, en, bg, fg], i) => { const y = i * 128; x.fillStyle = bg; x.fillRect(0, y, 1024, 128); x.fillStyle = '#ffa726'; if (i !== 1 && i !== 2) x.fillRect(0, y + 119, 1024, 9); x.fillStyle = fg; x.font = "600 66px 'Hiragino Sans','Yu Gothic','Noto Sans CJK JP','Noto Sans JP',sans-serif"; x.fillText(ja, en ? 270 : 512, y + 64, 440); x.font = "600 50px 'Saira Condensed',sans-serif"; x.fillText(en, 750, y + 66, 460); }); }); return new T.MeshStandardMaterial({ map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: 0.75, roughness: 0.4 }); };
 /** lit windows, for the city beyond the edge */
 const windows = () => { const r = rng(41), t = canvas(128, 256, (x) => { x.fillStyle = '#0c1016'; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 8; i++) for (let j = 0; j < 16; j++) { const k = r(); x.fillStyle = k < 0.16 ? '#ffd9a0' : k < 0.3 ? '#a9d6ff' : k < 0.36 ? '#ff7a4a' : '#19212a'; x.fillRect(i * 16 + 2, j * 16 + 3, 12, 9); } }); return new T.MeshStandardMaterial({ map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.5 }); };
+/** clean white tile, 25 cm across */
+const whiteTile = () => { const r = rng(5); return new T.MeshStandardMaterial({ roughness: 0.28, map: canvas(256, 256, (x) => { x.fillStyle = '#8d989c'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 64; i++) { const k = 196 + Math.floor(r() * 14); x.fillStyle = `rgb(${k - 4},${k + 2},${k + 4})`; x.fillRect((i % 8) * 32 + 1, Math.floor(i / 8) * 32 + 1, 30, 30); } }) }); };
 const grass = () => { const r = rng(9); return new T.MeshStandardMaterial({ roughness: 1, map: canvas(256, 256, (x) => { x.fillStyle = '#36422e'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { x.fillStyle = ['#2b3626', '#445238', '#4d5a3a', '#3a4530'][Math.floor(r() * 4)]; x.fillRect(r() * 256, r() * 256, 1.5, 3 + r() * 4); } for (let i = 0; i < 130; i++) { x.fillStyle = i % 2 ? '#8f2a1b' : '#b4561d'; x.fillRect(r() * 256, r() * 256, 4, 3); } }) }); };
 const V = (x: number, z: number) => new T.Vector3(x, 0, z);
 const shore = (pad = 0) => { const n = POND.length, z = (i: number) => POND_Z + i + 0.5 + (i ? (i === n - 1 ? 0.5 + pad : 0) : -0.5 - pad), L = POND.map(([a], i) => V(a - pad, z(i))), R = POND.map(([, b], i) => V(b + pad, z(i))); return new T.CatmullRomCurve3([...R, ...L.reverse()], true, 'centripetal').getPoints(64).slice(0, 64); };
-const flat = (pts: T.Vector3[], holes: T.Vector3[][] = []) => { const v = (p: T.Vector3) => new T.Vector2(p.x, -p.z), s = new T.Shape(pts.map(v)); s.holes = holes.map((h) => new T.Path(h.map(v))); return new T.ShapeGeometry(s).rotateX(-Math.PI / 2); };
+const flat = (pts: T.Vector3[], holes: T.Vector3[][] = []) => { const v = (p: T.Vector3) => new T.Vector2(p.x, -p.z), s = new T.Shape(pts.map(v)); s.holes.push(...holes.map((h) => new T.Path(h.map(v)))); return new T.ShapeGeometry(s).rotateX(-Math.PI / 2); };
 
 export function mujin(s: T.Scene) {
-  const map = mapOf('mujin'), b = new Batch(), R = rng(77), signs = sheet(), city = windows(), turf = grass(), tiles = tile() as T.Material, N = Math.PI;
+  const map = mapOf('mujin'), b = new Batch(), R = rng(77), signs = sheet(), city = windows(), turf = grass(), tiles = whiteTile(), N = Math.PI;
   // one solid's own space: x across, y up from its foot, z along
   const part = (q: Solid) => { const r = q.r ?? 0, c = Math.cos(r), n = Math.sin(r); return (m: T.Material, w: number, h: number, d: number, x = 0, y = 0, z = 0, round = 0) => b.add(m, round && Q.level > 0 ? rbox(w, h, d, round) : uvBox(w, h, d, 0.5), q.x + x * c + z * n, (q.b ?? 0) + y + h / 2, q.z - x * n + z * c, 0, r); };
   const board = (i: number, x: number, y: number, z: number, w: number, turn = 0) => { const g = new T.PlaneGeometry(w, w / 8), u = g.attributes.uv; for (let k = 0; k < 4; k++) u.setY(k, 1 - (i + 1 - u.getY(k)) / 8); b.add(signs, g, x, y, z, 0, turn); };
