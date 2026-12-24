@@ -6,7 +6,7 @@ import { H, HX, HZ, MID, P, SKYLIGHT, TALL, WELL, Z, armAt, out } from '../sim/m
 import { MUJIN } from '../sim/maps';
 import { paint, std } from './materials.js';
 import { HP, M, PI, S, at, bill, board, cb, cyl, fine, flat, label, plant, plot, rng, signL, stoneFloor, strip, tactile, tile, tube, tunnelC, turned, uvBox, wetSlab, wetTar, type B, type Mat } from './mujin_bits';
-import { cells, turf } from './mujin_park';
+import { cells } from './mujin_park';
 import { fan, flight, thing } from './mujin_station';
 import { puddle } from './mujin_sky';
 
@@ -23,7 +23,7 @@ function shop(b: B, x: number, z: number, a: number, w: number, k: number, spill
 const blade = (b: B, x: number, y: number, z: number, a: number, k: number) => { const [row, half] = [[8, 0], [9, 1], [8, 1], [9, 0]][k % 4], p = at(b, x, y, z, a); p.add(M.dark(), cb(0.18, 2.9, 0.76, 0.02), 0, 0, 0.55); for (const e of [-1, 1]) p.add(signL(), label(row, 2.76, half), e * 0.093, 0, 0.55, 0, e * HP, HP); for (const h of [-1, 1]) p.add(M.steel(), cb(0.05, 0.05, 0.3, 0.01), 0, h, 0.1); };
 /** a block with some of its lamps on. Windows sit where the wall picture has them */
 function block(b: B, x: number, z: number, a: number, w: number, d: number, h: number, style: 0 | 1 | 2 | 3, near: boolean, r: () => number, y = P) {
-  X.cityBlock(b, x, y, z, a, w, d, h, style, near); const W = Math.max(2, Math.round(w / 3.5)), D = Math.max(2, Math.round(d / 3.5)), n = Math.max(2, Math.round(h / 3.2)), p = at(b, x, y, z, a); for (const [l, e, t] of [[W, D, 0], [W, D, PI], [D, W, HP], [D, W, -HP]]) for (let i = 0; i < l; i++) for (let j = 0; j < n; j++) { if (r() > (near ? 0.36 : 0.24)) continue; const X0 = -l * 1.75 + (i + 0.5) * 3.5, Z0 = e * 1.75 + 0.03; p.add(rooms(), room(Math.floor(r() * 8), 1.75, 1.45), X0 * Math.cos(t) + Z0 * Math.sin(t), 3.8 + (j + 0.52) * 3.2, -X0 * Math.sin(t) + Z0 * Math.cos(t), 0, t); }
+  X.cityBlock(b, x, y, z, a, w, d, h, style, near); const W = Math.max(2, Math.round(w / 3.5)), D = Math.max(2, Math.round(d / 3.5)), n = Math.max(2, Math.round(h / 3.2)), p = at(b, x, y, z, a); for (const [l, e, t] of [[W, D, 0], [W, D, PI], [D, W, HP], [D, W, -HP]]) for (let i = 0; i < l; i++) for (let j = 0; j < n; j++) { if (r() > (near ? 0.36 : fine() ? 0.24 : 0.1)) continue; const X0 = -l * 1.75 + (i + 0.5) * 3.5, Z0 = e * 1.75 + 0.03; p.add(rooms(), room(Math.floor(r() * 8), 1.75, 1.45), X0 * Math.cos(t) + Z0 * Math.sin(t), 3.8 + (j + 0.52) * 3.2, -X0 * Math.sin(t) + Z0 * Math.cos(t), 0, t); }
 }
 /** a driverless bus or shuttle standing along z: rounded shell, glass right round, no cab */
 function bus(b: B, x: number, z: number, a: number, w: number, L: number, h: number, pod = false) {
@@ -37,7 +37,7 @@ function bus(b: B, x: number, z: number, a: number, w: number, L: number, h: num
 
 /* ---------- the court and its arms ---------- */
 function court(b: B) {
-  const pave = wetSlab('#6b6a64', 4), t = tile(), con = tunnelC('#8f8d85'), n = 44, side = (s: number, k: number) => { const q = armAt(k, s), o = s > 0 ? [Math.cos(q.r), -Math.sin(q.r)] : [-Math.cos(q.r), Math.sin(q.r)]; return { x: q.x, z: q.z, ox: o[0], oz: o[1], y: P * k }; };
+  const pave = wetSlab('#6b6a64', 4), t = tile(), con = tunnelC('#8f8d85'), n = fine() ? 44 : 22, side = (s: number, k: number) => { const q = armAt(k, s), o = s > 0 ? [Math.cos(q.r), -Math.sin(q.r)] : [-Math.cos(q.r), Math.sin(q.r)]; return { x: q.x, z: q.z, ox: o[0], oz: o[1], y: P * k }; };
   const poly: number[][] = [[MID - 7.8, 28.4], [MID + 7.8, 28.4], [MID + 7.8, 30.1], [MID + 5.4, 30.1], [MID + 5.4, 33.5]]; for (let i = 1; i <= 8; i++) { const a = (i / 8) * HP; poly.push([MID + 2.6 + 2.8 * Math.cos(a), 33.5 + 2.8 * Math.sin(a)]); } for (let i = 8; i >= 0; i--) { const a = (i / 8) * HP; poly.push([MID - 2.6 - 2.8 * Math.cos(a), 33.5 + 2.8 * Math.sin(a)]); } poly.push([MID - 5.4, 30.1], [MID - 7.8, 30.1]); b.add(pave, plot(poly, 0.004, 0.31));
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const p = side(s, i / n), q = side(s, (i + 1) / n), e = 1.2, I0 = [p.x - p.ox * e, p.z - p.oz * e], I1 = [q.x - q.ox * e, q.z - q.oz * e], O0 = [p.x + p.ox * e, p.z + p.oz * e], O1 = [q.x + q.ox * e, q.z + q.oz * e]; b.add(pave, fan([[I0[0], p.y, I0[1]], [I1[0], q.y, I1[1]], [O1[0], q.y, O1[1]], [O0[0], p.y, O0[1]]], 0.31));
       b.add(t, fan([[I0[0], 0, I0[1]], [I1[0], 0, I1[1]], [I1[0], q.y + 0.12, I1[1]], [I0[0], p.y + 0.12, I0[1]]], 1.25)).add(con, fan([[O0[0], p.y, O0[1]], [O1[0], q.y, O1[1]], [O1[0], P, O1[1]], [O0[0], P, O0[1]]], 0.33));
@@ -73,7 +73,7 @@ function house(b: B) {
 function gear(b: B, r: () => number) {
   let n = 0; for (const q of MUJIN.solids) { if (q.z < 8 || q.kind === 'above') continue; const { x, z, w, d, h } = q, court0 = (q.b ?? 0) < 1 && z > 28.6, a = q.r ?? 0; if (!court0 && (q.b ?? 0) < P - 0.1) continue; n++; const Y = court0 ? 0 : P, t = h - Y, p = at(b, x, Y, z, a);
     switch (q.kind) {
-      case 'planter': case 'planter2': I.planter(b, x, Y, z, a, w, d, t * 0.55, r, X.K.concrete(), 0.5); I.hedge(b, x, Y + t * 0.5, z, a, w * 0.86, d * 0.8, t * 0.5, r); b.add(turf(), cb(w * 0.82, t * 0.48, d * 0.76, 0.06, 0.6), x, Y + t * 0.74, z, 0, a); break;
+      case 'planter': case 'planter2': I.planter(b, x, Y, z, a, w, d, t * 0.55, r, X.K.concrete(), 0.5); I.hedge(b, x, Y + t * 0.5, z, a, w * 0.86, d * 0.8, t * 0.5, r); b.add(flat('#34432a', 0.95), cb(w * 0.82, t * 0.46, d * 0.76, 0.06), x, Y + t * 0.73, z, 0, a); break;
       case 'bus': bus(b, x, z, 0, w, d, t); break; case 'pod': bus(b, x, z, a, w, d, t, true); break;
       case 'cab': X.car(b, x, P, z, a + HP, 'hatch', { col: '#b8b9b2' }, d); break;
       case 'shelter': for (const e of [-1, 0, 1]) p.add(M.dark(), cb(0.09, 2.4, 0.09, 0.01), w / 2 - 0.12, 1.2, e * (d / 2 - 0.15)); p.add(M.dark(), cb(w + 0.6, 0.1, d + 0.3, 0.03), -0.2, 2.45, 0).add(S.clear(), new T.PlaneGeometry(d - 0.3, 1.9), w / 2 - 0.1, 1.25, 0, 0, HP).add(X.K.wood(), cb(0.42, 0.05, d * 0.7, 0.01, 1), 0.1, 0.46, 0.3).add(M.dark(), cb(0.08, 0.46, 0.4, 0.01), 0.1, 0.23, -0.4).add(M.dark(), cb(0.08, 0.46, 0.4, 0.01), 0.1, 0.23, 1); strip(b, x - 0.2, P + 2.4, z, 0, 2.6); board(b, x - 0.7, P + 2.72, z, -HP, 14, 1.9, { half: 0 }); at(b, x, P, z - d / 2 + 0.24, 0).add(M.dark(), cb(0.95, 1.9, 0.12, 0.015), 0, 1.15, 0); bill(at(b, x, P, z - d / 2 + 0.17, PI), 0, 1.25, 1, 0.8, 1.2); lay(b, shine('#ffe6c8', 0.13), LIGHT.soft, x - 0.9, z, 3, 4.6, 0, P + 0.045); contact(b, x, z, w, d, 0, P); break;
@@ -93,7 +93,7 @@ function gear(b: B, r: () => number) {
 function city(b: B, far: B) {
   const r = rng(51);
   // blocks standing over the line: they hide each end from the other
-  for (const q of MUJIN.solids) if (q.kind === 'above') { const y = q.b ?? P, big = q.w * q.d > 60; block(b, q.x, q.z, q.r ?? 0, q.w, q.d, q.h - y - 4.4, big ? 2 : 1, false, r, y); }
+  for (const q of MUJIN.solids) if (q.kind === 'above') { const y = q.b ?? P, big = q.w * q.d > 60; block(b, q.x, q.z, q.r ?? 0, q.w, q.d, q.h - y - 4.4, big ? 2 : 1, false, r, y); const W = Math.max(2, Math.round(q.w / 3.5)) * 3.5, D = Math.max(2, Math.round(q.d / 3.5)) * 3.5, p = at(b, q.x, y, q.z, q.r ?? 0); for (const [l, e, t] of [[W, D, PI], [W, D, 0], [D, W, HP], [D, W, -HP]]) { const n = Math.round(l / 1.75); for (let i = 0; i < n; i++) if (r() < 0.6) { const X0 = -l / 2 + (i + 0.5) * (l / n), Z0 = e / 2 + 0.06; p.add(rooms(), room(Math.floor(r() * 8), l / n - 0.14, 1.9), X0 * Math.cos(t) + Z0 * Math.sin(t), 2.1, -X0 * Math.sin(t) + Z0 * Math.cos(t), 0, t); } } }
   // near the plaza
   for (const [x, z, w, d, h, s] of [[-17, 26.5, 14, 10.5, 19, 1], [-17, 39.5, 14, 10.5, 25, 2], [37.5, 15, 14, 14, 22, 0], [37.5, 31, 14, 10.5, 16, 1], [37.5, 44.5, 14, 10.5, 27, 2], [-8, 59.5, 17.5, 10.5, 24, 3], [10.5, 60.5, 14, 14, 17, 2], [28, 59.5, 14, 10.5, 29, 0]] as number[][]) block(b, x, z, 0, w, d, h, s as 0, true, r);
   let k = 0; for (const z of [23.6, 27.6, 31.4, 36.4, 40.4, 44]) { shop(b, -9.9, z, HP, 3.6, k++); if (k % 2) blade(b, -9.9, P + 5.4, z + 1.9, HP, k); } for (const z of [11.4, 17.6, 28, 32.6, 41.4, 46]) { shop(b, 30.4, z, -HP, 3.8, k++); if (k % 2) blade(b, 30.4, P + 5.6, z - 2, -HP, k); } for (const x of [-12, -7.6, -3.2, 5.6, 10.5, 15.4, 24, 28.6]) { shop(b, x, x > 4 && x < 17 ? 53.4 : 54.1, PI, 4, k++, false); if (k % 3 === 0) blade(b, x + 2.1, P + 5.6, x > 4 && x < 17 ? 53.4 : 54.1, PI, k); }
