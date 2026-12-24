@@ -384,6 +384,7 @@ input.onLockLost = pause; document.addEventListener('visibilitychange', () => { 
 /* ---------- pictures of the map for the title screen and previews ---------- */
 const tour = new T.PerspectiveCamera(52, 1, 0.1, 400);
 const PATHS: Record<string, [number, number, number, number, number, number][]> = {
+  mayday: [[-15, 5.5, 9, 0, 1, -2], [-3, 4.5, 16, 4, 1.5, 0], [14, 5, 6, 0, 1.5, -3], [9, 5, -11, -4, 1.5, 0], [-9, 5, -11, 0, 1, 0]],
   dockyard: [[-9, 6.8, 21.5, 0, 1.8, -1], [8, 8.5, 21, 0, 1.5, -2], [21, 4.2, 6, -4, 2.5, -3], [14, 7.5, -19, -2, 1.5, 0], [-13, 4.6, -10.5, 2, 2.6, 0]],
   stack: [[-13, 5, 7, 0, 1.6, -1], [0, 4.4, 11.5, 0, 2, 0], [12, 4.4, 9, 0, 1.8, 0], [0, 4.4, 11.5, 0, 2, 0]],
   baths: [[-3.5, 2.4, 6.2, 1, 0, -2], [-2.2, 2.2, 5.3, 1, 0, -2]],

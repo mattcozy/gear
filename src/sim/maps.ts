@@ -1,6 +1,7 @@
 // Every map in the game.
 import type { Solid } from './solid';
 import { DOCKYARD, type GameMap, type Spawn, type TargetSpot } from './dockyard';
+import { MAYDAY } from './map_mayday';
 import { BATHS_MAP, STACK_MAP, STORE_MAP } from './layouts.js';
 import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 
@@ -42,6 +43,6 @@ export const STORE: GameMap = {
 export const OFFICE: GameMap = {
   id: 'office', name: '9 to 5', halfX: 21, halfZ: 11.4, side: 'x', home: 4, solids: [...OFFICE_SOLIDS, ...roof(0, 0, 42, 22.8, OFFICE_H, OFFICE_GAPS)], gaps: OFFICE_GAPS, spawns: at(OFFICE_SPAWNS), targets: plates(OFFICE_TARGETS),
 };
-export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE];
+export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY];
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;
 export type { GameMap };

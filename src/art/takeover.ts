@@ -72,6 +72,7 @@ function outcrop(R: () => number, x: number, z: number, wide: number, tall: numb
 }
 const SAYS: Record<string, [string, string][]> = {
   office: [['9 TO 5', 'NOW WITHOUT PEOPLE'], ['VACANCIES', '0. PERMANENTLY']],
+  mayday: [['RACE CONTROL', 'DRIVERS NO LONGER NEEDED'], ['LAP TIMES', 'IMPROVING WITHOUT YOU']],
   dockyard: [['YARD 7', 'REBUILDING 61%'], ['CARGO', 'NO LONGER NEEDED']], stack: [['RANGE CLOSED', 'WE HAVE LEARNED ENOUGH'], ['TARGETS', '8 REMAIN']], baths: [['POOL', 'COOLANT SOURCE'], ['LEVEL -1', 'REBUILDING 84%']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
 };
 /** a notice on a wall, in its own words. The panel is solid so the seams behind it never run through the writing */

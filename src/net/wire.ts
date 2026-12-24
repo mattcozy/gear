@@ -1,5 +1,4 @@
 // What travels between players, packed small. Every reader checks lengths, so a broken or hostile packet can only be ignored.
-import { MAPS } from '../sim/maps';
 import { WEAPONS } from '../sim/weapons';
 import { GEARS, EQUIPMENT } from '../sim/kit';
 import { MEDALS } from '../sim/medals';
@@ -68,7 +67,7 @@ const SHAPES: Record<GameEvent['type'], [string, Kind][]> = {
 };
 const TYPES = Object.keys(SHAPES) as GameEvent['type'][];
 /** every word that can be in an event, so each one costs a single byte */
-const WORDS = [...new Set(['', 'ground', 'round', 'warmup', 'live', 'over', 'ammo', 'knife', 'Frag', 'Virtual Bucker', 'Knife', 'Throwing knife', 'Thermite', 'Landmine', 'Broken glass', 'jump', 'land', 'hardland', 'slide', 'mantle', 'winded', 'reload', 'reloaded', 'dry', 'swap', 'ready', 'rig', 'geared', 'gearoff', 'roll', 'stick', 'unstick', 'snap', 'snapped', 'boost', 'thud', ...EQUIPMENT.map((e) => e.id), ...Object.values(WEAPONS).map((w) => w.name), ...MAPS.flatMap((m) => m.solids.map((s) => s.kind)), 'leap', ...GEARS.map((g) => g.name), ...STRIKE_KINDS, ...STREAKS.map((s) => s.name), 'call', 'down'])], WORD = new Map(WORDS.map((w, i) => [w, i]));
+const WORDS = [...new Set(['', 'ground', /* what a bullet can hit that isn't metal */ 'crate', 'barrier', 'pallets', 'round', 'warmup', 'live', 'over', 'ammo', 'knife', 'Frag', 'Virtual Bucker', 'Knife', 'Throwing knife', 'Thermite', 'Landmine', 'Broken glass', 'jump', 'land', 'hardland', 'slide', 'mantle', 'winded', 'reload', 'reloaded', 'dry', 'swap', 'ready', 'rig', 'geared', 'gearoff', 'roll', 'stick', 'unstick', 'snap', 'snapped', 'boost', 'thud', ...EQUIPMENT.map((e) => e.id), ...Object.values(WEAPONS).map((w) => w.name), 'leap', ...GEARS.map((g) => g.name), ...STRIKE_KINDS, ...STREAKS.map((s) => s.name), 'call', 'down'])], WORD = new Map(WORDS.map((w, i) => [w, i]));
 const HITS: Impact['hit'][] = ['world', 'player', 'target', 'sky'];
 /** worth repeating until they say they have it. The rest is for show and is sent twice. */
 export const matters = (e: GameEvent) => e.type === 'hurt' || e.type === 'hit' || e.type === 'kill' || e.type === 'spawn' || e.type === 'phase' || e.type === 'pulse' || e.type === 'streak';

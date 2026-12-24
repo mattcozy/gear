@@ -8,7 +8,7 @@ const PI = Math.PI, UP = 3, { length: CL, width: CW, height: CH } = CONTAINER;
 
 export interface Yard { scene: T.Scene; update(time: number): void; sunDir: T.Vector3; bridge: T.Group }
 
-function overcast(): T.Mesh {
+export function overcast(): T.Mesh {
   // a painted sky: heavy cloud, with low sun breaking through behind the west side
   const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), r = rng(41);
   const G = 64, g = Float32Array.from({ length: G * G }, () => r()), s = (a: number, b: number) => {
