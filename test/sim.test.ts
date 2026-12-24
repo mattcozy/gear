@@ -188,7 +188,7 @@ it('going over the edge kills you by your own hand, or for whoever threw you in 
   for (const [wait, mine] of [[-1, false], [0, true], [260, false]] as const) {
     const m = new Match(mapOf('rise'), rng(4), { ...TDM, warmup: 0, limit: 99 }), a = m.add('a', 0, false), b = m.add('b', 1, false), kills: unknown[] = [], go = (n: number) => { for (let i = 0; i < n; i++) { m.step(new Map()); kills.push(...m.events.filter((e) => e.type === 'kill')); m.events = []; } };
     Object.assign(a, { x: -7.7, y: 0, z: 14, yaw: Math.PI / 2, protection: 0 }); Object.assign(b, { x: -8.4, y: 0, z: 14, protection: 0 }); if (wait >= 0) (m as unknown as { repel(p: unknown): void }).repel(a); Object.assign(b, { shove: 0, x: 10, y: 0, z: 9 }); go(Math.max(0, wait));
-    Object.assign(b, { x: -12, y: 0, z: 14, vx: 0, vz: 0, protection: 0 }); go(90); expect(kills).toMatchObject([{ who: b.id, by: mine ? a.id : b.id, weapon: mine ? 'Magnetic Repulsion' : 'Fell' }]); expect(a.kills).toBe(mine ? 1 : 0); expect(m.drops.length).toBe(0);
+    Object.assign(b, { x: -5.5, y: 0, z: 23, vx: 0, vz: 0, protection: 0 }); go(90); expect(kills).toMatchObject([{ who: b.id, by: mine ? a.id : b.id, weapon: mine ? 'Magnetic Repulsion' : 'Fell' }]); expect(a.kills).toBe(mine ? 1 : 0); expect(m.drops.length).toBe(0);
   }
 });
 
