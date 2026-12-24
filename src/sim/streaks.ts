@@ -23,18 +23,18 @@ export const SX = {
   overclock: { fall: 27, time: 25, radius: 8, from: 5, gain: 4, most: 26 },
   overwatch: { time: 24, high: 15, round: 0.42, range: 60, damage: 14, burst: 9, every: 0.085, rest: 0.95, spread: 0.34 },
   gunner: { time: 22, every: 0.19, damage: 62, radius: 2.7, heat: 0.075, cool: 0.36 },
-  hound: { time: 35, speed: 8.2, reach: 1.55, damage: 75, every: 0.8 },
+  /** `rest`: seconds it stands over whoever it just killed */ hound: { time: 28, speed: 7.2, reach: 1.55, damage: 60, every: 1, rest: 3 },
   blackout: { time: 15 },
   takeover: { time: 20, near: 0.95, wait: 0.5, damage: 70, rest: 1 },
   spike: { time: 1.1 },
-  reaper: { count: 6, time: 16, speed: 3.6, radius: 0.95, every: 0.15, damage: 26 },
+  reaper: { count: 6, time: 14, speed: 3, radius: 0.95, every: 0.15, damage: 26 },
   singularity: { time: 7 },
 } as const;
 /** something a streak has put in the world. Friends playing online only hear about its place, `yaw` and `pitch` */
 export interface Strike { id: number; kind: StreakId | 'bomblet' | 'spike'; who: number; x: number; y: number; z: number; yaw: number; pitch: number; age: number; health: number; wait: number; left: number; foe: number; vy?: number; to?: Vec3; path?: Vec3[]; think?: number; ctl?: Command; felt?: Map<number, number> }
 export const STRIKE_KINDS: Strike['kind'][] = [...STREAKS.map((s) => s.id), 'bomblet', 'spike'];
 /** what bullets and blasts can wreck: how much it takes, how big it is and how far its middle is off the ground */
-const HULL: Partial<Record<Strike['kind'], [health: number, size: number, up: number]>> = { stray: [90, 0.4, 0], rats: [40, 0.36, 0.25], turncoat: [280, 0.5, 0.8], hotwire: [260, 0.65, 0.45], gridlock: [220, 0.45, 0.9], nest: [260, 0.8, 0], overclock: [700, 1.2, 1.3], overwatch: [700, 1.8, 0], gunner: [700, 1.8, 0], hound: [380, 0.62, 0.5] };
+const HULL: Partial<Record<Strike['kind'], [health: number, size: number, up: number]>> = { stray: [90, 0.4, 0], rats: [40, 0.36, 0.25], turncoat: [280, 0.5, 0.8], hotwire: [260, 0.65, 0.45], gridlock: [220, 0.45, 0.9], nest: [260, 0.8, 0], overclock: [700, 1.2, 1.3], overwatch: [700, 1.8, 0], gunner: [700, 1.8, 0], hound: [300, 0.62, 0.5] };
 export const PILOTED = new Set<string>(STREAKS.filter((s) => s.pilot).map((s) => s.id));
 const NAMES = new Set<string>(STREAKS.map((s) => s.name));
 export interface Spot extends Vec3 { ok: boolean }
@@ -50,7 +50,9 @@ export class Strikes {
   private add(p: Player, kind: Strike['kind'], at: Vec3, yaw = 0, pitch = 0): Strike { const s: Strike = { id: 20000 + (this.n++ % 40000), kind, who: p.id, x: at.x, y: at.y, z: at.z, yaw, pitch, age: 0, health: HULL[kind]?.[0] ?? 1, wait: 0, left: 0, foe: -1 }; this.list.push(s); return s; }
   private drop(s: Strike) { this.list = this.list.filter((q) => q !== s); const by = this.m.get(s.who); if (by && by.steer === s.id) by.steer = 0; }
   private foes(p: Player) { return this.m.players.filter((q) => q.alive && q.team !== p.team && q.protection <= 0); }
-  private nearest(p: Player, at: Vec3) { let best: Player | null = null, d = Infinity; for (const q of this.foes(p)) { const l = Math.hypot(q.x - at.x, q.z - at.z) + Math.abs(q.y - at.y) * 2; if (l < d) { d = l; best = q; } } return best; }
+  /** machines leave people alone for their first few seconds back, so nobody is hunted at the spot they return to */
+  private born = new Map<number, number>(); private hunted(p: Player) { return this.foes(p).filter((q) => this.m.time - (this.born.get(q.id) ?? this.m.time) > 3.5); }
+  private nearest(p: Player, at: Vec3) { let best: Player | null = null, d = Infinity; for (const q of this.hunted(p)) { const l = Math.hypot(q.x - at.x, q.z - at.z) + Math.abs(q.y - at.y) * 2; if (l < d) { d = l; best = q; } } return best; }
   /** is this side in someone's Blackout? */
   dark(team: number) { return this.list.some((s) => s.kind === 'blackout' && (this.m.get(s.who)?.team ?? team) !== team); }
 
@@ -139,7 +141,7 @@ export class Strikes {
   /** bursts at whoever it can see. It lags behind anyone who keeps moving */
   private strafe(s: Strike, by: Player, from: Vec3, G: Gun, ready: (q: Player) => boolean = () => true) {
     if ((s.wait -= TICK) > 0) return; const id = s.kind as StreakId;
-    if (s.left <= 0) { const seen = this.foes(by).filter((q) => this.sees(from, q, G.range)), was = seen.find((q) => q.id === s.foe), q = was ?? seen[Math.floor(this.random() * seen.length)]; s.wait = 0.25; s.foe = q ? q.id : -1; if (q) s.left = G.burst; return; }
+    if (s.left <= 0) { const seen = this.hunted(by).filter((q) => this.sees(from, q, G.range)), was = seen.find((q) => q.id === s.foe), q = was ?? seen[Math.floor(this.random() * seen.length)]; s.wait = 0.25; s.foe = q ? q.id : -1; if (q) s.left = G.burst; return; }
     const q = this.m.get(s.foe); if (!q?.alive) { s.left = 0; s.foe = -1; s.wait = G.rest; return; } if (!ready(q)) return; if (--s.left <= 0) { s.wait = G.rest; if (id === 'overwatch') s.foe = -1; } else s.wait = G.every;
     const r = () => (this.random() + this.random() - 1) * G.spread * 2, d = this.aimAt(from, { x: q.x - q.vx * 0.11 + r(), y: q.y + q.height * 0.6 + r() * 0.8, z: q.z - q.vz * 0.11 + r() }), h = this.fire(by, id, from, d, G.range + 5); if (h.v) this.m.damage(h.v, by, G.damage, false, d, h.at, h.t, streakOf(id).name);
   }
@@ -153,7 +155,7 @@ export class Strikes {
   private falls(s: Strike, by: Player, speed: number, wide: number) { if (s.wait <= 0) return true; const T = s.to!; s.y = Math.max(T.y, s.y - (speed * (s.kind === 'care' ? Math.min(1, 0.25 + (s.y - T.y) * 0.12) : 1)) * TICK); if (s.y > T.y) return false; s.wait = 0; s.age = 0; for (const q of this.foes(by)) if (Math.hypot(q.x - s.x, q.z - s.z) < wide && Math.abs(q.y - s.y) < 2.4) this.m.damage(q, by, 1000, false, { x: 0, y: -0.5, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, streakOf(s.kind).name); if (s.kind === 'overclock') this.m.events.push({ type: 'boom', at: { x: s.x, y: s.y + 0.2, z: s.z } }); else this.m.events.push({ type: 'land', kind: 'mine', at: { x: s.x, y: s.y, z: s.z }, speed: 12 }); return true; }
 
   step() {
-    const m = this.m; if (m.phase !== 'live') { this.list = []; for (const p of m.players) p.steer = 0; return; }
+    const m = this.m; for (const p of m.players) if (!p.alive) this.born.delete(p.id); else if (!this.born.has(p.id)) this.born.set(p.id, m.time); if (m.phase !== 'live') { this.list = []; for (const p of m.players) p.steer = 0; return; }
     for (const p of m.players) if (p.bot && p.alive && (p.bonus > 0 || p.earned.some((n) => n > 0)) && this.random() < TICK * 0.4) this.press(p, p.bonus > 0 ? 3 : p.earned.findIndex((n) => n > 0));
     for (const s of [...this.list]) {
       if (!this.list.includes(s)) continue; const by = m.get(s.who); if (!by) { this.drop(s); continue; } s.age += TICK;
@@ -171,8 +173,8 @@ export class Strikes {
         }
         case 'rats': { const q = this.nearest(by, s); if (!q) { this.roll(s, 0, 0); break; } this.run(s, q, SX.rats.speed, 9); if (Math.hypot(q.x - s.x, q.z - s.z) < SX.rats.near && Math.abs(q.y - s.y) < 1.2) this.burst(s, by); break; }
         case 'hound': {
-          const H = SX.hound, q = this.nearest(by, s); s.wait -= TICK; if (!q || s.wait > H.every - 0.3 && s.age > 0.6) { this.roll(s, 0, 0); break; } const d = Math.hypot(q.x - s.x, q.z - s.z); if (d > 0.95) this.run(s, q, H.speed, 8); else this.roll(s, 0, 0);
-          if (d < H.reach && Math.abs(q.y - s.y) < 1.3 && s.wait <= 0 && m.space.clear({ x: s.x, y: s.y + 0.7, z: s.z }, { x: q.x, y: q.y + 0.8, z: q.z })) { s.wait = H.every; const v = { x: (q.x - s.x) / (d || 1), y: 0.2, z: (q.z - s.z) / (d || 1) }; m.events.push({ type: 'strafe', who: by.id, kind: 'hound', from: { x: s.x, y: s.y + 0.6, z: s.z }, to: { x: q.x, y: q.y + 0.9, z: q.z } }); m.damage(q, by, H.damage, false, v, { x: q.x, y: q.y + 0.8, z: q.z }, d, 'Hound'); } break;
+          const H = SX.hound, q = this.nearest(by, s); s.wait -= TICK; if (!q || (s.wait > H.every - 0.3 && s.age > 0.6)) { this.roll(s, 0, 0); break; } const d = Math.hypot(q.x - s.x, q.z - s.z); if (d > 0.95) this.run(s, q, H.speed, 8); else this.roll(s, 0, 0);
+          if (d < H.reach && Math.abs(q.y - s.y) < 1.3 && s.wait <= 0 && m.space.clear({ x: s.x, y: s.y + 0.7, z: s.z }, { x: q.x, y: q.y + 0.8, z: q.z })) { s.wait = H.every; const v = { x: (q.x - s.x) / (d || 1), y: 0.2, z: (q.z - s.z) / (d || 1) }; m.events.push({ type: 'strafe', who: by.id, kind: 'hound', from: { x: s.x, y: s.y + 0.6, z: s.z }, to: { x: q.x, y: q.y + 0.9, z: q.z } }); m.damage(q, by, H.damage, false, v, { x: q.x, y: q.y + 0.8, z: q.z }, d, 'Hound'); if (!q.alive) s.wait = H.rest; } break;
         }
         case 'hotwire': {
           const H = SX.hotwire; s.wait -= TICK; let look = c ? forwardOf(c.yaw, clamp(c.pitch, -0.6, 0.6)) : forwardOf(s.yaw, 0), shoot = !!c?.fire; const from = { x: s.x, y: s.y + 1.02, z: s.z };
@@ -200,7 +202,7 @@ export class Strikes {
         case 'gridlock': { const G = SX.gridlock; if ((s.wait -= TICK) > 0) break; const beat = (s.left -= TICK) <= 0; if (beat) s.left = G.every; for (const q of this.foes(by)) if (Math.hypot(q.x - s.x, q.z - s.z) < G.radius && Math.abs(q.y - s.y) < 1.6) { q.slowed = 0.5; if (beat) { m.events.push({ type: 'strafe', who: by.id, kind: 'gridlock', from: { x: s.x, y: s.y + 1.4, z: s.z }, to: { x: q.x, y: q.y + 0.7, z: q.z } }); m.damage(q, by, G.damage, false, { x: 0, y: 0.4, z: 0 }, { x: q.x, y: q.y + 0.7, z: q.z }, 0, 'Gridlock'); } } break; }
         case 'takeover': this.spikes(s, by); break;
         case 'reaper': {
-          const R = SX.reaper, foes = this.foes(by), q = foes.length ? foes[s.foe % foes.length] : null; if (s.wait > 0) { s.wait -= TICK; s.left = 0; break; } if (q) { const dx = q.x - s.x, dz = q.z - s.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l, R.speed * TICK); s.x += (dx / l) * v; s.z += (dz / l) * v; } s.y = this.m.space.ground(s.x, s.z);
+          const R = SX.reaper, foes = this.foes(by), prey = this.hunted(by), q = prey.length ? prey[s.foe % prey.length] : null; if (s.wait > 0) { s.wait -= TICK; s.left = 0; break; } if (q) { const dx = q.x - s.x, dz = q.z - s.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l, R.speed * TICK); s.x += (dx / l) * v; s.z += (dz / l) * v; } s.y = this.m.space.ground(s.x, s.z);
           if ((s.left -= TICK) > 0) break; s.left = R.every; for (const f of foes) if (Math.hypot(f.x - s.x, f.z - s.z) < R.radius && this.sky.clear({ x: f.x, y: 40, z: f.z }, { x: f.x, y: f.y + f.height, z: f.z })) m.damage(f, by, R.damage, false, { x: 0, y: 0.6, z: 0 }, { x: f.x, y: f.y + 1, z: f.z }, 0, 'Reaper Grid'); break;
         }
         case 'singularity': {

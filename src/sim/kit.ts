@@ -70,10 +70,10 @@ export const STREAKS: Streak[] = [
   { id: 'overclock', name: 'Overclock', kills: 6, place: true, about: 'Drops a giant reactor barrel that slowly cooks every enemy near it, even through walls, for 25 seconds.' },
   { id: 'overwatch', name: 'Overwatch', kills: 7, about: 'A pilotless gunship circles the map and fires on enemies. They can shoot it down.' },
   { id: 'gunner', name: 'Door Gunner', kills: 8, pilot: true, about: 'Take over the cannon of a circling gunship for 22 seconds. Its rounds explode.' },
-  { id: 'hound', name: 'Hound', kills: 8, about: 'A four-legged robot runs enemies down for 35 seconds. It takes a lot of bullets to stop.' },
+  { id: 'hound', name: 'Hound', kills: 8, about: 'A four-legged robot runs enemies down for 28 seconds. It takes a lot of bullets to stop.' },
   { id: 'blackout', name: 'Blackout', kills: 9, about: 'Kills the enemy\'s displays, radar and machines, and leaves them in the dark for 15 seconds.' },
   { id: 'takeover', name: 'Takeover', kills: 10, about: 'Nano-tech swallows the map for 20 seconds. Spikes burst out of any wall an enemy gets close to.' },
-  { id: 'reaper', name: 'Reaper Grid', kills: 12, about: 'Six lasers from orbit chase enemies across the map for 16 seconds. Only a solid floor above stops them.' },
+  { id: 'reaper', name: 'Reaper Grid', kills: 12, about: 'Six lasers from orbit chase enemies across the map for 14 seconds. Only a solid floor above stops them.' },
   { id: 'singularity', name: 'Singularity', kills: 20, about: 'The machine opens a black hole over the map. Your side wins.' },
 ];
 export const streakOf = (id: string) => STREAKS.find((s) => s.id === id) ?? STREAKS[0];
