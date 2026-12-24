@@ -7,7 +7,7 @@ import { setQuality, MAXL } from '../art/materials.js';
 import { view } from '../art/renderer';
 import { OPERATORS, operatorOf } from '../art/operators';
 import { MAPS, mapOf } from '../sim/maps';
-import { AUGMENTS, EQUIPMENT, GEARS, equipOf, gearOf, type GearId } from '../sim/kit';
+import { AUGMENTS, EQUIPMENT, GEARS, STREAKS, equipOf, gearOf, streakOf, threeOf, type GearId, type StreakId } from '../sim/kit';
 import { LOBBY, Lobby, type Mode } from '../sim/lobby';
 import { FFA, TDM, type Match, type Rules } from '../sim/match';
 import type { Player } from '../sim/player';
@@ -18,7 +18,7 @@ import * as career from './career';
 import { gunSlot } from '../art/gunpic';
 import { actionIcon, equipIcon, gearIcon, streakIcon } from './icons';
 import { PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Camo, type Weapon } from '../sim/weapons';
-import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile } from '../client/profile';
+import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile, type Loadout } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
 import { music, setMusic } from '../client/music';
@@ -28,7 +28,7 @@ import * as online from './online';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank';
-type Slot = 'primary' | 'secondary' | 'equipment' | 'gear' | 0 | 1 | 2;
+type Slot = 'primary' | 'secondary' | 'equipment' | 'gear' | 'streaks' | 0 | 1 | 2;
 
 const PICS: Record<string, string> = { dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
@@ -54,8 +54,8 @@ function modal(title: string, body: (HTMLElement | null)[], close: () => void = 
   const from = document.activeElement as HTMLElement | null, done = () => { m.remove(); close(); const label = from?.querySelector('span')?.textContent ?? from?.textContent, to = from?.isConnected ? from : [...root.querySelectorAll('button')].find((b) => (b.querySelector('span')?.textContent ?? b.textContent) === label); if (!TOUCH) to?.focus({ preventScroll: true }); }, m = h('div', { class: 'modal', role: 'dialog', 'aria-label': title }, h('div', { class: 'sheet' }, h('h2', {}, title), ...body, h('button', { class: 'go', onclick: tap(done) }, 'Done'))); m.addEventListener('close', done); root.append(m); if (!TOUCH) m.querySelector<HTMLElement>('button,input')?.focus(); return done;
 }
 /** the only place that says which button does what. The match itself shows pictures and nothing else */
-const TOUCHES: [string, string, string][] = [[actionIcon('fire'), 'Fire', 'Auto-fire also shoots when you hold your aim on someone'], [actionIcon('aim'), 'Aim', 'Tap on, tap off'], [actionIcon('jump'), 'Jump and climb', 'On a wall it lets you drop'], [actionIcon('slide'), 'Crouch', 'Slide, if you are sprinting'], [equipIcon('frag'), 'Equipment', 'Hold, then let go to throw'], [gearIcon('boots'), 'GEAR', 'Once per life'], [streakIcon('overwatch'), 'Killstreaks', 'Under the map. Tap one when it lights up'], [actionIcon('knife'), 'Knife', 'Shows up when an enemy is close'], ['', 'Rounds left', 'Tap to reload'], ['', 'Gun name', 'Tap to swap guns'], ['', 'Score', 'Tap for the scoreboard'], ['', 'Left thumb', 'Move. All the way up sprints'], ['', 'Right thumb', 'Look, also from any button']];
-const KEYS: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Fire', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Sprint', 'Shift', 'Click left stick'], ['Jump and climb', 'Space', 'A'], ['Slide or crouch', 'C', 'Click right stick'], ['Reload', 'R', 'X'], ['Swap guns', 'X or wheel', 'Y'], ['Knife', 'V', 'B'], ['Equipment', 'G', 'RB'], ['GEAR', 'Q', 'LB'], ['Killstreaks', '3, 4, 5', 'D-pad right: best, left: first'], ['Scoreboard', 'Tab', 'View or D-pad up'], ['Pause', 'Esc', 'Menu or D-pad down']];
+const TOUCHES: [string, string, string][] = [[actionIcon('fire'), 'Fire', 'Auto-fire also shoots when you hold your aim on someone'], [actionIcon('aim'), 'Aim', 'Tap on, tap off'], [actionIcon('jump'), 'Jump and climb', 'On a wall it lets you drop'], [actionIcon('slide'), 'Crouch', 'Slide, if you are sprinting'], [equipIcon('frag'), 'Equipment', 'Hold, then let go to throw'], [gearIcon('boots'), 'GEAR', 'Once per life'], [streakIcon('overwatch'), 'Killstreaks', 'Under the map. Tap one when it lights up. One from a crate sits beside them'], [actionIcon('knife'), 'Knife', 'Shows up when an enemy is close'], ['', 'Rounds left', 'Tap to reload'], ['', 'Gun name', 'Tap to swap guns'], ['', 'Score', 'Tap for the scoreboard'], ['', 'Left thumb', 'Move. All the way up sprints'], ['', 'Right thumb', 'Look, also from any button']];
+const KEYS: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Fire', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Sprint', 'Shift', 'Click left stick'], ['Jump and climb', 'Space', 'A'], ['Slide or crouch', 'C', 'Click right stick'], ['Reload', 'R', 'X'], ['Swap guns', 'X or wheel', 'Y'], ['Knife', 'V', 'B'], ['Equipment', 'G', 'RB'], ['GEAR', 'Q', 'LB'], ['Killstreaks', '3, 4, 5. From a crate: 6', 'D-pad right: best, left: first'], ['Cancel a placement', 'Esc or right click', 'B'], ['Scoreboard', 'Tab', 'View or D-pad up'], ['Pause', 'Esc', 'Menu or D-pad down']];
 function controls() {
   const art = (s: string) => { const i = h('i', { class: 'ico' }); i.innerHTML = s; return i; };
   return h('div', { class: 'controls' }, h('h3', {}, 'Controls'), ...(TOUCH ? TOUCHES.map(([i, a, b]) => h('div', { class: 'ctl' }, art(i), h('b', {}, a), h('span', {}, b))) : [h('div', { class: 'ctl keys-head' }, h('span', {}, ''), h('span', {}, 'Keyboard'), h('span', {}, 'Controller')), ...KEYS.map(([a, b, c]) => h('div', { class: 'ctl key' }, h('b', {}, a), h('span', {}, b), h('span', {}, c)))]));
@@ -78,15 +78,19 @@ function gunFacts(w: Weapon) {
   const bar = (label: string, v: number) => h('div', { class: 'bar' }, h('span', {}, label), h('i', { style: `--v:${Math.round(Math.max(0.05, Math.min(1, v)) * 100)}%` }));
   const hit = w.blast ? w.blast.damage : w.damage * (w.pellets ?? 1); return h('div', { class: 'facts' }, bar('Damage', Math.sqrt(hit / 190)), bar('Fire rate', Math.sqrt(0.058 / w.interval)), bar('Range', w.blast ? 0.4 : w.range / 60), bar('Control', 1 - Math.sqrt(w.recoil[0][0] / 0.075)), bar('Mobility', (w.moveScale - 0.88) / 0.23), h('p', {}, `${w.category}, ${w.magazine} rounds, ${w.reserve} spare${w.silenced ? '. Silenced: stays off the radar' : ''}`));
 }
-/** Left: which loadout and its seven slots. Right: the choices for one slot. Both always fit, so nothing scrolls. */
+/** the three being picked, oldest first. Only a full three is ever saved */
+let picks: { of: Loadout; ids: StreakId[]; last: StreakId } | null = null;
+/** Left: which loadout and its eight slots. Right: the choices for one slot. Both always fit, so nothing scrolls. */
 function loadouts(changed: () => void): HTMLElement[] {
-  const custom = profile.active < CUSTOM, L = active(), at: Slot | 'ready' = slot ?? 'primary', keep = () => { saveProfile(); changed(); }, pick = (i: number) => { profile.active = i; if (slot === 'ready') slot = 'primary'; keep(); }, open = (k: Slot | 'ready') => tap(() => { slot = k; changed(); });
+  const custom = profile.active < CUSTOM, L = active(), at: Slot | 'ready' = slot ?? 'primary', keep = () => { saveProfile(); changed(); }, pick = (i: number) => { profile.active = i; if (slot === 'ready') slot = 'primary'; keep(); }, open = (k: Slot | 'ready') => tap(() => { slot = k; picks = null; changed(); });
+  if (picks?.of !== L || at !== 'streaks') picks = null; const chosen = picks?.ids ?? L.streaks, short = chosen.length < 3;
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Loadout' }, ...profile.loadouts.map((l, i) => h('button', { class: profile.active === i ? 'on' : '', 'aria-pressed': String(profile.active === i), 'aria-label': l.name, onclick: tap(() => pick(i)) }, String(i + 1))), h('button', { class: 'wide' + (custom ? '' : ' on') + (at === 'ready' ? ' open' : ''), onclick: open('ready') }, 'Ready-made'));
   const name: HTMLElement = custom ? h('input', { type: 'text', class: 'rename', maxLength: 16, value: L.name, 'aria-label': 'Loadout name', spellcheck: false, onchange: (e: Event) => { L.name = cleanName((e.target as HTMLInputElement).value, `Loadout ${profile.active + 1}`, 16); keep(); } }) : h('b', { class: 'rename' }, L.name);
-  const icon = (id: GearId) => { const i = h('i', { class: 'ico' }); i.innerHTML = gearIcon(id); return i; }, augment = (n: number) => AUGMENTS.find((x) => x.id === L.augments[n]);
+  const pic = (svg: string) => { const i = h('i', { class: 'ico' }); i.innerHTML = svg; return i; }, icon = (id: GearId) => pic(gearIcon(id)), augment = (n: number) => AUGMENTS.find((x) => x.id === L.augments[n]);
   const tile = (k: Slot, label: string, value: string, extra: HTMLElement | null = null, cls = '') => h('button', { class: `tile ${cls}${at === k ? ' on' : ''}`, 'data-first': k === 'primary', 'aria-pressed': String(at === k), onclick: open(k) }, extra, h('div', {}, h('small', {}, label), h('span', { class: value === 'Empty' ? 'none' : '' }, value)));
   const dot = (k: 'primary' | 'secondary') => { const g = gunOf(L, k); return gunSlot(g.id, g.camo); };
-  const tiles = h('div', { class: 'tiles' }, tile('primary', 'Primary', gunOf(L, 'primary').name, dot('primary'), 'half gunny'), tile('secondary', 'Secondary', gunOf(L, 'secondary').name, dot('secondary'), 'half gunny'), tile('gear', 'GEAR', gearOf(L.gear).name, icon(L.gear), 'half'), tile('equipment', 'Equipment', equipOf(L.equipment).name, null, 'half'), ...([0, 1, 2] as const).map((n) => tile(n, `Augment ${n + 1}`, augment(n)?.name ?? 'Empty')));
+  const tiles = h('div', { class: 'tiles' }, tile('primary', 'Primary', gunOf(L, 'primary').name, dot('primary'), 'half gunny'), tile('secondary', 'Secondary', gunOf(L, 'secondary').name, dot('secondary'), 'half gunny'), tile('gear', 'GEAR', gearOf(L.gear).name, icon(L.gear), 'half'), tile('equipment', 'Equipment', equipOf(L.equipment).name, null, 'half'), ...([0, 1, 2] as const).map((n) => tile(n, `Augment ${n + 1}`, augment(n)?.name ?? 'Empty')),
+    h('button', { class: `tile runs3${at === 'streaks' ? ' on' : ''}`, 'aria-pressed': String(at === 'streaks'), 'aria-label': 'Killstreaks: ' + chosen.map((id) => streakOf(id).name).join(', '), onclick: open('streaks') }, h('small', {}, short ? 'Pick 3' : 'Killstreaks'), ...[0, 1, 2].map((i) => { const id = STREAKS.filter((s) => chosen.includes(s.id))[i]?.id; return h('div', { class: id ? '' : 'none' }, id ? pic(streakIcon(id)) : null, h('span', {}, id ? streakOf(id).name : 'Empty')); })));
   // one choice in the panel on the right. On a ready-made loadout they show, but can't be changed.
   const opt = (label: string, on: boolean, f: () => void, extra: HTMLElement | null = null, note = '') => h('button', { class: 'opt' + (on ? ' on' : ''), disabled: !custom && !on, 'aria-pressed': String(on), onclick: tap(() => { if (custom) f(); }) }, extra, h('span', {}, label), note ? h('small', {}, note) : null);
   const panel = (title: string, ...kids: (HTMLElement | null)[]) => h('div', { class: 'pick' }, h('h3', {}, title), ...kids, custom || at === 'ready' ? null : h('p', { class: 'help' }, 'Ready-made. Pick 1 to 5 to build your own.'));
@@ -96,6 +100,11 @@ function loadouts(changed: () => void): HTMLElement[] {
   else if (at === 'primary') right = gun('primary', PRIMARIES); else if (at === 'secondary') right = gun('secondary', SECONDARIES);
   else if (at === 'gear') right = panel('GEAR', h('div', { class: 'opts four' }, ...GEARS.map((g) => opt(g.name, g.id === L.gear, () => { L.gear = g.id; keep(); }, icon(g.id)))), h('p', { class: 'say' }, gearOf(L.gear).about + ' One use per life.'));
   else if (at === 'equipment') right = panel('Equipment', h('div', { class: 'opts three' }, ...EQUIPMENT.map((e) => opt(e.name, e.id === L.equipment, () => { L.equipment = e.id; keep(); }))), h('p', { class: 'say' }, equipOf(L.equipment).about));
+  // tapping one you have takes it out. A fourth pushes out the one you picked longest ago
+  else if (at === 'streaks') {
+    const flip = (id: StreakId) => { const ids = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen.slice(-2 - +short), id]; picks = { of: L, ids, last: id }; if (ids.length === 3) L.streaks = threeOf(ids); keep(); }, last = streakOf(picks?.last ?? chosen[0]);
+    right = panel(short ? `Pick 3: ${chosen.length} of 3` : 'Killstreaks', h('div', { class: 'opts runs17' }, ...STREAKS.map((s) => { const b = opt(s.name, chosen.includes(s.id), () => flip(s.id), pic(streakIcon(s.id)), String(s.kills)); b.setAttribute('aria-label', `${s.name}, ${s.kills} kills`); b.classList.toggle('long', s.name.length > 7 && !s.name.includes(' ')); if (!custom) { b.disabled = false; b.onclick = tap(() => { picks = { of: L, ids: [...L.streaks], last: s.id }; changed(); }); } return b; })), h('p', { class: 'say' + (short ? ' short' : '') }, short ? h('b', {}, `Pick ${3 - chosen.length} more. `) : h('b', {}, `${last.name}, ${last.kills} kills. `), last.about)); right.classList.add('streaky');
+  }
   // one already used in another slot trades places with this one; tapping the chosen one takes it out
   else { const n = at, cur = augment(n); right = panel(`Augment ${n + 1}`, h('div', { class: 'opts two' }, ...AUGMENTS.map((x) => { const i = L.augments.indexOf(x.id); return opt(x.name, i === n, () => { if (i === n) L.augments[n] = null; else { if (i >= 0) L.augments[i] = L.augments[n]; L.augments[n] = x.id; } keep(); }, null, i >= 0 && i !== n ? `In slot ${i + 1}` : x.group); })), h('p', { class: 'say' }, cur ? `${cur.about} Tap it again to take it off.` : 'Empty. Pick one.')); }
   return [h('div', { class: 'build' }, chips, name, tiles), right];
