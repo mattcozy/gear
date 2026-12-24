@@ -1,70 +1,110 @@
-// 9 to 5, about 42 x 22 m, one flat floor. Measured off Matt's drawing: every number in a list below is a spot on that picture, x0 z0 x1 z1.
+// 9 to 5, about 58 x 31 m, one flat floor. Measured off Matt's drawing at 6 cm to the pixel: every position below is a spot on that picture, every size is in metres.
 import type { Solid } from './solid';
 
-const S = 0.043, CX = 672, CZ = 402;
-export const OFFICE_X = (x: number) => Math.round((x - CX) * S * 100) / 100, OFFICE_Z = (z: number) => Math.round((z - CZ) * S * 100) / 100;
-/** where the ceiling starts */
-export const OFFICE_H = 3.1;
+const S = 0.06, CX = 672, CZ = 402, PI = Math.PI, E = PI / 2, W = -PI / 2;
+const cm = (v: number) => Math.round(v * 100) / 100;
+export const OFFICE_X = (x: number) => cm((x - CX) * S), OFFICE_Z = (z: number) => cm((z - CZ) * S);
+/** the ceiling you see and bump into. The roof itself is `OFFICE_ROOF` */
+export const OFFICE_H = 3.2, OFFICE_ROOF = 3.7;
 type Box = [number, number, number, number];
-export const area = ([x0, z0, x1, z1]: Box) => ({ x: OFFICE_X((x0 + x1) / 2), z: OFFICE_Z((z0 + z1) / 2), w: Math.round((x1 - x0) * S * 100) / 100, d: Math.round((z1 - z0) * S * 100) / 100 });
-const all = (kind: string, h: number, list: Box[], o: Partial<Solid> = {}): Solid[] => list.map((q) => ({ ...area(q), h, kind, ...o }));
-const T = 4;
-/** a wall down the middle of a line on the drawing */
-const wall = (x0: number, z0: number, x1: number, z1: number): Box => (x0 === x1 ? [x0 - T, Math.min(z0, z1) - T, x0 + T, Math.max(z0, z1) + T] : [Math.min(x0, x1) - T, z0 - T, Math.max(x0, x1) + T, z0 + T]);
-const run = (...p: [number, number][]): Box[] => p.slice(1).map((b, i) => wall(p[i][0], p[i][1], b[0], b[1]));
+export const area = ([x0, z0, x1, z1]: Box) => ({ x: OFFICE_X((x0 + x1) / 2), z: OFFICE_Z((z0 + z1) / 2), w: cm((x1 - x0) * S), d: cm((z1 - z0) * S) });
+/** mirrored left to right: most of the building is */
+const flip = ([x0, z0, x1, z1]: Box): Box => [1344 - x1, z0, 1344 - x0, z1];
 
-const shell = [
-  ...run([345, 178], [190, 178], [190, 628], [215, 628], [215, 660], [325, 660], [325, 628], [520, 628], [520, 660]),
-  ...run([345, 178], [345, 143], [440, 143], [440, 195], [605, 195], [605, 170], [740, 170], [740, 195], [887, 195], [887, 143], [980, 143], [980, 178], [1155, 178], [1155, 628], [1130, 628], [1130, 660], [1010, 660], [1010, 628], [830, 628], [830, 660]),
+/** a hole in a wall. `win` is glass in a frame from `y0` to `y1`, `door` and `way` are open up to `y1`, `entry` is a glass street door */
+export interface Hole { at: number; w: number; type: 'win' | 'blind' | 'door' | 'way' | 'entry'; y0: number; y1: number }
+/** a wall down the middle of a line on the drawing. `t` is how thick */
+export interface Wall { x0: number; z0: number; x1: number; z1: number; t: number; holes: Hole[]; source?: boolean }
+const win = (at: number, w: number, y0 = 0.9, y1 = 2.35): Hole => ({ at, w, type: 'win', y0, y1 }), blind = (at: number, w: number): Hole => ({ at, w, type: 'blind', y0: 0.9, y1: 2.35 });
+const door = (a: number, b: number, y1 = 2.4): Hole => ({ at: (a + b) / 2, w: (b - a) * S, type: 'door', y0: 0, y1 }), way = (a: number, b: number, y1 = 2.65): Hole => ({ ...door(a, b, y1), type: 'way' });
+const wall = (x0: number, z0: number, x1: number, z1: number, t: number, ...holes: Hole[]): Wall => ({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), t, holes });
+const O = 0.5, I = 0.3, entry: Hole = { at: 408, w: 3, type: 'entry', y0: 0, y1: 2.65 };
+export const OFFICE_WALLS: Wall[] = [
+  // the outline, clockwise from the tech lab's corner, with every bump-out
+  wall(197, 185, 351, 185, O, win(288, 4.2)), wall(351, 150, 351, 185, O), wall(351, 150, 432, 150, O, win(395, 2)), wall(432, 150, 432, 202, O), wall(432, 202, 611, 202, O, win(478, 1.6), win(570, 1.8)), wall(611, 177, 611, 202, O),
+  wall(611, 177, 733, 177, O, win(672, 3.6, 0.6, 2.5)), wall(733, 177, 733, 202, O), wall(733, 202, 893, 202, O, win(774, 1.8), win(862, 1.6)), wall(893, 150, 893, 202, O), wall(893, 150, 973, 150, O, win(930, 2)), wall(973, 150, 973, 185, O), wall(973, 185, 1148, 185, O, win(1050, 4.2)),
+  wall(1148, 185, 1148, 621, O, entry, win(565, 3)), wall(1122, 621, 1148, 621, O), wall(1122, 621, 1122, 653, O), wall(1017, 653, 1122, 653, O, win(1070, 4)), wall(1017, 621, 1017, 653, O), wall(836, 621, 1017, 621, O, win(900, 2.4)),
+  wall(326, 621, 508, 621, O, win(407, 2.4)), wall(326, 621, 326, 653, O), wall(222, 653, 326, 653, O, win(272, 4)), wall(222, 621, 222, 653, O), wall(197, 621, 222, 621, O),
+  { ...wall(197, 185, 197, 440, O, win(248, 4), entry), source: true }, wall(197, 440, 197, 621, O, win(537, 3, 1.2, 2.3)),
+  // tech lab, the T-wall, west entry, pantry
+  wall(351, 185, 351, 303, I, door(245, 284)), { ...wall(197, 318, 262, 318, I), source: true }, wall(262, 318, 356, 318, I, door(262, 303)), wall(356, 303, 356, 455, I, way(384, 434)), wall(197, 455, 356, 455, I, door(262, 304)), wall(356, 455, 356, 621, I, door(545, 584)),
+  // desk nook and the way on to the bridge
+  wall(436, 316, 436, 456, I, way(384, 434)), wall(547, 303, 547, 442, I, win(345, 1.6), way(381, 439)), wall(515, 202, 515, 303, I, way(209, 254)), wall(515, 442, 515, 621, I, blind(485, 1.5), win(552, 1.3), way(581, 616)), wall(515, 442, 547, 442, I),
+  // the same on the east, with the kitchen
+  wall(910, 316, 910, 456, I, way(384, 434)), wall(797, 303, 797, 442, I, win(345, 1.6), way(381, 439)), wall(829, 202, 829, 303, I, way(209, 254)), wall(829, 442, 829, 621, I, blind(478, 1.2), win(546, 1.3), way(581, 616)), wall(797, 442, 829, 442, I), wall(829, 527, 901, 527, I, door(856, 893)),
+  // copy room, conference room, east entry, admin office
+  wall(893, 202, 971, 202, I, door(912, 946)), wall(971, 185, 971, 456, I, door(254, 296), way(384, 434)), wall(971, 325, 1148, 325, I, win(1003, 2.6, 0.9, 2.4), door(1034, 1078)), wall(971, 526, 971, 621, I, door(553, 592)),
 ];
-const inner: Box[] = [
-  // west: tech lab, T-wall, entry, pantry
-  wall(349, 178, 349, 236), wall(190, 318, 258, 318), wall(357, 282, 357, 382), [194, 322, 218, 384], [194, 432, 218, 451], wall(190, 455, 260, 455), wall(306, 455, 357, 455), wall(357, 434, 357, 542), wall(357, 584, 357, 628),
-  // desk nook and the west half of the bridge
-  wall(436, 305, 547, 305), wall(436, 305, 436, 381), wall(547, 305, 547, 381), wall(515, 195, 515, 206), wall(515, 256, 515, 305), wall(436, 434, 436, 458), wall(515, 440, 515, 578), wall(515, 440, 551, 440),
-  // kitchen and the east half
-  wall(798, 305, 910, 305), wall(798, 305, 798, 381), wall(910, 305, 910, 381), wall(830, 195, 830, 206), wall(830, 256, 830, 305), wall(909, 434, 909, 458), wall(969, 434, 969, 458), wall(830, 440, 830, 578), wall(794, 440, 830, 440), wall(830, 526, 852, 526),
-  // conference room, admin entry, admin office
-  wall(969, 195, 969, 252), wall(969, 296, 969, 381), wall(1084, 325, 1155, 325), [1127, 329, 1151, 384], [1127, 432, 1151, 455], wall(969, 526, 969, 550), wall(969, 592, 969, 628), wall(887, 195, 908, 195),
+/** solid lumps: the thick service wall over each nook, the lift core, the plant core, and the stone piers of the walkway */
+export const OFFICE_CORES: { q: Box; k: 'riser' | 'lifts' | 'plant' | 'pier' | 'column' }[] = [
+  { q: [433.5, 303, 549.5, 320], k: 'riser' }, { q: [794.5, 303, 912.5, 320], k: 'riser' }, { q: [433.5, 456, 512.5, 527], k: 'lifts' }, { q: [901, 456, 1018, 529], k: 'plant' }, { q: [831, 444, 857, 490], k: 'column' }, { q: [506, 618, 540, 658], k: 'pier' }, { q: [804, 618, 838, 658], k: 'pier' },
 ];
-/** see-through from the waist up: bullets go through the glass, people don't */
-const glazed: Box[] = [wall(308, 318, 349, 318), wall(977, 325, 1032, 325)];
-const chairs: Box[] = [
-  [250, 206, 262, 218], [286, 206, 298, 218], [220, 270, 232, 282], [313, 344, 325, 356], [388, 186, 400, 198], [450, 265, 462, 277], [484, 265, 496, 277], [470, 331, 482, 343],
-  [291, 516, 302, 527], [291, 537, 302, 548], [291, 558, 302, 569],
-  ...[1020, 1045, 1070].flatMap((x): Box[] => [[x, 236, x + 12, 248], [x, 282, x + 12, 294]]), [1001, 259, 1013, 271], [1090, 259, 1102, 271], [1050, 554, 1062, 566], [1087, 554, 1099, 566],
+const cores: Record<string, string> = { riser: 'hub', lifts: 'hub', plant: 'hub', pier: 'stone', column: 'hub' };
+/** Radar shows both kinds as walls. The machine's plating starts from `wall` and nothing else, so it all grows out of the server corner */
+const split = (q: Wall): Solid[] => {
+  const flat = q.z0 === q.z1, a0 = flat ? q.x0 : q.z0, a1 = flat ? q.x1 : q.z1, e = q.t / 2 / S, out: Solid[] = [];
+  const put = (kind: string, a: number, b: number, o: Partial<Solid> = {}) => { if (b - a > 0.2) out.push({ ...area(flat ? [a, q.z0 - e, b, q.z0 + e] : [q.x0 - e, a, q.x0 + e, b]), h: OFFICE_H, kind, ...o }); };
+  let at = a0 - e; for (const h of [...q.holes].sort((i, j) => i.at - j.at)) { const r = h.w / 2 / S; put(q.source ? 'wall' : 'hub', at, h.at - r); put(h.type === 'win' || h.type === 'entry' ? 'glass' : h.type === 'blind' ? 'hub' : 'lintel', h.at - r, h.at + r, h.type === 'door' || h.type === 'way' ? { b: h.y1 } : {}); at = h.at + r; }
+  put(q.source ? 'wall' : 'hub', at, a1 + e); return out;
+};
+
+/** everything that stands on the floor: kind, spot on the drawing, which way its front faces (0 is down the page), then width, depth and height */
+export interface Thing { k: string; x: number; z: number; a: number; w: number; d: number; h: number; b?: number; n?: number }
+const put = (k: string, w: number, d: number, h: number, spots: [number, number, number?, number?, number?][], b?: number): Thing[] => spots.map(([x, z, a = 0, wide = w, n]) => ({ k, x: OFFICE_X(x), z: OFFICE_Z(z), a, w: wide, d, h, b, n }));
+export const OFFICE_THINGS: Thing[] = [
+  // tech lab: the L of workstations, one desk against the T-wall, the servers it all runs on
+  ...put('desk', 2.6, 0.8, 0.74, [[230, 196, 0, 3], [279, 196, 0, 2.8], [326, 196, 0, 2.8], [208, 226.5, E, 2.8], [208, 273, E, 2.75], [330, 308.5, PI, 2.2], [346.5, 347, W, 2.4]]),
+  ...put('rack', 0.8, 1, 2.05, [[213, 304.5, 0], [227, 304.5, 0]]),
+  ...put('chair', 0.56, 0.56, 0.98, [[233, 214, PI], [279, 214, PI], [326, 214, PI], [227, 235, W], [227, 272, W], [330, 291, 0], [328, 348, E]]),
+  ...put('cab', 2.8, 0.45, 0.95, [[362.5, 347, E]]), ...put('sofa', 2.1, 0.85, 0.78, [[209, 352, E]]),
+  // the alcove, the desks in the north hall, the nook
+  ...put('desk', 2.2, 0.8, 0.74, [[362, 185, E], [459, 296, PI, 2.1], [495, 296, PI, 2.1], [461, 327, 0, 2.1], [496.5, 327, 0, 2.1]]), ...put('chair', 0.56, 0.56, 0.98, [[381, 186, W], [459, 278.5, 0], [495, 278.5, 0], [484, 345, PI]]),
+  ...put('cab', 2.2, 0.45, 0.85, [[520, 435.5, PI]]),
+  // pantry
+  ...put('fridge', 0.95, 0.75, 1.9, [[208, 467, E]]), ...put('tall', 0.95, 0.65, 2.15, [[207, 483, E]]), ...put('counter', 6.9, 0.65, 0.92, [[206.8, 549, E, 6.9, 0]]), ...put('island', 3.8, 1.15, 0.92, [[277, 543, E]]), ...put('stool', 0.42, 0.42, 0.7, [[296, 521, W], [296, 543, W], [296, 565, W]]),
+  ...put('cab', 1.4, 0.55, 0.92, [[348.5, 478, W]]), ...put('vend', 1, 0.8, 1.85, [[346.5, 502, W]]), ...put('armchair', 0.85, 0.85, 0.78, [[304, 606, PI + 0.45]]),
+  // kitchen
+  ...put('fridge', 0.95, 0.75, 1.9, [[808.5, 326.5, 0]]), ...put('counter', 5.45, 0.65, 0.92, [[862, 325.8, 0, 5.45, 1]]), ...put('counter', 2.75, 0.65, 0.92, [[902, 354.5, W, 2.75, 2]]), ...put('cab', 2.7, 0.45, 0.9, [[869, 298.8, PI]]),
+  // copy room and conference room
+  ...put('copier', 1.1, 0.7, 1.1, [[909, 163, 0]]), ...put('shelf', 1.6, 0.4, 2, [[962, 176, W]]),
+  ...put('table', 4.8, 1.7, 0.74, [[1052, 262]]), ...put('meet', 0.6, 0.58, 0.92, [[1027, 242, 0], [1052, 242, 0], [1077, 242, 0], [1027, 282, PI], [1052, 282, PI], [1077, 282, PI], [1004, 262, E], [1100, 262, W]]),
+  ...put('cab', 3.8, 0.5, 0.8, [[1041, 193.5, 0]]), ...put('cab', 2, 0.5, 1.1, [[1107, 193.5, 0]]), ...put('cab', 1, 0.45, 0.9, [[1139.8, 306, W]]),
+  // admin office
+  ...put('files', 3.3, 0.45, 1.75, [[1139.8, 484, W]]), ...put('desk2', 2.8, 1.4, 0.74, [[1075, 558, E]]), ...put('chair', 0.56, 0.56, 0.98, [[1055, 558, E], [1095, 557, W]]), ...put('cab', 3.2, 0.5, 0.85, [[1057, 636, PI]]), ...put('cab', 2.4, 0.45, 1, [[1022, 492, E]]), ...put('cab', 2.6, 0.5, 0.9, [[930, 533.5, 0]]),
+  ...put('pot', 0.5, 0.5, 0.52, [[986, 203], [986, 312], [986, 341], [1112, 341], [344, 438], [386, 160 + 45], [962, 156 + 8], [1112, 610], [234, 640], [505, 354]]),
+  // dividers with plants in them stand where a visitor turns off, and stop anyone shooting from one street door to the other
+  ...put('divider', 3.2, 0.5, 2, [[397, 409, E], [1018, 409, E]]),
+  // halls and walkways
+  ...put('bench', 2.4, 0.5, 0.46, [[672, 188, 0, 3], [570, 212], [774, 212], [407, 611, PI], [900, 611, PI]]), ...put('planter', 2.2, 0.55, 0.85, [[468, 533, 0], [594, 386.5], [750, 433.5], [586, 634.5], [757, 579.5]]),
+  // the gardens' own trees, each in a square stone seat
+  ...put('tree', 1.9, 1.9, 0.52, [[652, 326], [694, 503]]),
 ];
-/** skylights over the rooms, smashed by whatever came through them. The three big ones are the gardens and the bridge */
-const SKY: Box[] = [[519, 262, 826, 303], [551, 303, 794, 444], [519, 444, 826, 570], [236, 222, 306, 284], [230, 584, 312, 650], [1036, 462, 1118, 530], [372, 216, 432, 300], [846, 212, 958, 278], [372, 550, 506, 608], [848, 552, 958, 606]];
+/** beds with a stone edge you can sit on */
+export const OFFICE_BEDS: Box[] = ([[518, 266, 570, 300], [570, 266, 626, 282], [549.5, 300, 570, 374], [517.5, 446, 545, 545], [517.5, 545, 626, 566]] as Box[]).flatMap((q) => [q, flip(q)]);
+/** [from, to, along z]: garden rails and the bridge's balustrades, with a post at each of `OFFICE_POSTS` */
+export const OFFICE_RAILS: Box[] = [[518, 260, 632, 266], [712, 260, 826, 266], [518, 566, 632, 572], [712, 566, 826, 572]];
+export const OFFICE_BALUS: Box[] = [[550, 375, 794, 380.5], [550, 439.5, 794, 445]];
+export const OFFICE_POSTS: Box[] = [263, 569].flatMap((z) => [560, 627, 717, 784].map((x): Box => [x - 5, z - 5, x + 5, z + 5])).concat([377.5, 442].flatMap((z) => [554, 627, 717, 790].map((x): Box => [x - 4.5, z - 4.5, x + 4.5, z + 4.5])), [627, 717].map((x): Box => [x - 5.5, 638, x + 5.5, 649]));
+export const OFFICE_IRON: Box = [540, 641.5, 804, 645.5];
+
+/** open sky over the gardens and the bridge, then broken skylights over the rooms */
+const SKY: Box[] = [[517.5, 262, 826.5, 303], [549.5, 303, 794.5, 442], [517.5, 442, 826.5, 570], [236, 226, 306, 284], [236, 570, 300, 640], [1036, 470, 1110, 526], [374, 220, 424, 290], [856, 222, 954, 276], [376, 552, 496, 604], [856, 552, 954, 604]];
 export const OFFICE_GAPS = SKY.map(area);
+const all = (kind: string, h: number, list: Box[], o: Partial<Solid> = {}): Solid[] => list.map((q) => ({ ...area(q), h, kind, ...o }));
+/** a quarter turn just swaps the sides; anything else keeps its angle */
+const stand = (t: Thing): Solid[] => {
+  const q = t.a / (PI / 2), sq = Math.abs(q - Math.round(q)) < 0.01, side = sq && Math.round(q) % 2 !== 0, at = { x: t.x, z: t.z, w: side ? t.d : t.w, d: side ? t.w : t.d, ...(sq ? {} : { r: t.a }) };
+  return [{ ...at, h: t.h, kind: t.k, ...(t.b ? { b: t.b } : {}) }];
+};
 export const OFFICE_SOLIDS: Solid[] = [
-  // solid behind the outer walls wherever the building steps in, so there is no hollow under the roof to end up in
-  ...all('fill', OFFICE_H, [[184, 632, 211, 667], [329, 632, 516, 667], [834, 632, 1006, 667], [1134, 632, 1160, 667], [184, 137, 341, 174], [444, 137, 601, 191], [601, 137, 744, 166], [744, 137, 883, 191], [984, 137, 1160, 174]]),
-  ...all('wall', OFFICE_H, shell), ...all('part', OFFICE_H, inner),
-  ...all('slab', OFFICE_H, [[432, 456, 511, 526], [900, 455, 1018, 526]]), ...all('pil', OFFICE_H, [[834, 444, 858, 490]]),
-  ...all('sill', 1, glazed), ...all('pane', OFFICE_H, glazed, { b: 1, soft: true }),
-  // two standing screens, so nobody can shoot from one end of the building to the other
-  ...all('screen', 2.4, [[394, 379, 400, 437], [1010, 374, 1016, 441]]),
-  // gardens: stone rails low enough to vault, with a gap onto each corridor
-  ...all('stone', 0.92, [[519, 258, 632, 266], [712, 258, 826, 266], [519, 566, 632, 574], [712, 566, 826, 574]]), ...all('balus', 0.92, [[551, 374, 794, 382], [551, 436, 794, 444]]),
-  ...all('post', 1.2, [[626, 256, 638, 268], [706, 256, 718, 268], [626, 564, 638, 576], [706, 564, 718, 576], [621, 372, 633, 384], [710, 372, 722, 384], [621, 434, 633, 446], [710, 434, 722, 446], [622, 638, 634, 650], [710, 638, 722, 650]]),
-  ...all('bed', 0.5, [[519, 266, 551, 301], [551, 309, 572, 374], [794, 266, 826, 301], [772, 340, 794, 374], [519, 444, 548, 510], [519, 530, 578, 566], [768, 530, 826, 566], [797, 444, 826, 504]]),
-  ...all('planter', 0.95, [[648, 312, 690, 330], [655, 500, 697, 518], [560, 199, 590, 215], [756, 199, 786, 215], [584, 622, 614, 640], [742, 574, 772, 592], [560, 402, 590, 416], [752, 402, 782, 416], [445, 526, 475, 544], [908, 530, 965, 546]]),
-  // the open walkway: iron railing, and nothing to climb out over
-  ...all('iron', 1.05, [[524, 641, 826, 647]], { soft: true }), ...all('edge', 12, [[516, 648, 834, 672]], { soft: true }),
-  // tech lab
-  ...all('rack', 2.1, [[194, 182, 220, 252]]), ...all('desk', 0.76, [[220, 182, 345, 206], [194, 252, 220, 314], [313, 288, 349, 306], [325, 326, 353, 372], [361, 170, 388, 212], [440, 277, 511, 301], [444, 309, 512, 331], [1062, 537, 1087, 583]]),
-  ...all('screens', 1.24, [[240, 185, 262, 188], [276, 185, 298, 188], [314, 185, 336, 188], [197, 266, 200, 288], [320, 291, 342, 294], [345, 340, 348, 362], [364, 180, 367, 202], [447, 296, 469, 299], [482, 296, 504, 299], [466, 312, 488, 315], [1073, 550, 1076, 570]], { b: 0.76 }),
-  ...all('cab', 1.05, [[361, 318, 378, 372], [497, 444, 511, 456], [846, 284, 892, 301], [1018, 470, 1032, 512]]), ...all('chair', 0.92, chairs),
-  // pantry and kitchen
-  ...all('counter', 0.92, [[194, 490, 224, 612], [802, 309, 906, 331], [882, 331, 906, 377]]), ...all('fridge', 1.95, [[194, 459, 226, 490]]), ...all('island', 0.95, [[260, 508, 291, 578]]), ...all('cab', 1.05, [[330, 466, 353, 490], [330, 502, 353, 522]]),
-  // conference room and admin office
-  ...all('table', 0.76, [[1013, 248, 1090, 282]]), ...all('cab', 0.82, [[1008, 182, 1074, 200], [1086, 182, 1126, 200], [1030, 638, 1084, 656]]), ...all('files', 1.35, [[1125, 459, 1151, 520]]), ...all('pot', 0.5, [[981, 333, 995, 347], [1108, 333, 1122, 347], [981, 186, 995, 200], [1136, 300, 1150, 314], [896, 151, 910, 165]]),
-  ...all('bench', 0.45, [[650, 174, 694, 188], [380, 612, 480, 624], [850, 612, 940, 624]]),
+  // never drawn: the pockets outside the walls where the building steps in, so there is nowhere under the roof to end up
+  ...all('fill', OFFICE_H, [[180, 657, 508, 680], [836, 657, 1160, 680], [330, 625, 508, 657], [836, 625, 1013, 657], [180, 625, 218, 657], [1126, 625, 1160, 657], [180, 130, 347, 181], [436, 130, 607, 198], [607, 130, 737, 173], [737, 130, 889, 198], [977, 130, 1160, 181], [347, 130, 436, 146], [889, 130, 977, 146]]),
+  ...OFFICE_WALLS.flatMap(split), ...OFFICE_CORES.map(({ q, k }) => ({ ...area(q), h: OFFICE_H, kind: cores[k] })),
+  ...all('stone', 0.92, OFFICE_RAILS), ...all('balus', 0.95, OFFICE_BALUS), ...all('gpost', 1.2, OFFICE_POSTS), ...all('bed', 0.5, OFFICE_BEDS), ...all('iron', 1.05, [OFFICE_IRON], { soft: true }), ...all('edge', 12, [[506, 648, 838, 690]], { soft: true }),
+  ...OFFICE_THINGS.flatMap(stand),
 ];
-const W = -Math.PI / 2, E = Math.PI / 2, P = Math.PI;
 export const OFFICE_SPAWNS = ([
-  [240, 408, W], [288, 350, W], [240, 372, W], [285, 434, W], [1105, 408, E], [1060, 352, E], [1106, 372, E], [1060, 440, E],
-  [296, 262, W], [250, 634, W], [990, 302, E], [1108, 610, E], [424, 160, P], [955, 160, P], [462, 368, P], [830, 362, P], [880, 508, P], [384, 486, W], [378, 604, W], [938, 582, E],
+  [232, 410, W], [282, 352, W], [250, 372, W], [285, 436, W], [1110, 410, E], [1062, 356, E], [1110, 374, E], [1060, 440, E],
+  [290, 262, W], [262, 610, W], [1012, 300, E], [1100, 600, E], [408, 176, PI], [935, 178, PI], [462, 366, PI], [840, 360, PI], [878, 508, PI], [384, 500, W], [366, 604, W], [946, 580, E],
 ] as number[][]).map(([x, z, yaw]) => [OFFICE_X(x), OFFICE_Z(z), yaw]);
-export const OFFICE_TARGETS = ([[480, 240, 1.57], [672, 350, 0], [860, 240, -1.57], [672, 470, P], [870, 590, -1.57], [420, 560, 1.57], [240, 630, 0], [1040, 590, 1.2]] as number[][]).map(([x, z, yaw]) => [OFFICE_X(x), OFFICE_Z(z), yaw]);
+export const OFFICE_TARGETS = ([[480, 236, 1.57], [672, 354, 0], [860, 240, -1.57], [660, 470, PI], [880, 588, -1.57], [420, 570, 1.57], [250, 600, 0], [1036, 590, 1.2]] as number[][]).map(([x, z, yaw]) => [OFFICE_X(x), OFFICE_Z(z), yaw]);
