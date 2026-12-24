@@ -222,7 +222,7 @@ export class Strikes {
   private spikes(s: Strike, by: Player) {
     const m = this.m, X = SX.takeover, F = (s.felt ??= new Map());
     const out = (x: number, y: number, z: number, a: number, far: number) => { const d = { x: Math.cos(a), y: 0, z: Math.sin(a) }, h = m.space.ray({ x, y, z }, d, far); return h.t < far && Math.abs(h.normal.y) < 0.3 ? { at: { x: x + d.x * h.t, y, z: z + d.z * h.t }, n: h.normal, t: h.t } : null; }, grow = (w: { at: Vec3; n: Vec3 }) => this.add(by, 'spike', w.at, Math.atan2(-w.n.x, -w.n.z));
-    for (const q of this.foes(by)) {
+    for (const q of this.hunted(by)) {
       const was = F.get(q.id) ?? 0; if (was < 0) { F.set(q.id, was + TICK); continue; } if (!m.space.blocked(q.x, q.y, q.z, 1.4, 0.7, X.near)) { if (was) F.set(q.id, Math.max(0, was - TICK)); continue; } if (was + TICK < X.wait) { F.set(q.id, was + TICK); continue; }
       const w = Array.from({ length: 12 }, (_, k) => out(q.x, q.y + 0.9, q.z, (k / 12) * 6.283, 1.6)).filter((k) => !!k).sort((a, b) => a!.t - b!.t)[0]; if (!w) { F.set(q.id, 0); continue; } F.set(q.id, -X.rest); grow(w); m.damage(q, by, X.damage, false, { x: w.n.x, y: 0.3, z: w.n.z }, { x: q.x, y: q.y + 0.9, z: q.z }, 0, 'Takeover');
     }
