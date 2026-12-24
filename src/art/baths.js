@@ -1,7 +1,9 @@
 // What The Baths look like. Carried over from Gunfight.
 import { T, Q, glazed, metal, skin, uvBox, rbox, Batch, rng, puff, earth } from './materials.js';
 import { at, cyl, puddles, sky, sign } from './pieces.js';
+import { roofs, spans, cutZ } from './roofs.js';
 import { BATHS_MAP } from '../sim/layouts.js';
+import { BATHS } from '../sim/maps';
 const PI = Math.PI,
   { solids: BATH, BH, POOL, WATER, inPool, inPit } = BATHS_MAP;
 export function baths(s) {
@@ -54,8 +56,16 @@ export function baths(s) {
     b,
     Array.from({ length: 16 }, () => [(r() - 0.5) * 30, (r() - 0.5) * 15, 0.5 + r() * 1.2, r() * 9]).filter((q) => !inPool(q[0], q[1]) && !inPit(q[0], q[1])),
   );
-  b.add(con, uvBox(43, 0.2, 20, 0.16), 0, BH + 0.1, -0.4);
-  for (let x = -18; x <= 18; x += 4.5) b.add(con, uvBox(0.4, 0.3, 19, 0.3), x, BH - 0.13, -0.4);
+  roofs(s, b, BATHS, BH, {
+    kinds: ['hole', 'glass', 'glass'],
+    slab: con,
+    broken: con,
+    lean: [0.12, 0.1],
+    pool: [-POOL, POOL, pz0, pz1, WATER + 0.05],
+    sky: ['#6d8c98', '#d3e0e2', '#0c1110'],
+    light: '#bcd8dc',
+  });
+  for (let x = -18; x <= 18; x += 4.5) for (const [z0, z1] of spans(-9.9, 9.1, cutZ(BATHS.gaps, x, 0.3))) b.add(con, uvBox(0.4, 0.3, z1 - z0, 0.3), x, BH - 0.13, (z0 + z1) / 2);
   for (const c of BATH) {
     const p = at(b, c.x, 0, c.z),
       al = c.w > c.d,
@@ -199,8 +209,8 @@ export function baths(s) {
   lamp(11, 7.2, 9);
   lamp(-18.4, -0.3, 0, 1);
   lamp(18.4, -0.3, 0, 1);
-  lamp(-14.4, 0, 9);
-  lamp(14.4, 0, 9);
+  lamp(-14.4, 3.3, 9);
+  lamp(14.4, 3.3, 9);
   lamp(-6, -7.5, 9);
   lamp(6, -7.5, 9);
   const pl = new T.PointLight('#4fe0c8', 18, 11, 1.5);
