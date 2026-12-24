@@ -1,5 +1,6 @@
 // The crashed gunship on Mayday Raceway: 29.8 m long, 32 m across, round-bodied, four propeller engines. Drawn from the same numbers the collision uses.
 // Everything is in the plane's own space: x runs to the nose, y up, z to its south-west side.
+import { hardCase } from './mayday_places';
 import * as T from 'three';
 import { Batch, glow, metal, poly, rng, skin, uvBox } from './materials.js';
 import { at, cyl } from './pieces.js';
@@ -83,7 +84,7 @@ export function gunship(b: InstanceType<typeof Batch>) {
   for (const [q0, q1] of [[-7.8, -6.2], [-4.2, 1.1], [3.1, 5.6]]) { const l = q1 - q0, m = (q0 + q1) / 2; p.add(torn, cyl(0.022, 0.022, l, 6), m, H.floor + 0.46, -1.52, 0, 0, PI / 2).add(torn, cyl(0.022, 0.022, l, 6), m, H.floor + 1.35, -1.88, 0, 0, PI / 2).add(web, bevel(l, 0.03, 0.36, 0.01), m, H.floor + 0.44, -1.68, -0.1); for (let i = 0; i < l / 0.32; i++) p.add(web, uvBox(0.09, 0.95, 0.015), q0 + 0.16 + i * 0.32, H.floor + 0.9, -1.84, -0.08); }
   // cargo on pallets, under nets
   for (const [x, z, w, d, h] of [[2.1, -1.05, 1.5, 1.2, 1.55], [-5.3, -1.05, 1.4, 1.2, 1.3], [7.2, 0.95, 1.2, 1.4, 1.5]]) {
-    const top = H.floor + h; p.add(torn, bevel(w, 0.06, d, 0.015), x, H.floor + 0.06, z).add(K.wood(), bevel(w * 0.96, h * 0.52, d * 0.94, 0.02, 0.83), x, H.floor + 0.1 + h * 0.26, z).add(K.canvas(), bevel(w * 0.56, h * 0.42, d * 0.8, 0.08), x - w * 0.18, H.floor + 0.1 + h * 0.73, z).add(K.wood(), bevel(w * 0.36, h * 0.34, d * 0.7, 0.02, 0.83), x + w * 0.27, H.floor + 0.1 + h * 0.69, z, 0, 0.05);
+    const top = H.floor + h; p.add(torn, bevel(w, 0.06, d, 0.015), x, H.floor + 0.06, z).add(K.steel(), bevel(w * 0.98, 0.05, d * 0.98, 0.01), x, H.floor + 0.1, z); hardCase(p as never, x, H.floor + 0.12, z, w * 0.95, h * 0.5, d * 0.92, '#5c6352'); hardCase(p as never, x - w * 0.19, H.floor + 0.12 + h * 0.5, z, w * 0.54, h * 0.4, d * 0.84, '#4b5247'); hardCase(p as never, x + w * 0.27, H.floor + 0.12 + h * 0.5, z, w * 0.36, h * 0.3, d * 0.74, '#6b6852');
     for (let i = 0; i <= 5; i++) { const k = -0.5 + i / 5; p.add(K.yellow(), pipe([[x + k * w, H.floor + 0.08, z + d / 2 + 0.02], [x + k * w * 0.98, H.floor + h * 0.55, z + d / 2 + 0.015], [x + k * w * 0.8, top + 0.03, z + d * 0.32], [x + k * w * 0.8, top + 0.03, z - d * 0.32], [x + k * w * 0.98, H.floor + h * 0.55, z - d / 2 - 0.015], [x + k * w, H.floor + 0.08, z - d / 2 - 0.02]], 0.01, 3, false)); } for (let j = 1; j < 4; j++) for (const q of [-1, 1]) p.add(K.yellow(), uvBox(w, 0.018, 0.018), x, H.floor + (j * h) / 6, z + q * (d / 2 + 0.018));
   }
   // cargo netting hung over the wall behind the gun, and lamps along the roof

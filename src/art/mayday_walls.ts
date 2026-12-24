@@ -1,6 +1,6 @@
 // The enterable buildings of Mayday Raceway: walls with their real openings, floors, roofs and what is fixed to them.
 import * as T from 'three';
-import { Batch, rng, skin, uvBox } from './materials.js';
+import { Batch, rng, skin, std, uvBox } from './materials.js';
 import { at, cyl } from './pieces.js';
 import { K, airUnit, antenna, awning, bevel, blockwork, boards, brick, cableRun, debris, doorFrame, downpipe, gutter, ladder, machineSign, pane, pipe, prism, quad, railing, render, rod, rollerDoor, roofVent, scorch, sheet, slabs, stairFlight, stain, stencil, tarmac, treads, wallLamp, waterTank, windowFrame, wire, grating, type P2, type P3 } from './kit_out';
 import { GARAGE as G, HUTS, NORTH as N, RUIN as U, WALLS, type Wall } from '../sim/map_mayday';
@@ -21,6 +21,8 @@ function leaf(w: Wall, thick: number, s: number, torn: number, lo = w.b, hi = w.
 /** the stretches of a wall's foot that no door cuts */
 const feet = (w: Wall) => { const o: [number, number][] = []; let p = w.from; for (const [c, d, sill = 0] of [...w.holes].sort((m, n) => m[0] - n[0])) if (!sill) { o.push([p, c]); p = d; } o.push([p, w.to]); return o.filter(([a, c]) => c - a > 0.05); };
 
+/** a ceiling catches the light off the floor, which nothing here works out for real */
+const lit = (m: T.Material) => std('maylit' + m.uuid, () => { const g = (m as T.MeshStandardMaterial).clone(); g.emissive.set('#ffffff'); g.emissiveMap = g.map; g.emissiveIntensity = 0.3; return g; });
 export function buildings(b: B) {
   const conc = K.concrete(), dark = K.dark(), galv = K.galv(), steel = K.steel(), green = render('#7f8d86', 0.4), pale = render('#a19c8f', 0.35), felt = tarmac('#3b3c3c');
   const LOOK: Record<string, Look> = {
@@ -40,7 +42,7 @@ export function buildings(b: B) {
   }
   /** a flat roof: felt, gravel stops, parapet of height `ph`, flashing */
   const roof = (x0: number, x1: number, z0: number, z1: number, y: number, m: T.Material, ph = 0.45) => { const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2; b.add(felt, uvBox(w, 0.08, d, 1 / 3), x, y + 0.06, z); for (const q of [-1, 1]) b.add(m, bevel(w + 0.36, ph + 0.3, 0.26, 0.03, 1 / 3), x, y + ph / 2 - 0.05, z + (q * d) / 2).add(m, bevel(0.26, ph + 0.3, d + 0.1, 0.03, 1 / 3), x + (q * w) / 2, y + ph / 2 - 0.05, z).add(galv, bevel(w + 0.44, 0.05, 0.36, 0.012), x, y + ph + 0.11, z + (q * d) / 2).add(galv, bevel(0.36, 0.05, d + 0.16, 0.012), x + (q * w) / 2, y + ph + 0.11, z); };
-  const ceiling = (x0: number, x1: number, z0: number, z1: number, y: number, m: T.Material, s = 1 / 3) => b.add(m, uvBox(x1 - x0, 0.06, z1 - z0, s), (x0 + x1) / 2, y - 0.03, (z0 + z1) / 2);
+  const ceiling = (x0: number, x1: number, z0: number, z1: number, y: number, m0: T.Material, s = 1 / 3, m = lit(m0)) => b.add(m, uvBox(x1 - x0, 0.06, z1 - z0, s), (x0 + x1) / 2, y - 0.03, (z0 + z1) / 2);
   const tube = (x: number, y: number, z: number, along: 'x' | 'z' = 'x', L = 1.5, on = true) => { const p = at(b, x, y, z, along === 'x' ? 0 : PI / 2); p.add(K.white(), bevel(L, 0.07, 0.2, 0.02), 0, -0.05, 0).add(on ? K.lamp() : K.white(), bevel(L - 0.12, 0.035, 0.1, 0.015), 0, -0.1, 0); for (const q of [-1, 1]) p.add(galv, cyl(0.006, 0.006, 0.4, 3), q * L * 0.35, 0.15, 0); };
 
   /* ---- the garage ---- */

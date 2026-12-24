@@ -63,7 +63,7 @@ export const scorch = (b: B, x: number, y: number, z: number, turn: number, w: n
 
 /* ================= paints everything shares ================= */
 export const K = {
-  steel: () => metal('#666c6e', 0.45), dark: () => metal('#2c2f30', 0.35), galv: () => metal('#83898a', 0.3), black: () => poly('#17181a', 0.75), rubber: () => poly('#1b1b1c', 0.95), rubber2: () => poly('#242425', 0.95), white: () => skin('#a9a79e', 0.6), glass: () => flatMetal('#12181c', 0.08, 0.25), chrome: () => skin('#8d9092', 0.25, 0.8), red: () => skin('#84322a', 0.6), kerbRed: () => skin('#8f352b', 0.75), kerbWhite: () => skin('#b7b3a7', 0.8), yellow: () => metal('#a8842f', 0.45), orange: () => skin('#a1502a', 0.7),
+  steel: () => skin('#6a7072', 0.5, 0.45), dark: () => skin('#303435', 0.6, 0.2), galv: () => skin('#878d8e', 0.42, 0.5), black: () => poly('#17181a', 0.75), rubber: () => poly('#1b1b1c', 0.95), rubber2: () => poly('#242425', 0.95), white: () => skin('#a9a79e', 0.6), glass: () => flatMetal('#27343b', 0.1, 0.35), chrome: () => skin('#8d9092', 0.25, 0.8), red: () => skin('#84322a', 0.6), kerbRed: () => skin('#8f352b', 0.75), kerbWhite: () => skin('#b7b3a7', 0.8), yellow: () => skin('#a8842f', 0.55, 0.1), orange: () => skin('#a1502a', 0.7),
   concrete: () => render('#8b887e', 0.35), wood: () => boards('#6e5a43'), lamp: () => glow('#ffd9a0', 2), tail: () => skin('#5c1512', 0.3), head: () => skin('#c8ccc8', 0.15), canvas: () => skin('#6c6f60', 0.95), bark: () => skin('#4a4038', 0.95),
 };
 

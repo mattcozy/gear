@@ -6,7 +6,7 @@ import { K, bevel, slabs, tarmac } from './kit_out';
 import { gunship } from './mayday_plane';
 import { places } from './mayday_places';
 import { buildings } from './mayday_walls';
-import { MAYDAY, PLANE, TRACK, type Path } from '../sim/map_mayday';
+import { NORTH, PLANE, TRACK, type Path } from '../sim/map_mayday';
 
 const PI = Math.PI;
 type B = InstanceType<typeof Batch>;
@@ -50,8 +50,15 @@ export function mayday(scene: T.Scene) {
   scene.background = new T.Color('#8f9699'); scene.fog = new T.FogExp2('#8b9091', 0.0085); scene.add(sky());
   circuit(b, r); puddles(scene, b, Array.from({ length: 30 }, () => [(r() - 0.5) * 70, (r() - 0.5) * 54, 0.7 + r() * 1.9, r() * 9])); gunship(b); buildings(b); places(b);
   b.build(scene);
-  void puff; void PLANE; void MAYDAY;
+  // fire and smoke at the wreck, a smaller fire where the plane's back is torn, and what glows in the gun bay
+  const fires = [[12.9, 0.95, -9.1, 1.25], [11.9, 0.8, -9.5, 0.9], [15.3, 0.75, -6.8, 1.1], [PLANE.x(-4.4, -1.2), 3.7, PLANE.z(-4.4, -1.2), 0.8]].map(([x, y, z, k]) => { const m = new T.Sprite(new T.SpriteMaterial({ map: puff('fire'), color: new T.Color('#ff8a2a').multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); m.position.set(x, y + 0.3, z); m.userData.k = k; scene.add(m); return m; });
+  const smoke = Array.from({ length: Q.level > 0 ? 9 : 6 }, (_, i) => { const m = new T.Sprite(new T.SpriteMaterial({ map: puff('smoke'), color: '#232120', transparent: true, depthWrite: false, opacity: 0.5 })); m.userData.o = i / (Q.level > 0 ? 9 : 6); scene.add(m); return m; });
+  const lamp = new T.PointLight('#ff7a2a', 30, 12, 1.8); lamp.position.set(12.8, 2.2, -8.6); scene.add(lamp); const gun = new T.PointLight('#8fd8f2', 9, 7, 1.8); gun.position.set(PLANE.x(-3.6, 0), 2.3, PLANE.z(-3.6, 0)); scene.add(gun);
+  // the lap board on race control's gallery: the last lap never ended, so the clock is still running
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const x = c.getContext('2d')!, tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; let last = -1;
+  const draw = (t: number) => { const s = Math.floor(t); if (s === last) return; last = s; const v = 41 * 86400 + 5040 + s, two = (n: number) => String(n).padStart(2, '0'); x.fillStyle = '#0b0c0d'; x.fillRect(0, 0, 512, 160); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#d9a24a'; x.font = "600 52px 'Saira Condensed'"; x.fillText('LAP 57 OF 57', 26, 40); x.fillText('RUNNING', 320, 40, 170); x.fillStyle = '#e8ddc4'; x.font = "700 92px 'Saira Condensed'"; x.fillText(`${Math.floor(v / 3600)}:${two(Math.floor(v / 60) % 60)}:${two(v % 60)}`, 26, 108, 460); tx.needsUpdate = true; }; draw(0);
+  { const X = (NORTH.m1 + NORTH.t1) / 2, Z = NORTH.tz + 1.02, frame = new T.Mesh(new T.BoxGeometry(4.3, 1.42, 0.12), K.dark()), face = new T.Mesh(new T.PlaneGeometry(4.1, 1.28), new T.MeshBasicMaterial({ map: tx })); frame.position.set(X, 10.55, Z); face.position.set(X, 10.55, Z + 0.065); scene.add(frame, face); }
   // light: a low break in the cloud from the south-west, cool sky everywhere else
-  scene.add(new T.HemisphereLight('#aebcc8', '#5a564e', 1.5)); const l = new T.DirectionalLight('#ffd9ae', Q.shadow ? 3.1 : 2.2); l.position.set(-46, 44, 34); scene.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -47, right: 47, top: 40, bottom: -40, near: 10, far: 135 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.05; }
-  return { update: (_t: number) => {} };
+  scene.add(new T.HemisphereLight('#b4c0ca', '#807a6e', 1.8)); const l = new T.DirectionalLight('#ffd9ae', Q.shadow ? 3.1 : 2.2); l.position.set(-46, 44, 34); scene.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -47, right: 47, top: 40, bottom: -40, near: 10, far: 135 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.05; }
+  return { update: (t: number) => { draw(t); for (let i = 0; i < fires.length; i++) { const f = fires[i], k = (1 + Math.sin(t * 9 + i * 2) * 0.18 + Math.sin(t * 23 + i) * 0.1) * f.userData.k; f.scale.set(0.95 * k, 1.6 * k, 1); } lamp.intensity = 30 + Math.sin(t * 11) * 4 + Math.sin(t * 27) * 3; for (const m of smoke) { const a = (t * 0.075 + m.userData.o) % 1; m.position.set(12.8 + a * 5, 1.7 + a * 13, -8.9 - a * 2.4); m.scale.setScalar(1.3 + a * 6.5); m.material.opacity = 0.55 * Math.min(1, a * 6) * (1 - a); m.material.rotation = a * 1.4 + m.userData.o * 6; } } };
 }
