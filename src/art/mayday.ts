@@ -11,8 +11,8 @@ type Ring = [number, number, number, number];
 function loft(rings: Ring[], n = 20): T.BufferGeometry {
   const p: number[] = [], uv: number[] = [], ix: number[] = [], f = (v: number) => Math.sign(v) * Math.abs(v) ** 0.5;
   rings.forEach(([u, w, lo, hi]) => { for (let i = 0; i <= n; i++) { const a = (i / n) * PI * 2; p.push(u, (lo + hi) / 2 + (f(Math.sin(a)) * (hi - lo)) / 2, f(Math.cos(a)) * w); uv.push(u * 0.4, i * 0.25); } });
-  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const a = k * (n + 1) + i, b = a + n + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
-  for (const [k, turn] of [[0, 1], [rings.length - 1, 0]]) { const c = p.length / 3, r = rings[k]; p.push(r[0], (r[2] + r[3]) / 2, 0); uv.push(0, 0); for (let i = 0; i < n; i++) { const a = k * (n + 1) + i; turn ? ix.push(c, a + 1, a) : ix.push(c, a, a + 1); } }
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const a = k * (n + 1) + i, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (const [k, turn] of [[0, 1], [rings.length - 1, 0]]) { const c = p.length / 3, r = rings[k]; p.push(r[0], (r[2] + r[3]) / 2, 0); uv.push(0, 0); for (let i = 0; i < n; i++) { const a = k * (n + 1) + i; turn ? ix.push(c, a, a + 1) : ix.push(c, a + 1, a); } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** a flat outline given in u (or v) and height, pushed out to a thickness and centred on it */
@@ -27,16 +27,16 @@ function strip(c: T.CatmullRomCurve3, a: number, b: number, y: number, n: number
 export function mayday(scene: T.Scene) {
   const b = new Batch(), far = new Batch(), r = rng(51), { solids, halfX: HX, halfZ: HZ } = MAYDAY;
   scene.background = new T.Color('#8f9699'); scene.fog = new T.FogExp2('#8d9292', 0.0095); scene.add(overcast());
-  const asphalt = earth('asphalt'), concrete = earth('concrete'), steel = metal('#6c7376', 0.6), dark = metal('#2b2d2c', 0.4), grate = metal('#474d50', 0.55), hull = metal('#69716f', 0.16), belly = metal('#4b5251', 0.35), rubber = poly('#141516', 0.92), red = poly('#a3281f', 0.55), white = poly('#c9c7bd', 0.6), yellow = metal('#c99a24', 0.5), char = poly('#1a1816', 0.95), glass = poly('#0d1417', 0.12), nano = metal('#0c1013', 0.05), cold = glow(COLD, 1.6), wood = skin('#6b4f33', 0.9), warmLamp = glow('#ffd9a0', 2);
+  const tarmac = poly('#24282b', 0.34), asphalt = earth('asphalt'), concrete = earth('concrete'), steel = metal('#6c7376', 0.6), dark = metal('#2b2d2c', 0.4), grate = metal('#474d50', 0.55), hull = skin('#717b7b', 0.46, 0.35), belly = metal('#4b5251', 0.12), rubber = poly('#141516', 0.92), red = poly('#a3281f', 0.55), white = poly('#c9c7bd', 0.6), yellow = metal('#c99a24', 0.5), char = poly('#1a1816', 0.95), glass = poly('#0d1417', 0.12), nano = metal('#0c1013', 0.05), cold = glow(COLD, 1.6), wood = skin('#6b4f33', 0.9), warmLamp = glow('#ffd9a0', 2);
   const wallOf: Record<string, T.Material> = { garage: metal('#77503c', 0.45), burger: skin('#8c3a2c', 0.7), tower: poly('#8d9490', 0.8), ruin: poly('#988c78', 0.92), plot: concrete, yard: concrete };
   const AD = [['HOLD MUSIC|YOUR CALL MATTERS', '#1f5fa8', '#f4f1e6'], ['MILD|THE ENERGY DRINK', '#e0b21c', '#1a1a18'], ['GRAVEL|BY DENNIS', '#e6e2d6', '#a3281f'], ['TERMS APPLY|INSURANCE, PROBABLY', '#c2331f', '#f7f2e4'], ['BEIGE|A PAINT COMPANY', '#cbb994', '#2a251d'], ['SECOND PLACE|TROPHIES AND REPAIRS', '#157a62', '#f4f1e6']].map(([t, bg, fg]) => sign(t, bg, fg, 512, 160, 0, font)); let ad = 0;
   const pane = (w: number, h: number) => new T.PlaneGeometry(w, h), tyre = cyl(0.34, 0.34, 0.22, 14);
 
   // ground, track, kerbs
-  b.add(concrete, uvBox(HX * 2 + 60, 0.1, HZ * 2 + 50, 0.14), 0, -0.05, 0);
+  b.add(asphalt, uvBox(HX * 2 + 60, 0.1, HZ * 2 + 50, 0.14), 0, -0.05, 0);
   const curve = (l: number[][]) => new T.CatmullRomCurve3(l.map(([x, z]) => new T.Vector3(x, 0, z)));
   const tracks = [curve([[-15.4, -24], [-14.2, -15], [-10, -8.6], [0, -2.4], [8, 4.6], [15.5, 9.4], [30, 11.6]]), curve([[-12.6, -11], [-13.7, -4], [-14.5, 5], [-14.4, 13], [-11.8, 24]]), curve([[9, -25], [9.8, -14], [13.4, -6.6], [14.4, 1], [12.6, 6.4], [9.4, 7]])];
-  tracks.forEach((c, k) => { const L = c.getLength(), n = Math.round(L / 0.7), y = 0.008 + k * 0.003; b.add(asphalt, strip(c, -2.7, 2.7, y, n)); for (const q of [-1, 1]) { const lo = q > 0 ? 2.7 : -3.15, hi = q > 0 ? 3.15 : -2.7; b.add(red, strip(c, lo, hi, 0.02, n, 0)).add(white, strip(c, lo, hi, 0.02, n, 1)); } b.add(rubber, strip(c, -1.1, -0.8, y + 0.012, n)).add(rubber, strip(c, 0.8, 1.05, y + 0.012, n)); });
+  tracks.forEach((c, k) => { const L = c.getLength(), n = Math.round(L / 0.7), y = 0.008 + k * 0.003; b.add(tarmac, strip(c, -2.7, 2.7, y, n)); for (const q of [-1, 1]) { const lo = q > 0 ? 2.7 : -3.15, hi = q > 0 ? 3.15 : -2.7; b.add(red, strip(c, lo, hi, 0.02, n, 0)).add(white, strip(c, lo, hi, 0.02, n, 1)); } b.add(rubber, strip(c, -1.1, -0.8, y + 0.012, n)).add(rubber, strip(c, 0.8, 1.05, y + 0.012, n)); });
   for (let i = 0; i < 6; i++) for (const q of [0, 1]) b.add((i + q) % 2 ? white : rubber, uvBox(0.5, 0.006, 0.5), -14.3 + q * 0.5, 0.034, -2.2 + i * 0.5);
   puddles(scene, b, Array.from({ length: 34 }, () => [(r() - 0.5) * 49, (r() - 0.5) * 38, 0.7 + r() * 1.9, r() * 9]));
 
@@ -108,8 +108,8 @@ export function mayday(scene: T.Scene) {
   const boards = new Batch(); boards.add(face, pane(4.6, 1.44), -8, 5.2, HZ + 0.2, 0, PI).add(face, pane(4.6, 1.44), 12, 5.2, -HZ - 0.2).add(face, pane(4.6, 1.44), HX + 0.2, 5.2, 2, 0, -PI / 2); boards.build(scene, false);
 
   // fire and smoke at the burning engine
-  const fires = [[9.8, 2, -6.4], [10.3, 1.7, -6.1], [12.2, 0.9, -7], [3.4, 0.9, 5.9]].map(([x, y, z]) => { const m = new T.Sprite(new T.SpriteMaterial({ map: puff('fire'), color: new T.Color('#ff8a2a').multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); m.position.set(x, y + 0.3, z); scene.add(m); return m; });
-  const smoke = Array.from({ length: 7 }, (_, i) => { const m = new T.Sprite(new T.SpriteMaterial({ map: puff('smoke'), color: '#1d1c1b', transparent: true, depthWrite: false, opacity: 0.5 })); m.userData.o = i / 7; scene.add(m); return m; });
+  const fires = [[9.8, 2, -6.4], [10.3, 1.7, -6.1], [12.2, 0.9, -7], [-1.1, 1.3, 6]].map(([x, y, z]) => { const m = new T.Sprite(new T.SpriteMaterial({ map: puff('fire'), color: new T.Color('#ff8a2a').multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); m.position.set(x, y + 0.3, z); scene.add(m); return m; });
+  const smoke = Array.from({ length: 5 }, (_, i) => { const m = new T.Sprite(new T.SpriteMaterial({ map: puff('smoke'), color: '#1d1c1b', transparent: true, depthWrite: false, opacity: 0.5 })); m.userData.o = i / 5; scene.add(m); return m; });
   const lamp = new T.PointLight('#ff7a2a', 26, 11, 1.8); lamp.position.set(10, 2.9, -5.6); scene.add(lamp); const gun = new T.PointLight(COLD, 9, 7, 1.8); gun.position.set(PLANE.x(-3.6, 0), 2.3, PLANE.z(-3.6, 0)); scene.add(gun);
   sun(scene, [-32, 40, 24], HX, HZ, '#ffe0b8', Q.shadow ? 2.5 : 3.4, ['#c3ced6', '#5e5a52', 1.45]);
   return { update: (t: number) => { count(t); fires.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * 0.18 + Math.sin(t * 23 + i) * 0.1; f.scale.set(0.9 * k, 1.5 * k, 1); }); lamp.intensity = 26 + Math.sin(t * 11) * 4 + Math.sin(t * 27) * 3; for (const m of smoke) { const a = (t * 0.11 + m.userData.o) % 1; m.position.set(9.8 + a * 3.4, 2.2 + a * 9, -6.4 - a * 1.5); m.scale.setScalar(1.2 + a * 5); m.material.opacity = 0.55 * Math.min(1, a * 6) * (1 - a); m.material.rotation = a * 1.4 + m.userData.o * 6; } } };
