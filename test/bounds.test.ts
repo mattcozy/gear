@@ -48,7 +48,7 @@ describe('no place to stand without room to crouch', () => {
 
 /** the parts of a map you can get to: open cells joined to a spawn. Anything open but not joined is outside. */
 const outside = (map: GameMap) => {
-  const space = new Space(map.solids, map.ground), C = 0.25, W = Math.floor(map.halfX / C), H = Math.floor(map.halfZ / C), key = (i: number, j: number) => i * 1000 + j, open = (i: number, j: number) => [[0.5, 1], [1.75, 0.6], [2.35, 0.2]].some(([y, h]) => !space.blocked(i * C, y, j * C, h, 0, 0.12)), inside = new Set<number>(), todo = map.spawns.map((s) => [Math.round(s.x / C), Math.round(s.z / C)]); todo.forEach(([i, j]) => inside.add(key(i, j)));
+  const space = new Space(map.solids, map.ground), C = 0.25, W = Math.floor(map.halfX / C), H = Math.floor(map.halfZ / C), key = (i: number, j: number) => i * 1000 + j, levels = [...new Set([0, ...map.spawns.map((s) => s.y)])], open = (i: number, j: number) => levels.some((l) => [[0.5, 1], [1.75, 0.6], [2.35, 0.2]].some(([y, h]) => !space.blocked(i * C, l + y, j * C, h, 0, 0.12))), inside = new Set<number>(), todo = map.spawns.map((s) => [Math.round(s.x / C), Math.round(s.z / C)]); todo.forEach(([i, j]) => inside.add(key(i, j)));
   while (todo.length) { const [i, j] = todo.pop()!; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (Math.abs(I) <= W && Math.abs(J) <= H && !inside.has(key(I, J)) && open(I, J)) { inside.add(key(I, J)); todo.push([I, J]); } } }
   return (x: number, z: number) => { const i = Math.round(x / C), j = Math.round(z / C); return open(i, j) && !inside.has(key(i, j)); };
 };

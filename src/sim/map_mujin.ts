@@ -35,7 +35,7 @@ export const GATES = [5.2, 6.7, 8.2, 9.7, 11.2, 12.7, 14.2, 15.7].map((x) => x +
 /** the plaza's two arms: straight, then round the end of the court. x is measured out from MID */
 export const ARM = { x: 6.6, w: 2.4, z0: 30.1, z1: 33.5, cx: 2.6, r: 4, n: 11 };
 /** light wells: over the platform (turned with the station) and over the ticket gates */
-export const WELL = { u: 0, v: 1.6, w: 4, d: 5.2 }, SKYLIGHT = { x: MID, z: 12.9, w: 7, d: 4.4 };
+export const WELL = { u: 0, v: 1.6, w: 4, d: 5.2 }, SKYLIGHT = { x: MID, z: 12.9, w: 7, d: 6.6 };
 const [WX, WZ] = out(WELL.u, WELL.v);
 /** what the killstreaks can fall through */
 export const SKY = [{ x: WX, z: WZ, w: 3, d: 3 }, SKYLIGHT, { x: -8.5, z: -36, w: 37, d: 20 }, { x: MID, z: 38, w: 35, d: 17 }];
@@ -189,7 +189,11 @@ const edges: Solid[] = [
 ];
 /** the buildings that stand over the station and the concourse, clear of the light wells, so the two ends never see each other */
 export const ABOVE: Solid[] = [...turned([S(-U, U, -5.4, -1.6, 12, 'above', { b: P + 0.5 }), S(-U, U, 5, ST.end, 15, 'above', { b: P + 0.5 })]), S(X0, 6.8, 6.6, Z.hall - 0.2, 13, 'above', { b: P + 0.5 }), S(14.4, 18.4, 7, Z.hall - 0.2, 11, 'above', { b: P + 0.5 }), S(24.4, HX + 4, 2, 7.9, 12, 'above', { b: P }), S(-HX - 6, -14.4, -12.6, -3, 13, 'above', { b: P }), S(-26, X0 - 0.4, 6, 19.2, 16, 'above', { b: P }), S(11.4, 24, -24.5, -14, 13, 'above', { b: P }), S(18.4, 23.9, 5.6, 9.2, 12, 'above', { b: P + 0.5 }), S(18.4, 23.9, 13.8, Z.hall - 0.2, 10, 'above', { b: P + 0.5 })];
+/** street level under the open sky, by half metre: only squares that lie wholly on the slabs, so nobody coming down hard can go through one */
+const COLS = Math.ceil(HX * 4), ROWS = Math.ceil(HZ * 4), STREETS = [...park, ...plaza].filter((q) => (q.kind === 'ground' || q.kind === 'pond') && !q.r);
+const LEVEL = Float32Array.from({ length: COLS * ROWS }, (_, n) => { const x = (n % COLS) / 2 - HX, z = Math.floor(n / COLS) / 2 - HZ; let low = P; for (const [a, c] of [[0.01, 0.01], [0.49, 0.01], [0.01, 0.49], [0.49, 0.49]]) { let top = 0; for (const q of STREETS) if (q.h > top && Math.abs(x + a - q.x) <= q.w / 2 && Math.abs(z + c - q.z) <= q.d / 2) top = q.h; low = Math.min(low, top); } return low; });
 export const ground = (x: number, z: number): number => {
+  const i = Math.floor((x + HX) * 2), j = Math.floor((z + HZ) * 2), street = i >= 0 && j >= 0 && i < COLS && j < ROWS ? LEVEL[j * COLS + i] : 0; if (street > 0) return street;
   if (z >= Z.wall - 0.7 || z < -27) return 0; const [u, v] = local(x, z);
   if (v <= ST.end) return Math.abs(u) > E + 0.12 && Math.abs(u) < ST.wall - 0.15 && v > ST.top ? -BED : 0;
   const R = Math.hypot(x - RING.x, z - RING.z), a = Math.abs(R + RING.at); return a > 4.0 && a < 7.4 ? -BED : 0;
@@ -201,12 +205,14 @@ export const CEILINGS: Solid[] = [
   ...Array.from({ length: FACETS }, (_, i): Solid => { const a = TURN * (1 - (i + 0.5) / FACETS), R = 12.1; return { x: RING.x + R * Math.cos(a), z: RING.z - R * Math.sin(a), w: 22, d: 2 * 23.2 * Math.tan(TURN / FACETS / 2) + 0.1, h: H + 0.4, b: H, r: a, kind: 'ceiling' }; }).flatMap((q) => [q, { ...q, b: H + 0.4, h: 16, kind: 'edge', soft: true }]),
   sheet(X0 - 0.3, K.x - K.w / 2, Z.wall, Z.hall, H), sheet(K.x + K.w / 2, X1 - 5.1, Z.wall, Z.hall, H), sheet(K.x - K.w / 2, K.x + K.w / 2, Z.wall, K.z - K.d / 2, H), sheet(K.x - K.w / 2, K.x + K.w / 2, K.z + K.d / 2, Z.hall, H), sheet(K.x - K.w / 2, K.x + K.w / 2, K.z - K.d / 2, K.z + K.d / 2, H, { soft: true }),
   sheet(X1 - 5.1, X1 + 0.3, Z.wall, 9.65, H), sheet(X1 - 5.1, X1 + 0.3, 13.35, Z.hall, H), S(X0 - 1, X1 - 5.4, Z.wall - 1, Z.hall, 16, 'edge', { b: H + 0.4, soft: true }),
-  sheet(MID - HALL.w - 0.3, MID + HALL.w + 0.3, Z.hall, Z.exit + T, TALL), S(MID - HALL.w - 0.3, MID + HALL.w + 0.3, Z.hall, Z.exit + T, 16, 'edge', { b: TALL + 0.4, soft: true }),
+  sheet(MID - HALL.w - 0.3, MID + HALL.w + 0.3, Z.hall, Z.exit + T, TALL, { kind: 'hallroof' }), S(MID - HALL.w - 0.3, MID + HALL.w + 0.3, Z.hall, Z.exit + T, 16, 'edge', { b: TALL + 0.4, soft: true }),
 ];
 
 const at = (x: number, z: number, yaw: number, y = 0): Spawn => ({ x, y, z, yaw }), SO = Math.PI, WE = Math.PI / 2, inSt = (u: number, v: number, yaw: number): Spawn => { const [x, z] = out(u, v); return at(x, z, yaw + TURN); };
+/** tops too close to the ceiling to crouch on count as part of the thing. The engine does this itself for square boxes, not for turned ones */
+const LOW = 1.45, filled = (list: Solid[]): Solid[] => list.flatMap((s) => (!s.soft && s.r && s.h < H - 0.02 && s.h > H - LOW && (s.b ?? 0) < H ? [s, { ...s, b: s.h, h: H, kind: 'edge', soft: true }] : [s]));
 export const MUJIN_RAW = {
-  id: 'mujin', name: 'Mujin Auto-Rail', halfX: HX, halfZ: HZ, side: 'z' as const, home: 5, gaps: SKY, ground, solids: [...park, ...depot, ...turned(inStation), ...tunnels, ...inTunnels, ...concourse, ...hall, ...plaza, ...edges, ...ABOVE, ...CEILINGS],
+  id: 'mujin', name: 'Mujin Auto-Rail', halfX: HX, halfZ: HZ, side: 'z' as const, home: 5, gaps: SKY, ground, solids: [...park, ...depot, ...filled([...turned(inStation), ...tunnels, ...inTunnels]), ...concourse, ...hall, ...plaza, ...edges, ...ABOVE, ...CEILINGS],
   spawns: [
     at(-5.6, -46, SO, P), at(-0.4, -46, SO, P), at(4.6, -45.8, SO, P), at(-11.4, -46, SO, P), at(-22, -45.6, SO, P),
     at(7.6, 46, 0, P), at(12.8, 46, 0, P), at(2, 45.6, 0, P), at(19.4, 45, 0, P), at(-6.6, 45.4, 0, P),

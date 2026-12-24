@@ -12,7 +12,7 @@ import { INNER, halls } from './mujin_hall';
 import { DRAWN, express, faulty, passing, station, stutter } from './mujin_station';
 
 const [AX, AZ] = out(0, -3), [BX, BZ] = out(0, 7.4), LAMPS: [string, number, number, number, number, number][] = [['#ffe6c4', 11, 15, BX, 2.9, BZ], ['#ffe6c4', 9, 13, AX, 2.9, AZ], ['#ffe9cf', 14, 15, MID, 3, 11.8], ['#ffe2b8', 17, 17, MID, 5.2, 24], ['#8fdcff', 7, 7, -0.6, 2.4, 13.2]];
-const KNOWN = new Set(['ceiling', 'edge', 'apron', 'above', 'ground', 'pond', 'bank', 'cardeck', 'landing', 'step', 'vend']);
+const KNOWN = new Set(['ceiling', 'hallroof', 'edge', 'apron', 'above', 'ground', 'pond', 'bank', 'cardeck', 'landing', 'step', 'vend']);
 export function mujin(s: T.Scene) {
   const b = new Batch(), low = !(Q.level > 0); s.background = new T.Color('#7d7f92'); s.fog = new T.FogExp2('#8d8494', 0.006);
   const far = new Batch(), dusk = skyPicture(), pond = water(dusk, '#1c2a2a', 1, 0.022, false), wet = water(dusk, '#15181b', 1, 0.006, true); s.add(skyDome(dusk));
