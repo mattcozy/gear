@@ -54,7 +54,7 @@ const put = (k: string, w: number, d: number, h: number, spots: [number, number,
 export const OFFICE_THINGS: Thing[] = [
   // tech lab: the L of workstations, one desk against the T-wall, the servers it all runs on
   ...put('desk', 2.6, 0.8, 0.74, [[230, 196, 0, 3], [279, 196, 0, 2.8], [326, 196, 0, 2.8], [208, 226.5, E, 2.8], [208, 273, E, 2.75], [330, 308.5, PI, 2.2], [346.5, 347, W, 2.4]]),
-  ...put('rack', 0.8, 1, 2.05, [[213, 304.5, 0], [227, 304.5, 0]]),
+  ...put('rack', 0.8, 1, 2.05, [[213, 304.5, PI], [227, 304.5, PI]]),
   ...put('chair', 0.56, 0.56, 0.98, [[233, 214, PI], [279, 214, PI], [326, 214, PI], [227, 235, W], [227, 272, W], [330, 291, 0], [328, 348, E]]),
   ...put('cab', 2.8, 0.45, 0.95, [[362.5, 347, E]]), ...put('sofa', 2.1, 0.85, 0.78, [[209, 352, E]]),
   // the alcove, the desks in the north hall, the nook
