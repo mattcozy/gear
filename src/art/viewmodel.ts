@@ -8,6 +8,7 @@ import { MOVES } from './guns/moves';
 import { has, type Player } from '../sim/player';
 import { itemModel } from './items';
 import { GearView } from './gearview';
+import { CallIn } from './callin';
 import type { EquipId } from '../sim/kit';
 
 const HAND_FOV = 58;
@@ -25,7 +26,7 @@ export class ViewModel {
   muzzle = new T.Vector3();
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
-    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root); this.root.add(this.gear.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
+    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root); this.root.add(this.gear.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
   ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo); }
@@ -43,10 +44,10 @@ export class ViewModel {
     if (this.now === h) return; for (const o of this.guns.values()) o.gun.visible = o === h; this.now = h; h.gun.add(this.flash); this.flash.position.set(h.mz[0], h.mz[1], h.mz[2]); this.raise = 1; h.rig?.draw(); this.drum = this.drumTo = 0;
   }
   /** show every gun, spare part and hand at once, so the graphics card meets them before the match does */
-  parade(on: boolean) { for (const h of this.guns.values()) { h.gun.visible = on || h === this.now; if (h.rig) { h.rig.grab.visible = on; for (const p of Object.values(h.rig.made.parts)) p.visible = true; } } }
+  parade(on: boolean) { this.call.parade(on); for (const h of this.guns.values()) { h.gun.visible = on || h === this.now; if (h.rig) { h.rig.grab.visible = on; for (const p of Object.values(h.rig.made.parts)) p.visible = true; } } }
   /** casings leaving your own gun. The match throws them. */
   eject: (kind: Casing, n: number) => void = () => {};
-  readonly gear = new GearView(); private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;
+  readonly gear = new GearView(); readonly call = new CallIn(); private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;
   /** the hand that just let go */
   threw() { this.away = 1; if (this.item) this.item.visible = false; }
   private blade = new T.Group(); private drum = 0; private drumTo = 0;
@@ -90,7 +91,7 @@ export class ViewModel {
     if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
     if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
     if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
-    this.slung += ((p.roll > 0 || p.reel || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15);
+    this.slung += ((p.roll > 0 || p.reel || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;

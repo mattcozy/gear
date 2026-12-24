@@ -118,7 +118,8 @@ export function takeover(scene: T.Scene, map: GameMap) {
   const blocked = (s: Seed) => [-0.85, 0, 0.85].some((k) => [0.2, 0.7, 1.3, 2].some((d) => map.solids.some((q) => { if (q === s.s || (q.b ?? 0) > 1.6 || q.h < 1.7) return false; const x = s.x + s.nz * k + s.nx * d - q.x, z = s.z - s.nx * k + s.nz * d - q.z, c = Math.cos(q.r ?? 0), n = Math.sin(q.r ?? 0); return Math.abs(x * c - z * n) < q.w / 2 && Math.abs(x * n + z * c) < q.d / 2; })));
   const flat = seeds.filter((s) => s.top > 2.1 && s.s && Math.max(s.s.w, s.s.d) > 2.2 && !blocked(s)), notes: T.Mesh[] = []; (SAYS[map.id] ?? []).forEach(([a, b], i) => { const s = flat[i * 2] ?? flat[i]; if (!s) return; const n = notice(a, b); n.position.set(s.x + s.nx * 0.09, Math.min(s.top - 0.45, 1.95), s.z + s.nz * 0.09); n.rotation.y = Math.atan2(s.nx, s.nz); scene.add(n); notes.push(n); });
 
-  return { seeds, moving: drones.map((d) => d.g), update(t: number) {
+  const own = tS.value.map((v) => v.w); let grown = 0;
+  return { seeds, moving: drones.map((d) => d.g), /** 0 to 1: how much of the map it has swallowed */ swallow(k: number) { if (k === grown) return; grown = k; tS.value.forEach((v, i) => { v.w = own[i] * (1 + k * 7); tQ.value[i] = 1 / (v.w * v.w); }); }, update(t: number) {
     tT.value = t % 3600; for (const d of drones) { const a = d.o + t * d.v, x = d.c[0] + Math.cos(a) * d.r[0], z = d.c[1] + Math.sin(a * 2) * d.r[1] * 0.6; d.g.position.set(x, d.y + Math.sin(t * 0.8 + d.o) * 0.25, z); d.g.rotation.y = a * 1.5; d.fan.rotation.z = Math.sin(t * 0.9 + d.o) * 0.5; }
     notes.forEach((n, i) => { const f = Math.sin(t * 23 + i * 9) * Math.sin(t * 1.7 + i * 4); (n.material as T.MeshBasicMaterial).color.copy(COLD).multiplyScalar(f > 0.93 ? 0.25 : 0.85 + Math.sin(t * 2 + i) * 0.1); });
   } };

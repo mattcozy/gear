@@ -15,7 +15,7 @@ import { EQUIPMENT, GX, kitOf, type EquipId, type GearId, type Kit } from '../si
 import { wearing } from '../sim/gear';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
 import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
-import { Nav } from '../sim/nav';
+import { Nav, navOf } from '../sim/nav';
 import { Bot, EASY, NORMAL } from '../sim/bot';
 import { TICK } from '../sim/tuning';
 import { aimOf, forwardOf, has, idle, type Command, type Player } from '../sim/player';
@@ -23,8 +23,9 @@ import { wrap } from '../sim/solid';
 import { Input } from './input';
 import { Assist } from './assist';
 import { Hud } from './hud';
-import { STREAKS } from '../sim/streaks';
-import { heatMark, strikeModel } from '../art/strikes';
+import { STREAKS, STRIKE_KINDS, SX, streakOf, type Strike, type StreakId } from '../sim/streaks';
+import { animateStrike, heatMark, placeMark, setMark, strikeModel } from '../art/strikes';
+import { callTime } from '../art/callin';
 import { settings } from './settings';
 import { room, type Began } from '../net/room';
 import type { NetClient } from '../net/client';
@@ -44,7 +45,7 @@ const stage = new T.Group(), cam = new T.PerspectiveCamera(80, 1, 0.02, 400); ca
 const crowd = new Crowd(stage, Q.level > 1), fx = new Effects(stage), hands = new ViewModel(cam);
 const settle_ = () => { scene.environment = envMap(); scene.environmentIntensity = world.env; scene.add(stage); }; settle_();
 
-const navs = new Map<string, Nav>(), navFor = (m: GameMap) => { let n = navs.get(m.id); if (!n) navs.set(m.id, (n = new Nav(new Match(m).space, m.spawns.slice(0, 1)))); return n; };
+const navFor = (m: GameMap): Nav => navOf(m, new Match(m).space, m.spawns.slice(0, 1));
 export const input = new Input(canvas); const assist = new Assist(); export const hud = new Hud(gm, input.pad); hud.btn = input.btn;
 /** set while the match is online: `match` is then this device's copy of the host's */
 let net: NetClient | null = null;
@@ -65,7 +66,7 @@ export let onPause: () => void = () => {}; export const whenPaused = (f: () => v
 /** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 const botGun = (w: Weapon) => (w.camo === 'issue' && Math.random() < 0.45 ? w : withCamo(w, any(CAMOS)[0]));
-const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(['stim', 'knees', 'magnet'] as GearId[]));
+const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(['stim', 'knees', 'magnet'] as GearId[]), [any(STREAKS.slice(0, 5)), any(STREAKS.slice(5, 11)), any(STREAKS.slice(11, 16))].map((s) => s.id));
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {
@@ -168,10 +169,14 @@ function handle(e: GameEvent) {
   } else if (e.type === 'streak') {
     const by = match.get(e.who), S = STREAKS.find((s) => s.id === e.kind); if (!by || !S) return; const mine = by === me, ours = by.team === me.team;
     if (e.what === 'ready') { if (mine) { sound.earned(); hud.title(S.name, 'Ready to use'); } }
-    else if (e.what === 'down') { hud.say(ours ? 'Enemy Overwatch destroyed' : 'Overwatch destroyed', 2); }
-    else { sound.called(ours, S.id); if (!mine || S.id !== 'hellfall') hud.say(mine ? S.name : `${ours ? by.name : 'Enemy'} ${ours ? 'called' : ''} ${S.name}`.replace(/  +/g, ' '), 2.2); if (S.id === 'hellfall' && !ours) sound.inbound(); if (S.id === 'signal') sweepT = 0; }
+    else if (e.what === 'down') { hud.say(ours ? `Enemy ${S.name} destroyed` : `${S.name} destroyed`, 2); }
+    else { sound.called(ours, S.id); if (S.id === 'singularity') hud.title(S.name, ours ? 'Hold on. Your side wins' : 'It is over'); if (!mine || !S.pilot) hud.say(mine ? S.name : `${ours ? by.name : 'Enemy'} ${ours ? 'called' : ''} ${S.name}`.replace(/  +/g, ' '), 2.2); if ((S.id === 'hellfall' || S.id === 'overclock') && !ours) sound.inbound(); if (S.id === 'blackout') { sound.powerdown(); if (!ours) shake = Math.min(2, shake + 1); } if (S.id === 'takeover' || S.id === 'reaper') sound.powerup(); if (S.id === 'singularity') sound.rise(); if (S.id === 'signal') sweepT = 0; }
   } else if (e.type === 'strafe') {
-    const s = match.strikes.list.find((q) => q.kind === 'overwatch' && q.who === e.who); fx.tracer(e.from, e.to); sound.cannon(e.from); fx.smoke(e.from, 0.3, 0.9, 0.05, '#ffd9a0', 1, 0); if (s) s.pitch = 0; const d = dirTo(e.from, e.to); if (e.to.y < 0.6) fx.impact(e.to, { x: 0, y: 1, z: 0 }, 'ground'); if (me.alive && passes(e.from, e.to, cam.position) < 1.6) { sound.whiz(); shake = Math.min(1, shake + 0.25); } void d;
+    const S = e.kind, mine = e.who === me.id && me.steer > 0, d = dirTo(e.from, e.to); fired.set(S + e.who, clock);
+    if (S === 'gridlock') { fx.spray(e.to, 8, '#a9ecff', 2.4, 0.3, { x: 0, y: 0.5, z: 0 }, 2); fx.tracer(e.from, e.to); sound.zap(e.to); return; } if (S === 'hound') { sound.clamp(e.from); fx.body(e.to, d, false); return; }
+    fx.tracer(e.from, e.to); if (!mine) fx.smoke(e.from, S === 'stray' ? 0.15 : 0.3, S === 'stray' ? 0.4 : 0.9, 0.05, '#ffd9a0', 1, 0);
+    if (S === 'overwatch' || S === 'gunner') sound.cannon(e.from); else if (S === 'stray') sound.stray_shot(e.from); else if (S === 'turncoat') sound.turret(e.from); else if (S === 'hotwire') sound.robot_cannon(mine ? undefined : e.from); else if (S === 'nest') { sound.rail(mine ? undefined : e.from); fx.smoke(e.to, 0.2, 1, 0.5, '#cfc9bc', 0.5, 0.4); } if (mine) shake = Math.min(1.6, shake + (S === 'nest' ? 1 : 0.35));
+    if (e.to.y < match.space.ground(e.to.x, e.to.z) + 0.15) fx.impact(e.to, { x: 0, y: 1, z: 0 }, 'ground'); if (me.alive && !mine && passes(e.from, e.to, cam.position) < 1.6) { sound.whiz(); shake = Math.min(1, shake + 0.25); }
   } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
 }
 const dirTo = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(d.x, d.y, d.z) || 1; return { x: d.x / l, y: d.y / l, z: d.z / l }; };
@@ -196,9 +201,10 @@ function tickOnline(cmd: Command, behind: number) {
 export function advance(dt: number) {
   clock += dt; const zoom = 1 + (Math.tan((me.weapon.aimFov * Math.PI) / 360) / Math.tan((baseFov() * Math.PI) / 360) - 1) * me.aim, wish = input.poll(dt, zoom);
   if (input.take('pause') && !paused && match.phase !== 'over') pause();
+  if (spot4 && (input.take('melee') || (wish.aim && !wasAim && input.device !== 'touch'))) { spot4 = null; dropAim = true; } if (!wish.aim) dropAim = false; if (spot4 || dropAim) wish.aim = false;
   if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('melee')) meleePress = true; if (input.take('gear')) { if (me.alive && match.phase === 'live' && me.power <= 0 && me.active <= 0 && me.rig < 0 && !me.reel) { hud.empty(); sound.nope(); } else gearPress = true; }
-  for (const [k, i] of [['s1', 0], ['s2', 1], ['s3', 2], ['cheap', me.earned.findIndex((n) => n > 0)], ['best', me.earned.reduce((a, n, i) => (n > 0 ? i : a), -1)]] as const) if (input.take(k)) callIn(i);
-  auto = assist.apply(wish, input.device, match, me, dt, settings.autoFire);
+  for (const [k, i] of [['s1', 0], ['s2', 1], ['s3', 2], ['s4', 3], ['cheap', me.earned.findIndex((n) => n > 0) < 0 && me.bonus ? 3 : me.earned.findIndex((n) => n > 0)], ['best', me.bonus && !me.earned.some((n) => n > 0) ? 3 : me.earned.reduce((a, n, i) => (n > 0 ? i : a), -1)]] as const) if (input.take(k)) callIn(i);
+  auto = assist.apply(wish, input.device, match, me, dt, settings.autoFire); if (me.steer || spot4 || calling) auto = false;
   if (me.alive) { yaw = wrap(yaw - wish.lookX); pitch = Math.max(-1.45, Math.min(1.45, pitch - wish.lookY)); }
   if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) { yaw = me.yaw; pitch = 0; }
   // an online match doesn't stop for one person's menu
@@ -207,7 +213,8 @@ export function advance(dt: number) {
     acc = Math.min(acc + dt, 0.12); // a phone's auto-fire taps a semi-automatic instead of holding it
     const tap = auto && !me.weapon.blast && (!me.weapon.scope || me.aim > 0.97) && (me.weapon.auto || me.fireWait < -0.05), cmd: Command = { ...idle(yaw, pitch), forward: wish.forward, right: wish.right, jump: wish.jump, sprint: wish.sprint, aim: wish.aim, fire: wish.fire || (tap && !(me.triggerHeld && !me.weapon.auto)), assisted: auto && !wish.fire, reload: reloadPress, crouch: crouchPress, swap: swapPress, melee: meleePress, equip: wish.equip, gear: gearPress, streak: streakPress };
     // in a missile, your thumbs belong to the missile: look to steer, fire to split it
-    if (me.steer) { Object.assign(cmd, { forward: 0, right: 0, jump: false, sprint: false, aim: false, fire: false, equip: false, streak: wish.fire && !splitHeld && flown.size ? 1 : 0 }); fireLock = true; } else if (!wish.fire) fireLock = false; else if (fireLock) cmd.fire = false; splitHeld = wish.fire;
+    const click = wish.fire && !splitHeld; if (me.steer) { const s = match.strikes.list.find((q) => q.id === me.steer), split = s?.kind === 'hellfall'; Object.assign(cmd, { jump: false, sprint: false, aim: false, equip: false, crouch: false, melee: false, gear: false, swap: false, reload: false, fire: !split && wish.fire && !fireLock, streak: streakPress || (split && click && flown.size ? 1 : 0) }); if (split) fireLock = true; if (s?.kind !== 'hotwire') cmd.forward = cmd.right = 0; }
+    if (spot4 && click) { if (spot4.ok) { begin4(spot4.id, spot4.i); fireLock = true; } else { sound.nope(); fireLock = true; } } if (!wish.fire) fireLock = false; else if (fireLock || spot4 || calling) { cmd.fire = false; if (!me.steer) fireLock = true; } if (calling) Object.assign(cmd, { aim: false, reload: false, swap: false, melee: false, equip: false, gear: false }); splitHeld = wish.fire;
     while (acc >= TICK) { acc -= TICK; tick(cmd, acc / TICK); cmd.crouch = cmd.reload = cmd.swap = cmd.melee = cmd.gear = false; cmd.streak = streakPress = 0; crouchPress = reloadPress = swapPress = meleePress = gearPress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
   }
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
@@ -225,7 +232,7 @@ const bin = (g: T.Group) => { stage.remove(g); };
 hands.eject = (kind, n) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < n; i++) { const r = kind === 'red' ? (Math.random() - 0.5) * 0.12 : 0.16, d = kind === 'red' ? 0.3 : 0.34; fx.shell({ x: me.x + c * r - s * d, y: me.y + me.eye - (kind === 'red' ? 0.16 : 0.1), z: me.z - s * r - c * d }, yaw, me.y, kind); } };
 function rehearse() {
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
-  const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), coverMark(), strikeModel('overwatch'), strikeModel('hellfall'), heatMark(FOE), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
+  const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), coverMark(), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), heatMark(FOE), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
@@ -243,28 +250,58 @@ function scan(dt: number) {
   pad.visible = beam.visible = !!spot; if (spot) { const beat = 1 + Math.sin(clock * 9) * 0.08; pad.position.set(spot.x, spot.y + 0.06, spot.z); pad.scale.setScalar(0.42 * beat); pad.rotation.y = clock * 1.6; beam.position.set(spot.x, spot.y + 0.75, spot.z); glow(pad, 0.95); glow(beam, 0.22 + Math.sin(clock * 9) * 0.05); }
 }
 /* ---------- killstreaks ---------- */
-const flown = new Map<number, { o: T.Group; x: number; y: number; z: number; puff: number }>(), marks = Array.from({ length: 8 }, () => heatMark(FOE)); let rotorT = 0, roarT = 0, sweepT = 0, wasFlying = 0, homeYaw = 0, homePitch = 0;
-const callIn = (i: number) => { if (paused || !me.alive || me.steer || match.phase !== 'live') return; if (me.earned[i] > 0) streakPress = i + 1; else sound.nope(); }; hud.onStreak = callIn;
-const clearStrikes = () => { for (const f of flown.values()) stage.remove(f.o); flown.clear(); for (const m of marks) { m.visible = false; m.removeFromParent(); } wasFlying = 0; };
-/** the missile you are steering, if any. Your eyes go with it, and come home to where you were looking */
+interface Flown { o: T.Group; x: number; y: number; z: number; puff: number; snd: number; yaw: number }
+const flown = new Map<number, Flown>(), marks = Array.from({ length: 8 }, () => heatMark(FOE)), fired = new Map<string, number>(), aimMarks = new Map<number, T.Group>(); let rotorT = 0, roarT = 0, sweepT = 0, wasFlying = 0, homeYaw = 0, homePitch = 0, gloom = 0, swallowed = 0, cooked = 0, crateT = 0, wasDark = false, hole = 0;
+/** choosing a spot, and the hands calling one in. The streak itself goes off when the hands say so */
+let spot4: { id: StreakId; i: number; ok: boolean } | null = null, calling: { id: StreakId; i: number; t: number; sent: boolean } | null = null, dropAim = false;
+const begin4 = (id: StreakId, i: number) => { spot4 = spot4 && { ...spot4 }; calling = { id, i, t: 0, sent: false }; hands.call.start(id); const s = streakOf(id); if (s.place) sound.toss_beacon(); else if (id === 'stray' || id === 'rats' || id === 'hound') sound.canister(); else sound.tablet(); };
+const callIn = (i: number) => {
+  if (paused || !me.alive || match.phase !== 'live' || i < 0) return; if (me.steer) { streakPress = 1; return; } if (calling || me.rig >= 0 || me.reel) return; const id = match.strikes.held(me, i); if (!id) { sound.nope(); return; }
+  if (!streakOf(id).place) { spot4 = null; begin4(id, i); } else if (spot4?.i === i) { if (spot4.ok) begin4(id, i); else sound.nope(); } else spot4 = { id, i, ok: false };
+}; hud.onStreak = callIn; hud.onCancel = () => { if (!calling) spot4 = null; };
+const reachOf = (id: StreakId) => (id === 'overclock' ? SX.overclock.radius : id === 'gridlock' ? SX.gridlock.radius : 0), markOf = (r: number) => { let g = aimMarks.get(r); if (!g) aimMarks.set(r, (g = placeMark(r))); return g; };
+/** the call-in, one frame at a time */
+function calls(dt: number) {
+  if (!me.alive || match.phase !== 'live' || !playing) { if (calling) hands.call.stop(); calling = spot4 = null; }
+  if (calling && !paused) { calling.t += dt; if (!calling.sent && calling.t >= callTime(calling.id)) { calling.sent = true; if (!spot4 || spot4.ok) streakPress = calling.i + 1; else hud.say('No room there', 1.2); spot4 = null; } if (calling.t > 1) calling = null; }
+  for (const g of aimMarks.values()) if (g.parent) stage.remove(g); if (spot4) { const at = match.strikes.spot(me, spot4.id, yaw, pitch), g = markOf(reachOf(spot4.id)); spot4.ok = at.ok; g.position.set(at.x, at.y + 0.06, at.z); g.rotation.y = yaw; setMark(g, at.ok); stage.add(g); } hud.placing(spot4 && !calling ? streakOf(spot4.id).name : null, !!spot4?.ok);
+}
+const clearStrikes = () => { for (const f of flown.values()) stage.remove(f.o); flown.clear(); for (const m of marks) { m.visible = false; m.removeFromParent(); } for (const g of aimMarks.values()) g.removeFromParent(); wasFlying = 0; spot4 = calling = null; dropAim = false; hands.call.stop(); gloom = swallowed = cooked = crateT = hole = 0; wasDark = false; world.swallow(0); hud.dark(false); hud.heat(0); hud.crate(0); hud.placing(null, false); hud.fly(me, null); };
+/** the machine you are steering, if any. Your eyes go with it, and come home to where you were looking */
 function flying() {
   const s = me.alive && me.steer ? match.strikes.list.find((q) => q.id === me.steer) ?? null : null, id = s?.id ?? 0;
-  if (id && !wasFlying) { homeYaw = yaw; homePitch = pitch; pitch = -1.15; input.stopAiming(); sound.split(); } else if (!id && wasFlying && me.alive) { yaw = homeYaw; pitch = homePitch; } wasFlying = id; return s;
+  if (s && id !== wasFlying) { if (!wasFlying) { homeYaw = yaw; homePitch = pitch; } input.stopAiming(); if (s.kind === 'hellfall') { pitch = -1.15; sound.split(); } else { sound.powerup(); if (s.kind !== 'hotwire') { yaw = Math.atan2(s.x || 0.01, s.z || 0.01); pitch = gm.gaps && s.kind === 'nest' ? -0.35 : s.kind === 'nest' ? -0.5 : -0.75; } else pitch = 0; } } else if (!id && wasFlying && me.alive) { yaw = homeYaw; pitch = homePitch; } wasFlying = id; return s;
 }
+/** a friend's copy of the match only knows where a machine is, so the rest is worked out here */
+function dress(s: Strike) {
+  if (s.kind === 'care' || s.kind === 'overclock') { if (net) s.wait = s.y > match.space.floor(s.x, s.y + 0.2, s.z, 0.3) + 0.08 ? 1 : 0; if (s.kind === 'overclock') s.left = s.wait > 0 ? 0 : Math.min(1, s.age / 8); } else if (s.kind === 'gridlock') { if (net) s.wait = 0.7 - s.age; } else if (s.kind === 'reaper') { if (net) s.wait = 1.2 - s.age; } else if (s.kind === 'singularity') s.left = Math.min(1, s.age / SX.singularity.time);
+  return s.kind === 'turncoat' || s.kind === 'hotwire' || s.kind === 'stray' ? { ...s, left: clock - (fired.get(s.kind + s.who) ?? -9) < 0.16 ? 1 : 0 } : s;
+}
+const LOOPS: Partial<Record<Strike['kind'], [every: number, play: (at: Strike) => void]>> = { rats: [0.6, (s) => sound.skitter(s)], hound: [0.5, (s) => sound.gallop(s)], gridlock: [1, (s) => sound.hum(s)], overclock: [1, (s) => sound.sizzle(s)], reaper: [1, (s) => sound.laser(s)] };
 function drawStrikes(dt: number, f: number) {
-  const L = match.strikes.list; let signal = false;
-  for (const s of L) {
-    if (s.kind === 'signal') { if (match.get(s.who)?.team === me.team) signal = true; continue; }
-    let g = flown.get(s.id); if (!g) { const o = strikeModel(s.kind); stage.add(o); flown.set(s.id, (g = { o, x: s.x, y: s.y, z: s.z, puff: 0 })); if (s.kind === 'bomblet' && s.age < 0.1) sound.split(me.steer ? undefined : s); }
-    const ease = net ? 1 : f, x = g.x + (s.x - g.x) * ease, y = g.y + (s.y - g.y) * ease, z = g.z + (s.z - g.z) * ease; g.o.position.set(x, y, z); g.o.visible = s.id !== me.steer;
-    if (s.kind === 'overwatch') {
-      // it flies its circle side-on, leaning into the turn
-      g.o.rotation.set(-0.08, -s.yaw + Math.PI, 0.2, 'YXZ'); for (const c of g.o.children) if (c.name === 'fan') c.rotation.y += dt * 46; if (!paused && (rotorT -= dt) <= 0) { rotorT = 1.13; sound.rotor(s); }
-    } else { g.o.rotation.set(s.pitch, s.yaw, 0, 'YXZ'); if (!paused && (g.puff -= dt) <= 0) { g.puff = 0.02; const d = forwardOf(s.yaw, s.pitch); if (s.id !== me.steer) fx.smoke({ x: x - d.x * 1.2, y: y - d.y * 1.2, z: z - d.z * 1.2 }, 0.2, 0.9, 0.8, '#b9b4a8', 0.4, 0.1); } if (s.kind === 'hellfall' && !paused && (roarT -= dt) <= 0) { roarT = 0.8; sound.roar(s.id === me.steer ? undefined : s); } }
+  const L = match.strikes.list, run = paused ? 0 : dt; let signal = false, whole = false, near = 0, box = 0, night = 0; const had = hole; hole = 0;
+  for (const s0 of L) {
+    const team = match.get(s0.who)?.team, ours = team === me.team, s = dress(s0); if (s.kind === 'signal') { if (ours) signal = true; continue; } if (s.kind === 'blackout') { night = Math.max(night, ours ? 0.22 : 0.62); continue; } if (s.kind === 'takeover') { whole = s.age < SX.takeover.time - 1.5; continue; }
+    let g = flown.get(s.id); if (!g) { const o = strikeModel(s.kind); stage.add(o); flown.set(s.id, (g = { o, x: s.x, y: s.y, z: s.z, puff: 0, snd: 0, yaw: s.yaw })); if (s.kind === 'bomblet' && s.age < 0.1) sound.split(me.steer ? undefined : s); if (s.kind === 'spike') sound.spike(s); }
+    const ease = net ? 1 : f, x = g.x + (s.x - g.x) * ease, y = g.y + (s.y - g.y) * ease, z = g.z + (s.z - g.z) * ease, o = g.o; o.position.set(x, y, z); o.visible = s.id !== me.steer;
+    // it flies its circle side-on, leaning into the turn
+    if (s.kind === 'overwatch' || s.kind === 'gunner') { o.rotation.set(-0.08, -s.yaw + Math.PI, 0.2, 'YXZ'); if (!paused && (rotorT -= dt) <= 0) { rotorT = 1.13; sound.rotor(s); } }
+    else if (s.kind === 'hellfall' || s.kind === 'bomblet') { o.rotation.set(s.pitch, s.yaw, 0, 'YXZ'); if (!paused && (g.puff -= dt) <= 0) { g.puff = 0.02; const d = forwardOf(s.yaw, s.pitch); if (s.id !== me.steer) fx.smoke({ x: x - d.x * 1.2, y: y - d.y * 1.2, z: z - d.z * 1.2 }, 0.2, 0.9, 0.8, '#b9b4a8', 0.4, 0.1); } if (s.kind === 'hellfall' && !paused && (roarT -= dt) <= 0) { roarT = 0.8; sound.roar(s.id === me.steer ? undefined : s); } }
+    else { g.yaw = net && s.kind !== 'spike' ? g.yaw + wrap(s.yaw - g.yaw) * Math.min(1, dt * 14) : s.yaw; o.rotation.set(0, g.yaw, 0, 'YXZ'); }
+    animateStrike(o, s === s0 ? Object.assign(Object.create(s), { x, y, z }) : { ...s, x, y, z }, run, clock); if (paused) continue;
+    const loop = LOOPS[s.kind]; if (loop && s.wait <= 0.3 && (g.snd -= dt) <= 0) { g.snd = loop[0]; loop[1](s); }
+    const far = Math.hypot(me.x - s.x, me.z - s.z), flat = Math.abs(me.y - s.y); g.puff -= dt;
+    if (s.kind === 'overclock' && s.wait <= 0) { if (g.puff <= 0) { g.puff = 0.07; const a = Math.random() * 6.283, r = 1 + Math.random() * 6.5; fx.spray({ x: s.x + Math.cos(a) * r, y: s.y + 0.1, z: s.z + Math.sin(a) * r }, 2, '#ff8a3a', 1.1, 1.3, { x: 0, y: 1.2, z: 0 }, -0.6); if (Math.random() < 0.3) fx.smoke({ x: s.x, y: s.y + 2.7, z: s.z }, 0.4, 1.8, 1.4, '#5a5048', 0.35, 1.3); } if (!ours && me.alive && far < SX.overclock.radius && flat < 5) near = 1; }
+    if (s.kind === 'reaper' && s.wait <= 0 && g.puff <= 0) { g.puff = 0.06; fx.spray({ x, y: s.y + 0.1, z }, 5, '#ff6a3c', 3.4, 0.4, { x: 0, y: 1, z: 0 }); fx.smoke({ x, y: s.y + 0.1, z }, 0.3, 1.1, 0.6, '#5b4a42', 0.4, 0.9); if (far < 6) shake = Math.min(1.2, shake + 0.12); }
+    if (s.kind === 'care' && s.wait <= 0 && me.alive && far < SX.care.reach && flat < 1.6) box = 1 / (ours ? SX.care.mine : SX.care.theirs);
+    if (s.kind === 'singularity') { hole = s.left; night = Math.max(night, s.left * 0.45); shake = Math.min(2.2, Math.max(shake, s.left * 1.6)); }
   }
   for (const [id, g] of flown) if (!L.some((s) => s.id === id)) { stage.remove(g.o); flown.delete(id); }
+  if (had > 0.9 && !hole) sound.collapse();
+  const dark = me.alive && match.strikes.dark(me.team); if (dark !== wasDark) { wasDark = dark; if (!dark) sound.powerup(); } hud.dark(dark); gloom += (night - gloom) * Math.min(1, run * 4); cooked += ((near ? 1 : 0) - cooked) * Math.min(1, run * (near ? 0.35 : 1.5)); hud.heat(cooked > 0.02 ? cooked : 0); crateT = box ? Math.min(1, crateT + run * box) : 0; hud.crate(crateT);
+  const to = whole ? 1 : 0; if (to !== swallowed) { swallowed = to > swallowed ? Math.min(1, swallowed + run / 2.2) : Math.max(0, swallowed - run / 1.4); world.swallow(swallowed * swallowed * (3 - 2 * swallowed)); }
   if (signal) { for (const q of match.players) if (q.alive && q.team !== me.team) hud.ping(q, match.time, true); if (!paused && (sweepT -= dt) <= 0) { sweepT = 2.4; sound.sweep(); } }
-  let n = 0; if (wasFlying) for (const q of match.players) { if (!q.alive || q.team === me.team || n >= marks.length) continue; const m = marks[n++]; if (!m.parent) stage.add(m); m.visible = true; m.position.set(q.x, q.y + 0.9, q.z); m.quaternion.copy(cam.quaternion); m.scale.setScalar(Math.max(0.9, m.position.distanceTo(cam.position) * 0.036)); } for (; n < marks.length; n++) marks[n].visible = false;
+  let n = 0; const seat = wasFlying ? L.find((s) => s.id === wasFlying)?.kind : null; if (seat === 'hellfall' || seat === 'gunner') for (const q of match.players) { if (!q.alive || q.team === me.team || n >= marks.length) continue; const m = marks[n++]; if (!m.parent) stage.add(m); m.visible = true; m.position.set(q.x, q.y + 0.9, q.z); m.quaternion.copy(cam.quaternion); m.scale.setScalar(Math.max(0.9, m.position.distanceTo(cam.position) * (seat === 'gunner' ? 0.024 : 0.036))); } for (; n < marks.length; n++) marks[n].visible = false;
 }
 function clearGear() { clearStrikes(); if (mark) { mark.visible = false; mark.removeFromParent(); } spot = null; for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }
 function drawGear(dt: number, x: number, y: number, z: number, eye: number) {
@@ -306,7 +343,8 @@ function draw(dt: number, lookX: number, lookY: number) {
   const ru = me.roll > 0 ? Math.sin((1 - me.roll / me.rollAll) * Math.PI) : 0, lean = me.cling && me.cling.y === 0 ? (me.cling.x * Math.cos(yaw) - me.cling.z * Math.sin(yaw)) * -0.13 : 0; tipR += (ru * (me.slideX * Math.cos(yaw) - me.slideZ * Math.sin(yaw) < 0 ? 1 : -1) * 0.42 * calm + lean - tipR) * Math.min(1, dt * 16);
   cam.position.set(x, y + lift + eye * (1 - dead) + 0.32 * dead, z); cam.rotation.set((me.alive ? pitch + me.punchUp - ru * 0.22 * calm : pitch * (1 - dead) + 0.1) + j(), (me.alive ? yaw - me.punchRight : yaw) + j(), dead * 0.7 + j() * 2 + tipR - (me.alive ? ((me.vx * Math.cos(yaw) - me.vz * Math.sin(yaw)) / 4.5) * 0.011 : 0) + (me.slide > 0 ? 0.03 : 0));
   const base = baseFov(), ads = me.aim * me.aim * (3 - 2 * me.aim), open = base + (me.sprinting ? 4 : 0) + (me.slide > 0 ? (wearing(me, 'stim') ? 14 : 6) : 0) + (me.reel || me.shove > 0 ? 14 : 0) + (me.roll > 0 ? 6 : 0), want = open + (me.weapon.aimFov * (view.w < view.h ? 1.18 : 1) - open) * ads; cam.fov += (want - cam.fov) * (me.aim > 0 ? 1 : Math.min(1, dt * 12)); cam.aspect = view.w / view.h;
-  const ride = flying(); if (ride) { const g = flown.get(ride.id), e = net ? 1 : f; cam.position.set(g ? L(g.x, ride.x) : ride.x, g ? g.y + (ride.y - g.y) * e : ride.y, g ? L(g.z, ride.z) : ride.z); cam.rotation.set(pitch + j() * 3, yaw + j() * 3, 0); cam.fov = 62; shake = Math.max(shake, 0.35); } hud.fly(me, ride ? cam.position.y : -1);
+  const ride = flying(); if (ride) { const g = flown.get(ride.id), e = net ? 1 : f, up = ride.kind === 'hotwire' ? 1.02 : ride.kind === 'gunner' ? -1.15 : 0, still = ride.kind === 'hellfall' ? 0.35 : 0; cam.position.set(g ? g.x + (ride.x - g.x) * e : ride.x, (g ? g.y + (ride.y - g.y) * e : ride.y) + up, g ? g.z + (ride.z - g.z) * e : ride.z); cam.rotation.set(pitch + j() * 3, yaw + j() * 3, 0); cam.fov = ride.kind === 'nest' ? (gm.gaps ? 44 : 24) : ride.kind === 'gunner' ? 42 : ride.kind === 'hotwire' ? 74 : 62; shake = Math.max(shake, still); }
+  calls(dt); hud.fly(me, ride ? { kind: ride.kind as StreakId, high: cam.position.y, left: Math.max(0, ((SX[ride.kind] as { time?: number }).time ?? 0) - ride.age), health: ride.kind === 'hotwire' ? ride.pitch : undefined, reload: ride.kind === 'gunner' ? ride.pitch : undefined } : null);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   const eyeAt = { x, y: y + eye, z }, wall = match.space.ray(eyeAt, forwardOf(a.yaw, a.pitch), 2).t; hands.update(me, dt, { x: lookX, y: lookY }, wall); if (ride) hands.root.visible = false;
 
@@ -327,7 +365,7 @@ function draw(dt: number, lookX: number, lookY: number) {
   drawStrikes(dt, f); drawThings(dt); drawGear(dt, x, y, z, eye); fx.rounds(match.rounds, paused ? 0 : dt); fx.update(paused ? 0 : dt); world.update(clock, paused ? 0 : dt); setEar(eyeAt, yaw);
   const low = me.alive ? Math.max(0, 1 - me.health / 60) : 0.6, lowOn = Math.min(1, low);
   hud.names(match, me, cam, view.w, view.h); hud.board(match, me, input.board); hud.scope(!!me.weapon.scope && me.aim > 0.86 && me.alive); hud.update(match, me, x, z, yaw, dt, input.device, assist.charge, view.h / 2 / Math.tan((cam.fov * Math.PI) / 360), Q.lite ? Math.min(0.8, hurt + lowOn * 0.4) : 0);
-  cine(scene, cam, 0, 0, view.w, view.h, { time: clock, hurt, low: lowOn, fromX: hurtX, fromY: hurtY, expo: world.expo });
+  cine(scene, cam, 0, 0, view.w, view.h, { time: clock, hurt, low: lowOn, fromX: hurtX, fromY: hurtY, expo: world.expo * (1 - gloom) });
 }
 
 /* ---------- pause and resume ---------- */
