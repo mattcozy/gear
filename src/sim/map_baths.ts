@@ -2,7 +2,6 @@
 // showers, cold plunge and sauna run along the north, and the plant that filters it all runs behind the south wall.
 // Every size the picture needs lives here too, so what is drawn is what you bump into.
 import type { Solid } from './solid';
-import type { Spawn, TargetSpot } from './dockyard';
 
 
 type Gap = { x: number; z: number; w: number; d: number };
@@ -61,7 +60,7 @@ const shell: Solid[] = [
     span('slat', 7.8, HALL.x1 - T / 2, -0.08, 0.28, 3), s('pier', 7.4, 0.1, 0.85, 0.85, HIGH),
     s('pier', 7.2, -5.7, 0.85, 0.85, HIGH), s('pier', 7.6, 5.6, 0.85, 0.85, HIGH),
     // walls between the three bays at each end
-    span('stall', 22.6, FAR, -3.45, -3.15, LOW), s('post', 22.45, -3.3, 0.5, 0.8, LOW), span('stall', 22.6, FAR, 2.45, 2.75, LOW), s('post', 22.45, 2.6, 0.5, 0.8, LOW),
+    span('stall', 22.6, FAR, -3.45, -3.15, LOW), s('endpost', 22.45, -3.3, 0.5, 0.8, LOW), span('stall', 22.6, FAR, 2.45, 2.75, LOW), s('endpost', 22.45, 2.6, 0.5, 0.8, LOW),
   ]),
   s('pier', 0, -5.7, 0.85, 0.85, HIGH), s('pier', 0, 4.9, 0.85, 0.85, HIGH),
   // the water wall behind the pool, and the window on to the machinery across from it
