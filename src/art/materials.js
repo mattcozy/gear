@@ -853,7 +853,9 @@ export function cine(scene, cam, x, y, w, h, o = {}) {
   fsq.material = mOut;
   R.render(fsc, fcam);
 }
-export { rng, T, surface, noise, std, hex, mix, sat, ss };
+export { rng, T };
 
 /** plain painted or bare metal, no texture */
 export const flatMetal = (color, roughness, metalness) => std('flat' + color + roughness + metalness, () => new T.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 1.2 }));
+/** for the kits: make a tiling picture with bumps and shine, once, and share it between maps */
+export { surface, noise, std, hex, mix, sat, ss };
