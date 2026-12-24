@@ -148,7 +148,7 @@ const hall: Solid[] = [
   ...[-1, 1].flatMap((s): Solid[] => { const m = (a: number, b: number): [number, number] => (s > 0 ? [MID + a, MID + b] : [MID - b, MID - a]); return [
     S(...m(HALL.w, HALL.w + 0.3), Z.hall + T, 26.3, TALL, 'hwall'), S(...m(HALL.w, HALL.w + 0.3), 27.9, Z.exit + T, TALL, 'hwall'), S(...m(HALL.w, HALL.w + 0.3), 26.3, 27.9, TALL, 'lintel', { b: P + D }), S(...m(HALL.w - 0.02, HALL.w + 0.3), 26.3, 27.9, P, 'landing'),
     // the little rooms in the neck, with a lid nobody climbs on
-    ...alongZ(MID + s * HALL.neck, Z.hall + T, Z.stair + T, [[19, 20.6]]), ...run(...m(HALL.neck + T, HALL.w), [m(HALL.lane + 0.3, HALL.stair + 1.7)], (p, q, o) => S(p, q, Z.stair - T, Z.stair + T, H, o ? 'lintel' : 'swall', o ? { b: D } : {})), S(...m(HALL.neck, HALL.w), Z.hall + T, Z.stair + T, H + 0.1, 'neckroof', { b: H - 0.25 }), S(...m(HALL.neck, HALL.w), Z.hall, Z.stair + T, 16, 'edge', { b: H + 0.1, soft: true }),
+    ...alongZ(MID + s * HALL.neck, Z.hall + T, Z.stair + T, [[19, 20.6]]), ...run(...m(HALL.neck + T, HALL.w), [m(HALL.lane + 0.3, HALL.stair + 1.7)], (p, q, o) => S(p, q, Z.stair - T, Z.stair + T, H, o ? 'lintel' : 'swall', o ? { b: D + 0.5 } : {})), S(...m(HALL.neck, HALL.w), Z.hall + T, Z.stair + T, H + 0.1, 'neckroof', { b: H - 0.25 }), S(...m(HALL.neck, HALL.w), Z.hall, Z.stair + T, 16, 'edge', { b: H + 0.1, soft: true }),
     ...stair(MID + s * HALL.stair, Z.stair + T + 0.1, 0, 1, 3.9, 0.42, s > 0 ? 'esc' : 'step'), S(...m(HALL.lane - 0.15, HALL.w), 26.07, Z.exit - T, P, 'landing'), S(...m(HALL.lane - 0.21, HALL.lane - 0.13), 26.07, Z.exit - T, P + 1.05, 'rail', { b: P, soft: true }),
     on(MID + s * 4.6, 24.4, 0.7, 1.9, 0.95, 'platbench'), on(MID + s * 3.6, 21.6, 0.8, 0.8, TALL, 'hcolumn'), on(MID + s * 3.6, 26.4, 0.8, 0.8, TALL, 'hcolumn'),
   ]; }),
@@ -210,7 +210,7 @@ export const CEILINGS: Solid[] = [
 
 const at = (x: number, z: number, yaw: number, y = 0): Spawn => ({ x, y, z, yaw }), SO = Math.PI, WE = Math.PI / 2, inSt = (u: number, v: number, yaw: number): Spawn => { const [x, z] = out(u, v); return at(x, z, yaw + TURN); };
 /** tops too close to the ceiling to crouch on count as part of the thing. The engine does this itself for square boxes, not for turned ones */
-const LOW = 1.45, filled = (list: Solid[]): Solid[] => list.flatMap((s) => (!s.soft && s.r && s.h < H - 0.02 && s.h > H - LOW && (s.b ?? 0) < H ? [s, { ...s, b: s.h, h: H, kind: 'edge', soft: true }] : [s]));
+const LOW = 1.45, filled = (list: Solid[]): Solid[] => list.flatMap((s) => (!s.soft && s.r && s.kind !== 'step' && s.h < H - 0.02 && s.h > H - LOW && (s.b ?? 0) < H ? [s, { ...s, b: s.h, h: H, kind: 'edge', soft: true }] : [s]));
 export const MUJIN_RAW = {
   id: 'mujin', name: 'Mujin Auto-Rail', halfX: HX, halfZ: HZ, side: 'z' as const, home: 5, gaps: SKY, ground, solids: [...park, ...depot, ...filled([...turned(inStation), ...tunnels, ...inTunnels]), ...concourse, ...hall, ...plaza, ...edges, ...ABOVE, ...CEILINGS],
   spawns: [
