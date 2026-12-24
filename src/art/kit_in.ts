@@ -164,3 +164,78 @@ export function desk(b: Batch, x: number, y: number, z: number, a: number, o: { 
   }
   contact(b, x, z, w * 0.86, d * 0.9, a, y);
 }
+/** swivel chair on five castors, 56 cm across, seat at 47. The sitter looks along +z */
+export function officeChair(b: Batch, x: number, y: number, z: number, a: number, m = M.seat()) {
+  const p = at(b, x, y, z, a), f = M.black();
+  for (let i = 0; i < 5; i++) { const t = (i / 5) * 6.283 + 0.3, c = Math.sin(t), s = Math.cos(t); p.add(f, cb(0.045, 0.03, 0.27, 0.008), c * 0.135, 0.085, s * 0.135, 0.09, t).add(f, rod(0.028, 0.04), c * 0.255, 0.03, s * 0.255, 0, t, PI / 2); }
+  p.add(f, rod(0.045, 0.07, 10, 0.05), 0, 0.1, 0).add(M.steel(), rod(0.024, 0.24), 0, 0.26, 0).add(f, cb(0.24, 0.045, 0.24, 0.01), 0, 0.395, 0).add(f, uvBox(0.16, 0.012, 0.02), 0.19, 0.39, 0.05).add(m, soft(0.5, 0.09, 0.49, 0.04), 0, 0.46, 0.02);
+  // the back curves round you: three pads on a bent stem
+  p.add(f, tube([[0, 0.39, -0.1], [0, 0.4, -0.24], [0, 0.52, -0.285], [0, 0.72, -0.27]], 0.02, 8, 6)); for (const [X, t] of [[-0.145, 0.3], [0, 0], [0.145, -0.3]]) p.add(m, soft(0.17, 0.48, 0.055, 0.025), X, 0.75, -0.235 + Math.abs(X) * 0.17, -0.09, t);
+  for (const e of [-1, 1]) p.add(f, tube([[e * 0.17, 0.4, 0], [e * 0.265, 0.42, 0], [e * 0.27, 0.62, -0.02]], 0.014, 6, 5)).add(f, soft(0.055, 0.03, 0.25, 0.012), e * 0.27, 0.64, 0.03);
+  contact(b, x, z, 0.5, 0.5, 0, y);
+}
+/** meeting chair 60 x 58 cm: padded shell on a bent steel frame */
+export function meetingChair(b: Batch, x: number, y: number, z: number, a: number, m = M.leather()) {
+  const p = at(b, x, y, z, a), f = M.steel(); p.add(m, soft(0.5, 0.085, 0.48, 0.035), 0, 0.45, 0.02).add(m, soft(0.48, 0.46, 0.07, 0.03), 0, 0.69, -0.235, -0.13);
+  for (const e of [-1, 1]) p.add(f, tube([[e * 0.26, 0.64, -0.2], [e * 0.27, 0.645, 0.12], [e * 0.27, 0.6, 0.23], [e * 0.265, 0.05, 0.25], [e * 0.265, 0.014, 0.2], [e * 0.265, 0.014, -0.25]], 0.013, 18, 6)).add(m, soft(0.045, 0.028, 0.26, 0.012), e * 0.265, 0.665, 0); p.add(f, rod(0.013, 0.53, 6), 0, 0.014, -0.25, 0, 0, PI / 2).add(f, rod(0.012, 0.53, 6), 0, 0.4, 0.2, 0, 0, PI / 2);
+  contact(b, x, z, 0.5, 0.5, a, y);
+}
+/** bar stool, 42 cm across and 70 high */
+export function stool(b: Batch, x: number, y: number, z: number, a: number, m = wood()) { const p = at(b, x, y, z, a), f = M.iron(); p.add(m, turned([[0, 0.655], [0.17, 0.655], [0.19, 0.67], [0.19, 0.69], [0.175, 0.7], [0, 0.692]], 18)); for (let i = 0; i < 4; i++) { const t = (i / 4) * 6.283 + 0.785, c = Math.cos(t), s = Math.sin(t); p.add(f, tube([[c * 0.12, 0.655, s * 0.12], [c * 0.2, 0, s * 0.2]], 0.011, 2, 6)); } p.add(f, new T.TorusGeometry(0.178, 0.009, 5, full ? 18 : 10), 0, 0.24, 0, PI / 2); contact(b, x, z, 0.36, 0.36, 0, y); }
+/** sofa or armchair `w` wide, 85 deep, 78 high */
+export function sofa(b: Batch, x: number, y: number, z: number, a: number, w = 2.1, m = M.tweed()) {
+  const p = at(b, x, y, z, a), n = Math.max(1, Math.round((w - 0.3) / 0.75)), s = (w - 0.32) / n; p.add(m, soft(w - 0.04, 0.24, 0.8, 0.04), 0, 0.23, 0).add(m, soft(w - 0.3, 0.52, 0.2, 0.06), 0, 0.51, -0.31, -0.1);
+  for (const e of [-1, 1]) { p.add(m, soft(0.16, 0.46, 0.82, 0.05), e * (w / 2 - 0.085), 0.36, 0.005); for (const f of [-1, 1]) p.add(M.iron(), rod(0.018, 0.12, 8, 0.014), e * (w / 2 - 0.12), 0.06, f * 0.32); }
+  for (let i = 0; i < n; i++) { const X = -w / 2 + 0.16 + (i + 0.5) * s; p.add(m, soft(s - 0.012, 0.15, 0.6, 0.055), X, 0.41, 0.1, 0.02).add(m, soft(s - 0.03, 0.38, 0.16, 0.06), X, 0.6, -0.18, -0.2); } contact(b, x, z, w * 0.84, 0.8, a, y);
+}
+/** slatted bench `w` long, 50 deep, 46 high */
+export function bench(b: Batch, x: number, y: number, z: number, a: number, w = 2.4, m = wood()) { const p = at(b, x, y, z, a), f = M.iron(); for (let i = 0; i < 5; i++) p.add(m, cb(0.085, 0.035, w, 0.008), 0, 0.442, -0.2 + i * 0.1, 0, PI / 2); const n = Math.max(2, Math.round(w / 1.2) + 1); for (let i = 0; i < n; i++) { const X = -w / 2 + 0.2 + (i * (w - 0.4)) / (n - 1); for (const e of [-1, 1]) p.add(f, cb(0.05, 0.4, 0.04, 0.006), X, 0.21, e * 0.19); p.add(f, cb(0.05, 0.03, 0.46, 0.005), X, 0.41, 0).add(f, cb(0.05, 0.02, 0.44, 0.005), X, 0.012, 0); } contact(b, x, z, w * 0.88, 0.45, a, y); }
+/** meeting table, `w` x `d`, 74 high */
+export function meetingTable(b: Batch, x: number, y: number, z: number, a: number, w: number, d: number, m = wood('#6f4f35', '#3a281b')) {
+  const p = at(b, x, y, z, a), r = rng(17); p.add(m, cb(d, 0.045, w, 0.012), 0, 0.7175, 0, 0, PI / 2).add(M.dark(), uvBox(w - 0.1, 0.03, d - 0.1), 0, 0.68, 0); for (const e of [-1, 1]) p.add(M.dark(), cb(0.09, 0.62, 0.9, 0.012), e * w * 0.3, 0.36, 0).add(M.steel(), cb(0.42, 0.03, 1.15, 0.008), e * w * 0.3, 0.03, 0); p.add(M.dark(), cb(w * 0.6, 0.16, 0.05, 0.008), 0, 0.5, 0);
+  p.add(M.black(), cb(1.1, 0.008, 0.16, 0.003), 0, 0.744, 0).add(M.black(), turned([[0.13, 0], [0.12, 0.03], [0.05, 0.05], [0, 0.052]], 12), 0, 0.748, 0); for (const e of [-1, 1]) p.add(M.steel(), uvBox(0.2, 0.004, 0.1), e * 0.35, 0.75, 0);
+  for (const s of [-1, 1]) for (const X of [-0.33, 0, 0.33]) { stack(p, X * w * 0.95, 0.741, s * (d / 2 - 0.26), 0.006 + r() * 0.012, r() * 0.3 + (s < 0 ? PI : 0)); if (r() < 0.7) mug(p, X * w * 0.95 + 0.24, 0.741, s * (d / 2 - 0.34)); else p.add(M.glass(), rod(0.032, 0.12, 8, 0.028), X * w * 0.95 + 0.24, 0.8, s * (d / 2 - 0.34)); } contact(b, x, z, w * 0.82, d * 0.8, a, y);
+}
+
+/* ---------- walls: these run along x with the room on +z and the wall's face at z 0. `p` is at(b, x, 0, z, turn) ---------- */
+export const skirting = (p: Put, x: number, w: number, m = M.dark(), h = 0.12) => p.add(m, cb(w, h, 0.022, 0.006), x, h / 2, 0.011);
+export const cornice = (p: Put, x: number, w: number, y: number, m = M.cream()) => p.add(m, cb(w, 0.07, 0.05, 0.012), x, y - 0.035, 0.025).add(M.black(), uvBox(w, 0.012, 0.02), x, y - 0.078, 0.01);
+/** double socket, 15 x 9 cm */
+export const socket = (p: Put, x: number, y = 0.32) => { p.add(M.white(), cb(0.15, 0.088, 0.012, 0.004), x, y, 0.007); for (const e of [-1, 1]) p.add(M.dark(), uvBox(0.03, 0.03, 0.002), x + e * 0.035, y - 0.004, 0.0138); };
+export const lightSwitch = (p: Put, x: number, y = 1.15) => p.add(M.white(), cb(0.088, 0.088, 0.012, 0.004), x, y, 0.007).add(M.cream(), cb(0.03, 0.05, 0.01, 0.003), x, y, 0.014, 0.12);
+/** steel conduit from one height to another, with clips */
+export const conduit = (p: Put, x: number, y0: number, y1: number, m = M.steel()) => { p.add(m, rod(0.011, y1 - y0), x, (y0 + y1) / 2, 0.02); for (let y = y0 + 0.25; y < y1; y += 0.7) p.add(m, uvBox(0.04, 0.016, 0.026), x, y, 0.014); };
+export const extinguisher = (p: Put, x: number) => { p.add(M.red(), turned([[0, 0], [0.075, 0], [0.08, 0.02], [0.08, 0.4], [0.03, 0.47], [0.02, 0.5], [0, 0.5]], 14), x, 0.62, 0.1).add(M.black(), tube([[x, 1.12, 0.1], [x + 0.09, 1.1, 0.12], [x + 0.095, 0.95, 0.12], [x + 0.085, 0.8, 0.12]], 0.011, 8, 6)).add(M.black(), cb(0.03, 0.04, 0.12, 0.005), x, 1.15, 0.12).add(M.steel(), uvBox(0.17, 0.03, 0.02), x, 0.95, 0.012).add(M.cream(), uvBox(0.09, 0.13, 0.002), x, 0.86, 0.182).add(printed(), print(PRINT.fire, 0.2, 0.2), x, 1.55, 0.006); };
+/** something printed, framed or bare. `n` is a cell of PRINT */
+export const notice = (p: Put, x: number, y: number, n: number, w: number, h: number, frame = true, tilt = 0) => { if (frame) p.add(M.dark(), cb(w + 0.05, h + 0.05, 0.022, 0.005), x, y, 0.011, 0, 0, tilt); p.add(printed(), print(n, w, h), x, y, frame ? 0.0235 : 0.004, 0, 0, tilt); };
+/** cork board covered in paper */
+export function noticeBoard(p: Put, x: number, y: number, w: number, h: number, seed = 1) { const r = rng(seed * 57 + 3), all = [0, 1, 2, 3, 11, 18, 19, 33]; p.add(M.steel(), cb(w + 0.05, h + 0.05, 0.02, 0.005), x, y, 0.01).add(flat('#7e6a4d', 0.95), uvBox(w, h, 0.004), x, y, 0.021); for (let i = 0; i < w * h * 11; i++) { const n = all[i % 8], s = n === 19 ? 0.09 : 0.2, X = x + (r() - 0.5) * (w - 0.24), Y = y + (r() - 0.5) * (h - 0.3); p.add(printed(), print(n, s, n === 19 ? 0.09 : 0.26), X, Y, 0.0245 + i * 0.0006, 0, 0, (r() - 0.5) * 0.16).add(M.red(), uvBox(0.012, 0.012, 0.01), X, Y + (n === 19 ? 0.03 : 0.11), 0.034); } }
+/** whiteboard with a tray, still covered in planning */
+export function whiteboard(p: Put, x: number, y: number, w: number, h: number) { const r = rng(5), c = [M.dark(), M.blue(), M.red()]; p.add(M.steel(), cb(w + 0.04, h + 0.04, 0.022, 0.005), x, y, 0.011).add(flat('#c4c7c4', 0.25), uvBox(w, h, 0.004), x, y, 0.022).add(M.steel(), cb(w * 0.7, 0.02, 0.08, 0.004), x, y - h / 2 - 0.03, 0.04); for (let i = 0; i < 4; i++) p.add(c[i % 3], rod(0.008, 0.12, 6), x - 0.3 + i * 0.16, y - h / 2 - 0.013, 0.05, 0, 0, PI / 2); const col = (X: number, W: number, k: number) => { for (let i = 0; i < k; i++) p.add(c[i ? 0 : 1], uvBox(W * (0.5 + r() * 0.5), 0.008, 0.001), x + X, y + h / 2 - 0.12 - i * 0.075, 0.025); }; col(-w * 0.36, w * 0.2, 8); col(w * 0.38, w * 0.16, 6); for (const [X, Y, W, H] of [[-0.12, 0.2, 0.3, 0.16], [0.24, 0.2, 0.26, 0.16], [0.06, -0.12, 0.34, 0.18]]) for (const e of [-1, 1]) p.add(c[1], uvBox(W, 0.008, 0.001), x + X, y + Y + (e * H) / 2, 0.025).add(c[1], uvBox(0.008, H, 0.001), x + X + (e * W) / 2, y + Y, 0.025); p.add(c[2], uvBox(0.1, 0.008, 0.001), x + 0.07, y + 0.2, 0.025).add(c[2], uvBox(0.008, 0.14, 0.001), x + 0.06, y + 0.04, 0.025); }
+/** upright timber battens on a dark backing */
+export function slats(p: Put, x: number, w: number, y0: number, y1: number, m = wood()) { const n = Math.floor(w / (full ? 0.075 : 0.12)), s = w / n; p.add(M.black(), uvBox(w, y1 - y0, 0.012), x, (y0 + y1) / 2, 0.006); for (let i = 0; i < n; i++) p.add(m, uvBox(s * 0.6, y1 - y0, 0.03), x - w / 2 + (i + 0.5) * s, (y0 + y1) / 2, 0.026); }
+/** padded cloth panels with shadow gaps */
+export function softPanels(p: Put, x: number, w: number, y0: number, y1: number, m = M.tweed()) { const n = Math.max(1, Math.round(w / 0.9)), s = w / n; for (let i = 0; i < n; i++) p.add(m, cb(s - 0.015, y1 - y0, 0.035, 0.012, 2), x - w / 2 + (i + 0.5) * s, (y0 + y1) / 2, 0.018); }
+/** wall grille */
+export const grille = (p: Put, x: number, y: number, w = 0.5, h = 0.25) => p.add(M.grey(), cb(w + 0.04, h + 0.04, 0.02, 0.005), x, y, 0.01).add(printed(), print(PRINT.vent, w, h), x, y, 0.0215);
+/** radiator, `w` x 60 */
+export function radiator(p: Put, x: number, w: number) { const n = Math.round(w / 0.07); for (let i = 0; i < n; i++) p.add(M.cream(), uvBox(0.045, 0.56, 0.05), x - w / 2 + (i + 0.5) * (w / n), 0.46, 0.07); for (const y of [0.2, 0.72]) p.add(M.cream(), cb(w, 0.045, 0.07, 0.01), x, y, 0.07); p.add(M.chrome(), rod(0.01, 0.18, 6), x + w / 2 - 0.03, 0.09, 0.07); }
+export function clock(p: Put, x: number, y: number) { p.add(M.black(), rod(0.17, 0.03, 24), x, y, 0.016, PI / 2).add(printed(), print(PRINT.clock, 0.2, 0.2), x, y, 0.0335).add(flat('#dedcd2', 0.6), new T.CircleGeometry(0.155, 24), x, y, 0.032); }
+
+/* ---------- openings: middle of the wall at x, z, wall `t` thick, `w` wide ---------- */
+/** lined opening with architrave both sides. `leaf` hangs an open door in it, turned that far */
+export function doorway(b: Batch, x: number, z: number, a: number, w: number, h: number, t: number, o: { m?: Mat; leaf?: number; k?: number } = {}) {
+  const p = at(b, x, 0, z, a), m = o.m ?? M.dark(), k = o.k ?? 0.07; for (const e of [-1, 1]) { p.add(m, cb(0.03, h, t + 0.05, 0.006), e * (w / 2 - 0.015), h / 2, 0); for (const f of [-1, 1]) p.add(m, cb(k, h + k, 0.024, 0.007), e * (w / 2 + k / 2 - 0.01), (h + k) / 2, f * (t / 2 + 0.012)); p.add(m, cb(w + k * 2 - 0.02, k, 0.024, 0.007), 0, h + k / 2, e * (t / 2 + 0.012)); }
+  p.add(m, cb(w, 0.03, t + 0.05, 0.006), 0, h - 0.015, 0).add(M.steel(), uvBox(w - 0.06, 0.006, t), 0, 0.004, 0);
+  if (o.leaf !== undefined) { const L = Math.min(0.95, w / 2 - 0.05), c = Math.cos(o.leaf), s = Math.sin(o.leaf), hx = -w / 2 + 0.05, hz = t / 2 - 0.03, q = (mt: Mat, g: T.BufferGeometry, X: number, Y: number, Z: number) => p.add(mt, g, hx + X * c + Z * s, Y, hz - X * s + Z * c, 0, o.leaf); q(wood(), cb(L, h - 0.04, 0.042, 0.006), L / 2, h / 2, 0); q(M.steel(), cb(L - 0.1, 0.22, 0.046, 0.004), L / 2, 0.15, 0); q(M.black(), cb(0.14, 0.8, 0.046, 0.004), L - 0.22, 1.5, 0); for (const e of [-1, 1]) { q(M.chrome(), rod(0.011, 0.13).rotateZ(PI / 2), L - 0.12, 1.02, e * 0.065); q(M.chrome(), rod(0.026, 0.04, 12).rotateX(PI / 2), L - 0.07, 1.02, e * 0.04); } }
+}
+/** framed window: sill board and blind on +z, stone sill on the far side. `blind` 0 to 1 is how far it is down, `back` a panel behind the glass of a dead one */
+export function windowUnit(b: Batch, x: number, z: number, a: number, w: number, y0: number, y1: number, t: number, o: { blind?: number; back?: boolean; frame?: Mat; bars?: number } = {}) {
+  const p = at(b, x, 0, z, a), f = o.frame ?? M.dark(), h = y1 - y0, y = (y0 + y1) / 2, gz = t / 2 - 0.09, n = o.bars ?? Math.max(1, Math.round(w / 1.2)), W = M.white();
+  for (const e of [-1, 1]) p.add(W, uvBox(0.02, h, t), e * (w / 2 - 0.01), y, 0).add(W, uvBox(w, 0.02, t), 0, y + e * (h / 2 - 0.01), 0);
+  p.add(M.cream(), cb(w + 0.12, 0.035, 0.17, 0.01), 0, y0 + 0.012, t / 2 - 0.005).add(stone(), cb(w + 0.1, 0.07, 0.22, 0.012, UV.stone), 0, y0 - 0.02, -t / 2 - 0.03);
+  for (const e of [-1, 1]) p.add(f, cb(0.06, h, 0.07, 0.008), e * (w / 2 - 0.045), y, gz).add(f, cb(w - 0.04, 0.06, 0.07, 0.008), 0, y + e * (h / 2 - 0.045), gz); for (let i = 1; i < n; i++) p.add(f, cb(0.055, h - 0.1, 0.06, 0.006), -w / 2 + (i * w) / n, y, gz); if (h > 1.3) p.add(f, cb(w - 0.1, 0.04, 0.055, 0.006), 0, y0 + h * 0.7, gz);
+  if (o.back) p.add(M.dark(), uvBox(w, h, 0.02), 0, y, gz - 0.06); p.add(M.glass(), new T.PlaneGeometry(w - 0.1, h - 0.1), 0, y, gz); for (let i = 0; i < n; i++) p.add(M.steel(), cb(0.1, 0.018, 0.018, 0.004), -w / 2 + ((i + 0.5) * w) / n, y0 + 0.09, gz + 0.045);
+  for (const s of [1, -1]) for (const e of [-1, 1]) p.add(f, cb(0.06, h + 0.12, 0.016, 0.004), e * (w / 2 + 0.02), y, s * (t / 2 + 0.008)).add(f, cb(w + 0.1, 0.06, 0.016, 0.004), 0, e > 0 ? y1 + 0.03 : y0 - 0.03, s * (t / 2 + 0.008));
+  const k = o.blind ?? 0, rows = Math.floor((h * k) / 0.05), bz = t / 2 - 0.025; if (k > 0) { p.add(W, cb(w - 0.06, 0.05, 0.05, 0.006), 0, y1 - 0.04, bz).add(W, uvBox(w - 0.1, 0.018, 0.03), 0, y1 - 0.09 - rows * 0.05, bz); for (let i = 0; i < rows; i++) p.add(M.cream(), uvBox(w - 0.1, 0.003, 0.045), 0, y1 - 0.09 - i * 0.05, bz, 0.55); for (const e of [-1, 1]) p.add(W, uvBox(0.004, rows * 0.05, 0.004), e * (w / 2 - 0.3), y1 - 0.08 - (rows * 0.05) / 2, bz + 0.022); }
+}
