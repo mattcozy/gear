@@ -7,6 +7,8 @@ import type { Spawn, TargetSpot } from './dockyard';
 export const P = 3.6, H = 3.6, TALL = 6.6, D = 2.35, BED = 0.42;
 export const HX = 28.5, HZ = 47;
 /** the station's turn, the middle line of concourse, hall and plaza, and where the zones begin */
+/** the sunken part of a track, measured from the platform's middle line. A ledge at platform height runs along both sides of it */
+export const PIT = [4.75, 6.65] as const;
 export const TURN = (35 * Math.PI) / 180, MID = 10.5, Z = { wall: 5.4, hall: 18.3, stair: 21.2, exit: 28.35, court: 28.5, landing: 36.3, street: 38.7, side: 20.5 };
 const cs = Math.cos(TURN), sn = Math.sin(TURN);
 /** the station in its own frame: u across, v along. Platform edge, train, service wall, outer wall; trench, hall and tunnels along v */
@@ -118,7 +120,7 @@ export const FACETS = 5;
 export const WAYS: number[][] = [[], [], [1, 2], [2], [2], []];
 const tunnels: Solid[] = RING.lines.flatMap((R, k) => Array.from({ length: FACETS }, (_, i): Solid => { const a = TURN * (1 - (i + 0.5) / FACETS), g = WAYS[k].includes(i); return { x: RING.x + R * Math.cos(a), z: RING.z - R * Math.sin(a), w: 0.3, d: 2 * R * Math.tan(TURN / FACETS / 2) + 0.06, h: H, r: a, kind: g ? 'archtop' : 'arc', ...(g ? { b: D } : {}) }; }));
 const ringed = (R: number, deg: number, w: number, d: number, h: number, kind: string, more = 0): Solid => { const a = (deg * Math.PI) / 180; return { x: RING.x + R * Math.cos(a), z: RING.z - R * Math.sin(a), w, d, h, r: a + more, kind }; };
-const inTunnels: Solid[] = [ringed(12.6, 17, 2.2, 0.9, 1.05, 'barrier', 0.2), ringed(9.3, 30, 0.8, 1.1, 1.3, 'bot'), ringed(14.9, 5, 0.9, 1.2, 1.1, 'crate'), ringed(21.9, 28, 0.8, 1.6, 1.1, 'pipes'), ringed(21.8, 7, 0.9, 1.2, 2, 'plantbox')];
+const inTunnels: Solid[] = [ringed(12.6, 17, 2.2, 0.9, 1.05, 'barrier', 0.2), ringed(9.3, 30, 0.8, 1.1, 1.3, 'bot'), on(13.66, 4.74, 1.08, 1, 1.1, 'crate'), ringed(21.9, 28, 0.8, 1.6, 1.1, 'pipes'), ringed(21.8, 7, 0.9, 1.2, 2, 'plantbox')];
 
 /* ---------- the concourse ---------- */
 const X0 = -3, X1 = 24, PW = 3, PE = 18;
@@ -128,7 +130,7 @@ const concourse: Solid[] = [
   // west rooms: the tunnel drives, the mainframe, power
   ...alongZ(PW, Z.wall + T, Z.hall - T, [[6.5, 8.2], [10.4, 12.6], [15.3, 17]]), ...alongX(9, X0, PW - T, [[-2.2, -0.7]]), ...alongX(14, X0, PW - T, [[0.8, 2.3]]),
   on(-2.3, 6.9, 1, 1.6, 1.5, 'drive'),
-  on(-0.7, 11.6, 1.7, 1.7, H, 'tw'), ...[10, 11.3, 12.6].map((z) => on(-2.55, z, 0.8, 1, 2.1, 'rack')), on(1.7, 9.6, 1, 0.8, 2.1, 'rack'), on(2.3, 13.4, 0.9, 0.7, 1.05, 'console'),
+  on(-0.7, 11.6, 1.7, 1.7, H, 'tw'), ...[10, 11.3, 12.6].map((z) => on(-2.55, z, 0.8, 1, 2.1, 'rack')), on(2.33, 9.57, 1.04, 0.84, 2.1, 'rack'), on(2.3, 13.4, 0.9, 0.7, 1.05, 'console'),
   on(-2.4, 15.2, 0.9, 1.6, 2.1, 'plantbox'), on(-2.4, 17.2, 0.9, 1.6, 2.1, 'plantbox'), on(0.1, 16.2, 0.9, 1.5, 1.4, 'transformer'),
   // east rooms: robots charging, the escalators, the maintenance shafts
   ...alongZ(PE, Z.wall + T, 9.65, [[6.4, 8.1]]), ...alongX(9.5, PE + T, X1, []), ...alongX(13.5, PE - T, X1, []), ...alongZ(PE, 13.65, Z.hall - T, [[14.8, 16.5]]),
@@ -195,8 +197,8 @@ const LEVEL = Float32Array.from({ length: COLS * ROWS }, (_, n) => { const x = (
 export const ground = (x: number, z: number): number => {
   const i = Math.floor((x + HX) * 2), j = Math.floor((z + HZ) * 2), street = i >= 0 && j >= 0 && i < COLS && j < ROWS ? LEVEL[j * COLS + i] : 0; if (street > 0) return street;
   if (z >= Z.wall - 0.7 || z < -27) return 0; const [u, v] = local(x, z);
-  if (v <= ST.end) return Math.abs(u) > E + 0.12 && Math.abs(u) < ST.wall - 0.15 && v > ST.top ? -BED : 0;
-  const R = Math.hypot(x - RING.x, z - RING.z), a = Math.abs(R + RING.at); return a > 4.0 && a < 7.4 ? -BED : 0;
+  if (v <= ST.end) return Math.abs(u) > PIT[0] && Math.abs(u) < PIT[1] && v > ST.top ? -BED : 0;
+  const R = Math.hypot(x - RING.x, z - RING.z), a = Math.abs(R + RING.at); return a > PIT[0] && a < PIT[1] ? -BED : 0;
 };
 /** ceilings: x, z, w, d, turn, underside. The turned one carries the light well over the platform */
 const sheet = (x0: number, x1: number, z0: number, z1: number, b: number, o: Partial<Solid> = {}): Solid => S(x0, x1, z0, z1, b + 0.4, 'ceiling', { b, ...o }), L = WELL, K = SKYLIGHT;
