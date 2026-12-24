@@ -21,7 +21,7 @@ import { PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Camo, type Weapon } fro
 import { CUSTOM, READY, active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile, type Loadout } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound, unlock } from '../client/audio';
-import { music, setMusic } from '../client/music';
+import { cue, music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
 import { room } from '../net/room';
 import * as online from './online';
@@ -61,7 +61,7 @@ function controls() {
   return h('div', { class: 'controls' }, h('h3', {}, 'Controls'), ...(TOUCH ? TOUCHES.map(([i, a, b]) => h('div', { class: 'ctl' }, art(i), h('b', {}, a), h('span', {}, b))) : [h('div', { class: 'ctl keys-head' }, h('span', {}, ''), h('span', {}, 'Keyboard'), h('span', {}, 'Controller')), ...KEYS.map(([a, b, c]) => h('div', { class: 'ctl key' }, h('b', {}, a), h('span', {}, b), h('span', {}, c)))]));
 }
 const settingsSheet = () => modal('Settings', [
-  range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05), range('Menu music', 'music', 0, 1, 0.05),
+  range('Field of view', 'fov', 60, 100, 1), range('Look speed', 'sens', 0.2, 3, 0.05), seg('Invert look', () => settings.invert, (v) => set('invert', v), [[false, 'Off'], [true, 'On']]), range('Volume', 'volume', 0, 1, 0.05), range('Music', 'music', 0, 1, 0.05),
   seg('Graphics', () => settings.graphics, (v) => set('graphics', v), [['auto', 'Auto'], ['0', 'Low'], ['1', 'Med'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])]), TOUCH ? seg('Auto-fire', () => settings.autoFire, (v) => set('autoFire', v), [[true, 'On'], [false, 'Off']]) : null,
   controls(),
 ]);
@@ -139,7 +139,7 @@ function summary(m: Match, me: Player): Summary { const t = m.sheet(me); return 
 const bank = (over = false): Gain | null => { const { match: m, me } = game.state(); return lobby && m.players.length > 1 && m.rules.mode !== 'practice' ? matchBank(summary(m, me), over, (room.status !== 'off' && room.setup ? room.setup : S).skill === 'easy') : null; };
 let gain: Gain | null = null, bankT = 0, risen = false;
 /** after a match: a new level is shown first */
-const home = () => { const up = risen; risen = false; go(up ? 'rank' : 'lobby'); };
+const home = () => { const up = risen; risen = false; if (up) void cue('level'); go(up ? 'rank' : 'lobby'); };
 const wear = (key: string) => { const [id, c] = key.split(':'); for (const l of profile.loadouts) { if (l.primary === id) l.camo1 = c as Camo; if (l.secondary === id) l.camo2 = c as Camo; } saveProfile(); };
 const host: career.Host = { tap, modal, redraw: () => draw(), gun: wear, picks: () => { gain = null; career.begin(active().primary); go('rank'); } };
 function rankPage() { const done = () => (lobby ? go('lobby') : go('menu', 'stats')); back = done; const [a, b] = career.page(host, gain, done); return frame(a, b, 'ranking'); }

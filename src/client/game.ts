@@ -31,6 +31,7 @@ import { room, type Began } from '../net/room';
 import type { NetClient } from '../net/client';
 import { readKit, type Seat } from '../net/people';
 import { setEar, sound } from './audio';
+import { cue, hush, opening } from './music';
 
 const FOE = 0xff5a2e, MATE = 0x6fb9d6;
 
@@ -83,12 +84,12 @@ export function begin(s: Setup) {
   // everyone in a match gets someone different until the six run out
   const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...(here().length ? here() : OPERATORS).map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
   for (const o of s.others) { const p = match.add(o.name, o.team, true, botKit()); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p, cast.pop()!)); }
-  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.kit.guns); hands.gear.ready(s.you.kit.gear); hands.draw(); rehearse(); resume(); hud.title(gm.name, s.rules.mode === 'practice' ? 'Practice' : `${s.rules.mode === 'ffa' ? 'Free-for-all' : 'Team Deathmatch'}. First to ${s.rules.limit}.`);
+  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(s.you.kit.guns); hands.gear.ready(s.you.kit.gear); hands.draw(); rehearse(); resume(); closing = false; if (match.phase === 'warmup') opening(match.clock); hud.title(gm.name, s.rules.mode === 'practice' ? 'Practice' : `${s.rules.mode === 'ffa' ? 'Free-for-all' : 'Team Deathmatch'}. First to ${s.rules.limit}.`);
 }
 /** a match with other people. The room feeds it; everything drawn is the same */
 export function beginOnline(b: Began) {
   relevel(); loadMap(b.map); end(); net = b.client; match = net.match; me = net.me; bots = []; for (const o of OPERATORS) crowd.ready(o.id); people(b.seats);
-  match.events = []; hud.reset(me.team, b.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(me.kit.guns); hands.gear.ready(me.kit.gear); hands.draw(); rehearse(); resume(); hud.title(gm.name, `${b.rules.mode === 'ffa' ? 'Free-for-all' : 'Team Deathmatch'}. First to ${b.rules.limit}.`);
+  match.events = []; hud.reset(me.team, b.rules); yaw = me.yaw; pitch = 0; hurt = lift = shake = acc = 0; killer = null; shownOver = false; remember(); playing = true; hands.ready(me.kit.guns); hands.gear.ready(me.kit.gear); hands.draw(); rehearse(); resume(); closing = false; if (match.phase === 'warmup') opening(match.clock); hud.title(gm.name, `${b.rules.mode === 'ffa' ? 'Free-for-all' : 'Team Deathmatch'}. First to ${b.rules.limit}.`);
 }
 /** give everyone a body. Again whenever someone comes or goes */
 export function people(seats: Seat[]) {
@@ -99,7 +100,7 @@ export function people(seats: Seat[]) {
 room.onSeats = people;
 /** the host has called time */
 export function finish() { if (net) handle({ type: 'phase', phase: 'over' }); }
-export function end() { playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); }
+export function end() { if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); }
 /** a loadout picked mid-match arrives with your next life */
 export function kitNext(k: Kit) { if (!net) me.nextKit = k; hands.ready(k.guns); hands.gear.ready(k.gear); rehearse(); hands.hold(me.weapon.id, me.weapon.camo); }
 /** the host's choices saved on this device */
@@ -116,7 +117,7 @@ const plates = Array.from({ length: Math.max(...MAPS.map((m) => m.targets.length
 const placePlates = () => plates.forEach((p, i) => { const t = gm.targets[i]; if (t) { p.g.position.set(t.x, t.y, t.z); p.g.rotation.y = t.yaw; } }); placePlates();
 
 /* ---------- state for this device ---------- */
-let streakPress = 0, splitHeld = false, fireLock = false, playing = false, shownOver = false, swapPress = false, meleePress = false, gearPress = false;
+let closing = false, streakPress = 0, splitHeld = false, fireLock = false, playing = false, shownOver = false, swapPress = false, meleePress = false, gearPress = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; let tipR = 0;
 let yaw = me.yaw, pitch = 0, acc = 0, hurt = 0, hurtX = 0, hurtY = 0, lift = 0, shake = 0, stepped = 0, killer: Player | null = null, deathT = 0, auto = false, crouchPress = false, reloadPress = false, wasAim = false, clock = 0, paused = true;
 const prev = { x: me.x, y: me.y, z: me.z, eye: me.eye };
@@ -177,7 +178,7 @@ function handle(e: GameEvent) {
     fx.tracer(e.from, e.to); if (!mine) fx.smoke(e.from, S === 'stray' ? 0.15 : 0.3, S === 'stray' ? 0.4 : 0.9, 0.05, '#ffd9a0', 1, 0);
     if (S === 'overwatch' || S === 'gunner') sound.cannon(e.from); else if (S === 'stray') sound.stray_shot(e.from); else if (S === 'turncoat') sound.turret(e.from); else if (S === 'hotwire') sound.robot_cannon(mine ? undefined : e.from); else if (S === 'nest') { sound.rail(mine ? undefined : e.from); fx.smoke(e.to, 0.2, 1, 0.5, '#cfc9bc', 0.5, 0.4); } if (mine) shake = Math.min(1.6, shake + (S === 'nest' ? 1 : 0.35));
     if (e.to.y < match.space.ground(e.to.x, e.to.z) + 0.15) fx.impact(e.to, { x: 0, y: 1, z: 0 }, 'ground'); if (me.alive && !mine && passes(e.from, e.to, cam.position) < 1.6) { sound.whiz(); shake = Math.min(1, shake + 0.25); }
-  } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
+  } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); void cue(w === me.team ? 'won' : 'lost'); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
 }
 const dirTo = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(d.x, d.y, d.z) || 1; return { x: d.x / l, y: d.y / l, z: d.z / l }; };
 /** how close a bullet came to a point */
@@ -218,6 +219,8 @@ export function advance(dt: number) {
     while (acc >= TICK) { acc -= TICK; const rode = me.steer; tick(cmd, acc / TICK); if (rode && !me.steer) { cmd.fire = false; fireLock = true; } cmd.crouch = cmd.reload = cmd.swap = cmd.melee = cmd.gear = false; cmd.streak = streakPress = 0; crouchPress = reloadPress = swapPress = meleePress = gearPress = false; cmd.yaw = yaw; cmd.pitch = pitch; }
   }
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
+  // the last half minute, or the last five kills
+  if (!closing && playing && match.phase === 'live' && match.rules.mode !== 'practice' && (match.clock < 30 || (match.rules.limit >= 15 && match.rules.limit - Math.max(...match.scores) <= 5))) { closing = true; void cue('last', match.clock < 30 ? Math.max(0, 30 - match.clock) : 0); }
   if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); draw(dt, wish.lookX, wish.lookY);
 }
 
