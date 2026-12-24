@@ -27,13 +27,13 @@ export const OFFICE_WALLS: Wall[] = [
   wall(326, 621, 508, 621, O, win(407, 2.4)), wall(326, 621, 326, 653, O), wall(222, 653, 326, 653, O, win(272, 4)), wall(222, 621, 222, 653, O), wall(197, 621, 222, 621, O),
   { ...wall(197, 185, 197, 440, O, win(248, 4), entry), source: true }, wall(197, 440, 197, 621, O, win(537, 3, 1.2, 2.3)),
   // tech lab, the T-wall, west entry, pantry
-  wall(351, 185, 351, 303, I, door(245, 284)), { ...wall(197, 318, 262, 318, I), source: true }, wall(262, 318, 356, 318, I, door(262, 303)), wall(356, 303, 356, 455, I, way(384, 434)), wall(197, 455, 356, 455, I, door(262, 304)), wall(356, 455, 356, 621, I, door(541, 577)),
+  wall(351, 185, 351, 303, I, door(245, 284)), { ...wall(197, 318, 262, 318, I), source: true }, wall(262, 318, 356, 318, I, door(262, 303)), wall(356, 303, 356, 455, I, way(384, 434)), wall(197, 455, 356, 455, I, door(262, 304)), wall(356, 455, 356, 621, I, door(539, 571)),
   // desk nook and the way on to the bridge
   wall(436, 316, 436, 456, I, way(384, 434)), wall(547, 303, 547, 442, I, win(345, 1.6), way(381, 439)), wall(515, 202, 515, 303, I, way(209, 254)), wall(515, 442, 515, 621, I, blind(485, 1.5), win(552, 1.3), way(581, 616)), wall(515, 442, 547, 442, I),
   // the same on the east, with the kitchen
   wall(910, 316, 910, 456, I, way(384, 434)), wall(797, 303, 797, 442, I, win(345, 1.6), way(381, 439)), wall(829, 202, 829, 303, I, way(209, 254)), wall(829, 442, 829, 621, I, blind(478, 1.2), win(546, 1.3), way(581, 616)), wall(797, 442, 829, 442, I), wall(829, 527, 901, 527, I, door(856, 893)),
   // copy room, conference room, east entry, admin office
-  wall(893, 202, 971, 202, I, door(912, 946)), wall(971, 185, 971, 456, I, door(254, 296), way(384, 434)), wall(971, 325, 1148, 325, I, win(1003, 2.6, 0.9, 2.4), door(1034, 1078)), wall(971, 526, 971, 621, I, door(553, 592)),
+  wall(893, 202, 971, 202, I, door(912, 946)), wall(971, 185, 971, 456, I, door(254, 296), way(384, 434)), wall(971, 325, 1148, 325, I, win(1003, 2.6, 0.9, 2.4), door(1034, 1078)), wall(971, 526, 971, 621, I, door(549, 584)),
 ];
 /** solid lumps: the thick service wall over each nook, the lift core, the plant core, and the stone piers of the walkway */
 export const OFFICE_CORES: { q: Box; k: 'riser' | 'lifts' | 'plant' | 'pier' | 'column' }[] = [
@@ -75,12 +75,14 @@ export const OFFICE_THINGS: Thing[] = [
   // small things that still stop you
   ...put('bin', 0.3, 0.3, 0.6, [[341, 205], [341, 296], [201.5, 402], [441, 330], [431, 449], [913, 449], [979, 246], [1111, 197], [350, 531], [961, 612], [521, 249], [823, 249]]), ...put('cooler', 0.34, 0.34, 1.26, [[348, 522.5, W], [446, 210, 0], [1013, 462, 0]]), ...put('courier', 0.8, 0.6, 0.55, [[1136, 368, W - 0.12]]),
   ...put('boxes', 0.9, 0.7, 0.62, [[961, 160, W], [980, 610, 0.1], [426, 160, -0.2], [838, 512, E]]), ...put('units', 4.2, 0.36, 2.2, [[866, 323.4, 0]], 1.45),
+  // the building's directory, in the middle of the wide end of the hall
+  ...put('totem', 0.95, 0.3, 2.05, [[898, 253, E]]),
   // a big stone planter somebody ran into the middle of the bridge and never picked up
   ...put('toppled', 1.35, 1.1, 0.78, [[678, 410.5, 0.5]]),
   // dividers with plants in them stand where a visitor turns off, and stop anyone shooting from one street door to the other
   ...put('divider', 3.2, 0.5, 2, [[397, 409, E], [1018, 409, E]]),
   // halls and walkways
-  ...put('bench', 2.4, 0.5, 0.46, [[672, 188, 0, 3], [570, 212], [774, 212], [407, 611, PI], [900, 611, PI]]), ...put('planter', 2.2, 0.55, 0.85, [[468, 533, 0], [594, 386.5], [750, 433.5], [586, 634.5], [757, 579.5]]),
+  ...put('bench', 2.4, 0.5, 0.46, [[672, 188, 0, 3], [570, 212], [774, 212], [407, 611, PI], [900, 611, PI]]), ...put('planter', 2.2, 0.55, 0.85, [[468, 533, 0], [594, 386.5], [750, 433.5], [586, 634.5], [757, 634.5]]),
 ];
 /** beds with a stone edge you can sit on */
 export const OFFICE_BEDS: Box[] = ([[518, 266, 570, 300], [570, 266, 626, 282], [549.5, 300, 570, 374], [517.5, 446, 545, 545], [517.5, 545, 626, 566]] as Box[]).flatMap((q) => [q, flip(q)]);
@@ -99,7 +101,7 @@ const all = (kind: string, h: number, list: Box[], o: Partial<Solid> = {}): Soli
 /** a quarter turn just swaps the sides; anything else keeps its angle */
 const stand = (t: Thing): Solid[] => {
   const q = t.a / (PI / 2), sq = Math.abs(q - Math.round(q)) < 0.01, side = sq && Math.round(q) % 2 !== 0, at = { x: t.x, z: t.z, w: side ? t.d : t.w, d: side ? t.w : t.d, ...(sq ? {} : { r: t.a }) };
-  return [{ ...at, h: t.h, kind: t.k === 'shelf' ? 'cabinet' : t.k, ...(t.b ? { b: t.b } : {}) }];
+  return [{ ...at, h: t.h, kind: t.k === 'shelf' ? 'cabinet' : t.k === 'totem' ? 'board' : t.k, ...(t.b ? { b: t.b } : {}) }];
 };
 export const OFFICE_SOLIDS: Solid[] = [
   // never drawn: the pockets outside the walls where the building steps in, so there is nowhere under the roof to end up

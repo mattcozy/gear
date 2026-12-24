@@ -42,7 +42,7 @@ export const M = {
 /* ---------- shapes ---------- */
 /** a box with its edges taken off and soft light over them: 44 triangles. `s` is pictures per metre */
 export function cb(w: number, h: number, d: number, c = 0.008, s = 1): T.BufferGeometry {
-  if (Math.min(w, h, d) < c * 2.5 || (!full && Math.max(w, h, d) < 0.35)) return uvBox(w, h, d, s);
+  if (Math.min(w, h, d) < c * 2.5 || (!full && (Math.max(w, h, d) < 0.7 || Math.min(w, h, d) < 0.06))) return uvBox(w, h, d, s);
   const X = w / 2, Y = h / 2, Z = d / 2, p: number[] = [], n: number[] = [], u: number[] = [];
   const V = (ax: number, i: number, j: number, k: number) => ({ v: [i * (ax === 0 ? X : X - c), j * (ax === 1 ? Y : Y - c), k * (ax === 2 ? Z : Z - c)], n: [ax === 0 ? i : 0, ax === 1 ? j : 0, ax === 2 ? k : 0] });
   type P = ReturnType<typeof V>; const tri = (a: P, b: P, e: P) => { const A = a.v, B = b.v, C = e.v, cx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), cy = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), cz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]), out = cx * (A[0] + B[0] + C[0]) + cy * (A[1] + B[1] + C[1]) + cz * (A[2] + B[2] + C[2]) > 0, ax = Math.abs(cx) > Math.abs(cy) && Math.abs(cx) > Math.abs(cz) ? 0 : Math.abs(cy) >= Math.abs(cz) ? 1 : 2; for (const q of out ? [a, b, e] : [a, e, b]) { p.push(...q.v); n.push(...q.n); u.push((ax === 0 ? q.v[2] + Z : q.v[0] + X) * s, (ax === 1 ? q.v[2] + Z : q.v[1] + Y) * s); } };
