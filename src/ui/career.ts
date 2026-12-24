@@ -3,7 +3,7 @@ import { h } from './dom';
 import { PRESTIGES, RANKS, badge, prestigeIcon, rankIcon } from './ranks';
 import { camoPicture } from '../art/guns.js';
 import { CAMOS, FINISHES, PATTERNS, PRIMARIES, SECONDARIES, camoName, type Camo } from '../sim/weapons';
-import { MOST, TOP, arrives, canPick, owns, pickable, picksLeft, prestigeCamo, rewardAt, showCode, readCode } from '../sim/levels';
+import { MOST, TOP, arrives, canPick, owns, pickable, picksAt, picksLeft, prestigeCamo, rewardAt, showCode, readCode } from '../sim/levels';
 import { pick, prestige, progress, rank, unsaved, type Gain } from '../client/progress';
 import { backUp, forget, myCode, restore, status } from '../client/backup';
 
@@ -11,7 +11,7 @@ import { backUp, forget, myCode, restore, status } from '../client/backup';
 export interface Host { tap(f: () => void): () => void; modal(title: string, body: (HTMLElement | null)[], close?: () => void): () => void; redraw(): void; picks(): void; gun(id: string): void }
 const n = (v: number) => v.toLocaleString('en-US'), GUNS = [...PRIMARIES, ...SECONDARIES];
 const icon = (html: string, cls = '') => { const i = h('i', { class: 'emblem ' + cls }); i.innerHTML = html; return i; };
-const pics = new Map<Camo, string>(); const sample = (c: Camo) => { let p = pics.get(c); if (!p) pics.set(c, (p = `url(${camoPicture(c)})`)); return p; };
+const pics = new Map<Camo, string>(); const sample = (c: Camo) => { let p = pics.get(c); if (!p) pics.set(c, (p = c === 'issue' ? 'linear-gradient(150deg, #6d7376, #34383b 55%, #1d2022)' : `url(${camoPicture(c)})`)); return p; };
 const chip = (c: Camo) => h('i', { class: 'chip', style: `background-image:${sample(c)}` });
 export const waiting = () => picksLeft(progress(), 'pick') + picksLeft(progress(), 'gold');
 export const myBadge = () => { const r = rank(); return badge(r.prestige, r.level); };
@@ -48,16 +48,17 @@ export function camos(id: string, now: Camo, custom: boolean, set: (c: Camo) => 
   const s = progress(), [base, finish] = now.split('-'), shown = PATTERNS.some(([k]) => k === base), r = rank();
   const button = (c: Camo, name: string, on: boolean) => { const have = owns(s, id, c) || on, at = arrives(c), can = canPick(s, id, c); return h('button', { class: (on ? 'on' : '') + (have ? '' : ' locked'), disabled: !custom && !on, 'aria-pressed': String(on), 'aria-label': name + (have ? '' : ', locked'), style: `background-image:${sample(c)}`, onclick: tap(() => { if (!custom) return; if (have) { asking = ''; set(c); } else { asking = id + ':' + c; redraw(); } }) }, h('span', {}, have ? name : at ? `Level ${at.level}` : can ? 'Pick' : 'Locked')); };
   const ask = asking.startsWith(id + ':') ? (asking.split(':')[1] as Camo) : null, at = ask && arrives(ask);
-  return [h('div', { class: 'swatches', role: 'group', 'aria-label': 'Camo' }, ...CAMOS.map(([c, name]) => button(c, name, c === now)), ...PATTERNS.map(([c, name]) => button(c, name, c === base))),
+  const plain = GUNS.find((w) => w.id === id)?.camo === 'issue';
+  return [h('div', { class: 'swatches' + (plain ? ' six' : ''), role: 'group', 'aria-label': 'Camo' }, plain ? button('issue', 'Factory', now === 'issue') : null, ...CAMOS.map(([c, name]) => button(c, name, c === now)), ...PATTERNS.map(([c, name]) => button(c, name, c === base))),
     shown && r.prestige && custom ? h('div', { class: 'seg finish', role: 'group', 'aria-label': 'Finish' }, ...FINISHES.map(([f, name]) => { const c = (base + f) as Camo, have = owns(s, id, c) || c === now; return h('button', { class: (finish ? '-' + finish : '') === f ? 'on' : '', disabled: !have, onclick: tap(() => set(c)) }, have ? name : `Prestige ${arrives(c)!.prestige}`); })) : null,
-    ask && !owns(s, id, ask) ? h('div', { class: 'earn' }, canPick(s, id, ask) ? h('button', { class: 'go', onclick: tap(() => { if (pick(id, ask)) { asking = ''; void backUp(); set(ask); } }) }, `Use a pick on ${camoName(ask)}`) : h('p', {}, at ? `${camoName(ask)} comes at level ${at.level}, for every gun.` : ask === 'gold' ? 'Levels 25 to 29 each bring a Gold pick.' : 'Level up to earn camo picks.')) : null];
+    ask && !owns(s, id, ask) ? h('div', { class: 'earn' }, canPick(s, id, ask) ? h('button', { class: 'go', onclick: tap(() => { if (pick(id, ask)) { asking = ''; void backUp(); set(ask); } }) }, `Use a pick on ${camoName(ask)}`) : h('p', {}, at ? `${camoName(ask)} comes at level ${at.level}, for every gun.` : ask === 'gold' ? 'Levels 25 to 29 bring Gold picks.' : 'Level up to earn camo picks.')) : null];
 }
 export const forgetAsk = () => { asking = ''; };
 
 /* ---------- everything there is to unlock ---------- */
 export function unlocks(host: Host, second = false) {
   const box = h('div', { class: 'unlocks' }); let sure = false;
-  const levels = () => { const r = rank(); return h('div', { class: 'track' }, ...RANKS.map((name, i) => { const l = i + 1, w = rewardAt(l), got = l <= r.level; return h('div', { class: `cell${got ? '' : ' far'}${l === r.level ? ' here' : ''}` }, h('em', {}, String(l)), icon(rankIcon(l)), h('b', {}, name), w?.kind === 'camo' ? h('span', { class: 'camo', style: `background-image:${sample(w.camo)}` }, h('i', {}, w.name)) : h('span', {}, w ? (w.kind === 'gold' ? 'Gold pick' : 'Camo pick') : 'Start')); })); };
+  const levels = () => { const r = rank(); return h('div', { class: 'track' }, ...RANKS.map((name, i) => { const l = i + 1, w = rewardAt(l), got = l <= r.level; return h('div', { class: `cell${got ? '' : ' far'}${l === r.level ? ' here' : ''}` }, h('em', {}, String(l)), icon(rankIcon(l)), h('b', {}, name), w?.kind === 'camo' ? h('span', { class: 'camo', style: `background-image:${sample(w.camo)}` }, h('i', {}, w.name)) : h('span', {}, w ? `${picksAt(l)} ${w.kind === 'gold' ? 'Gold' : 'camo'} pick${picksAt(l) === 1 ? '' : 's'}` : 'Start')); })); };
   const rings = () => { const r = rank(); return h('div', { class: 'rings' }, h('div', { class: 'track ten' }, ...PRESTIGES.map((name, i) => { const c = prestigeCamo(i + 1); return h('div', { class: `cell${i < r.prestige ? '' : ' far'}${i + 1 === r.prestige ? ' here' : ''}` }, icon(prestigeIcon(i + 1)), h('b', {}, name), h('span', { class: 'camo', style: `background-image:${sample(c)}` }, h('i', {}, camoName(c.split('-')[0] as Camo)))); })),
     h('div', { class: 'choose' }, h('p', {}, r.prestige >= MOST ? 'Every prestige done.' : r.canPrestige ? (sure ? 'Your rank goes back to level 1. Everything else stays yours.' : `Prestige ${r.prestige + 1} is ready. You keep every camo, loadout and stat, and get ${camoName(prestigeCamo(r.prestige + 1))}, for every gun.`) : `Reach level ${TOP} to prestige. Your rank starts again, and you keep every camo, loadout and stat.`), r.canPrestige ? h('button', { class: 'go', onclick: host.tap(() => { if (!sure) { sure = true; paint(); return; } sure = false; if (prestige()) void backUp(true); paint(); }) }, sure ? 'Yes, prestige' : `Prestige ${r.prestige + 1}`) : null)); };
   const paint = () => box.replaceChildren(h('div', { class: 'seg' }, ...(['Levels', 'Prestige'] as const).map((t, i) => h('button', { class: +second === i ? 'on' : '', 'aria-pressed': String(+second === i), onclick: host.tap(() => { second = !!i; sure = false; paint(); }) }, t))), second ? rings() : levels()); paint(); host.modal('Unlocks', [box], host.redraw);
