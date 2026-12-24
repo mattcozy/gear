@@ -97,7 +97,7 @@ export function takeover(scene: T.Scene, map: GameMap) {
   const X = map.halfX, Z = map.halfZ, far: T.BufferGeometry[] = [], drones: { g: T.Group; c: [number, number]; r: [number, number]; y: number; v: number; o: number; fan: T.Mesh }[] = [];
   if (open) {
     // it broke ground outside the walls
-    const ring = map.id === 'store' ? 7 : 9; for (let i = 0; i < ring; i++) { const a = (i / ring) * 6.283 + R() * 0.5, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (X + 3.6), Math.abs(s) / (Z + 3.6)); outcrop(R, c * k * (1 + R() * 0.16), s * k * (1 + R() * 0.16), 1.6 + R() * 1.3, 4.5 + R() * 6.5, put); }
+    const ring = map.id === 'office' || map.id === 'mayday' ? 0 : map.id === 'store' ? 7 : 9; for (let i = 0; i < ring; i++) { const a = (i / ring) * 6.283 + R() * 0.5, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (X + 3.6), Math.abs(s) / (Z + 3.6)); outcrop(R, c * k * (1 + R() * 0.16), s * k * (1 + R() * 0.16), 1.6 + R() * 1.3, 4.5 + R() * 6.5, put); }
     // and it is a long way further on over there
     for (let i = 0; i < 9; i++) { const a = R() * 6.283, d = 62 + R() * 46, h = 26 + R() ** 2 * 62, w = 3 + R() * 6, g = new T.CylinderGeometry(w * 0.55, w, h, 6).rotateY(R() * 2).translate(Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d); far.push(g); if (R() < 0.6) far.push(new T.CylinderGeometry(w * 1.7, w * 1.7, 1.1, 6).translate(Math.cos(a) * d, h * (0.5 + R() * 0.4), Math.sin(a) * d)); }
     const a = 0.9, d = 92; far.push(new T.TorusGeometry(26, 1.5, 6, 6).rotateY(-a + 1.57).translate(Math.cos(a) * d, 38, Math.sin(a) * d));
