@@ -27,7 +27,7 @@ export interface Augment { id: AugmentId; name: string; group: Place; about: str
 export const AUGMENTS: Augment[] = [
   { id: 'carbon', name: 'Carbon Fiber', group: 'Body', about: 'Sprint never runs out.' },
   { id: 'evasion', name: 'Evasion', group: 'Body', about: 'Slide further and faster, and shoot while you do it.' },
-  { id: 'tendons', name: 'Cat Tendons', group: 'Body', about: 'Land without a sound, never get hurt or slowed by a fall, and climb twice as fast.' },
+  { id: 'tendons', name: 'Cat Tendons', group: 'Body', about: 'Land without a sound from any height, and climb twice as fast.' },
   { id: 'adrenal', name: 'Adrenal Pump', group: 'Body', about: 'A small pump under the skin. The first time you are badly hurt, run a fifth faster for 4 seconds and start healing sooner. Once a life.' },
   { id: 'mesh', name: 'Shock Mesh', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
   { id: 'hibernate', name: 'Hibernate', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
@@ -50,7 +50,7 @@ export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) 
 export const AUG = {
   reload: 0.8, swap: 0.69, slideTime: 0.8, slideSpeed: 10.4, print: 2,
   tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, wait: 0.5 },
-  draw: 0.4, loads: { thick: 0.5, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { mags: 1, third: 3 },
+  draw: 0.4, loads: { thick: 0.4, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { mags: 1, third: 3 },
   trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15, /** seconds without firing before it moves */ again: 1.2 }, nape: { cone: 0.06, range: 45, hold: 0.25, /** further round than this is outside your view, and seconds between warnings */ view: 0.9, again: 1.1 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
 } as const;
 
