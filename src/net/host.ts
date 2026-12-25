@@ -8,7 +8,7 @@ import { packParts } from '../sim/parts';
 import { gearOut, GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
 
 interface Queued { seq: number; c: Command; /** where they said this left them */ claim: null | { x: number; y: number; z: number; sum: number; fix: number } }
-interface Seat { p: Player; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
+interface Seat { p: Player; /** when they last did anything, and where they last looked */ busy: number; look: number; born: number; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
 
 export class NetHost {
   tick = 0; private seats = new Map<number, Seat>(); private past: Map<number, Pose>[] = []; private count = 0; private snaps = 0;
@@ -21,7 +21,9 @@ export class NetHost {
     if (options.rewind !== false) match.past = (viewer, q, seen) => (this.seats.has(viewer.id) ? this.seenAt(q, seen) : q);
   }
   /** a player on another device. `send` must not wait or retry: a late picture is worth nothing. */
-  join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], claim: null, fix: 1, fixed: 0, wasAlive: false, stilled: -1, events: [], packets: 0, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
+  join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, busy: this.tick, look: 0, born: 0, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], claim: null, fix: 1, fixed: 0, wasAlive: false, stilled: -1, events: [], packets: 0, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
+  /** seconds since they last touched anything. Being put at a spawn turns their view, and that isn't them */
+  idle(p: Player) { const s = this.seats.get(p.id); return s ? (this.tick - s.busy) / 60 : 0; }
   on(p: Player) { return this.seats.has(p.id); }
   leave(p: Player) { this.seats.delete(p.id); }
   /** has this player gone silent for long enough that a bot should step in? */
@@ -35,6 +37,7 @@ export class NetHost {
     // a jump of more than two seconds is not a late packet
     if (i.seq > s.got + 120 && s.got > 0) return;
     i.commands.forEach((c, k) => { const back = i.commands.length - 1 - k, seq = i.seq - back; if (seq <= s.got) return; c.seq = seq; c.seen = Math.max(1, Math.min(this.tick, i.view - back)); s.queue.push({ seq, c, claim: back === 0 ? { ...i.at, sum: i.sum, fix: i.fix } : null }); s.got = seq; });
+    const c = i.commands.at(-1); if (c) { const { yaw, pitch, assisted: _, seq: _s, seen: _n, ...keys } = c, at = yaw + pitch * 10; if (p.alive && !s.born) s.born = this.tick; else if (!p.alive) s.born = 0; if (Object.values(keys).some(Boolean) || (at !== s.look && s.born && this.tick - s.born > 90)) s.busy = this.tick; s.look = at; }
     if (s.queue.length > 30) { s.stats.dropped += s.queue.length - 30; s.queue.splice(0, s.queue.length - 30); }
   }
 

@@ -84,6 +84,8 @@ export class Match {
   tally(p: { id: number }): Tally { let t = this.tallies.get(p.id); if (!t) this.tallies.set(p.id, (t = newTally())); return t; }
   /** a newcomer in someone else's body starts from nothing */
   forget(p: { id: number }) { this.tallies.delete(p.id); }
+  /** pick a match up where another device left it: call before anyone is added */
+  resume(s: { time: number; clock: number; scores: number[] }) { this.time = Math.max(1, s.time); this.began = 0; this.phase = 'live'; this.clock = s.clock; this.scores = [...s.scores]; }
   /** one player's match on paper, for levels and records */
   sheet(p: Player): MatchSheet { const t = this.tally(p), w = this.winner, seconds = (this.ended < 0 ? this.time : this.ended) - this.began, played = Math.max(1, Math.ceil(seconds / 60 - 1e-6)); return { seconds, points: t.points, kills: p.kills, medals: { ...t.medals }, minutes: Array.from({ length: played }, (_, i) => t.minutes.has(i)), won: this.phase === 'over' && w === p.team, draw: this.phase === 'over' && w < 0 }; }
   constructor(readonly map: GameMap, /** every bit of chance in a match comes from here */ readonly random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.strikes = new Strikes(this, random); this.tech = new Gear2(this, random); this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; }

@@ -4,6 +4,7 @@ import { PRIMARIES, SECONDARIES, isCamo, withCamo, type Weapon } from '../sim/we
 import { packParts, unpackParts, withParts } from '../sim/parts';
 import { BOT_NAMES, LOBBY, type Setup } from '../sim/lobby';
 import type { MatchFacts } from '../sim/match';
+import { MEDALS, type MatchSheet } from '../sim/medals';
 
 /** someone in the lobby. `seat` 0 is the host */
 export interface Guest { seat: number; name: string; op: string; team: number; host: boolean; /** how they are connected */ link: 'host' | 'direct' | 'desk' | 'lost'; ready: boolean }
@@ -16,6 +17,11 @@ export function readKit(v: any): Kit {
   return kitOf([gun(v?.guns?.[0], PRIMARIES), gun(v?.guns?.[1], SECONDARIES)], (EQUIPMENT.some((e) => e.id === v?.equipment) ? v.equipment : 'frag') as EquipId, A as AugmentId[], (GEARS.some((g) => g.id === v?.gear) ? v.gear : 'boots') as GearId, v?.streaks);
 }
 export const readName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Recruit';
+/** A stranger's device adds up public matches, so nothing it says is worth more than the best real match could be */
+export function sane(s: MatchSheet | null | undefined, seconds: number, limit: number): MatchSheet | null {
+  if (!s || typeof s !== 'object') return null; const n = (v: unknown, most: number) => Math.max(0, Math.min(most, Math.floor(Number(v)) || 0)), secs = Math.min(Math.max(0, Number(s.seconds) || 0), seconds + 5), kills = n(s.kills, Math.min(limit, 5 + secs / 2)), medals: MatchSheet['medals'] = {}; for (const m of MEDALS) { const v = n(s.medals?.[m.id], kills); if (v) medals[m.id] = v; }
+  return { seconds: secs, kills, points: n(s.points, Math.min(kills * 400 + 500, 500 + (secs / 60) * 5000)), medals, minutes: (Array.isArray(s.minutes) ? s.minutes : []).slice(0, Math.ceil(secs / 60)).map(Boolean), won: s.won === true, draw: s.draw === true };
+}
 export type Facts = [id: number, f: MatchFacts][];
 
 /** the side a newcomer joins: the one with fewer people */

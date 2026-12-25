@@ -1,6 +1,6 @@
 // The real match, on the host's device, with nothing drawn. The host's own screen is just another player of it.
 import { Match, type Rules } from '../sim/match';
-import type { MatchSheet, Tally } from '../sim/medals';
+import { newTally, type MatchSheet, type Tally } from '../sim/medals';
 import { mapOf } from '../sim/maps';
 import { Nav } from '../sim/nav';
 import { Bot, EASY, NORMAL, outfit } from '../sim/bot';
@@ -12,16 +12,23 @@ import { plain, type Facts, type Seat } from './people';
 
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(BOT_GEAR));
+/** a match on paper, small enough to send every other second: everything the next host needs that isn't already on their screen */
+export interface Saved { time: number; clock: number; scores: number[]; skill: 'easy' | 'normal'; all: SavedOne[]; /** whose place is whose, by a mark made from their key */ held: [mark: string, id: number][] }
+type SavedOne = [id: number, kills: number, deaths: number, headshots: number, shotsFired: number, shotsHit: number, points: number, earned: number[], bonus: number, streak: number, medals: Tally['medals'], minutes: number[]];
 export interface Place { name: string; team: number; bot: boolean; op: string; kit: Kit | null }
 
 export class Engine {
   readonly match: Match; readonly host: NetHost; private bots = new Map<number, Bot>(); private nav: Nav; private ops = new Map<number, string>(); private left = new Map<number, { kills: number; deaths: number; headshots: number; shotsFired: number; shotsHit: number; tally: Tally }>();
   /** the list of players changed; someone's next loadout; the end */
   onSeats: () => void = () => {}; onKit: (id: number, n: number, k: Kit) => void = () => {}; onOver: () => void = () => {}; over = false;
-  constructor(readonly map: string, readonly rules: Rules, places: Place[], readonly skill: 'easy' | 'normal') {
-    const gm = mapOf(map); this.match = new Match(gm, Math.random, rules); this.nav = new Nav(this.match.space, gm.spawns.slice(0, 1)); this.host = new NetHost(this.match); this.host.onKit = (p, n) => this.onKit(p.id, n, p.kit);
+  constructor(readonly map: string, readonly rules: Rules, places: Place[], readonly skill: 'easy' | 'normal', from?: Saved) {
+    const gm = mapOf(map); this.match = new Match(gm, Math.random, rules); if (from) this.match.resume(from); this.nav = new Nav(this.match.space, gm.spawns.slice(0, 1)); this.host = new NetHost(this.match); this.host.onKit = (p, n) => this.onKit(p.id, n, p.kit);
     for (const s of places) { const p = this.match.add(s.name, s.team, s.bot, s.kit ?? outfit(botKit(), this.skill, this.match.random)); this.ops.set(p.id, s.op); this.host.kitOf(p); this.bots.set(p.id, this.brain(p)); }
+    for (const [id, kills, deaths, headshots, shotsFired, shotsHit, points, earned, bonus, streak, medals, minutes] of from?.all ?? []) { const p = this.match.get(id); if (!p) continue; Object.assign(p, { kills, deaths, headshots, shotsFired, shotsHit, bonus, streak, earned: [0, 1, 2].map((i) => earned[i] ?? 0) }); Object.assign(this.match.tally(p), { ...newTally(), points, medals: { ...medals }, minutes: new Set(minutes) }); }
   }
+  save(held: [string, number][]): Saved { const m = this.match, r = (v: number) => Math.round(v * 10) / 10; return { time: r(m.sheet(m.players[0]).seconds), clock: Number.isFinite(m.clock) ? r(m.clock) : -1, scores: m.scores, skill: this.skill, held, all: m.players.map((p) => { const t = m.tally(p); return [p.id, p.kills, p.deaths, p.headshots, p.shotsFired, p.shotsHit, t.points, p.earned, p.bonus, p.streak, t.medals, [...t.minutes]]; }) }; }
+  /** Someone who was playing when the last host left, and isn't on this device's line yet. A bot minds them, and what it does isn't theirs */
+  expect(id: number) { this.unplug(id); }
   private brain(p: Player) { return new Bot(p, this.match, this.nav, this.skill === 'easy' ? EASY : NORMAL); }
   seats(): Seat[] { return this.match.players.map((p) => ({ id: p.id, name: p.name, op: this.ops.get(p.id) ?? '', team: p.team, bot: p.bot, kit: plain(p.kit), n: this.host.kitOf(p) })); }
   facts(): Facts { return this.match.players.map((p) => [p.id, { kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, points: this.match.tally(p).points }]); }

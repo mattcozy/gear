@@ -1,0 +1,10 @@
+{
+  // The Worker with public matches switched on, for this computer only. Never deployed. RELAY=desk sends matches through the desk; the browsers' test turns that off and uses tools/net/turn.mjs. The keys are made up.
+  "name": "gear-local-public",
+  "main": "../../src/server/main.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "vars": { "PUBLIC": "on", "RELAY": "desk", "TURN_KEY_ID": "local", "TURN_KEY_TOKEN": "local-test-only", "TURN_API": "http://127.0.0.1:3479" },
+  "durable_objects": { "bindings": [{ "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Desk"] }]
+}

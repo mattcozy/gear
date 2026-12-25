@@ -41,6 +41,10 @@ export class NetClient {
     const m = this.match; for (const p of [...m.players]) if (!list.some((q) => q.id === p.id)) m.remove(p);
     for (const q of list) { let p = m.get(q.id); if (!p) { while (m.scores.length <= q.team) m.scores.push(0); p = makePlayer(q.id, q.name, q.team, q.bot, q.kit); m.players.push(p); this.worn.set(q.id, q.n ?? 1); } p.name = q.name; p.bot = q.bot; p.team = q.team; this.kit(q.id, q.n ?? 1, q.kit); }
   }
+  /** Another device runs the match from now on. Forget where the old one was in it; keep the players, their numbers and the map */
+  moved(list: Person[]) { const m = this.match; Object.assign(this, { waiting: [], snaps: [], late: [], delay: -1, heard: 0, ran: 0, fix: 0, had: new Set(), queue: [], seen: new Map(), still: [], view: 0, slip: { x: 0, y: 0, z: 0 }, starved: false, kits: new Map(), worn: new Map() }); m.things = []; m.rounds = []; m.drops = []; m.cans = []; m.doubles = []; m.foams = []; m.strikes.list = []; this.me.alive = false; this.me.respawn = 0; this.me.steer = 0; this.people(list); }
+  /** nothing has been heard from this host yet */
+  get fresh() { return this.heard === 0; }
   /** a loadout that someone will wear from now on */
   kit(id: number, n: number, k: Kit) { this.kits.set(id + ':' + n, k); }
   private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.rested = k.guns.map(() => 0); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
