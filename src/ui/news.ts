@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 25', title: 'Implants and six new GEAR', lines: [
+    'Augments are implants now. Fit one in your head, one in your body and one in your hands, with six to choose from in each. If your old three shared a place, one of them stayed, so look over your loadouts.',
+    'New implants: see where a shot came from, slap a grenade back, shoot through thin walls, feel it when someone aims at your back, and more.',
+    'Riot Sleeve: a shield that fans out from your arm. Body Double: a drone holding up a screen that looks like you. Chameleon Hood: cloth that copies what is behind you.',
+    'Ground Ear: feel enemy steps through the floor. Hard Foam: throw a can and it grows into a wall. Third Arm: a machine arm over your shoulder that fires your sidearm.',
+  ] },
   { date: 'December 25', title: 'New guns, new menus', lines: [
     'Attachments: put up to three on every gun. Red dots, silencers and longer magazines, plus a lens that zooms while you hold your aim, a grip that fights the kick and a feed that reloads itself.',
     'Guns are sorted by kind, from assault rifles to launchers, and every gun has its own sights now. The M4 and Warmonger are much wider.',
