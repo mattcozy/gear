@@ -59,7 +59,7 @@ const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse }[] = [],
 const gunKey = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => w.id + w.camo + (w.parts?.join() ?? ''), makeGun = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => { const g = worldGun(w.id, w.camo, w.parts); g.traverse((o) => { o.castShadow = Q.level > 1; }); stage.add(g); return g; };
 const dropGun = (g: T.Group) => { stage.remove(g); };
 /** laser beams for the people around you: made with the match, handed out as they are needed */
-const beams: LaserLine[] = Array.from({ length: 8 }, () => { const b = new LaserLine(); b.hide(); return b; });
+const beams: LaserLine[] = Array.from({ length: 8 }, () => { const b = new LaserLine(true); b.hide(); return b; });
 const ghostOf = (p: Player, op: OperatorId): Ghost => ({ op, fig: new Figure(), gun: makeGun(p.weapon), gunId: gunKey(p.weapon), px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
 
 /** who is playing, on which side, and by which rules */

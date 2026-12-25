@@ -56,10 +56,11 @@ function readout() {
 const rod = new CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), RED = '#ff2a1a';
 export class LaserLine {
   readonly group = new Group(); private line: Mesh; private spot = new Group(); private d = new Vector3();
-  constructor() { const m = new MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.34, depthWrite: false, blending: AdditiveBlending }); lights.set('laser', lights.get('laser') ?? m); this.line = new Mesh(rod, lights.get('laser')!); this.spot.add(disc(1, '#ff5a40'), disc(2.4, RED, 0.22)); this.spot.children[1].position.z = -0.01; this.group.add(this.line, this.spot); this.line.frustumCulled = false; }
+  /** `far` is for other people's, which have to be seen from across a yard in daylight */
+  constructor(private far = false) { const k = far ? 'laserfar' : 'laser'; if (!lights.has(k)) lights.set(k, new MeshBasicMaterial({ color: far ? '#ff4030' : RED, transparent: true, opacity: far ? 0.6 : 0.4, depthWrite: false, ...(far ? {} : { blending: AdditiveBlending }) })); this.line = new Mesh(rod, lights.get(k)!); this.spot.add(disc(1, '#ff5a40'), disc(2.4, RED, 0.22)); this.spot.children[1].position.z = -0.01; this.group.add(this.line, this.spot); this.line.frustumCulled = false; }
   hide() { this.group.visible = false; }
   /** both ends in the space it lives in. Without `lands` there is a beam and no dot */
-  set(from: Vector3, to: Vector3, lands = true) { const l = this.d.copy(to).sub(from).length(), r = 0.0007 + l * 0.00002; this.group.visible = true; this.group.position.copy(from); this.line.quaternion.setFromUnitVectors(AHEAD, this.d.normalize()); this.line.scale.set(r, r, l); this.spot.visible = lands; this.spot.position.copy(this.d).multiplyScalar(l - 0.02); this.spot.quaternion.setFromUnitVectors(AHEAD, this.d.negate()); this.spot.scale.setScalar(0.006 + l * 0.0011); }
+  set(from: Vector3, to: Vector3, lands = true) { const l = this.d.copy(to).sub(from).length(), r = this.far ? 0.0036 : 0.001 + l * 0.00003; this.group.visible = true; this.group.position.copy(from); this.line.quaternion.setFromUnitVectors(AHEAD, this.d.normalize()); this.line.scale.set(r, r, l); this.spot.visible = lands; this.spot.position.copy(this.d).multiplyScalar(l - 0.02); this.spot.quaternion.setFromUnitVectors(AHEAD, this.d.negate()); this.spot.scale.setScalar(0.006 + l * 0.0011); }
 }
 const AHEAD = new Vector3(0, 0, 1);
 
