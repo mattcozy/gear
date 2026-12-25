@@ -18,8 +18,9 @@ export function ground(b: B) {
   const r = rng(71), lay = (m: T.Material, x0: number, z0: number, x1: number, z1: number, y: number, s: number) => I.level(b, m, x0, z0, x1, z1, y, s), edge = (x0: number, z0: number, x1: number, z1: number) => { for (const z of [z0, z1]) b.add(conc(), uvBox(x1 - x0 + 0.1, 0.05, 0.1, 0.4), (x0 + x1) / 2, 0.005, z); for (const x of [x0, x1]) b.add(conc(), uvBox(0.1, 0.05, z1 - z0 + 0.1, 0.4), x, 0.005, (z0 + z1) / 2); };
   lay(flags(), -HX - 3, -HZ - 3, HX + 3, HZ + 3, 0, S.flags);
   // neat gravel and dry lawn, each with a concrete edge flush with the path
-  for (const [x0, z0, x1, z1] of [[-24, -6.2, -13.4, -2.6], [13.4, -6.4, 24, -2.6], [-24, 4.6, -13.6, 8.6], [13.6, 4, 24, 8], [-30.4, -17.4, -27.6, -9.6], [27.6, -17.4, 30.4, -9.6]]) { lay(gravel(), x0, z0, x1, z1, 0.006, S.gravel); edge(x0, z0, x1, z1); }
+  for (const [x0, z0, x1, z1] of [[-24, -6.2, -13.4, -2.6], [13.4, -6.4, 24, -2.6], [-24, 3.9, -13.6, 5.9], [13.6, 4, 24, 8], [-30.4, -17.4, -27.6, -9.6], [27.6, -17.4, 30.4, -9.6]]) { lay(gravel(), x0, z0, x1, z1, 0.006, S.gravel); edge(x0, z0, x1, z1); }
   for (const [x0, z0, x1, z1] of [[-10.9, -17.4, -3.7, -13], [3.7, -17.4, 10.9, -13], [-30.4, 11.6, -26.4, 17.4], [26.4, 11.6, 30.4, 17.4], [-3.4, 11.4, 3.4, 17.4]]) { lay(drygrass(), x0, z0, x1, z1, 0.007, S.grass); edge(x0, z0, x1, z1); }
+  lay(X.tarmac('#55565a'), -24.4, 6.3, -11.5, 7.9, 0.006, 1 / 4); for (let i = 0; i < 6; i++) b.add(white(), uvBox(0.9, 0.006, 0.08), -23.6 + i * 2.3, 0.01, 7.1); edge(-24.4, 6.3, -11.5, 7.9);
   // running lanes of rubber crumb across the north side of the tower
   lay(crumb(), -11.2, -8.6, 11.2, -5.3, 0.008, S.crumb); edge(-11.2, -8.6, 11.2, -5.3); const w = white(); for (const z of [-8.45, -7.5, -6.45, -5.45]) b.add(w, uvBox(22.2, 0.006, 0.05), 0, 0.012, z); const G = at(b, 0, 0, 0); for (const [i, z] of [[0, -7.97], [1, -6.97], [2, -5.95]]) for (const e of [-1, 1]) say(G, ['01', '02', '03'][i], 0.62, e * 10.4, 0.0135, z, e * HP, -HP); for (let x = -9; x <= 9; x += 3) b.add(safe(), uvBox(0.05, 0.006, 0.3), x, 0.013, -5.45);
   // the pad: a pale disc, a ring, corner ticks
