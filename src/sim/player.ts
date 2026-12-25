@@ -108,7 +108,7 @@ export interface Player {
   pinged: number;
 }
 
-export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap' | 'knife' | 'ready' | 'rig' | 'geared' | 'gearoff' | 'roll' | 'stick' | 'unstick' | 'snap' | 'snapped' | 'boost' | 'thud' | 'leap' | /** Riot Sleeve: put away, or smashed */ 'folded' | 'smashed';
+export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap' | 'knife' | 'ready' | 'rig' | 'geared' | 'gearoff' | 'roll' | 'stick' | 'unstick' | 'snap' | 'snapped' | 'boost' | 'thud' | 'leap' | /** Riot Sleeve: put away, or smashed */ 'folded' | 'smashed' | /** Body Double: sent another way */ 'turned';
 
 export function makePlayer(id: number, name: string, team: number, bot: boolean, kit: Kit): Player {
   const carry = kit.guns;
@@ -156,7 +156,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
 
   stepGear(p, c, dt, on);
   if (p.reel || p.shove > 0 || p.mantle || p.cling) p.slideAsked = p.hop = false;
-  if (p.reel) { stepReel(p, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
+  if (p.reel) { stepReel(p, dt, on, space); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.shove > 0) { stepShove(p, space, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, false); return; }
   if (p.mantle) { stepMantle(p, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.cling) {
@@ -202,7 +202,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   // wanting the gun brings you out of a slide early. A phone's auto-fire doesn't.
   if (MOVE.slideFire === 'ends' && p.slide > 0 && !stim && !has(p, 'evasion') && slideTime(p) - p.slide >= MOVE.slideGun && (c.aim || (c.fire && !c.assisted) || (p.fireTap > 0 && !p.tapAssisted))) { endSlide(p); p.crouching = !canStand(p, space); }
 
-  const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !((c.fire || p.fireTap > 0) && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.roll <= 0;
+  const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !((c.fire || p.fireTap > 0) && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.roll <= 0 && p.guard <= 0;
   if (wantsSprint && p.crouching && canStand(p, space)) p.crouching = false;
   const was = p.sprinting; p.sprinting = wantsSprint && !p.crouching && (p.grounded || was);
   if (was && !p.sprinting && p.slide <= 0) p.sprintOut = MOVE.sprintOut;
@@ -231,7 +231,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     if (p.slide <= 0) p.crouching = !canStand(p, space);
   } else {
     const top = p.sprinting || (p.hop && wantsSprint) ? MOVE.sprint : p.crouching && p.grounded ? MOVE.crouch : MOVE.walk;
-    const v = (top + (Math.min(top, MOVE.aim) - top) * p.aim) * p.weapon.moveScale * (p.slowed > 0 ? 0.55 : 1) * (p.rig >= 0 ? 0.7 : 1);
+    const v = (top + (Math.min(top, MOVE.aim) - top) * p.aim) * p.weapon.moveScale * (p.slowed > 0 ? 0.55 : 1) * (p.rig >= 0 ? 0.7 : p.guard > 0 ? GX.sleeve.move : 1);
     tx = (side * cos - fwd * sin) * v; tz = (-side * sin - fwd * cos) * v;
     // letting go of the stick mid-air keeps your momentum
     if (!p.grounded && mag < 0.1) { tx = p.vx; tz = p.vz; }
@@ -336,6 +336,11 @@ function stepMantle(p: Player, dt: number) {
   } else p.grounded = false;
 }
 
+/** put one gun away and take out another */
+export function slotTo(p: Player, slot: number) {
+  if (slot === p.slot || !p.carry[slot]) return; p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = slot; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
+  p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.zoom = 0; p.fed = 99; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true;
+}
 /** aiming, reloading and recoil. Firing itself is decided by the match. */
 function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void, busy: boolean) {
   p.tossed -= dt; const E = p.early, B = MOVE.pressBuffer;
@@ -343,14 +348,13 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   // a reload asked for mid-swap waits for the gun you are swapping to
   if (c.reload) E.reload = B; else if (p.swap <= 0) E.reload -= dt;
   // equipment: press to pull it out, let go to throw. The match does the throwing.
-  if (E.equip > 0 && p.gear > 0 && p.ready < 0 && !gearHands(p) && !busy && p.knife <= 0 && p.tossed <= 0) { p.ready = 0; p.reload = 0; p.aim = 0; E.equip = 0; on('ready'); }
+  if (E.equip > 0 && p.guard <= 0 && p.gear > 0 && p.ready < 0 && !gearHands(p) && !busy && p.knife <= 0 && p.tossed <= 0) { p.ready = 0; p.reload = 0; p.aim = 0; E.equip = 0; on('ready'); }
   p.equipHeld = c.equip; if (p.ready >= 0) p.ready += dt;
   for (let i = 0; i < p.waits.length; i++) p.waits[i] -= dt;
   if (p.swap > 0) p.swap -= dt; if (p.knife > 0) p.knife -= dt;
-  if (E.melee > 0 && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { E.melee = 0; p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
-  if (E.swap > 0 && p.carry.length > 1 && !busy && p.ready < 0 && p.rig < 0) {
-    p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = (p.slot + 1) % p.carry.length; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
-    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.zoom = 0; p.fed = 99; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true; E.swap = E.reload = 0; on('swap');
+  if (E.melee > 0 && p.guard <= 0 && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { E.melee = 0; p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
+  if (E.swap > 0 && p.guard <= 0 && p.carry.length > 1 && !busy && p.ready < 0 && p.rig < 0) {
+    slotTo(p, (p.slot + 1) % p.carry.length); E.swap = E.reload = 0; on('swap');
   }
   const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && p.swap <= 0 && p.knife <= 0 && !p.sprinting && handsFree(p);
   p.aim = clamp(p.aim + (aiming ? dt : -dt * 1.25) / w.aimTime, 0, 1);

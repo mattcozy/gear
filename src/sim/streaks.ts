@@ -10,6 +10,7 @@ import { TICK } from './tuning';
 export { STREAKS, streakOf, type StreakId } from './kit';
 
 export const SX = {
+  /** how far off a machine on the ground picks up someone in plain view */ lost: 60,
   signal: { time: 20 },
   stray: { time: 30, high: 2.5, back: 1.1, range: 26, damage: 11, burst: 4, every: 0.12, rest: 1.1, spread: 0.3 },
   care: { fall: 15, time: 60, reach: 1.7, mine: 1.1, theirs: 2.4 },
@@ -53,7 +54,7 @@ export class Strikes {
   private foes(p: Player) { return this.m.players.filter((q) => q.alive && q.team !== p.team && q.protection <= 0); }
   /** machines leave people alone for their first few seconds back, so nobody is hunted at the spot they return to */
   private born = new Map<number, number>(); private hunted(p: Player) { return this.foes(p).filter((q) => this.m.time - (this.born.get(q.id) ?? this.m.time) > 3.5); }
-  private nearest(p: Player, at: Vec3) { let best: Player | null = null, d = Infinity; for (const q of this.hunted(p)) { const l = Math.hypot(q.x - at.x, q.z - at.z) + Math.abs(q.y - at.y) * 2; if (l < d) { d = l; best = q; } } return best; }
+  private nearest(p: Player, at: Vec3) { let best: Player | null = null, d = Infinity; for (const q of this.hunted(p)) { const l = Math.hypot(q.x - at.x, q.z - at.z) + Math.abs(q.y - at.y) * 2; if (l > SX.lost * q.veil && q.veil < 1) continue; if (l < d) { d = l; best = q; } } return best; }
   /** is this side in someone's Blackout? */
   dark(team: number) { return this.list.some((s) => s.kind === 'blackout' && (this.m.get(s.who)?.team ?? team) !== team); }
 
@@ -158,7 +159,7 @@ export class Strikes {
     }
     const n = this.foes(p).length; const all = this.perches!; let best = all[0], top = -1; for (const q of all) { const v = this.count(p, q.at) + q.share * Math.max(2, n * 0.6); if (v > top) { top = v; best = q; } } return { ...best.at };
   }
-  private sees(from: Vec3, q: Player, range: number) { return Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range && this.m.space.clear(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
+  private sees(from: Vec3, q: Player, range: number) { return Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range * q.veil && this.m.space.clear(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
   /** bursts at whoever it can see. It lags behind anyone who keeps moving */
   private strafe(s: Strike, by: Player, from: Vec3, G: Gun, ready: (q: Player) => boolean = () => true) {
     if ((s.wait -= TICK) > 0) return; const id = s.kind as StreakId;
@@ -168,7 +169,7 @@ export class Strikes {
   }
   /** a machine on the ground, going somewhere */
   private run(s: Strike, to: Vec3, speed: number, turn: number) {
-    if ((s.think = (s.think ?? 0) - TICK) <= 0 || !s.path) { s.think = 0.45; s.path = this.nav.straight(s, to) ? [{ x: to.x, y: to.y, z: to.z }] : this.nav.path(s, to).slice(1); }
+    if ((s.think = (s.think ?? 0) - TICK) <= 0 || !s.path) { s.think = 0.45; s.path = this.nav.straight(s, to, this.m.space) ? [{ x: to.x, y: to.y, z: to.z }] : this.nav.path(s, to, this.m.space).slice(1); }
     const P = s.path; while (P.length > 1 && Math.hypot(P[0].x - s.x, P[0].z - s.z) < 0.5) P.shift(); const n = P[0]; if (!n) { this.roll(s, 0, 0); return; } const a = Math.atan2(-(n.x - s.x), -(n.z - s.z)), off = wrap(a - s.yaw); s.yaw = wrap(s.yaw + clamp(off, -turn * TICK, turn * TICK)); const d = forwardOf(a, 0), k = speed * (Math.abs(off) > 1.2 ? 0.35 : 1); this.roll(s, d.x * k, d.z * k);
   }
   private roll(s: Strike, vx: number, vz: number) { const S = this.m.space; s.x += vx * TICK; s.z += vz * TICK; S.resolve(s, 0.8, 0.5, 0.33); const M = this.m.map; s.x = clamp(s.x, 0.4 - M.halfX, M.halfX - 0.4); s.z = clamp(s.z, 0.4 - M.halfZ, M.halfZ - 0.4); const f = S.floor(s.x, s.y + 0.05, s.z, 0.5, 0.15); if (s.y > f + 0.02) { s.vy = (s.vy ?? 0) - 20 * TICK; s.y = Math.max(f, s.y + s.vy * TICK); if (s.y === f) s.vy = 0; } else { s.vy = 0; s.y += (f - s.y) * 0.45; } }
