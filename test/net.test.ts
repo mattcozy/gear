@@ -25,6 +25,7 @@ function pair(lag = 6, loss = 0.02, seed = 4, kits = () => kitOf()) {
 }
 
 describe('online', () => {
+  it('shows friends the camo you earned, not just the first five', () => { const k = readKit({ guns: [['m4', 'fracture-lit'], ['pistol', 'nonsense']] }); expect(k.guns[0].camo).toBe('fracture-lit'); expect(k.guns[1].camo).toBe('obsidian'); });
   it('buttons survive the trip', () => {
     const c = { ...idle(2.5, -0.4), forward: 1, right: -0.5, fire: true, gear: true }, i = getInput(putInput({ seq: 9, heard: 4, fix: 2, view: 3.5, at: { x: 1.234, y: 0, z: -20 }, sum: 7, commands: [c, c] }))!;
     expect(i.commands[1]).toEqual(rounded(c)); expect(i.view).toBe(3.5); expect(i.at.x).toBeCloseTo(1.234, 2); expect(i.commands[0].yaw).toBeCloseTo(2.5, 3);
