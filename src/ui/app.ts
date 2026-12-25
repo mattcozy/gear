@@ -95,7 +95,7 @@ function statsTab() {
 }
 function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
-  return frame({ cls: 'operators', left: [h('div', { class: 'opts two' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.'))], foot: playFoot() });
+  return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.'))], foot: playFoot() });
 }
 function loadoutTab() { back = () => { if (at.slot) { shut(); draw(); } else go('menu', 'play'); }; const e = editor(draw); return frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); }
 
@@ -197,7 +197,7 @@ function place() {
   const st = root.querySelector('.stage')?.getBoundingClientRect(); if (!st || !st.width) return;
   studio.room = st.width / view.w; studio.offsetX = ((st.left + st.right) / 2 / view.w) * 2 - 1;
   if (view.w < view.h && view.w <= 820) { studio.room = 0.92; studio.offsetY = 1 - (st.top + st.bottom) / view.h; studio.fit = Math.max(0.14, st.height / view.h); }
-  else { studio.offsetY = -0.03; studio.fit = Math.min(0.81, (st.width / view.h) * 1.25); }
+  else { studio.offsetY = -0.03; studio.fit = Math.min(0.81, (st.width / view.h) * 1.1); }
 }
 
 /* ---------- running it ---------- */
