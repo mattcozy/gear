@@ -49,7 +49,7 @@ const shell: Solid[] = [
 /** the tall shelves, the low one, and what is on each end */
 export const SHELVES: { x: number; z: number; w: number; d: number; h: number }[] = [{ x: -4.45, z: -0.6, w: 1.1, d: 5.8, h: 2.05 }, { x: -0.55, z: -0.6, w: 1.1, d: 5.8, h: 2.05 }, { x: 3.1, z: -0.4, w: 1.1, d: 5, h: 1.75 }];
 /** cars: x, z, turn */
-export const CARS = { charge: [-5.4, 15.75, 0], street: [7.3, 16.4, 0.42], wash: [-16.45, -2.6, 0] } as const;
+export const CARS = { charge: [-5.4, 15.75, 0], street: [7.3, 16.4, 0.42], wash: [-16.55, -0.7, Math.PI / 2] } as const;
 const things: Solid[] = [
   // the shop: fridges down two walls, a row of freezers facing them, the shelves
   span('mcool', X0, X0 + 0.9, -5.9, 2.7, 2.3), span('mcool', -9.1, 2.9, MID + T / 2, MID + T / 2 + 0.9, 2.3), s('mfreeze', -8, -0.8, 1.3, 5.4, 2.05), ...SHELVES.map((q) => s('mshelf', q.x, q.z, q.w, q.d, q.h)),
@@ -64,7 +64,7 @@ const things: Solid[] = [
   // the staff room
   s('mkitchen', -11.95, -11.9, 0.7, 2.6, 0.92), s('mtable', -9.6, -10.3, 1.5, 0.9, 0.75), s('mlockers', -7.15, -11.6, 0.55, 2.6, 1.95),
   // the car wash
-  ...[-5.2, -1.6, 2].flatMap((z) => [s('mbrush', WASH.x1 - 0.5, z, 0.9, 0.95, 2.6), s('mbrush', WASH.x0 + 0.35, z, 0.9, 0.95, 2.6)]), s('mcar', -16.45, 0.2, 1.85, 2.65, 1.45), s('mpay', -13.4, 5.15, 0.5, 0.45, 1.5), s('mvac', -16.9, -10, 0.8, 1, 2.1), s('mvac', -16.9, -12.4, 0.8, 1, 2.1),
+  ...[-5.2, -1.6, 2].map((z) => s('mbrush', WASH.x1 - 0.5, z, 0.9, 0.95, 2.6)), ...[-5.2, 2].map((z) => s('mbrush', WASH.x0 + 0.4, z, 0.9, 0.95, 2.6)), s('mcar', -16.62, -0.7, 2.15, 4.45, 1.45), s('mpay', -13.4, 5.15, 0.5, 0.45, 1.5), s('mvac', -16.9, -10, 0.8, 1, 2.1), s('mvac', -16.9, -12.4, 0.8, 1, 2.1),
   // the yard
   s('mtruck', 6.2, -18.1, 2.4, 6.1, 3.3), s('mtruck', 6.2, -21.4, 2.4, 0.9, 3.3), s('mcondense', -5, -14.3, 3.2, 1, 1.5), s('mgenset', -6.6, -18.1, 3, 1.4, 1.8), s('mcagecart', 0.6, -17.6, 0.8, 1.7, 1.75, { r: 0.2 }), s('mpallets', -12.6, -17.6, 1.25, 1.05, 1.25), s('mcagecart', 11.6, -16.4, 1.7, 0.8, 1.75, { r: -0.15 }), s('mdump', 14.6, -14.3, 2.2, 1.25, 1.4), s('mpallets', -1.6, -20.9, 2.5, 1.2, 1),
   // the alley
