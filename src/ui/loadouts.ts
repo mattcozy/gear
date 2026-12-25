@@ -10,8 +10,8 @@ import { CUSTOM, READY, active, cleanName, gunOf, profile, saveProfile, type Loa
 
 export type Slot = 'primary' | 'secondary' | 'gear' | 'equipment' | 'augments' | 'streaks' | 'ready';
 /** which slot is open. Null shows the list alone */
-export const at: { slot: Slot | null; paint: 'gun' | 'camo' } = { slot: null, paint: 'gun' };
-export const shut = () => { at.slot = null; at.paint = 'gun'; picks = null; seen = ''; career.forgetAsk(); };
+export const at: { slot: Slot | null; paint: 'gun' | 'camo'; /** the slot just closed, to put the focus back on */ left: string } = { slot: null, paint: 'gun', left: '' };
+export const shut = () => { at.left = at.slot ? (at.slot === 'ready' ? 'ready' : 'slot ' + at.slot) : ''; at.slot = null; at.paint = 'gun'; picks = null; seen = ''; career.forgetAsk(); };
 /** the three being picked, oldest first. Only a full three is ever saved */
 let picks: { of: Loadout; ids: StreakId[]; last: StreakId } | null = null, /** the last augment pressed, and the order they went on */ seen = '';
 
@@ -40,7 +40,7 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
   const opt = (key: string, label: string, on: boolean, f: () => void, art: HTMLElement | null = null, note = '') => h('button', { class: 'opt' + (on ? ' on' : ''), disabled: !custom && !on, 'data-first': on, 'data-k': key, 'aria-pressed': String(on), onclick: tap(() => { if (custom) f(); }) }, art, h('span', {}, label), note ? h('small', {}, note) : null);
   /** top: what is chosen, and what it does. Under it: the choices */
   const pane = (title: string, top: (HTMLElement | null)[], ...choices: (HTMLElement | null)[]) => h('div', { class: 'pane of-' + slot },
-    h('div', { class: 'pane-top' }, h('div', { class: 'pane-head' }, h('button', { class: 'back', 'data-k': 'shut', onclick: tap(() => { const k = at.slot; shut(); changed(); if (!narrow()) document.querySelector<HTMLElement>(`#ui [data-k="slot ${k}"]`)?.focus(); }) }, narrow() ? 'Back' : 'Close'), h('h2', {}, title)), ...top, custom || slot === 'ready' ? null : h('p', { class: 'help' }, 'Ready-made loadouts can’t be changed. Pick 1 to 5 to build your own.')),
+    h('div', { class: 'pane-top' }, h('div', { class: 'pane-head' }, h('button', { class: 'back', 'data-k': 'shut', onclick: tap(() => { shut(); changed(); }) }, narrow() ? 'Back' : 'Close'), h('h2', {}, title)), ...top, custom || slot === 'ready' ? null : h('p', { class: 'help' }, 'Ready-made loadouts can’t be changed. Pick 1 to 5 to build your own.')),
     h('div', { class: 'pane-pick' }, ...choices), h('div', { class: 'pane-foot' }, h('button', { class: 'go', 'data-k': 'pane done', onclick: tap(() => { shut(); changed(); }) }, 'Done')));
   const says = (b: string, text: string) => h('p', { class: 'say' }, h('b', {}, b), ' ', text);
 
@@ -64,3 +64,5 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
   }
   return { list, pane: pane('Ready-made', [says('Pick one and play.', 'Your own five stay as they are.')], h('div', { class: 'opts pair' }, ...READY.map((l, i) => { const b = opt('made' + i, l.name, profile.active === CUSTOM + i, () => {}, gunSlot(gunOf(l, 'primary').id, gunOf(l, 'primary').camo), `${gunOf(l, 'primary').name}, ${gearOf(l.gear).name}`); b.disabled = false; b.onclick = tap(() => pick(CUSTOM + i)); return b; }))) };
 }
+/** where the focus belongs after a change: on the slot just closed, or wherever it was */
+export const landing = (was: string) => { const to = at.left || was; at.left = ''; return to; };

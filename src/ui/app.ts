@@ -2,7 +2,7 @@
 // The look blends Matt's two sketches: operator in the middle and tabs on top, a plain list menu, and the player list with its countdown.
 import { h, move, PadNav } from './dom';
 import { ask, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
-import { at, editor, shut } from './loadouts';
+import { at, editor, landing, shut } from './loadouts';
 import * as game from '../client/game';
 import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
@@ -37,7 +37,7 @@ const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;
 let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, invite = '', titleT = 0, back: () => void = () => {}, listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
 
-const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; shut(); draw(); };
+const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; shut(); at.left = ''; draw(); };
 
 /* ---------- pieces ---------- */
 function range(label: string, k: 'fov' | 'sens' | 'volume' | 'music', min: number, max: number, step: number, note = '') {
@@ -132,13 +132,13 @@ function lobbyScreen() {
 function sides(L: Lobby, scores = false) {
   const mine = L.me.team, ffa = S.mode === 'ffa' && !online.guest() || (online.guest() && room.setup?.mode === 'ffa'), all = scores ? L.sorted() : L.members;
   const line = (m: Member) => h('div', { class: 'p' + (m === L.me ? ' self' : '') + (m.bot ? ' bot' : '') }, m === L.me ? svg(career.myBadge(), 'mark-rank') : null, h('span', {}, m.name), h('small', {}, m === L.me ? 'You' : m.bot ? 'Bot' : online.how(m.id)), scores ? h('b', {}, `${m.kills} / ${m.deaths}`) : null);
-  const side = (title: string, cls: string, who: Member[], places: number) => h('section', { class: cls }, h('h3', {}, title, scores ? h('small', {}, 'Kills / deaths') : null), ...who.map(line), ...Array.from({ length: Math.max(0, places - who.length) }, () => h('div', { class: 'p open' }, h('span', {}, 'Open'))));
+  const side = (title: string, cls: string, who: Member[], places: number) => h('section', { class: cls }, h('h3', {}, title, scores ? h('small', {}, 'K / D') : null), ...who.map(line), ...Array.from({ length: Math.max(0, places - who.length) }, () => h('div', { class: 'p open' }, h('span', {}, 'Open'))));
   if (ffa) return [side(scores ? 'Final table' : `${all.length} players`, 'solo', all, room.status === 'off' ? 0 : LOBBY.seats)];
   const a = all.filter((m) => m.team === mine), b = all.filter((m) => m.team !== mine), n = room.status === 'off' ? 0 : 4; return [side('Your team', 'mate', a, n), side('Enemy team', 'foe', b, n)];
 }
 function paintPlayers() { if (!listEl || !lobby) return; const key = JSON.stringify(lobby.members) + JSON.stringify(room.list) + profile.name + S.mode; if (key === listKey) return; listKey = key; listEl.replaceChildren(...sides(lobby)); }
 const loadoutSheet = () => {
-  shut(); if (!narrow()) at.slot = 'primary'; const box = h('div', { class: 'two' }), paint = () => { const was = box.contains(document.activeElement) ? focused() : null, e = editor(paint); box.replaceChildren(e.list, ...(e.pane ? [e.pane] : [])); box.classList.toggle('editing', !!at.slot); if (was !== null) refocus(e.pane && was === 'slot ' + at.slot ? e.pane : box, was); if (screen === 'lobby') subject(); }; paint();
+  shut(); if (!narrow()) at.slot = 'primary'; const box = h('div', { class: 'two' }), paint = () => { const was = box.contains(document.activeElement) ? landing(focused()) : null, e = editor(paint); box.replaceChildren(e.list, ...(e.pane ? [e.pane] : [])); box.classList.toggle('editing', !!at.slot); if (was !== null) refocus(e.pane && was === 'slot ' + at.slot ? e.pane : box, was); if (screen === 'lobby') subject(); }; paint();
   modal('Loadout', [box], () => { shut(); if (screen === 'paused') game.kitNext(kit()); room.update(online.card()); draw(); }, { cls: 'wide', step: () => { if (!narrow() || !at.slot) return false; shut(); paint(); return true; } });
 };
 /** map, mode and every rule on one sheet. A phone shows the maps and the rules one at a time */
@@ -184,7 +184,7 @@ function titleScreen() {
 }
 
 function draw() {
-  const was = focused(); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen;
+  const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen;
   const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, operator: operatorTab, stats: statsTab }[tab]() : null;
   if (page) root.prepend(page); if (standing()) { subject(); place(); gunsAhead([...(['primary', 'secondary'] as const).map((k) => gunOf(active(), k)), ...PRIMARIES, ...SECONDARIES], standing); }
   // keep a keyboard or controller user where they were. Opening a slot puts them on the choice they already have
