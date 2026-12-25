@@ -72,7 +72,7 @@ const shell: Solid[] = [
 const glass = (x0: number, x1: number, z0: number, z1: number, h = 2.1, b = 0.02) => span('gscreen', x0, x1, z0, z1, h, { b, soft: true });
 const things: Solid[] = [
   // round the pool
-  s('guard', 3.7, -6, 0.95, 1, 2.5), s('scrubber', -4.1, 5.1, 0.8, 1.15, 1.05, { r: 0.5 }), s('lounger', -9.6, -2.1, 0.72, 1.95, 0.42), s('lounger', -8.5, -2.1, 0.72, 1.95, 0.42), s('lounger', 9.6, -2.1, 0.72, 1.95, 0.42), s('towelcart', 9.7, 2, 0.65, 1.1, 1.05), s('boxbench', -9.6, 1.6, 2.4, 0.5, 0.45),
+  s('guard', 3.7, -6, 0.95, 1, 2.5), s('scrubber', -4.1, 5.1, 0.8, 1.15, 1.05, { r: 0.5 }), s('lounger', -10.4, -2.1, 0.72, 1.95, 0.42), s('loungestack', -7.5, -2.6, 0.8, 1.95, 1.05), s('loungestack', 7.5, -2.8, 0.8, 1.95, 1.05), s('lounger', 10.2, -2.1, 0.72, 1.95, 0.42), s('loungestack', 3.9, 5.3, 1.95, 0.8, 1.05, { r: 0 }), s('loungestack', -3.6, -6.6, 1.95, 0.8, 1.05), s('towelcart', 7.4, 2.3, 0.65, 1.1, 1.05), s('boxbench', -9.6, 1.6, 2.4, 0.5, 0.45),
   // cold plunge
   s('plunge', PLUNGE.x, PLUNGE.z, PLUNGE.w, PLUNGE.d, PLUNGE.h), s('boxbench', -6.9, -13.7, 1.5, 0.5, 0.45), s('boxbench', 6.9, -13.7, 1.5, 0.5, 0.45),
   // showers

@@ -32,7 +32,7 @@ function finish(p: I.Put, zone: Zone, L: number, b0: number, t0: number, w0: num
   if (top && zone !== 'plant') p.add(zone === 'pool' ? oak() : M.dark(), uvBox(L, 0.05, 0.035), L / 2, LOW - 0.035, 0.02).add(I.grime(), I.patch(I.DIRT.edge, L, 0.45), L / 2, LOW - 0.27, 0.034);
 }
 const OPEN: Record<string, [number, number]> = { bwin: [0.5, 2.85], bhigh: [2.1, 2.95], blouvre: [1.3, 2.7], pwin: [0.85, 2.75], bentry: [0, 2.75] };
-const WALLS = new Set(['bwall', 'blint', 'endpost', ...Object.keys(OPEN)]);
+const WALLS = new Set(['bwall', 'blint', 'endpost', 'stall', ...Object.keys(OPEN)]);
 /** long walls pass several rooms, so they are finished a room at a time */
 const pieces = (q: Solid): Solid[] => { if (q.kind !== 'bwall' || q.w < q.d) return [q]; const cuts = [-16.8, -15.9, -11.7, -7.9, 7.9, 11.7, 15.9, 16.8].filter((c) => c > X0(q) + 0.02 && c < X1(q) - 0.02), xs = [X0(q), ...cuts, X1(q)]; return xs.slice(1).map((x, i) => ({ ...q, x: (x + xs[i]) / 2, w: x - xs[i] })); };
 function walls(b: B) {
@@ -40,7 +40,7 @@ function walls(b: B) {
   for (const q of BATHS_SOLIDS.filter((s) => WALLS.has(s.kind)).flatMap(pieces)) {
     const X = q.w >= q.d, L = X ? q.w : q.d, t = X ? q.d : q.w, lo = Math.max(0, q.b ?? 0), hole = OPEN[q.kind], own: [number, number][] = hole ? [...(hole[0] ? [[0, hole[0]] as [number, number]] : []), [hole[1], q.h]] : [[lo, q.h]];
     for (const [y0, y1] of own) b.add(core, uvBox(q.w - 0.01, y1 - y0, q.d - 0.01, 0.4), q.x, (y0 + y1) / 2, q.z);
-    for (const [dx, dz, a, l] of [[0, q.d / 2, 0, q.w], [0, -q.d / 2, PI, q.w], [q.w / 2, 0, HP, q.d], [-q.w / 2, 0, -HP, q.d]]) { const cx = q.x + dx + Math.sin(a) * 0.35, cz = q.z + dz + Math.cos(a) * 0.35, z = zoneOf(cx, cz); if (q.kind !== 'bwall' && q.kind !== 'endpost' && Math.abs(Math.sin(a)) === (X ? 1 : 0)) continue; const c = Math.cos(a), s = Math.sin(a), p = at(b, q.x + dx - (c * l) / 2, 0, q.z + dz + (s * l) / 2, a) as I.Put, w0 = a === 0 ? q.x - l / 2 : a === PI ? -q.x - l / 2 : a > 0 ? -q.z - l / 2 : q.z - l / 2; for (const [y0, y1] of own) finish(p, z, l, y0, y1, w0 + 60); }
+    for (const [dx, dz, a, l] of [[0, q.d / 2, 0, q.w], [0, -q.d / 2, PI, q.w], [q.w / 2, 0, HP, q.d], [-q.w / 2, 0, -HP, q.d]]) { const cx = q.x + dx + Math.sin(a) * 0.35, cz = q.z + dz + Math.cos(a) * 0.35, z = zoneOf(cx, cz); if (!['bwall', 'endpost', 'stall'].includes(q.kind) && Math.abs(Math.sin(a)) === (X ? 1 : 0)) continue; const c = Math.cos(a), s = Math.sin(a), p = at(b, q.x + dx - (c * l) / 2, 0, q.z + dz + (s * l) / 2, a) as I.Put, w0 = a === 0 ? q.x - l / 2 : a === PI ? -q.x - l / 2 : a > 0 ? -q.z - l / 2 : q.z - l / 2; for (const [y0, y1] of own) finish(p, z, l, y0, y1, w0 + 60); }
     const outN = X ? zoneOf(q.x, q.z + 0.6) === 'out' : zoneOf(q.x + 0.6, q.z) === 'out', a = X ? (outN ? PI : 0) : outN ? -HP : HP, f = std2();
     if (q.kind === 'bwin' || q.kind === 'bhigh') { I.windowUnit(b, q.x, q.z, a, L, hole[0], hole[1], t, { frame: f, bars: Math.max(2, Math.round(L / 1.3)) }); if (q.kind === 'bhigh') b.add(frosted(), new T.PlaneGeometry(L - 0.1, hole[1] - hole[0] - 0.1), q.x, (hole[0] + hole[1]) / 2, q.z, 0, a); }
     if (q.kind === 'bentry') I.glassEntry(b, q.x, q.z, a, L, hole[1], t);
