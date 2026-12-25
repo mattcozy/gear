@@ -32,6 +32,8 @@ export const frosted = () => std('bathfrost', () => new T.MeshStandardMaterial({
 export const edge = () => std('bathedge', () => new T.MeshStandardMaterial({ color: '#5f8f80', roughness: 0.15, metalness: 0.1, emissive: '#3c6a5c', emissiveIntensity: 0.35 })) as Mat;
 
 export const linen = () => flatMetal('#d6d2c7', 0.95, 0) as Mat;
+/** what is left in the roof bars: smashed glass against the sky */
+export const shard = () => std('bathshard', () => new T.MeshBasicMaterial({ color: '#b9d6d6', transparent: true, opacity: 0.5, side: T.DoubleSide, forceSinglePass: true, depthWrite: false })) as Mat;
 export const ice = () => std('bathice', () => new T.MeshStandardMaterial({ color: '#dcebee', transparent: true, opacity: 0.7, roughness: 0.12, flatShading: true })) as Mat;
 
 /* ---------- every word in the building: 256 x 64 cells, four across ---------- */
