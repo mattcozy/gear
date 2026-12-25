@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SETUP } from '../src/sim/lobby';
-import { PISTOL, RIPPER, withCamo } from '../src/sim/weapons';
+import { withParts } from '../src/sim/parts';
+import { PISTOL, RIPPER, WEAPONS, withCamo } from '../src/sim/weapons';
 import { Engine } from '../src/net/engine';
 import { arrange, plain, readKit, readName } from '../src/net/people';
 import { DAILY, Desk } from '../src/server/desk';
@@ -16,14 +17,15 @@ import { NET, getInput, getSnap, putInput, putSnap, rounded } from '../src/net/w
 
 const rng = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647, RULES = { ...TDM, warmup: 0, limit: 1e6, seconds: 1e6 };
 /** two people in one match, `lag` ticks apart each way, dropping some packets */
-function pair(lag = 6, loss = 0.02, seed = 4) {
-  const R = rng(seed), map = MAPS[0], m = new Match(map, R, RULES), host = new NetHost(m), people = [0, 1].map((id) => ({ id, name: 'p' + id, team: id, bot: false, kit: kitOf() })); for (const q of people) m.add(q.name, q.team, false, q.kit); let t = 0;
+function pair(lag = 6, loss = 0.02, seed = 4, kits = () => kitOf()) {
+  const R = rng(seed), map = MAPS[0], m = new Match(map, R, RULES), host = new NetHost(m), people = [0, 1].map((id) => ({ id, name: 'p' + id, team: id, bot: false, kit: kits() })); for (const q of people) m.add(q.name, q.team, false, q.kit); let t = 0;
   const ends = people.map(({ id }) => { const p = m.get(id)!, up: [number, Uint8Array][] = [], down: [number, Uint8Array][] = [], c = new NetClient(map, RULES, people, id, (a) => { if (R() >= loss) up.push([t + lag, a]); }); host.join(p, (a) => { if (R() >= loss) down.push([t + lag, a]); }); return { p, c, up, down }; });
   const step = (press: (i: number) => Partial<Command>) => { t++; for (const e of ends) while (e.up[0]?.[0] <= t) host.receive(e.p, e.up.shift()![1]); host.step(new Map()); ends.forEach((e, i) => { while (e.down[0]?.[0] <= t) e.c.receive(e.down.shift()![1]); e.c.frame(); e.c.press({ ...idle(e.c.me.yaw, e.c.me.pitch), ...press(i) }); }); };
   return { m, host, ends, step };
 }
 
 describe('online', () => {
+  it('shows friends the camo you earned, not just the first five', () => { const k = readKit({ guns: [['m4', 'fracture-lit'], ['pistol', 'nonsense']] }); expect(k.guns[0].camo).toBe('fracture-lit'); expect(k.guns[1].camo).toBe('obsidian'); });
   it('buttons survive the trip', () => {
     const c = { ...idle(2.5, -0.4), forward: 1, right: -0.5, fire: true, gear: true }, i = getInput(putInput({ seq: 9, heard: 4, fix: 2, view: 3.5, at: { x: 1.234, y: 0, z: -20 }, sum: 7, commands: [c, c] }))!;
     expect(i.commands[1]).toEqual(rounded(c)); expect(i.view).toBe(3.5); expect(i.at.x).toBeCloseTo(1.234, 2); expect(i.commands[0].yaw).toBeCloseTo(2.5, 3);
@@ -46,6 +48,20 @@ describe('online', () => {
       g.m.strikes.list = []; if (!e.p.alive) for (let t = 0; t < 300; t++) g.step(() => ({}));
     }
     expect(seen.size).toBeGreaterThan(13);
+  });
+  it('attachments travel with a kit, small, and a guest can only claim what fits', () => {
+    const g = withParts(withCamo(WEAPONS.m4, 'gold'), ['lens', 'silencer', 'feed']), k = kitOf([g, withParts(PISTOL, ['laser'])]), sent = JSON.parse(JSON.stringify(plain(k))); expect(sent.guns[0]).toHaveLength(3); expect(readKit(sent).guns[0]).toBe(g); expect(readKit(sent).guns[1].parts).toEqual(['laser']);
+    expect(readKit({ guns: [['ripper', 'red', sent.guns[0][2]]] }).guns[0].parts).toEqual(['feed']); for (const n of [undefined, 'dot', ['dot', 'mag'], -4, 1e12, NaN, 255]) { const w = readKit({ guns: [['m4', 'red', n]] }).guns[0]; expect((w.parts ?? []).length).toBeLessThanOrEqual(3); expect(w.magazine).toBeLessThan(45); }
+    expect(NET.version).toBe(16);
+  });
+  it('fitted guns stay in step over a bad line: the feed, the legs, the lens and what is dropped', () => {
+    const g = pair(6, 0.05, 4, () => kitOf([withParts(WEAPONS.ruin, ['lens', 'mag', 'bipod']), withParts(WEAPONS.pistol, ['mag', 'laser'])])), [e, foe] = g.ends, jumps: number[] = []; for (let t = 0; t < 60; t++) g.step(() => ({})); e.c.onFix = (j) => jumps.push(j); const fixes = g.host.stats(e.p)!.fixes;
+    for (let t = 0; t < 200; t++) g.step((i) => (i === 0 ? { crouch: t === 0, aim: true, fire: t > 150 && t < 170 } : {})); for (const p of [e.p, e.c.me]) { expect(p.zoom).toBe(1); expect(p.bipod).toBe(1); } const seen = foe.c.match.get(e.p.id)!; expect(seen.zoom).toBe(1); expect(seen.bipod).toBe(1); expect(seen.weapon.parts).toEqual(['lens', 'mag', 'bipod']); expect(g.host.stats(e.p)!.fixes).toBe(fixes); expect(jumps).toEqual([]);
+    foe.p.protection = 0; g.m.damage(foe.p, e.p, 500, false, { x: 0, y: 0, z: 1 }, foe.p, 5, 'Ruin'); for (let t = 0; t < 60; t++) g.step(() => ({})); expect(e.c.match.drops[0]).toMatchObject({ weapon: 'ruin', parts: ['lens', 'mag', 'bipod'] });
+  });
+  it('the Magnetic Feed counts the same on both ends, through a swap', () => {
+    const g = pair(6, 0.05, 4, () => kitOf([withParts(WEAPONS.m4, ['feed']), PISTOL])), [e] = g.ends; for (let t = 0; t < 60; t++) g.step(() => ({})); const fixes = g.host.stats(e.p)!.fixes;
+    for (let t = 0; t < 700; t++) g.step((i) => (i === 0 ? { fire: t < 60, swap: t === 250 || t === 500 } : {})); for (let t = 0; t < 20; t++) g.step(() => ({})); expect(e.p.shotsFired).toBeGreaterThan(5); expect(e.p.ammo + e.p.spare[0]).toBe(120 - e.p.shotsFired); expect(e.p.ammo).toBeGreaterThan(30 - e.p.shotsFired); expect([e.c.me.ammo, e.c.me.spare[0]]).toEqual([e.p.ammo, e.p.spare[0]]); expect(g.host.stats(e.p)!.fixes).toBe(fixes);
   });
   it('ignores junk', () => {
     const R = rng(2), { host, ends } = pair(); for (let n = 0; n < 4000; n++) { const a = Uint8Array.from({ length: Math.floor(R() * 300) }, () => Math.floor(R() * 256)); a[0] = 1 + (n & 1); getInput(a); getSnap(a); host.receive(ends[0].p, a); ends[0].c.receive(a.slice(0, 5)); }
