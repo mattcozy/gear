@@ -7,7 +7,7 @@ import { at } from './pieces.js';
 import { BATH_GAPS, BATHS_SOLIDS, BAY, ENDS, FAR, HALL, LOW, NORTH, POOL, ROOFS, SOUTH, SUMP } from '../sim/map_baths';
 import { BATHS } from '../sim/maps';
 import type { Solid } from '../sim/solid';
-import { HP, PI, S, X0, X1, Z0, Z1, board, cedar, clear, cool, deck, edge, frosted, hung, mosaic, oak, plaster, put, slab, slim, stone, warm, word, words, type B, type Mat } from './baths_bits';
+import { along as grained, beamwood, HP, PI, S, X0, X1, Z0, Z1, board, cedar, clear, cool, deck, edge, frosted, hung, mosaic, oak, plaster, put, slab, slim, stone, warm, word, words, type B, type Mat } from './baths_bits';
 
 const { M } = I;
 export type Zone = 'pool' | 'plunge' | 'shower' | 'dark' | 'garden' | 'hot' | 'lobby' | 'change' | 'plant' | 'out';
@@ -70,7 +70,7 @@ function ceilings(b: B) {
   const holes = BATH_GAPS.map((g): [number, number, number, number] => [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2]), E = ENDS.x, Y = LOW - 0.006, pl = plaster();
   for (const e of [-1, 1]) flatCut(b, pl, e < 0 ? [-E, HALL.z0, HALL.x0, HALL.z1] : [HALL.x1, HALL.z0, E, HALL.z1], Y, I.UV.paint, holes, true);
   flatCut(b, pl, [-FAR, ENDS.z0, -E, ENDS.z1], Y, I.UV.paint, [], true); flatCut(b, pl, [E, ENDS.z0, FAR, ENDS.z1], Y, I.UV.paint, [], true); flatCut(b, pl, [-E, NORTH, -BAY.x, HALL.z0], Y, I.UV.paint, [], true); flatCut(b, cedar(), [BAY.x, NORTH, E, HALL.z0], Y, S.wood, [], true); flatCut(b, pl, [-BAY.x, BAY.z, BAY.x, HALL.z0], Y, I.UV.paint, [], true); flatCut(b, K.concrete(), [-E, HALL.z1, E, SOUTH], Y, 0.35, [], true);
-  const raft = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z', gap = 0.14) => { const m = oak(), G = Q.level > 0 ? gap : gap * 1.7; for (let v = (along === 'x' ? z0 : x0) + G / 2; v < (along === 'x' ? z1 : x1); v += G) along === 'x' ? b.add(m, uvBox(x1 - x0, 0.09, 0.035, S.wood), (x0 + x1) / 2, LOW - 0.07, v) : b.add(m, uvBox(0.035, 0.09, z1 - z0, S.wood), v, LOW - 0.07, (z0 + z1) / 2); };
+  const raft = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z', gap = 0.14) => { const m = beamwood(), G = Q.level > 0 ? gap : gap * 1.7; for (let v = (along === 'x' ? z0 : x0) + G / 2; v < (along === 'x' ? z1 : x1); v += G) along === 'x' ? b.add(m, grained(uvBox(x1 - x0, 0.09, 0.035) as T.BufferGeometry, x1 - x0, 0.09, 0.035), (x0 + x1) / 2, LOW - 0.07, v) : b.add(m, grained(uvBox(0.035, 0.09, z1 - z0) as T.BufferGeometry, 0.035, 0.09, z1 - z0), v, LOW - 0.07, (z0 + z1) / 2); };
   raft(-27.2, -21.6, -3, 2.3, 'x'); raft(-7.6, 7.6, -13.9, -12.9, 'x'); raft(-7.6, 7.6, -9.9, -8.9, 'x');
   for (const e of [-1, 1]) { raft(Math.min(e * 12, e * 15.2), Math.max(e * 12, e * 15.2), -7.9, -4, 'z'); strip(b, e * 12.1, 3.2, e * 16.4, 3.2, LOW - 0.02); strip(b, e * 12.1, 6.4, e * 16.4, 6.4, LOW - 0.02, e < 0); strip(b, e * 21, -6.6, e * 15.4, -6.6, LOW - 0.02, e > 0); strip(b, e * 21, 5.4, e * 17.2, 5.4, LOW - 0.02); }
   for (const z of [-5.6, -1.9, 1.2, 4.6]) { strip(b, -27, z, -21.8, z, LOW - 0.12); strip(b, 22, z, 27, z, LOW - 0.02, z !== 4.6, cool()); }
