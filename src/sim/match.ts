@@ -9,9 +9,10 @@ import { findCover, flying, kickback, switchOff, threats, wearing } from './gear
 import { has as fitted, type PartId } from './parts';
 import { FX, GX, PX, equipOf, gearOf, kitOf, type EquipId, type Kit } from './kit';
 import { KNIFE_OFFER, award, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
+import type { Can, Double, Foam, Gear2Event } from './gear2';
 import type { GameMap } from './dockyard';
 
-export type GameEvent =
+export type GameEvent = Gear2Event
   | { type: 'move'; who: number; what: MoveEvent; speed: number }
   | { type: 'shot'; who: number; from: Vec3; impacts: Impact[] }
   | { type: 'round'; who: number; from: Vec3 }
@@ -34,7 +35,7 @@ export type GameEvent =
   | { type: 'strafe'; who: number; kind: StreakId; from: Vec3; to: Vec3 };
 
 /** where one bullet or pellet ended up */
-export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky'; kind: string }
+export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky' | /** a Riot Sleeve, or a Body Double's screen */ 'shield' | 'double'; kind: string }
 /** a launcher round in flight */
 export interface Round { id: number; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; bounces: number; /** seconds until it goes off by itself */ fuse: number; /** Airburst Fuse: where it was fired from. It never bounces, and can't go off close to here */ air: Vec3 | null }
 /** a piece of equipment out in the world */
@@ -66,6 +67,8 @@ export class Match {
   rounds: Round[] = [];
   drops: Drop[] = [];
   things: Thing[] = [];
+  /** GEAR out in the world */
+  doubles: Double[] = []; cans: Can[] = []; foams: Foam[] = [];
   /** what killstreaks have in the sky */
   strikes: Strikes;
   private nextId = 1;
