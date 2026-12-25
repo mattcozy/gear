@@ -2,10 +2,11 @@
 import type { Solid } from './solid';
 import { DOCKYARD, type GameMap, type Spawn, type TargetSpot } from './dockyard';
 import { MAYDAY } from './map_mayday';
-import { BATHS_MAP, STACK_MAP, STORE_MAP } from './layouts.js';
+import { STACK_MAP, STORE_MAP } from './layouts.js';
 import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 import { RISE_MAP, ROOM, SUITE, SUITE_GAPS, WARD, WARD_GAPS } from './map_rise';
 import { MUJIN_RAW } from './map_mujin';
+import { BATH_GAPS, BATHS_SOLIDS, BATHS_SPAWNS, BATHS_TARGETS, ROOFS, ground as bathGround, inPool } from './map_baths';
 
 type Raw = { x: number; z: number; w: number; d: number; h: number; b?: number; r?: number; soft?: boolean; k: string };
 const solids = (raw: unknown): Solid[] => (raw as Raw[]).map((s) => ({ x: s.x, z: s.z, w: s.w, d: s.d, h: s.h, b: s.b, r: s.r, soft: s.soft, kind: s.k }));
@@ -20,8 +21,7 @@ const roof = (x: number, z: number, w: number, d: number, b: number, gaps: Gap[]
     // nobody gets up on top: from there you could shoot down through the holes
     { x, z, w, d, b: b + 0.4, h: 12, kind: 'ceiling', soft: true }];
 };
-/** where the sky shows: the pool and both halls of The Baths, a window over Morty's aisles and a hole over his checkout */
-const BATH_GAPS: Gap[] = [{ x: 0, z: 0.4, w: 7.4, d: 5.6 }, { x: -13.6, z: -0.6, w: 4, d: 6 }, { x: 13.6, z: -0.6, w: 4, d: 6 }];
+/** where the sky shows: a window over Morty's aisles and a hole over his checkout */
 const STORE_GAPS: Gap[] = [{ x: -4.3, z: STORE_MAP.OZ + 1.6, w: 5.4, d: 5.4 }, { x: 4.9, z: STORE_MAP.OZ + 1.2, w: 4.2, d: 6.4 }];
 const at = (list: number[][]): Spawn[] => list.map(([x, z, yaw]) => ({ x, y: 0, z, yaw }));
 const plates = (list: number[][]): TargetSpot[] => list.map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw }));
@@ -31,11 +31,10 @@ export const STACK: GameMap = {
   spawns: at([[-22.6,0.7,-1.31],[-23,2,-1.05],[-21.5,1.5,-1.05],[-21.5,-0.5,-2.36],[22.6,0.7,1.31],[23,2,1.05],[21.5,1.5,1.05],[21.5,-0.5,2.36],[-17.4,-5.4,-1.57],[17.4,-5.4,1.57],[0,13,0.52],[0,-13,-2.62],[-14,13,-0.52],[14,13,1.57],[-5.5,1,-0.52],[7,2.5,-0.26],[-10.5,-13,-2.88],[10.5,-13,2.88]]),
   targets: plates([[1.5,-4.5,1.57],[-13.5,4.5,-0.79],[14.5,5,1.57],[-17.5,-12.5,-1.57],[17.5,-12.5,1.57],[7,13,1.57],[-7,13,-1.57]]),
 };
+/** the pool hall stands taller than the rooms round it, so each has its own roof and shares the list of openings */
 export const BATHS: GameMap = {
-  id: 'baths', name: 'The Baths', halfX: 21.1, halfZ: 9.9, side: 'x', home: 4, solids: [...solids(BATHS_MAP.solids), ...roof(0, -0.4, 43, 20, BATHS_MAP.BH, BATH_GAPS)], gaps: BATH_GAPS,
-  spawns: at([[-19,-0.3,-1.31],[-19.5,1,-1.31],[-17.5,-0.5,-2.62],[-20,-1.5,-1.83],[19,-0.3,1.31],[18.5,1,1.31],[17.5,-0.5,2.62],[20,-1.5,1.83],[-14.6,7.4,-1.57],[14.4,-7.6,1.57],[2.5,8,1.57],[-2.5,-8.5,-1.57],[-6,1.5,-1.31],[5.5,-2,1.83],[12,8,1.31],[-11.5,-7.5,-1.57],[-7.5,8,-0.79],[4.5,-8.5,2.62]]),
-  targets: plates([[11,1.5,1.83],[-11.5,-1,-0.79],[-0.5,3,-0.52],[1,-5,2.88],[9.5,-7.5,1.57],[7,7.5,0.79],[-7,-7.5,-2.36]]),
-  ground: (x, z) => (BATHS_MAP.inPool(x, z) ? -0.44 : BATHS_MAP.inPit(x, z) ? -0.4 : 0), wet: (x, z) => BATHS_MAP.inPool(x, z),
+  id: 'baths', name: 'The Baths', halfX: 27.6, halfZ: 14.2, side: 'x', home: 4, solids: [...BATHS_SOLIDS, ...ROOFS.flatMap(([x, z, w, d, b]) => roof(x, z, w, d, b, BATH_GAPS.filter((g) => Math.abs(g.x - x) < w / 2 && Math.abs(g.z - z) < d / 2)))], gaps: BATH_GAPS,
+  spawns: at(BATHS_SPAWNS), targets: plates(BATHS_TARGETS), ground: bathGround, wet: inPool,
 };
 export const STORE: GameMap = {
   id: 'store', name: 'Bargain Morty’s', halfX: 13.7, halfZ: 16.2, side: 'z', home: 4, solids: [...solids(STORE_MAP.solids), ...roof(0, STORE_MAP.OZ, 18.2, 15.2, STORE_MAP.H, STORE_GAPS)], gaps: STORE_GAPS,

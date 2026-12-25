@@ -3,7 +3,7 @@ import * as T from 'three';
 import { Q, release } from './materials.js';
 import { dockyard } from './dockyard';
 import { stack } from './stack.js';
-import { baths } from './baths.js';
+import { baths } from './baths';
 import { market } from './market.js';
 import { office } from './office';
 import { mayday } from './mayday';
@@ -29,9 +29,10 @@ function finish(s: T.Scene, moving: T.Object3D[], flicker: T.Object3D[] = []) {
 export function buildWorld(id: string): World {
   if (id === 'dockyard') { const scene = new T.Scene(), m = dockyard(scene), over = takeover(scene, mapOf(id)); m.tick(0); finish(scene, [...over.moving, ...m.moving]); return { scene, env: 0.42, expo: 1.26, swallow: over.swallow, update: (t, dt) => { m.tick(dt); over.update(t); } }; }
   if (id === 'mujin') { const scene = new T.Scene(), m = mujin(scene), over = takeover(scene, mapOf(id)); m.tick(0); finish(scene, [...over.moving, ...m.moving]); return { scene, env: 0.42, expo: 1.2, swallow: over.swallow, update: (t, dt) => { m.tick(dt); over.update(t); } }; }
+  if (id === 'baths') { const scene = new T.Scene(), m = baths(scene), over = takeover(scene, mapOf(id)); m.tick(0); finish(scene, [...over.moving, ...m.moving]); return { scene, env: 0.42, expo: 1.12, swallow: over.swallow, update: (t, dt) => { m.tick(dt); over.update(t); }, ripple: m.ripple }; }
   if (id === 'mayday') { const scene = new T.Scene(), m = mayday(scene), over = takeover(scene, mapOf(id)); finish(scene, over.moving); return { scene, env: 0.46, expo: 1.24, swallow: over.swallow, update: (t) => { m.update(t); over.update(t); } }; }
-  const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'baths' ? baths(scene) : id === 'office' ? office(scene) : id === 'rise' ? rise(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'baths' || id === 'office' ? 4 : 3); const over = takeover(scene, mapOf(id)); old.tick(0); finish(scene, over.moving, old.fl?.filter((f) => f[2]).map((f) => f[0]));
-  return { scene, env: { stack: 0.38, baths: 0.24, store: 0.3, office: 0.32, rise: 0.42 }[id] ?? 0.35, expo: { stack: 1.1, baths: 1.25, store: 1.3, office: 1.12, rise: 1.12 }[id] ?? 1.15, swallow: over.swallow, update: (t, dt) => { old.tick(dt); over.update(t); }, ripple: old.ripple && ((x, z, k) => old.ripple!(x, z, k)) };
+  const scene = new T.Scene(), old = (id === 'stack' ? stack(scene) : id === 'office' ? office(scene) : id === 'rise' ? rise(scene) : market(scene)) as unknown as Old; if (Q.level < 2) trimLights(scene, id === 'office' ? 4 : 3); const over = takeover(scene, mapOf(id)); old.tick(0); finish(scene, over.moving, old.fl?.filter((f) => f[2]).map((f) => f[0]));
+  return { scene, env: { stack: 0.38, store: 0.3, office: 0.32, rise: 0.42 }[id] ?? 0.35, expo: { stack: 1.1, store: 1.3, office: 1.12, rise: 1.12 }[id] ?? 1.15, swallow: over.swallow, update: (t, dt) => { old.tick(dt); over.update(t); }, ripple: old.ripple && ((x, z, k) => old.ripple!(x, z, k)) };
 }
 /** free the old map. Shared textures are dropped from the graphics card too; three.js uploads them again if another map uses them. */
 export function dropWorld(w: World) {

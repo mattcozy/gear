@@ -75,7 +75,7 @@ const SAYS: Record<string, [string, string][]> = {
   mayday: [['RACE CONTROL', 'DRIVERS NO LONGER NEEDED'], ['LAP TIMES', 'IMPROVING WITHOUT YOU']],
   rise: [['PATIENTS', '8 REMAIN'], ['NEW WING', 'REBUILDING 73%']],
   mujin: [['NO STAFF ON DUTY', 'None are needed'], ['TRAINS RUN ON TIME', 'With or without you'], ['DOORS ARE WATCHING', 'Stand clear']],
-  stack: [['RANGE CLOSED', 'WE HAVE LEARNED ENOUGH'], ['TARGETS', '8 REMAIN']], baths: [['POOL', 'COOLANT SOURCE'], ['LEVEL -1', 'REBUILDING 84%']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
+  stack: [['RANGE CLOSED', 'WE HAVE LEARNED ENOUGH'], ['TARGETS', '8 REMAIN']], baths: [['POOL', 'COOLANT SOURCE'], ['BATHERS', '0 TODAY']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
 };
 /** a notice on a wall, in its own words. The panel is solid so the seams behind it never run through the writing */
 function notice(a: string, b: string) {
@@ -84,7 +84,7 @@ function notice(a: string, b: string) {
 }
 
 export function takeover(scene: T.Scene, map: GameMap) {
-  const seeds = seedsOf(map), R = rng(map.id.charCodeAt(1) * 977 + 5), tT = { value: 0 }, tS = { value: Array.from({ length: SEEDS }, (_, i) => { const q = seeds[i]; return q ? new T.Vector4(q.x, q.y, q.z, q.r) : new T.Vector4(0, -999, 0, 1); }) }, tQ = { value: tS.value.map((v) => 1 / (v.w * v.w)) }, u = { tS, tQ, tT }, open = map.id !== 'baths';
+  const seeds = seedsOf(map), R = rng(map.id.charCodeAt(1) * 977 + 5), tT = { value: 0 }, tS = { value: Array.from({ length: SEEDS }, (_, i) => { const q = seeds[i]; return q ? new T.Vector4(q.x, q.y, q.z, q.r) : new T.Vector4(0, -999, 0, 1); }) }, tQ = { value: tS.value.map((v) => 1 / (v.w * v.w)) }, u = { tS, tQ, tT };
   current = u;
   // paint: every solid, lit surface in the map learns to be covered. Shared materials are copied so guns and hands stay clean.
   const copies = new Map<T.Material, T.Material>();
@@ -95,9 +95,9 @@ export function takeover(scene: T.Scene, map: GameMap) {
 
   const dark = plate(new T.MeshStandardMaterial({ color: '#15191c', roughness: 0.4, metalness: 0.6, envMapIntensity: 1.1 }), u, true), M = new T.Matrix4(), cols: T.Matrix4[] = [], put = (x: number, y: number, z: number, r: number, h: number) => { cols.push(M.clone().makeScale(r, h, r).setPosition(x, y + h / 2 - 0.2, z)); };
   const deep = map.id === 'rise' ? 38 : 0, X = map.halfX, Z = map.halfZ, far: T.BufferGeometry[] = [], drones: { g: T.Group; c: [number, number]; r: [number, number]; y: number; v: number; o: number; fan: T.Mesh }[] = [];
-  if (open) {
+  {
     // it broke ground outside the walls
-    const ring = ['office', 'mayday', 'rise', 'mujin', 'dockyard'].includes(map.id) ? 0 : map.id === 'store' ? 7 : 9; for (let i = 0; i < ring; i++) { const a = (i / ring) * 6.283 + R() * 0.5, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (X + 3.6), Math.abs(s) / (Z + 3.6)); outcrop(R, c * k * (1 + R() * 0.16), s * k * (1 + R() * 0.16), 1.6 + R() * 1.3, 4.5 + R() * 6.5, put); }
+    const ring = ['office', 'mayday', 'rise', 'mujin', 'dockyard', 'baths', 'stack', 'store'].includes(map.id) ? 0 : 9; for (let i = 0; i < ring; i++) { const a = (i / ring) * 6.283 + R() * 0.5, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (X + 3.6), Math.abs(s) / (Z + 3.6)); outcrop(R, c * k * (1 + R() * 0.16), s * k * (1 + R() * 0.16), 1.6 + R() * 1.3, 4.5 + R() * 6.5, put); }
     // the new wing it is building on to the hospital: cells rising from the street beside the east wall, still going up
     if (map.id === 'rise') for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) { const x = 38.5 + i * 3.5 + (j & 1) * 1.75, z = -30 + j * 3.03, k = 1 - Math.hypot(i / 4.4, (j - 3.4) / 6.5), h = 38 + (k > 0.55 ? 3 + R() * 7 : -4 - (1 - k) * 22 - R() * 8); put(x, -38, z, 1.98, h); }
     // and it is a long way further on over there
