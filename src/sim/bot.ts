@@ -4,7 +4,7 @@ import { clamp, wrap, type Vec3 } from './solid';
 import { eyeOf, idle, slideTime, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
-import { BOT_PARTS, GX, equipOf, type Kit } from './kit';
+import { AUGMENTS, BOT_AUGS, BOT_PARTS, GX, PLACES, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
 
@@ -16,7 +16,7 @@ export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, sett
 export const outfit = (k: Kit, skill: 'easy' | 'normal', random: () => number): Kit => ({ ...k, guns: k.guns.map((w) => {
   const S = BOT_PARTS[skill], got: PartId[] = []; for (const chance of S.chance) { const all = partsFor(w).filter((p) => S.knows.includes(p.id) && !(w.scope && p.id === 'dot') && !got.some((g) => partsFor(w).find((q) => q.id === g)!.slot === p.slot)); if (random() >= chance || !all.length) break; got.push(all[Math.floor(random() * all.length)].id); }
   return withParts(w, got);
-}) });
+}), augments: k.augments.length ? k.augments : PLACES.flatMap(([g]) => { const all = AUGMENTS.filter((a) => a.group === g && BOT_AUGS[skill].includes(a.id)); return all.length ? [all[Math.floor(random() * all.length)].id] : []; }) });
 
 export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
@@ -124,8 +124,10 @@ export class Bot {
       const sees = (off < 1.05 || q === this.foe || (d < 5 && off < 1.8)) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
       if (sees && d < bd && (this.match.space.clear(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.space.clear(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
       // gunfire nearby gives away roughly where you are
-      else if (!best && d < 28 && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = { x: q.x, y: q.y, z: q.z }; this.path = []; }
+      else if (!best && d < 28 && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = q.decoy ? { ...q.decoy } : { x: q.x, y: q.y, z: q.z }; this.path = []; }
     }
+    // an implant spoke up: turn that way and go and see
+    const told = this.match.implants.hints.get(p.id); if (told && !best && this.match.time - told.time < 0.4 && this.random() < 0.6) { this.lastSeen = { x: told.x, y: told.y, z: told.z }; this.path = []; }
     if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react) * (2 - best.veil); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
     if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z }; else if (this.foe && this.foe.alive && this.lastSeen && this.random() < 0.5) this.tryLob(this.lastSeen);
     this.foe = best;
