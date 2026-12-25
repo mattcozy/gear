@@ -5,6 +5,8 @@ import strip2 from '../audio/guns.json';
 import strip2Url from '../audio/guns.m4a?url';
 import strip3 from '../audio/strikes.json';
 import strip3Url from '../audio/strikes.m4a?url';
+import strip4 from '../audio/gear.json';
+import strip4Url from '../audio/gear.m4a?url';
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
@@ -43,10 +45,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
-const tapes: (AudioBuffer | null)[] = [null, null, null], shifts = [0, 0, 0];
+const REELS = [strip, strip2, strip3, strip4] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const tapes: (AudioBuffer | null)[] = [null, null, null, null], shifts = [0, 0, 0, 0];
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const raw = (await reels[k]) ?? (await fetch(URLS[k]).then((r) => r.arrayBuffer()).catch(() => null)); if (!raw) return;
@@ -61,7 +63,7 @@ function hush_(o: Out | null, pitch: number, q: number, long: number, gain: numb
 interface How { when?: number; rate?: number; wander?: number; cut?: number }
 /** play one take, never the same one twice running, at a slightly different speed each time */
 function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander = 0.04, cut = 0 }: How = {}) {
-  const k = REELS[2][name] ? 2 : REELS[1][name] ? 1 : 0, tape = tapes[k], shift = shifts[k]; if (!o || !tape || !ac) return; const all = REELS[k][name]; if (!all) return; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === last[name]) i = (i + 1) % all.length; last[name] = i;
+  const k = Math.max(0, REELS.findIndex((r) => r[name])), tape = tapes[k], shift = shifts[k]; if (!o || !tape || !ac) return; const all = REELS[k][name]; if (!all) return; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === last[name]) i = (i + 1) % all.length; last[name] = i;
   const [at, long] = all[i], s = ac.createBufferSource(), g = ac.createGain(), t = o.t + when, r = rate * (1 + (Math.random() - 0.5) * 2 * wander), play = cut ? Math.min(cut, long / r) : long / r; s.buffer = tape; s.playbackRate.value = r; g.gain.setValueAtTime(gain, t); if (cut && cut < long / r) { g.gain.setValueAtTime(gain, t + play * 0.7); g.gain.linearRampToValueAtTime(0, t + play); }
   s.connect(g).connect(o.node); s.start(t, Math.max(0, at + shift - 0.001), long + 0.002);
 }
@@ -71,7 +73,14 @@ const GUNS: Record<string, [name: string, reach: number, wet: number, gain: numb
   m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78] };
 const RIG_LOUD = 0.75;
 
+/** the six newer GEAR: how far each sound carries, how much of the place answers, how loud, and how much it varies */
+const DEVICES: Record<string, [reach: number, wet: number, gain: number, wander?: number]> = {
+  sleeve_hit: [34, 0.1, 0.85, 0.07], sleeve_fold: [18, 0.05, 0.75], sleeve_break: [44, 0.2, 1], double_out: [20, 0.05, 0.7], double_loop: [17, 0.02, 0.34, 0.01], double_turn: [12, 0.02, 0.5], double_hit: [28, 0.06, 0.7, 0.08], double_down: [32, 0.1, 0.85], hood_off: [14, 0.02, 0.6], ear_step: [60, 0.02, 0.3, 0.06],
+  foam_toss: [16, 0.02, 0.7], foam_grow: [36, 0.12, 0.95], foam_hit: [30, 0.06, 0.8, 0.09], foam_down: [40, 0.2, 1], arm_shot: [60, 0.16, 0.62, 0.05], arm_servo: [14, 0.02, 0.42, 0.12], arm_fold: [16, 0.03, 0.7],
+};
+
 export const sound = {
+  device(name: string, at?: Vec3, gain = 1) { const d = DEVICES[name]; if (d) hit(near(at, d[0], d[1]), name, d[2] * gain, { wander: d[3] ?? 0.02 }); },
   /** through a silencer: the same gun with its crack taken off, a short cough of gas, and the weight of the action slamming home */
   hush(gun: string, at?: Vec3) {
     const o = near(at, 26, at ? 0.05 : 0.03); if (!o || !ac) return; const [name, , , gain] = GUNS[gun] ?? GUNS.amx27, t = o.t, big = gun === 'snpr67' || gun === 'kar98' || gun === 'quad' ? 1.3 : gun === 'pistol' || gun === 'fpsmc' ? 0.8 : 1, lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(320, t + 0.09); g.gain.value = 0.42 * gain; lp.connect(g).connect(o.node); hit({ ...o, node: lp }, name, 1, { wander: 0.03, cut: 0.16 * big });

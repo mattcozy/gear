@@ -29,7 +29,7 @@ export class ViewModel {
   far = Infinity; private laser = new LaserLine(); private from = new T.Vector3(); private to = new T.Vector3(); private fired = false; private wideFov = 0; private squeeze = 0;
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
-    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root, this.laser.group); this.laser.hide(); this.root.add(this.gear.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
+    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root, this.laser.group); this.laser.hide(); this.root.add(this.gear.root, this.gear.worn.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
   ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo, w.parts ?? []); }
@@ -60,6 +60,7 @@ export class ViewModel {
     const edge = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1 }).translate(0, 0.055, -0.0015), steel), guard = new T.Mesh(new T.BoxGeometry(0.05, 0.009, 0.018).translate(0, 0.052, 0), dark), grip = new T.Mesh(new T.CylinderGeometry(0.0125, 0.0135, 0.11, 10), dark);
     edge.rotation.y = guard.rotation.y = Math.PI / 2; const knife = new T.Group(); knife.add(edge, guard, grip); knife.rotation.set(-0.45, 0, -0.35); this.blade.add(knife, arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.blade.visible = false; this.root.add(this.blade);
   }
+  /** below 1 for people who asked for less movement */ calm = 1; private oneHand = false;
   fire() { const H = this.now.hold; this.fired = true; this.kickV += H.kick; this.twist = (Math.random() - 0.5) * 1.4 * H.twist; this.drumTo += Math.PI / 3; this.flashT = 0.04; this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar((0.2 + Math.random() * 0.14) * (H.flash ?? (H.kick > 1.5 ? 1.7 : H.kick < 0.7 ? 0.35 : 1))); }
   draw() { this.raise = 1; this.now?.rig?.draw(); }
   land(hard: boolean) { this.dip = hard ? 1 : 0.5; }
@@ -109,7 +110,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4(g.matrixWorld);
-    this.attached(p, dt, N, a, speed);
+    this.attached(p, dt, N, a, speed); const W = this.gear.worn; W.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, [N.gun, this.toss, this.gear.root, this.blade], this.calm); if (this.oneHand !== W.busy) { this.oneHand = W.busy; for (const h of this.guns.values()) h.left.visible = !W.busy; }
   }
   /** sights, wheels, legs and lights on whatever is in your hands */
   private attached(p: Player, dt: number, N: Held, a: number, speed: number) {
