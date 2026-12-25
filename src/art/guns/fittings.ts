@@ -10,7 +10,7 @@ interface Mount {
   sight: { y: number; u: number; w: number; eye?: number; on?: string; k?: number };
   /** the bore, where attachments start, the thickness there, and the fat of a silencer. `x` for guns with more than one barrel */
   muzzle?: { y: number; u: number; r: number; can: number; long: number; look: 'round' | 'slab' | 'ribbed' | 'square' | 'plain'; bar: number; style: 'ports' | 'shroud' | 'heavy' | 'chambers' | 'comp'; on?: string };
-  gyro?: V3; feed?: { at: V3; w: number; l: number; on?: string; round?: boolean }; laser?: V3; laserOn?: string; bipod?: V3; fuse?: V3; scope?: { y: number; u: number; r: number };
+  gyro?: V3; feed?: { at: V3; w: number; l: number }; laser?: V3; laserOn?: string; bipod?: V3; fuse?: V3; scope?: { y: number; u: number; r: number };
 }
 // along the gun, up, out to the right
 const MOUNTS: Record<string, Mount> = {
@@ -22,7 +22,7 @@ const MOUNTS: Record<string, Mount> = {
   ruin: { sight: { y: 0.0747, u: 0.02, w: 0.034 }, muzzle: { y: 0.02, u: 0.498, r: 0.0158, can: 0.024, long: 0.2, look: 'slab', bar: 0.14, style: 'heavy' }, gyro: [0.338, -0.026, 0], bipod: [0.408, -0.014, 0] },
   mp60: { sight: { y: 0.0685, u: 0.03, w: 0.036, on: 'cover' }, muzzle: { y: 0.02, u: 0.568, r: 0.0165, can: 0.024, long: 0.2, look: 'slab', bar: 0.14, style: 'heavy' }, gyro: [0.376, -0.033, 0], bipod: [0.442, -0.022, 0] },
   '769': { sight: { y: 0.062, u: -0.02, w: 0.02, eye: 0.34 }, muzzle: { y: 0.0185, u: 0.606, r: 0.0175, can: 0.02, long: 0.1, look: 'plain', bar: 0.1, style: 'heavy', on: 'mag' }, laser: [0.5, -0.024, 0], laserOn: 'mag' },
-  quad: { sight: { y: 0.0605, u: -0.028, w: 0.024, eye: 0.34 }, muzzle: { y: 0.028, u: 0.438, r: 0.015, can: 0.036, long: 0.15, look: 'square', bar: 0.1, style: 'heavy', on: 'b' }, feed: { at: [0.052, 0.028, 0], w: 0.074, l: 0.03, on: 'b', round: true }, laser: [0.375, -0.014, 0], laserOn: 'b' },
+  quad: { sight: { y: 0.0605, u: -0.028, w: 0.024, eye: 0.34 }, muzzle: { y: 0.028, u: 0.438, r: 0.015, can: 0.036, long: 0.15, look: 'square', bar: 0.1, style: 'heavy', on: 'b' }, laser: [0.375, -0.014, 0], laserOn: 'b' },
   snpr67: { sight: { y: 0.0815, u: -0.075, w: 0.034, eye: 0.37 }, muzzle: { y: 0.042, u: 0.6, r: 0.0192, can: 0.0285, long: 0.27, look: 'slab', bar: 0.16, style: 'chambers' }, feed: { at: [0.047, -0.06, 0], w: 0.05, l: 0.112 }, scope: { y: 0.13, u: 0.24, r: 0.0395 } },
   kar98: { sight: { y: 0.0655, u: -0.055, w: 0.024, eye: 0.4 }, muzzle: { y: 0.042, u: 0.642, r: 0.0098, can: 0.0185, long: 0.21, look: 'plain', bar: 0.14, style: 'chambers' }, feed: { at: [0.004, -0.0095, 0], w: 0.047, l: 0.12 }, scope: { y: 0.122, u: 0.222, r: 0.0238 } },
   bucker: { sight: { y: 0.1365, u: -0.03, w: 0.034 }, fuse: [0.052, 0.137, 0] },
@@ -33,11 +33,11 @@ const RISE = 0.0355, WARM = '#ff8b2e';
 /* ---------- glass and light: every piece shares these, so a new sight never needs a new shader ---------- */
 const lights = new Map<string, MeshBasicMaterial>();
 const beam = (color: string, opacity = 1) => { const k = color + opacity; let m = lights.get(k); if (!m) lights.set(k, (m = new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }))); return m; };
-const eye = new Vector3();
-/** a mark that hangs far ahead inside a window: it slides as your eye moves, and once you aim it sits exactly where the round goes */
+const eye = new Vector3(), look = new Vector3();
+/** a mark that hangs far ahead inside a window: it slides across the glass as the gun moves, and always sits exactly where the round goes */
 export function mark(into: Group, what: Mesh[], at: V3, half: [number, number]) {
   const g = new Group(); what.forEach((m, i) => { m.renderOrder = 3 - Math.min(1, i); g.add(m); }); g.position.set(...at); into.add(g);
-  return (s: Live) => { eye.setFromMatrixPosition(s.cam.matrixWorld); into.worldToLocal(eye); if (s.aim > 0.97) { const k = (s.aim - 0.97) / 0.03; eye.x += (at[0] - eye.x) * k; eye.y += (at[1] - eye.y) * k; } g.visible = Math.abs(eye.x - at[0]) < half[0] && Math.abs(eye.y - at[1]) < half[1]; g.position.set(eye.x, eye.y, at[2]); };
+  return (s: Live) => { eye.setFromMatrixPosition(s.cam.matrixWorld); look.set(0, 0, -1).transformDirection(s.cam.matrixWorld).add(eye); into.updateWorldMatrix(true, false); into.worldToLocal(eye); into.worldToLocal(look).sub(eye); const t = (at[2] - eye.z) / (look.z || -1); eye.addScaledVector(look, t); g.visible = Math.abs(eye.x - at[0]) < half[0] && Math.abs(eye.y - at[1]) < half[1]; g.position.set(eye.x, eye.y, at[2]); };
 }
 export const disc = (r: number, color: string, opacity = 1) => new Mesh(new CircleGeometry(r, 20), beam(color, opacity));
 export const hoop = (r: number, w: number, color: string, opacity = 1, a0 = 0, a1 = Math.PI * 2) => new Mesh(new RingGeometry(r - w / 2, r + w / 2, 36, 1, a0, a1), beam(color, opacity));
@@ -131,10 +131,9 @@ export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3)
   }
   if (parts.includes('feed') && M.feed) {
     // copper wound round the magazine well, held in a dark collar. It glows for a blink when a round comes home
-    const { at: [u, y, x], w, l, on: k = '', round } = M.feed, g = on(k), box = (a: number, c: number): P2[] => [[u + c, x - a, 0.006], [u + c, x + a, 0.006], [u - c, x + a, 0.006], [u - c, x - a, 0.006]], h = w / 2, d = l / 2; let bar: Mesh;
-    if (round) { const r = (e: number): P2[] => [[-h - e, y - h - e, 0.014], [h + e, y - h - e, 0.014], [h + e, y + h + e, 0.014], [-h - e, y + h + e, 0.014]]; g.F(black, r(0.001), u - 0.015, u + 0.015, { b: 0.0016, holes: [r(-0.0045)] }); if (!lite) for (let i = 0; i < 5; i++) g.F(copper, r(0.0028), u - 0.0102 + i * 0.0044, u - 0.0072 + i * 0.0044, { b: 0.0006, holes: [r(-0.002)] }); }
-    else { g.T(black, box(h, d), 0.02, y, { b: 0.0016, holes: lite ? [] : [box(h - 0.0045, d - 0.0045)] }); if (!lite) for (let i = 0; i < 4; i++) g.T(copper, box(h + 0.0018, d + 0.0018), 0.0026, y - 0.006 + i * 0.004, { b: 0.0006, holes: [box(h - 0.002, d - 0.002)] }); }
-    if (!lite) { g.B(black, 0.008, 0.022, 0.028, -h - 0.004, y, u, 0.002); const dark = new MeshBasicMaterial({ color: '#170d06' }); bar = new Mesh(new PlaneGeometry(0.018, 0.0032), dark); bar.position.set(-h - 0.0083, y + 0.004, -u); bar.rotation.y = -Math.PI / 2; lit(k).add(bar); const lo = new Color('#2a1608'), hi = new Color('#ffb25a'); let had = -1, glow = 0; lives.push((s) => { if (s.pulled || (had >= 0 && s.ammo > had && !s.reload)) glow = 1; had = s.ammo; glow *= Math.exp(-s.dt * 7); dark.color.copy(lo).lerp(hi, glow); }); }
+    const { at: [u, y, x], w, l } = M.feed, g = on(), box = (a: number, c: number): P2[] => [[u + c, x - a, 0.006], [u + c, x + a, 0.006], [u - c, x + a, 0.006], [u - c, x - a, 0.006]], h = w / 2, d = l / 2; let bar: Mesh;
+    { g.T(black, box(h, d), 0.02, y, { b: 0.0016, holes: lite ? [] : [box(h - 0.0045, d - 0.0045)] }); if (!lite) for (let i = 0; i < 4; i++) g.T(copper, box(h + 0.0018, d + 0.0018), 0.0026, y - 0.006 + i * 0.004, { b: 0.0006, holes: [box(h - 0.002, d - 0.002)] }); }
+    if (!lite) { g.B(black, 0.008, 0.022, 0.028, -h - 0.004, y, u, 0.002); const dark = new MeshBasicMaterial({ color: '#170d06' }); bar = new Mesh(new PlaneGeometry(0.018, 0.0032), dark); bar.position.set(-h - 0.0083, y + 0.004, -u); bar.rotation.y = -Math.PI / 2; lit().add(bar); const lo = new Color('#2a1608'), hi = new Color('#ffb25a'); let had = -1, glow = 0; lives.push((s) => { if (s.pulled || (had >= 0 && s.ammo > had && !s.reload)) glow = 1; had = s.ammo; glow *= Math.exp(-s.dt * 7); dark.color.copy(lo).lerp(hi, glow); }); }
   }
   if (parts.includes('laser') && M.laser) {
     const [u, y, x] = M.laser, k = M.laserOn ?? '', g = on(k), s = id === 'pistol' ? 0.9 : 1, q = Math.sign(x); g.P(black, [[u + 0.026, y - 0.0085 * s], [u + 0.026, y + 0.0085 * s], [u - 0.02, y + 0.0085 * s], [u - 0.028, y + 0.004], [u - 0.028, y - 0.0085 * s]], 0.019 * s, { x, r: 0.002, b: 0.002 }); if (q) g.B(grey, 0.008, 0.012, 0.022, x - q * 0.011, y, u, 0.0015); else { g.B(grey, 0.02, 0.008, 0.02, 0, y + 0.0095, u - 0.002, 0.0015); if (id === '769' || id === 'quad') g.F(grey, ring(0, y + 0.024, 0.0205, 20), u + 0.004, u - 0.006, { r: 0.001, b: 0.0008, holes: [ring(0, y + 0.024, 0.017, 18)] }); }

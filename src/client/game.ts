@@ -8,7 +8,8 @@ import { anchorModel, cable, coverMark, jacketModel } from '../art/gearview';
 import { Corpse, Crowd, Figure } from '../art/figures';
 import { Effects } from '../art/effects';
 import { ViewModel } from '../art/viewmodel';
-import { holdOf, worldGun } from '../art/armory';
+import { holdOf, laserAt, LaserLine, muzzleAt, worldGun } from '../art/armory';
+import { has as fitted, type PartId } from '../sim/parts';
 import { OPERATORS, type OperatorId } from '../art/operators';
 import { MAPS, mapOf, type GameMap } from '../sim/maps';
 import { EQUIPMENT, GX, kitOf, type EquipId, type GearId, type Kit } from '../sim/kit';
@@ -53,11 +54,13 @@ let net: NetClient | null = null;
 let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] = [];
 
 /* ---------- people on screen ---------- */
-interface Ghost { op: OperatorId; fig: Figure; gun: T.Group; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number }
+interface Ghost { op: OperatorId; fig: Figure; gun: T.Group; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number; beam?: LaserLine; bipod?: number }
 const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>(), litter = new Map<number, T.Object3D>();
-const makeGun = (w: { id: string; camo: Camo }) => { const g = worldGun(w.id, w.camo); g.traverse((o) => { o.castShadow = Q.level > 1; }); stage.add(g); return g; };
+const gunKey = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => w.id + w.camo + (w.parts?.join() ?? ''), makeGun = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => { const g = worldGun(w.id, w.camo, w.parts); g.traverse((o) => { o.castShadow = Q.level > 1; }); stage.add(g); return g; };
 const dropGun = (g: T.Group) => { stage.remove(g); };
-const ghostOf = (p: Player, op: OperatorId): Ghost => ({ op, fig: new Figure(), gun: makeGun(p.weapon), gunId: p.weapon.id + p.weapon.camo, px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
+/** laser beams for the people around you: made with the match, handed out as they are needed */
+const beams: LaserLine[] = Array.from({ length: 8 }, () => { const b = new LaserLine(); b.hide(); return b; });
+const ghostOf = (p: Player, op: OperatorId): Ghost => ({ op, fig: new Figure(), gun: makeGun(p.weapon), gunId: gunKey(p.weapon), px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
 
 /** who is playing, on which side, and by which rules */
 export interface Setup { map: string; rules: Rules; you: { name: string; team: number; kit: Kit }; others: { name: string; team: number }[]; skill: 'easy' | 'normal'; targets: boolean }
@@ -95,14 +98,14 @@ export function beginOnline(b: Began) {
 export function people(seats: Seat[]) {
   if (!net) return; const used = new Set(seats.map((s) => s.op).filter(Boolean)), spare = OPERATORS.map((o) => o.id).filter((o) => !used.has(o)), from = spare.length ? spare : OPERATORS.map((o) => o.id);
   for (const [id, g] of ghosts) if (!seats.some((s) => s.id === id)) { dropGun(g.gun); ghosts.delete(id); }
-  for (const s of seats) { const p = match.get(s.id); if (!p || p === me) continue; const op = OPERATORS.find((o) => o.id === s.op)?.id ?? from[s.id % from.length], g = ghosts.get(s.id); if (g) g.op = op; else ghosts.set(s.id, ghostOf(p, op)); if (playing) for (const w of readKit(s.kit).guns) worldGun(w.id, w.camo); }
+  for (const s of seats) { const p = match.get(s.id); if (!p || p === me) continue; const op = OPERATORS.find((o) => o.id === s.op)?.id ?? from[s.id % from.length], g = ghosts.get(s.id); if (g) g.op = op; else ghosts.set(s.id, ghostOf(p, op)); if (playing) for (const w of readKit(s.kit).guns) worldGun(w.id, w.camo, w.parts); }
 }
 room.onSeats = people;
 /** the host has called time */
 export function finish() { if (net) handle({ type: 'phase', phase: 'over' }); }
-export function end() { if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); }
+export function end() { for (const b of beams) b.hide(); if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGun(g.gun); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); }
 /** a loadout picked mid-match arrives with your next life */
-export function kitNext(k: Kit) { if (!net) me.nextKit = k; hands.ready(k.guns); hands.gear.ready(k.gear); rehearse(); hands.hold(me.weapon.id, me.weapon.camo); }
+export function kitNext(k: Kit) { if (!net) me.nextKit = k; hands.ready(k.guns); hands.gear.ready(k.gear); rehearse(); hands.hold(me.weapon.id, me.weapon.camo, me.weapon.parts ?? []); }
 /** the host's choices saved on this device */
 export const lastSetup = () => settings.setup;
 export const state = () => ({ match, me, bots, playing, paused });
@@ -135,9 +138,9 @@ function handle(e: GameEvent) {
     else if (e.what === 'thud') { sound.thud(at); fx.ring({ x: p.x, y: p.y + 0.8, z: p.z }, '#b5b0a4', 0.8); if (mine) shake = Math.min(2.2, shake + 1.4); }
     else if (e.what === 'jump') { if (wearing(p, 'boots')) { sound.spring(at); fx.ring(p, '#a29b8c', 1.1); fx.spray(p, 14, '#ffb45c', 3, 0.35, { x: 0, y: 0.4, z: 0 }); if (mine) shake = Math.min(1.4, shake + 0.3); } else sound.jump(at); } else if (e.what === 'land' || e.what === 'hardland') { sound.land(e.what === 'hardland', at); if (mine) hands.land(e.what === 'hardland'); } else if (e.what === 'slide') sound.slide(at); else if (e.what === 'mantle') sound.mantle(at); else if (e.what === 'ready') { if (mine) sound.pin(); } else if (e.what === 'reload') sound.reload(p.reloadAll, at, holdOf(p.weapon.id).reload, holdOf(p.weapon.id)[p.ammo ? 'cues' : 'cuesEmpty']); else if (e.what === 'knife') sound.knife(at); else if (mine && e.what === 'winded') sound.winded(); else if (mine && e.what === 'dry') sound.dry(); else if (mine && e.what === 'swap') { sound.swap(); assist.reset(); }
   } else if (e.type === 'shot') {
-    const p = match.get(e.who); if (!p) return; const mine = p === me, w = p.weapon, H = holdOf(w.id); sound.shoot(w.id, mine ? undefined : p); let whiz = false;
+    const p = match.get(e.who); if (!p) return; const mine = p === me, w = p.weapon, H = holdOf(w.id); sound.shoot(w.id, mine ? undefined : p, fitted(w, 'silencer')); let whiz = false;
     if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.3 * H.kick); if (H.reload !== 'break' && H.reload !== 'rig') { const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); } }
-    const g = ghosts.get(p.id), m = mine ? hands.muzzle.clone() : g ? new T.Vector3(...(H.muzzle as [number, number, number])).applyQuaternion(g.fig.gunQuat).add(g.fig.gunPos) : new T.Vector3(e.from.x, e.from.y, e.from.z);
+    const g = ghosts.get(p.id), m = mine ? hands.muzzle.clone() : g ? new T.Vector3(...(muzzleAt(w) as [number, number, number])).applyQuaternion(g.fig.gunQuat).add(g.fig.gunPos) : new T.Vector3(e.from.x, e.from.y, e.from.z);
     if (!mine) { if (!w.silenced) { fx.smoke(m, 0.12, w.pellets ? 0.5 : 0.3, 0.05, '#ffd9a0', 1, 0); if (p.team !== me.team) hud.ping(p, match.time); } }
     e.impacts.forEach((q, i) => {
       // silenced guns leave no tracer to follow back, and a shell only needs a few
@@ -193,7 +196,7 @@ function tick(cmd: Command, behind = 0) {
 
 /** the same tick when the match is on someone else's device: yours is a copy that moves you at once and shows everyone else as they were a moment ago */
 function tickOnline(cmd: Command, behind: number) {
-  const n = net!; remember(); const y0 = me.y, grounded = me.grounded, gun = me.kit, evs = [...room.collect(), ...n.frame(behind)]; evs.push(...n.press(cmd)); if (me.kit !== gun) { hands.ready(me.kit.guns); hands.gear.ready(me.kit.gear); hands.hold(me.weapon.id, me.weapon.camo); }
+  const n = net!; remember(); const y0 = me.y, grounded = me.grounded, gun = me.kit, evs = [...room.collect(), ...n.frame(behind)]; evs.push(...n.press(cmd)); if (me.kit !== gun) { hands.ready(me.kit.guns); hands.gear.ready(me.kit.gear); hands.hold(me.weapon.id, me.weapon.camo, me.weapon.parts ?? []); }
   if (grounded && me.grounded && !me.mantle && Math.abs(me.y - y0) > 0.04 && Math.abs(me.y - y0) < 1) lift = Math.max(-0.6, Math.min(0.6, lift + y0 - me.y)); evs.forEach(handle); for (const c of corpses) c.body.step(match.space, TICK);
   if (room.waiting && !room.hosting) hud.say(`Waiting for the host. ${Math.max(0, 40 - room.waiting)}`, 1.2);
 }
@@ -236,11 +239,24 @@ hands.eject = (kind, n) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (le
 function rehearse() {
   match.strikes.ready();
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
-  const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo))), extra: T.Object3D[] = [anchorModel(), jacketModel(), coverMark(), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), heatMark(FOE), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns], was: [T.Object3D, boolean, boolean][] = [];
+  const guns = match.players.flatMap((p) => p.kit.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), coverMark(), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), heatMark(FOE), shards(), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
-  for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } hands.gear.parade(false); hands.parade(false); for (const g of extra) stage.remove(g);
+  for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } hands.gear.parade(false); hands.parade(false); for (const g of extra) stage.remove(g); for (const b of beams) { b.hide(); b.group.rotation.set(0, 0, 0); stage.add(b.group); }
+}
+/* ---------- what attachments do on this screen ---------- */
+/** metres to whatever `p` is looking at: a wall, or somebody on the other side */
+function ahead(p: Player, from: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) {
+  let far = match.space.ray(from, d, 60).t; for (const q of match.players) { if (q === p || !q.alive || q.team === p.team) continue; const x = q.x - from.x, y = q.y + q.height * 0.55 - from.y, z = q.z - from.z, t = x * d.x + y * d.y + z * d.z; if (t > 0 && t < far && Math.hypot(x - d.x * t, z - d.z * t) < 0.34 && Math.abs(y - d.y * t) < q.height * 0.55) far = t; }
+  return far >= 59.9 ? Infinity : far;
+}
+const laserFrom = new T.Vector3(), laserTo = new T.Vector3(); let hadFed = 99, hadBipod = 0, hadZoom = 0, hadGun: Player['weapon'] | null = null;
+function shine(b: LaserLine, p: Player, box: number[], fig: Figure, eye: { x: number; y: number; z: number }, yaw_: number, pitch_: number) { const d = forwardOf(yaw_, pitch_), far = Math.min(45, ahead(p, eye, d)); laserFrom.set(box[0], box[1], box[2]).applyQuaternion(fig.gunQuat).add(fig.gunPos); laserTo.set(eye.x + d.x * far, eye.y + d.y * far, eye.z + d.z * far); b.set(laserFrom, laserTo, far < 45); }
+/** your own: the distance ahead, and a sound when a round comes home, the legs lock or the lens starts to bend */
+function partsWork(eye: { x: number; y: number; z: number }, a: { yaw: number; pitch: number }) {
+  const w = me.weapon; hands.far = fitted(w, 'laser') || fitted(w, 'airburst') ? ahead(me, eye, forwardOf(a.yaw, a.pitch)) : Infinity;
+  if (w === hadGun && me.alive) { if (me.fed < hadFed) sound.feed(); if (me.bipod >= 1 !== hadBipod >= 1) sound.legs(me.bipod >= 1); if (me.zoom > 0 && hadZoom <= 0) sound.bend(); } hadGun = w; hadFed = me.fed; hadBipod = me.bipod; hadZoom = me.zoom;
 }
 function dropJacket(p: Player) { const g = jacketModel(); g.position.set(p.x, match.space.floor(p.x, p.y, p.z), p.z); g.rotation.y = p.yaw + 0.5; g.traverse((o) => { o.receiveShadow = true; }); /* flat on the floor, so no shadow: a two-sided one needs its own shader */ stage.add(g); jackets.push({ g, t: 15 }); while (jackets.length > 4) bin(jackets.shift()!.g); }
 /** Teflon Knees: the suit sweeps the floor around you and marks the spot it would take you to */
@@ -350,25 +366,27 @@ function draw(dt: number, lookX: number, lookY: number) {
   const ride = flying(); if (ride) { const g = flown.get(ride.id), e = net ? 1 : f, up = ride.kind === 'hotwire' ? 1.02 : ride.kind === 'gunner' ? -1.15 : 0, still = ride.kind === 'hellfall' ? 0.35 : 0; cam.position.set(g ? g.x + (ride.x - g.x) * e : ride.x, (g ? g.y + (ride.y - g.y) * e : ride.y) + up, g ? g.z + (ride.z - g.z) * e : ride.z); cam.rotation.set(pitch + j() * 3, yaw + j() * 3, 0); cam.fov = ride.kind === 'nest' ? (gm.gaps ? 44 : 24) : ride.kind === 'gunner' ? 42 : ride.kind === 'hotwire' ? 74 : 62; shake = Math.max(shake, still); }
   calls(dt); hud.fly(me, ride ? { kind: ride.kind as StreakId, high: cam.position.y, left: Math.max(0, ((SX[ride.kind] as { time?: number }).time ?? 0) - ride.age), health: ride.kind === 'hotwire' ? ride.pitch : undefined, reload: ride.kind === 'gunner' ? ride.pitch : undefined } : null);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-  const eyeAt = { x, y: y + eye, z }, wall = match.space.ray(eyeAt, forwardOf(a.yaw, a.pitch), 2).t; hands.update(me, dt, { x: lookX, y: lookY }, wall); if (ride) hands.root.visible = false;
+  const eyeAt = { x, y: y + eye, z }, wall = match.space.ray(eyeAt, forwardOf(a.yaw, a.pitch), 2).t; partsWork(eyeAt, a); hands.update(me, dt, { x: lookX, y: lookY }, wall); if (ride) hands.root.visible = false;
 
-  crowd.begin();
+  crowd.begin(); let lit = 0;
   for (const p of match.players) {
     const g = ghosts.get(p.id); if (!g || !p.alive) continue; const px = g.px + (p.x - g.px) * f, py = g.py + (p.y - g.py) * f, pz = g.pz + (p.z - g.pz) * f, pw = g.pyaw + wrap(p.yaw - g.pyaw) * f, pp = g.ppitch + (p.pitch - g.ppitch) * f;
-    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id); const key = p.weapon.id + p.weapon.camo; if (g.gunId !== key) { dropGun(g.gun); g.gun = makeGun(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat);
+    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id); const key = gunKey(p.weapon); if (g.gunId !== key) { dropGun(g.gun); g.gun = makeGun(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat); const box = lit < beams.length && p.aim < 0.35 && !p.sprinting && p.reload <= 0 && p.knife <= 0 && p.swap <= 0 && laserAt(p.weapon); if (box) shine(beams[lit++], p, box, g.fig, { x: px, y: py + p.eye, z: pz }, pw, pp);
+    if (fitted(p.weapon, 'bipod')) { if (p.bipod >= 1 !== (g.bipod ?? 0) >= 1) sound.legs(p.bipod >= 1, p); g.bipod = p.bipod; }
     if (p.grounded && p.slide <= 0 && p.roll <= 0 && !p.crouching && !paused) { const far = p.sprinting ? 2.35 : 1.75, was = g.step, heel = (l: boolean) => { if (p.team !== me.team && has(me, 'tracking')) fx.print(p.x, p.y, p.z, Math.atan2(-p.vx, -p.vz), l); }; g.step += Math.hypot(p.vx, p.vz) * dt; if (was < far / 2 && g.step >= far / 2) heel(true); if (g.step > far) { g.step = 0; if (gm.wet?.(p.x, p.z)) { sound.splash(p.sprinting, p); splash(p); } else sound.step(p.sprinting, p.y > 1, p); heel(false); } }
   }
+  for (let i = lit; i < beams.length; i++) beams[i].hide();
   for (const c of corpses) crowd.draw(c.body.joints, c.body.accent, c.body.op);
   while (corpses.length && corpses[0].body.age > 9) corpses.shift();
   // guns on the ground: walk over one for ammo
-  for (const d of match.drops) { let g = lying.get(d.id); if (!g) { g = makeGun({ id: d.weapon, camo: d.camo as Camo }); g.position.set(d.x, d.y + 0.05, d.z); g.rotation.set(0, d.id * 2.4, Math.PI / 2 - 0.08, 'YXZ'); lying.set(d.id, g); } g.visible = d.age < DROP_LIFE - 3 || Math.sin(d.age * 14) > -0.2; }
+  for (const d of match.drops) { let g = lying.get(d.id); if (!g) { g = makeGun({ id: d.weapon, camo: d.camo as Camo, parts: d.parts }); g.position.set(d.x, d.y + 0.05, d.z); g.rotation.set(0, d.id * 2.4, Math.PI / 2 - 0.08, 'YXZ'); lying.set(d.id, g); } g.visible = d.age < DROP_LIFE - 3 || Math.sin(d.age * 14) > -0.2; }
   for (const [id, g] of lying) if (!match.drops.some((d) => d.id === id)) { dropGun(g); lying.delete(id); }
   crowd.end();
   plates.forEach((p, i) => { const t = match.targets[i]; p.g.visible = !!t; const to = t && t.down > 0 ? Math.PI / 2 - 0.06 : 0; p.angle += (to - p.angle) * Math.min(1, dt * (to ? 16 : 7)); p.hinge.rotation.x = p.angle; });
 
   drawStrikes(dt, f); drawThings(dt); drawGear(dt, x, y, z, eye); fx.rounds(match.rounds, paused ? 0 : dt); fx.update(paused ? 0 : dt); world.update(clock, paused ? 0 : dt); setEar(eyeAt, yaw);
   const low = me.alive ? Math.max(0, 1 - me.health / 60) : 0.6, lowOn = Math.min(1, low);
-  hud.names(match, me, cam, view.w, view.h); hud.board(match, me, input.board); hud.scope(!!me.weapon.scope && me.aim > 0.86 && me.alive); hud.update(match, me, x, z, yaw, dt, input.device, assist.charge, view.h / 2 / Math.tan((cam.fov * Math.PI) / 360), Q.lite ? Math.min(0.8, hurt + lowOn * 0.4) : 0);
+  hud.names(match, me, cam, view.w, view.h); hud.board(match, me, input.board); hud.scope(!!me.weapon.scope && me.aim > 0.86 && me.alive, me.weapon.id); hud.update(match, me, x, z, yaw, dt, input.device, assist.charge, view.h / 2 / Math.tan((cam.fov * Math.PI) / 360), Q.lite ? Math.min(0.8, hurt + lowOn * 0.4) : 0);
   cine(scene, cam, 0, 0, view.w, view.h, { time: clock, hurt, low: lowOn, fromX: hurtX, fromY: hurtY, expo: world.expo * (1 - gloom) });
 }
 
