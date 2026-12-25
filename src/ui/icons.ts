@@ -6,6 +6,7 @@ import type { StreakId } from '../sim/streaks';
 import { medalOf, type MedalId } from '../sim/medals';
 
 const P: Record<GearId, string> = {
+  sleeve: '', double: '', hood: '', ear: '', foam: '', arm: '',
   // a boot leaving the ground on two chevrons
   boots: '<path d="M17 4v11c0 3 2 4 5 5l9 3c3 1 4 2 4 5H12V4z"/><path d="M13 37l10-6 10 6M13 45l10-6 10 6" class="w"/>',
   // a boot side-on with jets behind the ankle

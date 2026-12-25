@@ -19,19 +19,43 @@ export const FX = {
   mine: { arm: 1.2, trigger: 1.4, damage: 130, radius: 4, life: 90 }, glass: { time: 14, radius: 2, cut: 4, every: 0.5, slow: 0.55 }, tknife: { life: 20 },
 } as const;
 
-export type AugmentId = 'carbon' | 'bearings' | 'harness' | 'evasion' | 'tracking';
-export interface Augment { id: AugmentId; name: string; group: 'Peripheral' | 'Field Craft'; about: string }
+/* Augments: one implant in the body, one in the hands, one in the head. They work all match and never need a button. Each is strong in one situation and does nothing in the rest: that is the balance. Numbers are here, what each does is where it happens (look for `has(p,`). */
+export type Place = 'Body' | 'Hands' | 'Head';
+export const PLACES: [Place, string][] = [['Body', 'How you move and stay alive'], ['Hands', 'How you fight'], ['Head', 'What you know']];
+export type AugmentId = 'carbon' | 'evasion' | 'tendons' | 'adrenal' | 'mesh' | 'hibernate' | 'bearings' | 'harness' | 'draw' | 'loads' | 'reflex' | 'salvage' | 'tracking' | 'trace' | 'echo' | 'nape' | 'blackbox' | 'machine';
+export interface Augment { id: AugmentId; name: string; group: Place; about: string }
 export const AUGMENTS: Augment[] = [
-  { id: 'carbon', name: 'Carbon Fiber', group: 'Peripheral', about: 'Sprint never runs out.' },
-  { id: 'bearings', name: 'Chamber Bearings', group: 'Peripheral', about: 'Reload and swap guns faster.' },
-  { id: 'harness', name: 'Tactical Harness', group: 'Peripheral', about: 'Carry a second piece of equipment.' },
-  { id: 'evasion', name: 'Evasion', group: 'Field Craft', about: 'Slide further and faster, and shoot while you do it.' },
-  { id: 'tracking', name: 'Tracking', group: 'Field Craft', about: 'See enemy footprints for 2 seconds. Crouch-walking leaves none.' },
+  { id: 'carbon', name: 'Carbon Fiber', group: 'Body', about: 'Sprint never runs out.' },
+  { id: 'evasion', name: 'Evasion', group: 'Body', about: 'Slide further and faster, and shoot while you do it.' },
+  { id: 'tendons', name: 'Cat Tendons', group: 'Body', about: 'Land without a sound, never get hurt or slowed by a fall, and climb twice as fast.' },
+  { id: 'adrenal', name: 'Adrenal Pump', group: 'Body', about: 'A small pump under the skin. The first time you are badly hurt, run a fifth faster for 4 seconds and start healing sooner. Once a life.' },
+  { id: 'mesh', name: 'Shock Mesh', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
+  { id: 'hibernate', name: 'Hibernate', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
+  { id: 'bearings', name: 'Chamber Bearings', group: 'Hands', about: 'Reload and swap guns faster.' },
+  { id: 'harness', name: 'Tactical Harness', group: 'Hands', about: 'Carry a second piece of equipment.' },
+  { id: 'draw', name: 'Quick Draw', group: 'Hands', about: 'Your gun is up at once after a sprint, a climb or a throw.' },
+  { id: 'loads', name: 'Hard Loads', group: 'Hands', about: 'Bullets go through thin walls, doors and crates at half strength.' },
+  { id: 'reflex', name: 'Reflex Arm', group: 'Hands', about: 'A powered sleeve sees grenades coming and slaps them back the way they came. Needs 10 seconds before it can do it again.' },
+  { id: 'salvage', name: 'Salvage Hand', group: 'Hands', about: 'Take rounds from any dropped gun, whatever it was. Every third one gives you back a piece of equipment.' },
+  { id: 'tracking', name: 'Tracking', group: 'Head', about: 'See enemy footprints for 2 seconds. Crouch-walking leaves none.' },
+  { id: 'trace', name: 'Trace', group: 'Head', about: 'Microphones in your helmet work out where shots came from. One that hits or just misses you leaves a line in the air back to the gun.' },
+  { id: 'echo', name: 'False Echo', group: 'Head', about: 'Your radio lies for you. When you fire, enemy radar shows you somewhere you aren’t.' },
+  { id: 'nape', name: 'Nape Sensor', group: 'Head', about: 'A camera on the back of your neck watches for gun barrels. Feel it when someone outside your view aims at you, and from which side.' },
+  { id: 'blackbox', name: 'Black Box', group: 'Head', about: 'Walk over someone you killed to read their radio. You see their team on your radar for 3 seconds.' },
+  { id: 'machine', name: 'Machine Sense', group: 'Head', about: 'Pick up the signal every machine gives off. See enemy mines, equipment and machines through walls, up to 30 meters away.' },
 ];
-export const AUG = { reload: 0.72, swap: 0.65, slideTime: 0.8, slideSpeed: 10.4, print: 2 } as const;
+export const augOf = (id: string) => AUGMENTS.find((a) => a.id === id);
+/** one to a place, in the order body, hands, head. The first one given for a place wins */
+export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) => (Array.isArray(v) ? (v.find((x) => typeof x === 'string' && augOf(x)?.group === g) as AugmentId | undefined) : null) ?? null);
+export const AUG = {
+  reload: 0.72, swap: 0.65, slideTime: 0.8, slideSpeed: 10.4, print: 2,
+  tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, noise: 0.4 },
+  draw: 0.4, loads: { thick: 0.5, keep: 0.5 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6 }, salvage: { mags: 1, third: 3 },
+  trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15 }, nape: { cone: 0.06, range: 45, hold: 0.25 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
+} as const;
 
 /* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
-export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback';
+export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'ear' | 'foam' | 'arm';
 export interface Gear { id: GearId; name: string; short: string; about: string; /** seconds to put it on, gun down */ rig: number; time: number }
 export const GEARS: Gear[] = [
   { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
@@ -41,6 +65,12 @@ export const GEARS: Gear[] = [
   { id: 'magnet', name: 'Magnetic Repulsion', short: 'MAGNET', about: 'Raise a charged fist, then fire to throw one enemy across the map for 75 damage, and more if they hit a wall hard. One try.', rig: 0.75, time: 15 },
   { id: 'kickback', name: 'Kickback Gloves', short: 'KICK', about: 'Every shot shoves you the other way for 12 seconds. Keep firing at the floor to fly: those shots cost no ammo.', rig: 0.85, time: 12 },
   { id: 'snapback', name: 'Snapback Belt', short: 'SNAP', about: 'Drops an anchor. Press again and the cable reels you back to it, as often as you like for 20 seconds.', rig: 0.65, time: 20 },
+  { id: 'sleeve', name: 'Riot Sleeve', short: 'SHIELD', about: 'Punch your forearm and a shield fans open for 12 seconds. It stops anything from the front until it breaks. You keep your sidearm.', rig: 0.7, time: 12 },
+  { id: 'double', name: 'Body Double', short: 'DOUBLE', about: 'Tap your collar and a palm drone unfolds a sheet of screen that looks and runs like you, for 12 seconds. It shows on radar and draws fire. Press again to turn it.', rig: 0.6, time: 12 },
+  { id: 'hood', name: 'Chameleon Hood', short: 'HOOD', about: 'Pull it up and tiny cameras print what is behind you on the cloth, for 14 seconds. Nearly gone when still, a shimmer when you move. Firing shows you for a moment.', rig: 0.8, time: 14 },
+  { id: 'ear', name: 'Ground Ear', short: 'EAR', about: 'Slam your palm down. For 10 seconds a sensor in the glove reads the floor, and every enemy step nearby ripples through floors and walls. Crouch-walking makes none.', rig: 0.75, time: 10 },
+  { id: 'foam', name: 'Hard Foam', short: 'FOAM', about: 'Throw a canister that grows into a wall in half a second. It stops bullets and people for 20 seconds, or until it breaks.', rig: 0.55, time: 20 },
+  { id: 'arm', name: 'Third Arm', short: 'ARM', about: 'A machine arm unfolds over your shoulder for 12 seconds and fires your sidearm at whoever is in front of you, while you use your own gun.', rig: 0.9, time: 12 },
 ];
 export const gearOf = (id: string) => GEARS.find((g) => g.id === id) ?? GEARS[0];
 export const GX = {
@@ -52,6 +82,12 @@ export const GX = {
   magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1, damage: 75, /** for hitting something solid after flying at least this far */ wall: 15, far: 3 },
   kickback: { force: 52, most: 15, ground: 0.6, up: 7.5, side: 16, /** above this it only holds you up, so nobody fights from the clouds */ ceiling: 4, /** aim lower than this in the air and it is flight, not fighting */ down: -0.6 },
   snapback: { speed: 30, longest: 1.1, gap: 0.35 },
+  sleeve: { health: 260, /** half the angle it covers, in radians */ half: 0.95, move: 0.88 },
+  double: { speed: 6.4, health: 60 },
+  hood: { still: 0.06, moving: 0.38, shown: 0.9 },
+  ear: { range: 28 },
+  foam: { throw: 11, grow: 0.5, wide: 3.4, high: 2.1, thick: 0.6, health: 420, life: 20 },
+  arm: { range: 24, half: 0.7, every: 0.34, damage: 15, spread: 0.035 },
 } as const;
 
 /* Attachments whose work isn't one of the gun's own numbers. The rest are in parts.ts. */
@@ -99,4 +135,4 @@ export const threeOf = (v: unknown): StreakId[] => { const got = (Array.isArray(
 
 /** a full loadout, as the match sees it */
 export interface Kit { guns: Weapon[]; equipment: EquipId; augments: AugmentId[]; gear: GearId; streaks: StreakId[] }
-export const kitOf = (guns: Weapon[] = [AMX27, PISTOL], equipment: EquipId = 'frag', augments: AugmentId[] = [], gear: GearId = 'boots', streaks: readonly unknown[] = USUAL): Kit => ({ guns, equipment, augments, gear, streaks: threeOf(streaks) });
+export const kitOf = (guns: Weapon[] = [AMX27, PISTOL], equipment: EquipId = 'frag', augments: AugmentId[] = [], gear: GearId = 'boots', streaks: readonly unknown[] = USUAL): Kit => ({ guns, equipment, augments: cleanAugs(augments).filter((a): a is AugmentId => !!a), gear, streaks: threeOf(streaks) });

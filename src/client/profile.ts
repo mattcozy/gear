@@ -1,5 +1,5 @@
 // Your name, loadouts and record. Kept on this device only, and checked on the way in.
-import { AUGMENTS, EQUIPMENT, GEARS, USUAL, kitOf, threeOf, type AugmentId, type EquipId, type GearId, type Kit, type StreakId } from '../sim/kit';
+import { EQUIPMENT, GEARS, USUAL, cleanAugs, kitOf, threeOf, type AugmentId, type EquipId, type GearId, type Kit, type StreakId } from '../sim/kit';
 import { operatorOf, type OperatorId } from '../art/operators';
 import { cleanParts, withParts, type PartId } from '../sim/parts';
 import { PRIMARIES, SECONDARIES, WEAPONS, isCamo, withCamo, type Camo, type Weapon } from '../sim/weapons';
@@ -11,8 +11,8 @@ export interface Profile { name: string; named: boolean; loadouts: Loadout[]; ac
 export const CUSTOM = 5;
 /** ready-made loadouts */
 export const READY: Loadout[] = [
-  { name: 'Rifleman', primary: 'amx27', secondary: 'pistol', parts1: ['dot', 'barrel', 'gyro'], parts2: ['mag'], equipment: 'frag', augments: ['carbon', 'bearings', 'tracking'], gear: 'boots', streaks: ['signal', 'hellfall', 'overwatch'] }, { name: 'Runner', primary: 'ripper', secondary: 'pistol', parts1: ['dot', 'mag', 'laser'], parts2: ['silencer', 'laser'], equipment: 'flash', augments: ['carbon', 'evasion', 'bearings'], gear: 'stim', streaks: ['rats', 'hotwire', 'hound'] },
-  { name: 'Breacher', primary: '769', secondary: 'pistol', parts1: ['choke', 'laser'], parts2: ['dot', 'mag'], equipment: 'thermite', augments: ['harness', 'evasion', 'carbon'], gear: 'knees', streaks: ['stray', 'gridlock', 'overclock'] }, { name: 'Marksman', primary: 'snpr67', secondary: 'pistol', parts1: ['lens', 'silencer', 'feed'], parts2: ['mag', 'laser'], equipment: 'mine', augments: ['harness', 'bearings', 'tracking'], gear: 'stick', streaks: ['care', 'turncoat', 'nest'] },
+  { name: 'Rifleman', primary: 'amx27', secondary: 'pistol', parts1: ['dot', 'barrel', 'gyro'], parts2: ['mag'], equipment: 'frag', augments: ['carbon', 'bearings', 'tracking'], gear: 'boots', streaks: ['signal', 'hellfall', 'overwatch'] }, { name: 'Runner', primary: 'ripper', secondary: 'pistol', parts1: ['dot', 'mag', 'laser'], parts2: ['silencer', 'laser'], equipment: 'flash', augments: ['evasion', 'draw', 'echo'], gear: 'stim', streaks: ['rats', 'hotwire', 'hound'] },
+  { name: 'Breacher', primary: '769', secondary: 'pistol', parts1: ['choke', 'laser'], parts2: ['dot', 'mag'], equipment: 'thermite', augments: ['mesh', 'harness', 'nape'], gear: 'knees', streaks: ['stray', 'gridlock', 'overclock'] }, { name: 'Marksman', primary: 'snpr67', secondary: 'pistol', parts1: ['lens', 'silencer', 'feed'], parts2: ['mag', 'laser'], equipment: 'mine', augments: ['hibernate', 'bearings', 'trace'], gear: 'stick', streaks: ['care', 'turncoat', 'nest'] },
 ];
 const KEY = 'gear.profile.v1', blank = (): Record_ => ({ matches: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, headshots: 0, shots: 0, hits: 0 });
 /** letters, numbers and a few marks, 14 at most */
@@ -22,7 +22,7 @@ export function readProfile(s: any): Profile {
   const r = blank(); for (const k of Object.keys(r) as (keyof Record_)[]) { const v = s.record?.[k]; if (Number.isFinite(v) && v >= 0) r[k] = Math.floor(v); }
   const ok = (id: unknown, from: Weapon[]) => (from.some((w) => w.id === id) ? (id as string) : from[0].id), tint = (c: unknown) => (isCamo(c) ? c : undefined);
   // three slots, no repeats, nothing unknown
-  const augs = (a: unknown): (AugmentId | null)[] => { const seen = new Set<string>(); return [0, 1, 2].map((i) => { const v = Array.isArray(a) ? a[i] : null; if (!AUGMENTS.some((x) => x.id === v) || seen.has(v)) return null; seen.add(v); return v as AugmentId; }); };
+  const augs = cleanAugs;
   return { name: cleanName(s.name, 'Recruit'), named: s.named === true, operator: operatorOf(s.operator).id, record: r, active: Number.isInteger(s.active) && s.active >= 0 && s.active < CUSTOM + READY.length ? s.active : 0, loadouts: Array.from({ length: CUSTOM }, (_, i) => { const l = s.loadouts?.[i] ?? {}, primary = ok(l.primary, PRIMARIES), secondary = ok(l.secondary, SECONDARIES); return { name: cleanName(l.name, `Loadout ${i + 1}`, 16), primary, secondary, camo1: tint(l.camo1), camo2: tint(l.camo2), parts1: cleanParts(WEAPONS[primary], l.parts1), parts2: cleanParts(WEAPONS[secondary], l.parts2), equipment: (EQUIPMENT.some((e) => e.id === l.equipment) ? l.equipment : 'frag') as EquipId, augments: augs(l.augments), gear: (GEARS.some((g) => g.id === l.gear) ? l.gear : 'boots') as GearId, streaks: threeOf(Array.isArray(l.streaks) ? l.streaks : USUAL) }; }) };
 }
 function load(): Profile { let s: any = {}; try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* start fresh */ } return readProfile(s); }
