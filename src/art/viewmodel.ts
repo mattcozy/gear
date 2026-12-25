@@ -106,13 +106,14 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     g.rotation.set(this.kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 - low * 0.42 + work * 0.03 + dipOpen * 0.12, this.sx * 1.1 + rn * 0.66 + tip * 0.36 + this.climb * 0.5 + this.wall * 0.5 + 0.02 * (1 - a), this.sx * 1.4 + this.twist * 0.012 - tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 + low * 0.2 - work * 0.1, 'YXZ');
     if (G) { g.position.x += G[0]; g.position.y += G[1]; g.position.z += G[2]; g.rotation.x += G[3]; g.rotation.y += G[4]; g.rotation.z += G[5]; }
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
-    const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.cam.fov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
+    // and a Liquid Lens brings the world closer without the gun growing
+    if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4(g.matrixWorld);
     this.attached(p, dt, N, a, speed);
   }
   /** sights, wheels, legs and lights on whatever is in your hands */
   private attached(p: Player, dt: number, N: Held, a: number, speed: number) {
-    const { fitted: f, live } = N.whole, r = p as Player & { zoom?: number; bipod?: number; fed?: number }; if (a < 0.9) this.wideFov = this.cam.fov; this.squeeze = !fitted(p.weapon, 'lens') ? 0 : r.zoom ?? (a > 0.9 ? Math.min(1, Math.max(0, (1 - this.cam.fov / Math.min(this.wideFov, p.weapon.aimFov * (this.cam.aspect < 1 ? 1.4 : 1))) * 2.2)) : 0);
+    const { fitted: f, live } = N.whole, r = p as Player & { zoom?: number; bipod?: number; fed?: number }; this.squeeze = fitted(p.weapon, 'lens') ? r.zoom ?? 0 : 0;
     if (f || live) { const s = { ammo: p.ammo, most: p.weapon.magazine, reload: p.reload > 0 ? 1 - p.reload / p.reloadAll : 0, dt, aim: p.aim, cam: this.cam, since: p.sinceShot, drawn: 9, far: this.far, still: p.alive && (r.bipod !== undefined ? r.bipod > 0 : p.crouching && p.grounded && speed < 0.25), pulled: (r.fed ?? 9) < 0.08, fired: this.fired, squeeze: this.squeeze }; live?.(s); f?.live(s); } this.fired = false;
     // the beam runs from the box to exactly what is under the crosshair. It goes out while the gun is busy or up at your eye
     const L = f?.laser; if (!L || !p.alive || p.aim > 0.35 || p.reload > 0 || this.run > 0.3 || this.raise > 0.12 || this.slung > 0.2 || p.knife > 0 || p.ready >= 0 || this.wall > 0.4 || !N.gun.visible) { this.laser.hide(); return; }
