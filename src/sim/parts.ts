@@ -33,8 +33,8 @@ const SETS: Record<Category, PartId[]> = {
   Launcher: ['dot', 'mag', 'airburst'],
   Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser'],
 };
-/** and what single guns can't: two barrels have no magazine to extend, and one gun is quiet already */
-const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], ripper: ['silencer'] };
+/** and what single guns can't: guns loaded barrel by barrel have no magazine, and one gun is quiet already */
+const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer'] };
 export const partsFor = (w: Weapon): Part[] => PARTS.filter((p) => SETS[w.category].includes(p.id) && !NOT[w.id]?.includes(p.id));
 /** only what fits this gun, one to a place, three at most, always in the same order */
 export function cleanParts(w: Weapon, ids: unknown): PartId[] {
