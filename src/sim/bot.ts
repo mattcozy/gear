@@ -4,17 +4,17 @@ import { clamp, wrap, type Vec3 } from './solid';
 import { eyeOf, idle, slideTime, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
-import { equipOf, type Kit } from './kit';
+import { BOT_PARTS, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
 
-export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null; /** attachments it knows what to do with, and how often it brings one: a first, then a second */ parts: PartId[]; fits: [number, number] }
-export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6], chain: null, parts: ['dot', 'mag', 'gyro'], fits: [0.2, 0] };
-export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4], chain: [2.5, 7], parts: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser'], fits: [0.4, 0.4] };
+export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null }
+export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6], chain: null };
+export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4], chain: [2.5, 7] };
 /** Attachments for a bot's guns, now and then. Pass the match's own chance, so the same match always arms them the same.
     Never the lens or the bipod, which they would only pay for, nor the airburst fuse; and they keep the scope on a sniper, because it is how they know to wait for the shot. */
-export const outfit = (k: Kit, S: Skill, random: () => number): Kit => ({ ...k, guns: k.guns.map((w) => {
-  const got: PartId[] = []; for (const chance of S.fits) { const all = partsFor(w).filter((p) => S.parts.includes(p.id) && !(w.scope && p.id === 'dot') && !got.some((g) => partsFor(w).find((q) => q.id === g)!.slot === p.slot)); if (random() >= chance || !all.length) break; got.push(all[Math.floor(random() * all.length)].id); }
+export const outfit = (k: Kit, skill: 'easy' | 'normal', random: () => number): Kit => ({ ...k, guns: k.guns.map((w) => {
+  const S = BOT_PARTS[skill], got: PartId[] = []; for (const chance of S.chance) { const all = partsFor(w).filter((p) => S.knows.includes(p.id) && !(w.scope && p.id === 'dot') && !got.some((g) => partsFor(w).find((q) => q.id === g)!.slot === p.slot)); if (random() >= chance || !all.length) break; got.push(all[Math.floor(random() * all.length)].id); }
   return withParts(w, got);
 }) });
 

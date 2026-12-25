@@ -1,4 +1,5 @@
 // Everything you bring besides guns: equipment and Augments. One table each, read by the game, the menus and the bots.
+import type { PartId } from './parts';
 import { AMX27, PISTOL, type Weapon } from './weapons';
 
 export type EquipId = 'frag' | 'tknife' | 'thermite' | 'flash' | 'mine' | 'glass';
@@ -64,6 +65,9 @@ export const PX = {
   /** metres before it can go off, and the fuse when there is nothing to measure */
   airburst: { safe: 4, fuse: 1.5 },
 } as const;
+
+/** attachments bots know what to do with, and how often they bring one: a first, then a second */
+export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: number[] }> = { easy: { knows: ['dot', 'mag', 'gyro'], chance: [0.2] }, normal: { knows: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser'], chance: [0.4, 0.4] } };
 
 /* Killstreaks: pick three. What each one does is in streaks.ts. */
 export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';

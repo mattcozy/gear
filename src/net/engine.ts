@@ -20,10 +20,9 @@ export class Engine {
   onSeats: () => void = () => {}; onKit: (id: number, n: number, k: Kit) => void = () => {}; onOver: () => void = () => {}; over = false;
   constructor(readonly map: string, readonly rules: Rules, places: Place[], readonly skill: 'easy' | 'normal') {
     const gm = mapOf(map); this.match = new Match(gm, Math.random, rules); this.nav = new Nav(this.match.space, gm.spawns.slice(0, 1)); this.host = new NetHost(this.match); this.host.onKit = (p, n) => this.onKit(p.id, n, p.kit);
-    for (const s of places) { const p = this.match.add(s.name, s.team, s.bot, s.kit ?? outfit(botKit(), this.level, this.match.random)); this.ops.set(p.id, s.op); this.host.kitOf(p); this.bots.set(p.id, this.brain(p)); }
+    for (const s of places) { const p = this.match.add(s.name, s.team, s.bot, s.kit ?? outfit(botKit(), this.skill, this.match.random)); this.ops.set(p.id, s.op); this.host.kitOf(p); this.bots.set(p.id, this.brain(p)); }
   }
-  private get level() { return this.skill === 'easy' ? EASY : NORMAL; }
-  private brain(p: Player) { return new Bot(p, this.match, this.nav, this.level); }
+  private brain(p: Player) { return new Bot(p, this.match, this.nav, this.skill === 'easy' ? EASY : NORMAL); }
   seats(): Seat[] { return this.match.players.map((p) => ({ id: p.id, name: p.name, op: this.ops.get(p.id) ?? '', team: p.team, bot: p.bot, kit: plain(p.kit), n: this.host.kitOf(p) })); }
   facts(): Facts { return this.match.players.map((p) => [p.id, { kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, points: this.match.tally(p).points }]); }
   sheet(id: number): MatchSheet | null { const p = this.match.get(id); return p ? this.match.sheet(p) : null; }

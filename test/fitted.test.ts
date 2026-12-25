@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, EASY, NORMAL, outfit } from '../src/sim/bot';
+import { Bot, NORMAL, outfit } from '../src/sim/bot';
 import { DOCKYARD } from '../src/sim/dockyard';
 import type { GameMap } from '../src/sim/dockyard';
-import { PX, kitOf } from '../src/sim/kit';
+import { BOT_PARTS, PX, kitOf } from '../src/sim/kit';
 import { Match, TDM } from '../src/sim/match';
 import { Nav } from '../src/sim/nav';
 import { PARTS, SLOTS, cleanParts, packParts, partsFor, unpackParts, withParts, type PartId } from '../src/sim/parts';
@@ -83,9 +83,9 @@ describe('fitted guns in a match', () => {
 });
 
 describe('bots and attachments', () => {
-  it('bring some now and then, never what they can\'t use', () => { for (const S of [EASY, NORMAL]) { const r = rng(9); let n = 0; for (let i = 0; i < 600; i++) { const w = PRIMARIES[i % PRIMARIES.length], g = outfit(kitOf([w, PISTOL]), S, r).guns[0]; if (g.parts) n++; for (const p of g.parts ?? []) expect(S.parts).toContain(p); expect(!!g.scope).toBe(!!w.scope); } expect(n).toBeGreaterThan(60); expect(n).toBeLessThan(330); } });
+  it('bring some now and then, never what they can\'t use', () => { for (const S of ['easy', 'normal'] as const) { const r = rng(9); let n = 0; for (let i = 0; i < 600; i++) { const w = PRIMARIES[i % PRIMARIES.length], g = outfit(kitOf([w, PISTOL]), S, r).guns[0]; if (g.parts) n++; for (const p of g.parts ?? []) expect(BOT_PARTS[S].knows).toContain(p); expect(!!g.scope).toBe(!!w.scope); } expect(n).toBeGreaterThan(60); expect(n).toBeLessThan(330); } });
   it('the same match comes out the same every time, down to the attachments', () => {
-    const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1)), play = () => { const r = rng(21), m = new Match(DOCKYARD, r, RULES), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, outfit(kitOf([PRIMARIES[i], PISTOL]), NORMAL, m.random)), m, nav, NORMAL, r)); for (let i = 0; i < 60 * 15; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); m.events = []; } return JSON.stringify([m.scores, m.players.map((p) => [p.x, p.z, p.ammo, p.spare, p.kills, p.weapon.parts])]); };
+    const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1)), play = () => { const r = rng(21), m = new Match(DOCKYARD, r, RULES), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, outfit(kitOf([PRIMARIES[i], PISTOL]), 'normal', m.random)), m, nav, NORMAL, r)); for (let i = 0; i < 60 * 15; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); m.events = []; } return JSON.stringify([m.scores, m.players.map((p) => [p.x, p.z, p.ammo, p.spare, p.kills, p.weapon.parts])]); };
     const a = play(); expect(play()).toBe(a); expect(a).toMatch(/dot|mag|gyro|feed|laser|barrel|silencer|choke/);
   }, 30000);
 });
