@@ -5,6 +5,8 @@
 import * as T from 'three';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 
+import { VEIL } from './veil';
+
 export type OperatorId = 'vesper' | 'bulwark' | 'static' | 'undertow' | 'cinder' | 'wren';
 export interface Operator { id: OperatorId; name: string; role: string; about: string }
 export const OPERATORS: Operator[] = [
@@ -51,12 +53,13 @@ export class Squad {
   readonly mesh: T.InstancedMesh; readonly data: Float32Array; private tex: T.DataTexture; private rest: T.Matrix4[] | null = null; private m = new T.Matrix4(); n = 0;
   constructor(id: OperatorId, max: number, fine: boolean) {
     this.data = new Float32Array(ROW * 4 * max); this.tex = new T.DataTexture(this.data, ROW, max, T.RGBAFormat, T.FloatType); const bones = { value: this.tex };
-    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, envMapIntensity: 1.25 }); m.customProgramCacheKey = () => 'operator2';
+    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, envMapIntensity: 1.25 }); m.customProgramCacheKey = () => 'operator3';
     m.onBeforeCompile = (s) => {
       s.uniforms.bones = bones;
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}\nattribute vec4 tone,surf;varying vec4 vTone,vSurf;varying vec3 vAt,vTeam;`).replace('#include <beginnormal_vertex>', 'mat4 rig=rigAt();vec3 objectNormal=normalize(mat3(rig)*normal);').replace('#include <begin_vertex>', `vec3 transformed=(rig*vec4(${SCALE},1.)).xyz;\nvTone=vec4(pow(tone.rgb,vec3(2.2)),tone.a);vSurf=vec4(surf.xy/255.,surf.zw);vAt=${SCALE};vTeam=texelFetch(bones,ivec2(${BONES * 4},gl_InstanceID),0).rgb;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTone,vSurf;varying vec3 vAt,vTeam;float gRain,gNear;${NOISE}`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}\nattribute vec4 tone,surf;varying vec4 vTone,vSurf;varying vec3 vAt;varying vec4 vTeam;`).replace('#include <beginnormal_vertex>', 'mat4 rig=rigAt();vec3 objectNormal=normalize(mat3(rig)*normal);').replace('#include <begin_vertex>', `vec3 transformed=(rig*vec4(${SCALE},1.)).xyz;\nvTone=vec4(pow(tone.rgb,vec3(2.2)),tone.a);vSurf=vec4(surf.xy/255.,surf.zw);vAt=${SCALE};vTeam=texelFetch(bones,ivec2(${BONES * 4},gl_InstanceID),0);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTone,vSurf;varying vec3 vAt;varying vec4 vTeam;float gRain,gNear;${NOISE}${VEIL}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+          if(vTeam.w>.01){float rim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),see=1.-vTeam.w;if(veilAt(vAt*95.)>see+rim*rim*rim*.3*vTeam.w)discard;}
           float kind=floor(vSurf.z+.5);gNear=1.-smoothstep(.0006,.0030,length(fwidth(vAt)));float big=on(vAt*9.),fine=on(vAt*75.);vec3 base=vTone.rgb*(1.02+big*.44+fine*.2);gRain=on(vAt*vec3(30.,7.,30.));
           if(kind==1.){vec2 q=floor(vec2(vAt.x+vAt.z*.8,vAt.y+vAt.z*.3)*330.);float w=mod(q.x+q.y,4.)<2.?1.:0.;base*=mix(1.,.66+w*.62,gNear);}
           if(kind==2.){vec2 w=vec2(vAt.x+vAt.z,vAt.y)*vec2(2100.);float t=sin(w.x+w.y)*.5+.5;base*=1.+(t-.5)*.30*gNear;base*=mix(1.,1.16,smoothstep(.55,.9,on(vAt*19.+3.))*(1.-vTone.a*.4));}
@@ -69,7 +72,7 @@ export class Squad {
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           reflectedLight.indirectDiffuse*=mix(.45,1.,ao);reflectedLight.indirectSpecular*=ao*ao*(kind==2.?.35:1.);if(kind==2.)reflectedLight.directSpecular*=.45;if(kind==4.){reflectedLight.directSpecular*=.55;reflectedLight.indirectSpecular*=.25;}`)
         .replace('#include <opaque_fragment>', 'if(vSurf.w<.5)outgoingLight=clamp(outgoingLight,vec3(0.),vec3(1.3));\n#include <opaque_fragment>')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vSurf.w>1.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vTone.rgb*4.5;}else if(vSurf.w>.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vTeam*2.;}');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vSurf.w>1.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vTone.rgb*4.5;}else if(vSurf.w>.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vTeam.rgb*2.*(1.-vTeam.w);}');
     };
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); depth.customProgramCacheKey = () => 'operator2-depth'; depth.onBeforeCompile = (s) => { s.uniforms.bones = bones; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}`).replace('#include <begin_vertex>', `vec3 transformed=(rigAt()*vec4(${SCALE},1.)).xyz;`); };
     const empty = new T.BufferGeometry(); empty.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0], 3));
@@ -79,6 +82,7 @@ export class Squad {
   get loaded() { return !!this.rest; }
   begin() { this.n = 0; }
   bone(b: number, m: T.Matrix4) { if (this.rest) this.m.multiplyMatrices(m, this.rest[b]).toArray(this.data, (this.n * ROW + b * 4) * 4); }
-  next(team: T.Color) { const i = (this.n * ROW + BONES * 4) * 4; this.data[i] = team.r; this.data[i + 1] = team.g; this.data[i + 2] = team.b; this.n++; }
+  /** `hide` is a Chameleon Hood at work: how much of the cloth is showing what is behind */
+  next(team: T.Color, hide = 0) { const i = (this.n * ROW + BONES * 4) * 4; this.data[i] = team.r; this.data[i + 1] = team.g; this.data[i + 2] = team.b; this.data[i + 3] = hide; this.n++; }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0 && !!this.rest; if (this.n) this.tex.needsUpdate = true; }
 }

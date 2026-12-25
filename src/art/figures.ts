@@ -35,7 +35,7 @@ export class Figure {
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
     used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
-    this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
+    this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : p.rig >= 0 && p.kit.gear === 'ear' ? 1 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
     this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);
     // movement direction as seen by the body, so strafing legs cross properly
     const lx = p.vx * cos - p.vz * sin, lz = p.vx * sin + p.vz * cos; if (sp > 0.3) { this.mx += (lx / sp - this.mx) * k(12); this.mz += (lz / sp - this.mz) * k(12); }
@@ -66,8 +66,8 @@ export class Figure {
     bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, dup(down).addScaledVector(right, 0.42), j[J.elR], j[J.haR]);
     const hand = grip(hold.lh); hand.y -= rl * 0.12; 
     // the off hand works the GEAR: down to a foot, up in a fist, or across to the other wrist
-    if (p.rig >= 0 || (p.active > 0 && p.kit.gear === 'magnet')) {
-      const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : [-0.12, pelvisY - 0.35, -0.3];
+    if (p.rig >= 0 || (p.active > 0 && (p.kit.gear === 'magnet' || (p.kit.gear === 'sleeve' && p.guard > 0)))) {
+      const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : id === 'sleeve' ? [-0.03, hy - 0.36, -0.5] : id === 'double' ? [-0.07, hy - 0.2, -0.2] : id === 'hood' ? [-0.12, hy + 0.13, -0.08] : id === 'ear' ? [-0.12, 0.06, -0.5] : id === 'foam' ? [-0.34, hy + 0.02, -0.12] : id === 'arm' ? [0.14, hy - 0.16, -0.12] : [-0.12, pelvisY - 0.35, -0.3];
       hand.lerp(vec(x + to[0] * cos + to[2] * sin, y + to[1], z - to[0] * sin + to[2] * cos), u);
     }
     bend(j[J.shL], hand, UPPER_ARM, FOREARM, dup(down).addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
@@ -114,7 +114,7 @@ export class Crowd {
   begin() { for (const s of this.squads.values()) s.begin(); }
   private set(b: number, at: T.Vector3, up: T.Vector3, front: T.Vector3) { const y = dup(up).normalize(), z = dup(front).negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01); z.normalize(); this.M[b].makeBasis(dup(y).cross(z), y, z).setPosition(at); }
   /** `move` is how fast they are going, for the cloak; `t` keeps it breathing when they stand still */
-  draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0) {
+  draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0, hide = 0) {
     used = 0; const S = this.ready(op); if (S.n >= MAX) return; const across = dup(j[J.shR]).sub(j[J.shL]), spine = dup(j[J.neck]).sub(j[J.pelvis]), f = dup(across).cross(spine).normalize().negate(), facing = headFront ? (f.dot(headFront) < 0 ? f.negate() : f) : dup(spine).cross(across).normalize();
     this.set(BONE.head, j[J.head], headFront ? vec(0, 1, 0).addScaledVector(headFront, 0.1) : dup(j[J.head]).sub(j[J.neck]), headFront ?? facing); this.set(BONE.chest, j[J.pelvis], spine, facing);
     const hips = dup(j[J.hipR]).sub(j[J.hipL]), hf = dup(spine).cross(hips).normalize(); if (hf.dot(facing) < 0) hf.negate(); this.set(BONE.pelvis, j[J.pelvis], spine, hf); const side0 = dup(across).normalize(), upward = dup(spine).normalize();
@@ -127,7 +127,7 @@ export class Crowd {
     // the cloak hangs from the collar and streams out behind
     const right = across.normalize(), ahead = move ? move.x * facing.x + move.z * facing.z : 0, side = move ? move.x * right.x + move.z * right.z : 0, lift = move ? Math.max(-0.3, Math.min(0.9, -move.y * 0.09)) : 0, back = Math.max(-0.12, Math.min(0.75, ahead * 0.085 + lift)) + Math.sin(t * 1.3) * 0.02 + Math.sin(t * 9) * Math.min(0.05, Math.abs(ahead) * 0.009), roll = Math.max(-0.3, Math.min(0.3, side * 0.05)) + Math.sin(t * 0.9 + 1) * 0.015;
     this.hang.makeTranslation(0, 0.42, 0).multiply(this.q.makeRotationFromEuler(EUL.set(-back, 0, -roll, 'XYZ'))).multiply(this.q.makeTranslation(0, -0.42, 0)); this.M[BONE.cape].copy(this.M[BONE.chest]).multiply(this.hang);
-    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent));
+    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent), hide);
   }
   end() { for (const s of this.squads.values()) s.end(); }
 }

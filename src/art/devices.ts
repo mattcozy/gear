@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatMetal, poly, Q, rbox } from './materials.js';
+import { VEIL } from './veil';
 import { worldGun } from './armory';
 import type { Camo } from '../sim/weapons';
 
@@ -24,7 +25,7 @@ const M = (): Mats => kept ??= {
   dark: poly('#1f2326', 0.7), shell: poly('#3b4144', 0.55), steel: flatMetal('#a4abb0', 0.32, 0.75), paint: poly('#b98a2a', 0.6), rubber: poly('#141617', 0.95), amber: led('#ff9a2e'), white: led('#dfe9ee', 1.4), red: led('#ff3a1e', 2.4),
   // carbon weave under a coat of grey, scraped where it has been dragged
   comp: new T.MeshStandardMaterial({ roughness: 0.62, metalness: 0.1, map: canvas(256, 256, (x) => {
-    x.fillStyle = '#4a5154'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) { x.fillStyle = (i + j) % 2 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.03)'; x.fillRect(i * 8, j * 8, 8, 8); }
+    x.fillStyle = '#343a3d'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 128; i++) for (let j = 0; j < 128; j++) { x.fillStyle = (i + j) % 4 < 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.02)'; x.fillRect(i * 2, j * 2, 2, 2); }
     for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(${rnd() < 0.6 ? '196,200,196' : '16,18,19'},${0.08 + rnd() * 0.3})`; x.lineWidth = 0.4 + rnd() * 1.3; const a = rnd() * 256, b = rnd() * 256, l = 8 + rnd() * 60, r = rnd() * 6.3; x.beginPath(); x.moveTo(a, b); x.lineTo(a + Math.cos(r) * l, b + Math.sin(r) * l); x.stroke(); }
   }, true) }),
   // polycarbonate: a breath of green-grey, rubbed cloudy at the edges
@@ -119,11 +120,6 @@ export class Double {
 }
 
 /* ---------- Chameleon Hood ---------- */
-/** what cloth and gun wear while the cameras are printing. Pixels of cloth switch off and let the place behind show: nothing is copied and no picture of the screen is taken. `seen` is 0 gone to 1 plain */
-export const VEIL = `
-float veilHash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float veilDots(vec2 q){vec2 p=mod(q,4.);vec2 a=floor(p/2.),b=mod(p,2.);float m=mod(b.x+b.y,2.)*2.+b.y,n=mod(a.x+a.y,2.)*2.+a.y;return (m*4.+n+.5)/16.;}
-float veilAt(vec3 cell){return mix(veilHash(floor(cell)),veilDots(gl_FragCoord.xy),.62);}`;
 export function cloak(): T.MeshStandardMaterial & { seen: { value: number }; drift: { value: number } } {
   const m = new T.MeshStandardMaterial({ color: '#4b4d46', roughness: 0.92, metalness: 0, side: T.DoubleSide }) as ReturnType<typeof cloak>; m.seen = { value: 1 }; m.drift = { value: 0 }; m.customProgramCacheKey = () => 'cloak1';
   m.onBeforeCompile = (s) => {
@@ -151,7 +147,7 @@ export class Ripples {
     this.mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), RIPPLES); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.count = RIPPLES; for (let i = 0; i < RIPPLES; i++) this.mesh.setColorAt(i, this.c.set(0)); this.mesh.visible = false;
   }
   /** `loud` 0 to 1: a walk is about a third, a landing is one */
-  add(p: { x: number; y: number; z: number }, loud: number, n = { x: 0, y: 1, z: 0 }) { const r = this.list[(this.i = (this.i + 1) % RIPPLES)]; Object.assign(r, { t: 0, x: p.x + n.x * 0.04, y: p.y + n.y * 0.04, z: p.z + n.z * 0.04, size: 0.7 + loud * 1.5, k: 0.35 + loud * 0.5, nx: n.x, ny: n.y, nz: n.z }); this.idle = false; }
+  add(p: { x: number; y: number; z: number }, loud: number, n = { x: 0, y: 1, z: 0 }) { const r = this.list[(this.i = (this.i + 1) % RIPPLES)]; Object.assign(r, { t: 0, x: p.x + n.x * 0.04, y: p.y + n.y * 0.04, z: p.z + n.z * 0.04, size: 1 + loud * 1.7, k: 1 + loud * 1.1, nx: n.x, ny: n.y, nz: n.z }); this.idle = false; }
   update(dt: number, eye: T.Vector3, calm = 1) {
     if (this.idle) return; let any = false; this.list.forEach((r, i) => { r.t += dt / 0.85; const on = r.t < 1; if (on) any = true; const far = Math.hypot(r.x - eye.x, r.z - eye.z), k = on ? r.k * Math.min(1, r.t * 9) * (1 - r.t) ** 1.5 * (0.8 + Math.min(1, far / 18) * 0.7) : 0; this.o.position.set(r.x, r.y, r.z); this.o.lookAt(r.x + r.nx, r.y + r.ny, r.z + r.nz + 1e-5); this.o.scale.setScalar(on ? r.size * (calm < 1 ? 0.8 : 0.25 + (1 - (1 - r.t) ** 2) * 0.85) * (1 + far * 0.018) : 0.0001); this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix); this.mesh.setColorAt(i, this.c.setRGB(0.92 * k, 0.86 * k, 0.7 * k)); }); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = true; this.mesh.visible = any; this.idle = !any;
   }
@@ -165,9 +161,9 @@ export function canister(): T.Group { if (!can) { const m = M(), g = new T.Group
 interface Lump { x: number; y: number; z: number; s: number; sy: number; r: number; at: number; c: number }
 const HALF = 1.7, TALL = 2.1; let lumps: Lump[] | null = null, blob: G | null = null, slit: T.MeshBasicMaterial | null = null, foamMat: T.MeshStandardMaterial | null = null;
 function plan(): Lump[] {
-  if (lumps) return lumps; seed = 91; const L: Lump[] = [], put = (x: number, y: number, z: number, s: number) => L.push({ x, y, z, s, sy: 0.85 + rnd() * 0.3, r: rnd() * 6.3, at: clamp((Math.hypot(x, y * 0.95) / 2.6) * 0.62 + rnd() * 0.08), c: 0.78 + (y / TALL) * 0.2 + rnd() * 0.08 });
-  for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) { const y = 0.17 + r * 0.35, x = (c - 4) * 0.375 + (r % 2 ? 0.12 : -0.06) + (rnd() - 0.5) * 0.1; if (Math.abs(x) > HALF - 0.08 || (r === 5 && Math.abs(x) > 1.35)) continue; put(x, y - (r === 5 ? 0.08 : 0), (rnd() - 0.5) * 0.12, 0.3 + rnd() * 0.05); }
-  for (let i = 0; i < 16; i++) put((rnd() - 0.5) * 3.1, 0.1 + rnd() * 1.75, (i % 2 ? 1 : -1) * (0.17 + rnd() * 0.05), 0.12 + rnd() * 0.09); for (let i = 0; i < 9; i++) put((rnd() - 0.5) * 3.3, 0.05, (i % 2 ? 1 : -1) * (0.22 + rnd() * 0.14), 0.13 + rnd() * 0.07); return (lumps = L);
+  if (lumps) return lumps; seed = 91; const L: Lump[] = [], put = (x: number, y: number, z: number, s: number) => L.push({ x, y, z, s, sy: 0.85 + rnd() * 0.3, r: rnd() * 6.3, at: clamp((Math.hypot(x, y * 0.95) / 2.6) * 0.62 + rnd() * 0.08), c: 0.8 + (y / TALL) * 0.17 + rnd() * 0.03 });
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) { const y = 0.17 + r * 0.35, x = (c - 4) * 0.375 + (r % 2 ? 0.12 : -0.06) + (rnd() - 0.5) * 0.1; if (Math.abs(x) > HALF - 0.2 || (r === 5 && Math.abs(x) > 1.2)) continue; put(x, y - (r === 5 ? 0.08 : 0), (rnd() - 0.5) * 0.07, 0.37 + rnd() * 0.09); }
+  for (let i = 0; i < 26; i++) put((rnd() - 0.5) * 3.0, 0.1 + rnd() * 1.7, (i % 2 ? 1 : -1) * (0.17 + rnd() * 0.06), 0.14 + rnd() * 0.12); for (let i = 0; i < 9; i++) put((rnd() - 0.5) * 3.3, 0.05, (i % 2 ? 1 : -1) * (0.22 + rnd() * 0.14), 0.13 + rnd() * 0.07); return (lumps = L);
 }
 /** builder's foam: lumps that swell out of a canister, run together and go hard. `mine` colour nothing: both sides' walls look the same */
 export class Foam {
@@ -175,7 +171,7 @@ export class Foam {
   constructor(wide = 3.4, high = TALL, thick = 0.6) {
     this.wide = wide / 3.4; this.high = high / TALL; this.thick = thick / 0.6; const L = plan();
     if (!blob) { const g = new T.IcosahedronGeometry(1, Q.level > 1 ? 3 : 2) as G, P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + Math.sin(x * 4.1 + y * 2.3) * 0.07 + Math.sin(y * 5.3 - z * 3.7) * 0.06 + Math.sin(z * 9.1 + x * 7.7) * 0.03; P.setXYZ(i, x * n, y * n, z * n); } const q = g as T.IcosahedronGeometry; blob = mergeGeometries([q]); smooth(blob); }
-    foamMat ??= new T.MeshStandardMaterial({ color: '#cdbd92', roughness: 0.96, map: canvas(128, 128, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { const v = 150 + rnd() * 90; x.fillStyle = `rgba(${v},${v * 0.95},${v * 0.8},.5)`; x.beginPath(); x.arc(rnd() * 128, rnd() * 128, 0.6 + rnd() * 2.1, 0, 7); x.fill(); } }, true) });
+    foamMat ??= new T.MeshStandardMaterial({ color: '#d3c8aa', roughness: 0.96, map: canvas(128, 128, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { const v = 150 + rnd() * 90; x.fillStyle = `rgba(${v},${v * 0.95},${v * 0.8},.5)`; x.beginPath(); x.arc(rnd() * 128, rnd() * 128, 0.6 + rnd() * 2.1, 0, 7); x.fill(); } }, true) });
     slit ??= new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, map: canvas(256, 128, (x) => { const w = (a: number, b: number, dir: number, len: number, wide: number) => { x.beginPath(); x.moveTo(a, b); for (let i = 0; i < len; i++) { dir += (rnd() - 0.5) * 1.1; a += Math.cos(dir) * 9; b += Math.sin(dir) * 9; x.lineTo(a, b); if (wide > 1.2 && rnd() < 0.3) w2.push([a, b, dir + (rnd() < 0.5 ? 0.9 : -0.9), wide * 0.55]); } x.strokeStyle = 'rgba(38,31,20,.9)'; x.lineWidth = wide; x.stroke(); }, w2: number[][] = []; w(20, 64, 0, 24, 3.4); w(70, 20, 0.8, 9, 2.2); while (w2.length) { const q = w2.pop()!; w(q[0], q[1], q[2], 5, q[3]); } }) });
     this.mat = foamMat.clone(); this.body = new T.InstancedMesh(blob, this.mat, L.length); this.cracks = new T.InstancedMesh(new T.PlaneGeometry(1.5, 0.75), slit, 24); this.cracks.count = 0; const c = new T.Color(); L.forEach((l, i) => this.body.setColorAt(i, c.setScalar(l.c))); this.body.frustumCulled = this.cracks.frustumCulled = false; this.body.castShadow = Q.level > 1; this.body.receiveShadow = true;
     this.can = canister(); this.can.position.set(0.12, 0.2, -0.3 * this.thick); this.can.rotation.set(-0.5, 0.3, 0.5); this.root.add(this.body, this.cracks, this.can); this.grow(1);
@@ -183,12 +179,12 @@ export class Foam {
   /** a chip out of it where a round went in, in its own space */
   chip(p: { x: number; y: number; z: number }) { const near = this.scars.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < 0.18); if (near) near.k = Math.min(1, near.k + 0.2); else { this.scars.push({ ...p, k: 0.3 }); if (this.scars.length > 14) this.scars.shift(); } this.grown = -1; }
   /** 0 nothing to 1 full size */
-  grow(g: number) {
-    if (g === this.grown || this.down >= 0) return; this.grown = g; this.mat.roughness = 0.4 + 0.56 * ramp(0.7, 1, g); plan().forEach((l, i) => { const k = clamp((g - l.at) / 0.38), s = k <= 0 ? 0.0001 : (1 - (1 - k) ** 2) * (1 + Math.sin(k * Math.PI) * 0.1); let dent = 0; for (const q of this.scars) { const d = Math.hypot(q.x - l.x * this.wide, q.y - l.y * this.high); if (d < 0.34) dent = Math.max(dent, q.k * (1 - d / 0.34)); } this.place(i, l.x * this.wide, l.y * this.high * (0.35 + 0.65 * s), l.z * this.thick, l, s, 1 - dent * 0.42); }); this.body.instanceMatrix.needsUpdate = true;
+  grow(g: number, up?: boolean[]) {
+    const key = g + (up?.filter(Boolean).length ?? 0); if (key === this.grown || this.down >= 0) return; this.grown = key; this.mat.roughness = 0.4 + 0.56 * ramp(0.7, 1, g); plan().forEach((l, i) => { const slow = up?.length && g >= 1 && !up[Math.min(up.length - 1, Math.max(0, Math.floor((l.x / 3.4 + 0.5) * up.length)))] ? 0.45 : 1, k = clamp((g - l.at) / 0.38) * slow, s = k <= 0 ? 0.0001 : (1 - (1 - k) ** 2) * (1 + Math.sin(k * Math.PI) * 0.1); let dent = 0; for (const q of this.scars) { const d = Math.hypot(q.x - l.x * this.wide, q.y - l.y * this.high); if (d < 0.34) dent = Math.max(dent, q.k * (1 - d / 0.34)); } this.place(i, l.x * this.wide, l.y * this.high * (0.35 + 0.65 * s), l.z * this.thick, l, s, 1 - dent * 0.42); }); this.body.instanceMatrix.needsUpdate = true;
   }
-  private place(i: number, x: number, y: number, z: number, l: Lump, s: number, flat: number, rx = 0) { const o = this.o; o.position.set(x, y, z); o.rotation.set(rx, l.r, 0); o.scale.set(l.s * s, l.s * l.sy * s, l.s * s * (0.5 + 0.5 * flat)); o.updateMatrix(); this.body.setMatrixAt(i, o.matrix); }
+  private place(i: number, x: number, y: number, z: number, l: Lump, s: number, flat: number, rx = 0) { const o = this.o; o.position.set(x, y, z); o.rotation.set(rx, l.s > 0.3 ? Math.sin(l.r) * 0.35 + (l.r > 3.1 ? Math.PI : 0) : l.r, l.s > 0.3 ? l.r : 0, 'YXZ'); o.scale.set(l.s * s, l.s * l.sy * s, l.s * s * (l.s > 0.3 ? 0.68 : 0.9) * (0.4 + 0.6 * flat)); o.updateMatrix(); this.body.setMatrixAt(i, o.matrix); }
   /** 0 whole to 1 about to go: cracks open on both faces */
-  harm(h: number) { const n = Math.floor(clamp((h - 0.15) / 0.8) * 12) * 2; if (n === this.nc || this.down >= 0) return; this.nc = n; for (let i = 0; i < n; i++) { const o = this.o, k = i >> 1, a = Math.sin(k * 12.9898) * 43758.5453, q = a - Math.floor(a), b = Math.sin(k * 78.233) * 12543.123, r = b - Math.floor(b), f = i % 2 ? 1 : -1; o.position.set((q - 0.5) * 2.3 * this.wide, (0.4 + r * 1.3) * this.high, f * 0.375 * this.thick); o.rotation.set(0, f < 0 ? Math.PI : 0, (q - 0.5) * 3.8); o.scale.setScalar(0.7 + r * 0.6); o.updateMatrix(); this.cracks.setMatrixAt(i, o.matrix); } this.cracks.count = n; this.cracks.instanceMatrix.needsUpdate = true; }
+  harm(h: number) { const n = Math.floor(clamp((h - 0.15) / 0.8) * 12) * 2; if (n === this.nc || this.down >= 0) return; this.nc = n; for (let i = 0; i < n; i++) { const o = this.o, k = i >> 1, a = Math.sin(k * 12.9898) * 43758.5453, q = a - Math.floor(a), b = Math.sin(k * 78.233) * 12543.123, r = b - Math.floor(b), f = i % 2 ? 1 : -1; o.position.set((q - 0.5) * 1.9 * this.wide, (0.5 + r * 0.95) * this.high, f * 0.35 * this.thick); o.rotation.set(0, f < 0 ? Math.PI : 0, (q - 0.5) * 2.2); o.scale.setScalar(0.55 + r * 0.4); o.updateMatrix(); this.cracks.setMatrixAt(i, o.matrix); } this.cracks.count = n; this.cracks.instanceMatrix.needsUpdate = true; }
   crumble() { if (this.down < 0) { this.down = 0; this.cracks.count = 0; } } get done() { return this.down > 1.6; } get broken() { return this.down >= 0; }
   update(dt: number) { if (this.down < 0) return; this.down += dt; plan().forEach((l, i) => { const w = 0.05 + (1 - l.y / TALL) * 0.12, t = Math.max(0, this.down - w), vx = Math.sin(l.r) * 0.9, vz = Math.cos(l.r * 1.7) * 1.1, y = Math.max(l.s * 0.35, l.y * this.high + 0.4 * t - 4.9 * t * t), k = 1 - ramp(0.8, 1.5, this.down); this.place(i, l.x * this.wide + vx * Math.min(t, 0.75), y, l.z + vz * Math.min(t, 0.75), l, Math.max(0.0001, 0.8 * k), 1, t * 4 * Math.sin(l.r)); }); this.body.instanceMatrix.needsUpdate = true; this.can.position.y = Math.max(0.05, 0.2 - 3 * this.down * this.down); }
   dispose() { this.body.dispose(); this.cracks.dispose(); this.mat.dispose(); }

@@ -37,7 +37,8 @@ export class Effects {
   }
   impact(at: Vec3, n: Vec3, kind: string) {
     const off = { x: at.x + n.x * 0.05, y: at.y + n.y * 0.05, z: at.z + n.z * 0.05 }, wood = kind === 'crate' || kind === 'pallets', stone = kind === 'ground' || kind === 'barrier';
-    if (wood) { this.spray(at, 8, '#5f452c', 2.4, 0.5, { x: n.x, y: n.y + 0.4, z: n.z }); this.smoke(off, 0.06, 0.4, 0.5, '#8a745a', 0.45, 0.3, n); }
+    if (kind === 'foam') { this.spray(at, 7, '#8d8468', 1.8, 0.55, { x: n.x, y: n.y + 0.4, z: n.z }); this.smoke(off, 0.05, 0.35, 0.5, '#cfc3a0', 0.5, 0.1, n); }
+    else if (wood) { this.spray(at, 8, '#5f452c', 2.4, 0.5, { x: n.x, y: n.y + 0.4, z: n.z }); this.smoke(off, 0.06, 0.4, 0.5, '#8a745a', 0.45, 0.3, n); }
     else if (stone) { this.spray(at, 5, '#8a867c', 2.6, 0.4, { x: n.x, y: n.y + 0.5, z: n.z }); this.smoke(off, 0.08, 0.6, 0.65, '#8f8c84', 0.5, 0.5, n); }
     else { this.spray(at, 11, '#ffb454', 4, 0.32, { x: n.x, y: n.y + 0.3, z: n.z }); this.smoke(off, 0.05, 0.32, 0.4, '#8f8a7e', 0.3, 0.3, n); }
     this.o.position.set(at.x + n.x * 0.006, at.y + n.y * 0.006, at.z + n.z * 0.006); this.o.lookAt(at.x + n.x, at.y + n.y, at.z + n.z); this.o.rotateZ(Math.random() * 6); this.o.updateMatrix(); this.holes.setMatrixAt((this.hi = (this.hi + 1) % HOLES), this.o.matrix); this.holes.instanceMatrix.needsUpdate = true;
