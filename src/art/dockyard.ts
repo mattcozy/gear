@@ -30,14 +30,14 @@ function ground(b: B, s: T.Scene, pool: T.ShaderMaterial) {
   // drains, covers, joints, tyre polish, what gets dropped
   for (const z of [-10.4, 3.9, 16.4]) { b.add(K.dark(), uvBox(56, 0.012, 0.3), 0, 0.004, z); for (let i = 0; i < 28; i++) b.add(X.treads(), uvBox(1.9, 0.014, 0.24, 1), -27 + i * 2, 0.006, z); } for (const [x, z] of [[-9, 6.6], [14.6, -11.6], [-20.4, 1.4], [6.8, 20.8], [0.4, -13.8]]) b.add(K.steel(), I.turned([[0, 0.014], [0.36, 0.014], [0.4, 0.004]], 18), x, 0, z).add(K.dark(), uvBox(0.5, 0.004, 0.04), x, 0.015, z);
   for (let i = 0; i < (fine() ? 60 : 24); i++) X.stain(b, (r() - 0.5) * 58, 0, (r() - 0.5) * 52, r() * 6, 1 + r() * 3, 0.6 + r() * 1.4); X.debris(b, 0, 0, 28, fine() ? 130 : 30, [K.concrete()], 0, 0.035); if (fine()) X.litter(b, 0, 2, 25, 26); I.cable(b, [[-24.4, 0.02, -25.9], [-25.2, 0.02, -24.8], [-26.1, 0.3, -23.8]], 0.035, K.rubber()); I.cable(b, [[24.6, 0.02, 25.8], [25.4, 0.02, 24.8], [26.1, 0.3, 23.6]], 0.035, K.rubber());
-  const film = new T.Mesh(new T.PlaneGeometry(HX * 2 + 24, HZ * 2 + 9).rotateX(-HP), pool); film.position.set(0, 0.02, -4.9); film.renderOrder = 2; s.add(film);
+  const film = new T.Mesh(new T.PlaneGeometry(HX * 2 + 24, HZ * 2 + 9).rotateX(-HP), pool); film.position.set(0, 0.022, -4.9); film.renderOrder = -1; s.add(film);
   // light lying on the wet: under the crane's strips, by the office, along the quay
   const pad = (c: string, k: number, x: number, z: number, W: number, D: number) => I.lay(b, I.shine(c, k), I.LIGHT.pool, x, z, W, D, 0, 0.024); for (const [x, z] of LEGS) pad('#ffc27a', 0.26, x * 0.88, z - Math.sign(z) * 3.6, 9, 9); for (const x of [-7, 4]) for (const e of [-1, 1]) pad('#ffcf94', 0.26, x, -9.2 + e * 3.4, 9, 6.5); for (const [x, z, W] of [[-10, 5, 12], [11, 4.6, 12], [0, 7, 10], [-2, 22, 11], [13.8, 22.5, 11], [-17.3, 0.4, 7], [1.2, -17.8, 11], [-18.6, 21.6, 6], [-6.6, 23.6, 6], [15, -12, 10]]) pad('#ffc27a', 0.24, x, z, W, W * 0.8); for (let i = 0; i < 6; i++) pad('#ffb765', 0.26, -24 + i * 9.6, 26.4, 5, 3);
 }
 export function dockyard(s: T.Scene) {
   const b = new Batch(), far = new Batch(), low = !(Q.level > 0), sky = skyPicture(), sea = wet(sky, '#05090d', 0.03, false), pool = wet(sky, '#0a0d10', 0.004, true); s.background = new T.Color('#4a6080'); s.fog = new T.FogExp2('#5a7090', 0.0042); s.add(skyDome(sky));
   ground(b, s, pool); boxes(b); decks(b); yardCrane(b); straddle(b); furniture(b); welded(b); cabin(b); office(b); quay(b, s, sea); ship(b, far); beyond(b, far);
-  X.courierBox(b, -20.55, 0, -9.95, 0.5, 'THE STACK');
+  X.courierBox(b, -20.3, 0, 24.9, 0.5, 'THE STACK');
   // anything nobody has drawn shows as a plain block, so nothing solid is ever invisible
   for (const q of DOCKYARD.solids) if (!DRAWN.has(q.kind)) b.add(K.concrete(), uvBox(q.w, q.h - (q.b ?? 0), q.d, 0.4), q.x, (q.h + (q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s); far.build(s, false); const span = new T.Group(), g = new Batch(); bridge(g); g.build(span); s.add(span);
