@@ -160,7 +160,8 @@ export class Gear2 {
     });
     if (!m.foams.length && !this.held.size) return;
     for (const f of [...m.foams]) {
-      const by = m.get(f.who); f.age += TICK; if (!by?.alive || !wearing(by, 'foam') || f.age >= F.life) { this.fall(f); continue; }
+      const by = m.get(f.who); f.age += TICK; // it is only foam: it stands its time whether or not whoever threw it is still alive
+      if (!by || f.age >= F.life) { this.fall(f); continue; }
       // panels set outwards from the middle. One with somebody in it waits for them to leave
       f.up.forEach((on, i) => { if (on) return; const w = (f.left + f.right) / f.up.length, o = Math.abs(-f.left + (i + 0.5) * w); if (f.age >= F.grow * (0.2 + (0.8 * o) / Math.max(f.left, f.right)) && !this.filled(panelOf(f, i))) f.up[i] = true; });
     }
@@ -180,11 +181,11 @@ export class Gear2 {
     const L = reach(-1), R = reach(1), left = cm2(Math.min(L, Math.max(F.wide / 2, F.wide - R))), right = cm2(Math.min(R, F.wide - left)); if (left + right < 0.5) return false;
     let low = y, roof = Infinity; for (let k = -left; k <= right + 0.01; k += 0.25) { const X = x + u.x * k, Z = z + u.z * k; low = Math.min(low, S.floor(X, y, Z, 0.6, 0.05)); roof = Math.min(roof, S.roof(X, y + 0.55, Z, 0.05, true)); }
     const base = mm2(low), high = cm2(Math.min(F.high + y - base, roof - base - 0.03)); if (high < 0.6) return false;
-    m.foams = m.foams.filter((f) => f.who !== by.id); m.foams.push({ id: this.id(), who: by.id, x, y: base, z, yaw, left, right, high, health: 1, age: 0, up: Array.from({ length: Math.max(1, Math.round((left + right) / F.panel)) }, () => false) }); by.active = F.life; m.events.push({ type: 'foam', who: by.id, what: 'grow', at: { x, y, z } }); return true;
+    for (const f of [...m.foams]) if (f.who === by.id) this.fall(f); m.foams.push({ id: this.id(), who: by.id, x, y: base, z, yaw, left, right, high, health: 1, age: 0, up: Array.from({ length: Math.max(1, Math.round((left + right) / F.panel)) }, () => false) }); by.active = F.life; m.events.push({ type: 'foam', who: by.id, what: 'grow', at: { x, y, z } }); return true;
   }
   private near(f: Foam, v: Vec3): number { const dx = v.x - f.x, dz = v.z - f.z, c = Math.cos(f.yaw), s = Math.sin(f.yaw), u = dx * c - dz * s, w = dx * s + dz * c; return Math.hypot(u - clamp(u, -f.left, f.right), w - clamp(w, -GX.foam.thick / 2, GX.foam.thick / 2), v.y - clamp(v.y, f.y, f.y + f.high)); }
   chip(s: Solid, amount: number, at: Vec3) { for (const f of this.m.foams) if (this.held.get(f.id)?.includes(s as Entry)) { this.wear(f, amount, at); return; } }
-  private wear(f: Foam, amount: number, at: Vec3) { if (f.health <= 0) return; f.health = Math.max(0, f.health - amount / GX.foam.health); if (f.health > 0) { this.m.events.push({ type: 'foam', who: f.who, what: 'hit', at }); return; } const by = this.m.get(f.who); this.fall(f); if (by && wearing(by, 'foam')) this.shed(by, 'gearoff'); }
+  private wear(f: Foam, amount: number, at: Vec3) { if (f.health <= 0) return; f.health = Math.max(0, f.health - amount / GX.foam.health); if (f.health > 0) { this.m.events.push({ type: 'foam', who: f.who, what: 'hit', at }); return; } const by = this.m.get(f.who); this.fall(f); /* unless this is one from an earlier life and the next is in the air */ if (by && wearing(by, 'foam') && !this.m.cans.some((c) => c.who === by.id)) this.shed(by, 'gearoff'); }
   private fall(f: Foam) { this.m.foams = this.m.foams.filter((q) => q !== f); this.m.events.push({ type: 'foam', who: f.who, what: 'down', at: { x: f.x, y: f.y + f.high / 2, z: f.z } }); standFoams(this.m.space, this.m.foams, this.held); this.loosen(f); }
   /** nothing is left hanging on a wall that has gone */
   private loosen(f: Foam) { for (const p of this.m.players) if (p.cling && this.near(f, { x: p.x, y: p.y + 0.9, z: p.z }) < 1.1) p.cling = null; for (const t of this.m.things) if (t.stuck >= 0 && this.near(f, t) < 0.2) t.stuck = -1; }

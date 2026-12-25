@@ -91,7 +91,9 @@ describe('Hard Foam', () => {
   it('can be climbed, stands 20 seconds, breaks sooner to a blast than to bullets, and leaves nothing behind', () => {
     const s = make('foam'), n = s.m.space.solids.length, f = place(s); let top = 0; go(s, 2, { forward: 1, pitch: 0 }); go(s, 0.8, { forward: 1, jump: true, pitch: 0 }, undefined, () => { top = Math.max(top, s.a.y); }); expect(top).toBeGreaterThan(1.9); go(s, 18); expect(s.m.foams).toHaveLength(0); expect(s.m.space.solids).toHaveLength(n); expect(s.m.space.extra).toHaveLength(0); expect(s.a.y).toBe(0);
     const e = make('foam'), g = place(e), q = foe(e, 20, 20); e.m.explode({ x: g.x, y: 1, z: g.z - 1.2 }, q); const once = g.health; expect(once).toBeLessThan(0.2); e.m.explode({ x: g.x, y: 1, z: g.z - 1.2 }, q); expect(e.m.foams).toHaveLength(0); expect(e.m.space.extra).toHaveLength(0); expect(e.a.active).toBe(0); void f;
-    const d = make('foam'); place(d); d.m.damage(d.a, foe(d, 20, 20), 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); go(d, 0.05); expect(d.m.space.extra).toHaveLength(0);
+    const d = make('foam'); place(d); d.m.damage(d.a, foe(d, 20, 20), 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); go(d, 3); expect(d.a.alive).toBe(true); expect(d.m.foams).toHaveLength(1); expect(d.m.space.extra.length).toBeGreaterThan(0);
+    // still one each: the next life's wall takes the place of the last one's
+    const old = d.m.foams[0].id; d.a.protection = 0; Object.assign(d.a, { x: 8, z: 8, yaw: 0, pitch: -0.35 }); wear(d); go(d, 2); expect(d.m.foams).toHaveLength(1); expect(d.m.foams[0].id).not.toBe(old); expect(d.m.space.extra).toHaveLength(d.m.foams[0].up.length); d.m.damage(d.a, d.m.players[1], 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); go(d, 21); expect(d.m.foams).toHaveLength(0); expect(d.m.space.extra).toHaveLength(0);
   });
   it('never moves or shuts in someone standing where it grows, and closes once they leave', () => {
     const t = make('foam'), at = place(t); for (let k = 0; k < 9; k++) {
@@ -118,7 +120,7 @@ describe('Third Arm', () => {
 
 describe('all six', () => {
   const NEW: GearId[] = ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm'];
-  it('once a life, gone at death, back next life', () => { for (const g of NEW) { const s = make(g); wear(s); go(s, 0.8); s.m.damage(s.a, foe(s, 30, 30), 5000, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1.6, z: 0 }, 1, 'x', true); go(s, 0.1); expect(s.a.alive, g).toBe(false); expect([s.a.active, s.a.guard, s.m.doubles.length, s.m.cans.length, s.m.foams.length], g).toEqual([0, 0, 0, 0, 0]); go(s, HEAL); expect(s.a.alive).toBe(true); expect(s.a.power).toBe(1); expect(s.a.veil).toBe(1); } });
+  it('once a life, gone at death, back next life', () => { for (const g of NEW) { const s = make(g); wear(s); go(s, 0.8); const walls = s.m.foams.length; s.m.damage(s.a, foe(s, 30, 30), 5000, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1.6, z: 0 }, 1, 'x', true); go(s, 0.1); expect(s.a.alive, g).toBe(false); expect([s.a.active, s.a.guard, s.m.doubles.length, s.m.cans.length, s.m.foams.length], g).toEqual([0, 0, 0, 0, walls]); go(s, HEAL); expect(s.a.alive).toBe(true); expect(s.a.power).toBe(1); expect(s.a.veil).toBe(1); } });
   it('the edge of every map', () => {
     for (const map of MAPS) for (const g of ['double', 'foam'] as GearId[]) for (const side of [0, 1, 2, 3]) {
       const s = make(g, [], map), far = [...map.spawns].sort((a, b) => (side < 2 ? b.x - a.x : b.z - a.z) * (side % 2 ? 1 : -1))[0], yaw = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][side]; Object.assign(s.a, { x: far.x, y: far.y, z: far.z, yaw, pitch: 0.1, protection: 0 }); wear(s);
