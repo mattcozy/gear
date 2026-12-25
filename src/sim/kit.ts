@@ -49,9 +49,9 @@ export const augOf = (id: string) => AUGMENTS.find((a) => a.id === id);
 export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) => (Array.isArray(v) ? (v.find((x) => typeof x === 'string' && augOf(x)?.group === g) as AugmentId | undefined) : null) ?? null);
 export const AUG = {
   reload: 0.72, swap: 0.65, slideTime: 0.8, slideSpeed: 10.4, print: 2,
-  tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, noise: 0.4 },
-  draw: 0.4, loads: { thick: 0.5, keep: 0.5 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6 }, salvage: { mags: 1, third: 3 },
-  trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15 }, nape: { cone: 0.06, range: 45, hold: 0.25 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
+  tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, wait: 0.5 },
+  draw: 0.4, loads: { thick: 0.5, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { mags: 1, third: 3 },
+  trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15, /** seconds without firing before it moves */ again: 1.2 }, nape: { cone: 0.06, range: 45, hold: 0.25, /** further round than this is outside your view, and seconds between warnings */ view: 0.9, again: 1.1 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
 } as const;
 
 /* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
@@ -104,6 +104,9 @@ export const PX = {
 
 /** attachments bots know what to do with, and how often they bring one: a first, then a second */
 export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: number[] }> = { easy: { knows: ['dot', 'mag', 'gyro'], chance: [0.2] }, normal: { knows: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser'], chance: [0.4, 0.4] } };
+
+/** Augments bots carry: one of each kind, from those that do something for the way they play. Nobody who can't sit still gets Hibernate, and footprints and outlines are for eyes */
+export const BOT_AUGS: Record<'easy' | 'normal', AugmentId[]> = { easy: ['carbon', 'tendons', 'mesh', 'bearings', 'harness', 'salvage', 'echo', 'blackbox'], normal: ['carbon', 'evasion', 'tendons', 'adrenal', 'mesh', 'bearings', 'harness', 'draw', 'reflex', 'salvage', 'trace', 'echo', 'nape', 'blackbox'] };
 
 /* Killstreaks: pick three. What each one does is in streaks.ts. */
 export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';

@@ -2,9 +2,10 @@
 import { Match, type GameEvent, type MatchFacts, type Rules, type Thing } from '../sim/match';
 import type { GameMap } from '../sim/maps';
 import { wrap } from '../sim/solid';
-import { eyeOf, jolt, makePlayer, stepParts, type Command, type Player } from '../sim/player';
+import { eyeOf, has, jolt, makePlayer, stepParts, type Command, type Player } from '../sim/player';
 import { WEAPONS } from '../sim/weapons';
-import { PX, gearOf, type EquipId, type Kit } from '../sim/kit';
+import { AUG, PX, gearOf, type EquipId, type Kit } from '../sim/kit';
+import { settled } from '../sim/augments';
 import { MOVE } from '../sim/tuning';
 import { PILOTED, STRIKE_KINDS, type Strike } from '../sim/streaks';
 import { cleanParts, unpackParts } from '../sim/parts';
@@ -59,14 +60,14 @@ export class NetClient {
   /** a packet from the host. Returns what you should know at once; the rest comes out of frame() when it reaches your screen. */
   receive(a: Uint8Array): GameEvent[] {
     const s = getSnap(a); if (!s) return []; const news: GameEvent[] = [], id = this.me.id;
-    for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
+    for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || e.type === 'nape' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
     this.late.push(this.now - s.tick); if (this.late.length > 60) this.late.shift(); const at = this.snaps.findIndex((x) => x.tick >= s.tick), shot: Shot = { tick: s.tick, poses: new Map(s.poses.map((p) => [p.id, p])), moving: new Map(s.moving.map((i) => [i.id, i])) }; if (at < 0) this.snaps.push(shot); else if (this.snaps[at].tick !== s.tick) this.snaps.splice(at, 0, shot); if (this.snaps.length > 40) this.snaps.shift(); if (s.tick <= this.heard) return news;
     this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.still) this.still = s.still; if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
     if (s.fix && s.fix.id !== this.fix && this.wear(me, s.fix.kit)) { const was = me.alive; this.putRight(s.fix.id, s.fix.put, s.seq); if (me.alive && !was) news.push({ type: 'spawn', who: id }); }
     return news;
   }
   /** keep the scoreboard going between the host's own counts */
-  private note(e: GameEvent) { if (e.type !== 'kill') return; const m = this.match, who = m.get(e.who), by = m.get(e.by); if (!who || !by) return; who.deaths++; if (who !== by) { by.kills++; const t = m.tally(by); t.points += e.points; for (const k of e.medals) t.medals[k] = (t.medals[k] ?? 0) + 1; } }
+  private note(e: GameEvent) { if (e.type === 'decoy') { const p = this.match.get(e.who); if (p) p.decoy = e.at; } else if (e.type === 'pickup' && e.what === 'radio') this.me.radio = AUG.blackbox.time; else if (e.type === 'shot') { const p = this.match.get(e.who); if (p) p.calm = 0; } if (e.type !== 'kill') return; const m = this.match, who = m.get(e.who), by = m.get(e.by); if (!who || !by) return; who.deaths++; if (who !== by) { by.kills++; const t = m.tally(by); t.points += e.points; for (const k of e.medals) t.medals[k] = (t.medals[k] ?? 0) + 1; } }
   /** the host's own count of everyone's numbers */
   facts(all: [id: number, f: MatchFacts][]) { for (const [id, f] of all) { const p = this.match.get(id); if (!p) continue; const { points, ...rest } = f; Object.assign(p, rest); this.match.tally(p).points = points; } }
 
@@ -78,14 +79,14 @@ export class NetClient {
 
   /** put everyone else where they were at the moment on your screen */
   private look(now: number) {
-    if (!this.snaps.length) return; const L = [...this.late].sort((a, b) => a - b), gap = this.snaps.length > 2 ? Math.min(12, Math.max(NET.every, (this.snaps[this.snaps.length - 1].tick - this.snaps[0].tick) / (this.snaps.length - 1))) : NET.every, want = L[Math.floor((L.length - 1) * 0.97)] + Math.round(gap);
+    if (!this.snaps.length) return; const had = this.view, L = [...this.late].sort((a, b) => a - b), gap = this.snaps.length > 2 ? Math.min(12, Math.max(NET.every, (this.snaps[this.snaps.length - 1].tick - this.snaps[0].tick) / (this.snaps.length - 1))) : NET.every, want = L[Math.floor((L.length - 1) * 0.97)] + Math.round(gap);
     // glide to a new delay instead of jumping, a little faster when running dry. After a long hitch, just go there
     if (this.delay === -1 ? this.late.length > 4 : Math.abs(want - this.delay) > 15) { this.delay = want; if (now - want < this.view - 15) this.view = now - want; } else if (this.delay !== -1) this.delay += Math.max(-0.03, Math.min(0.12, want - this.delay)); this.view = Math.max(this.view, now - (this.delay === -1 ? want : this.delay));
     let i = this.snaps.length - 1; while (i > 0 && this.snaps[i].tick > this.view) i--; const a = this.snaps[i], b = this.snaps[i + 1]; this.starved = !b && this.view > a.tick + 0.01; if (this.starved) this.view = Math.min(this.view, a.tick + 6);
     const m = this.match, along = b ? Math.max(0, Math.min(1, (this.view - a.tick) / (b.tick - a.tick))) : 0;
     for (const q of m.players) {
       if (q === this.me) continue; const A = a.poses.get(q.id), B = b?.poses.get(q.id); if (!A) { q.alive = false; continue; } const same = B && B.life === A.life && A.flags & F.alive, k = same ? along : 0, T = same ? B : A, dt = same ? (b.tick - a.tick) / 60 : 1;
-      this.wear(q, A.kit); q.vx = (T.x - A.x) / dt; q.vy = (T.y - A.y) / dt; q.vz = (T.z - A.z) / dt; q.x = A.x + (T.x - A.x) * k; q.y = A.y + (T.y - A.y) * k; q.z = A.z + (T.z - A.z) * k; q.yaw = A.yaw + wrap(T.yaw - A.yaw) * k; q.pitch = A.pitch + (T.pitch - A.pitch) * k; q.height = A.height + (T.height - A.height) * k; this.dress(q, A.flags);
+      this.wear(q, A.kit); q.vx = (T.x - A.x) / dt; q.vy = (T.y - A.y) / dt; q.vz = (T.z - A.z) / dt; q.x = A.x + (T.x - A.x) * k; q.y = A.y + (T.y - A.y) * k; q.z = A.z + (T.z - A.z) * k; q.yaw = A.yaw + wrap(T.yaw - A.yaw) * k; q.pitch = A.pitch + (T.pitch - A.pitch) * k; q.height = A.height + (T.height - A.height) * k; this.dress(q, A.flags); /* Hibernate shows in how they lie, so nobody has to send it */ q.calm = has(q, 'hibernate') && settled(q) ? q.calm + Math.max(0, this.view - had) / 60 : 0;
     }
     const seen = (i: Item) => { let s = this.seen.get(i.id); if (!s) this.seen.set(i.id, (s = { first: this.view, stuck: -1 })); return s; }, thing = (i: Item, stuck: number): Thing => ({ id: i.id, kind: i.kind as EquipId, who: i.who, x: i.x, y: i.y, z: i.z, vx: 0, vy: 0, vz: 0, age: (this.view - seen(i).first) / 60, stuck, yaw: ((i.a << 24) >> 24) / 127 * Math.PI, pitch: ((i.b << 24) >> 24) / 127 * Math.PI, tick: 0 });
     const flying = [...a.moving.values()].map((A) => { const B = b?.moving.get(A.id); return B ? { ...A, x: A.x + (B.x - A.x) * along, y: A.y + (B.y - A.y) * along, z: A.z + (B.z - A.z) * along } : A; });

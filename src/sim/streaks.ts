@@ -3,6 +3,7 @@
 import type { Match } from './match';
 import type { Command, Player } from './player';
 import { eyeOf, forwardOf } from './player';
+import { cold, soaked } from './augments';
 import { STREAKS, streakOf, type StreakId } from './kit';
 import { navOf } from './nav';
 import { Space, clamp, wrap, type Vec3 } from './solid';
@@ -52,7 +53,7 @@ export class Strikes {
   private drop(s: Strike) { this.list = this.list.filter((q) => q !== s); const by = this.m.get(s.who); if (by && by.steer === s.id) by.steer = 0; }
   private foes(p: Player) { return this.m.players.filter((q) => q.alive && q.team !== p.team && q.protection <= 0); }
   /** machines leave people alone for their first few seconds back, so nobody is hunted at the spot they return to */
-  private born = new Map<number, number>(); private hunted(p: Player) { return this.foes(p).filter((q) => this.m.time - (this.born.get(q.id) ?? this.m.time) > 3.5); }
+  private born = new Map<number, number>(); private hunted(p: Player) { return this.foes(p).filter((q) => !cold(q) && this.m.time - (this.born.get(q.id) ?? this.m.time) > 3.5); }
   private nearest(p: Player, at: Vec3) { let best: Player | null = null, d = Infinity; for (const q of this.hunted(p)) { const l = Math.hypot(q.x - at.x, q.z - at.z) + Math.abs(q.y - at.y) * 2; if (l < d) { d = l; best = q; } } return best; }
   /** is this side in someone's Blackout? */
   dark(team: number) { return this.list.some((s) => s.kind === 'blackout' && (this.m.get(s.who)?.team ?? team) !== team); }
@@ -158,12 +159,12 @@ export class Strikes {
     }
     const n = this.foes(p).length; const all = this.perches!; let best = all[0], top = -1; for (const q of all) { const v = this.count(p, q.at) + q.share * Math.max(2, n * 0.6); if (v > top) { top = v; best = q; } } return { ...best.at };
   }
-  private sees(from: Vec3, q: Player, range: number) { return Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range && this.m.space.clear(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
+  private sees(from: Vec3, q: Player, range: number) { return !cold(q) && Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range && this.m.space.clear(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
   /** bursts at whoever it can see. It lags behind anyone who keeps moving */
   private strafe(s: Strike, by: Player, from: Vec3, G: Gun, ready: (q: Player) => boolean = () => true) {
     if ((s.wait -= TICK) > 0) return; const id = s.kind as StreakId;
     if (s.left <= 0) { const seen = this.hunted(by).filter((q) => this.sees(from, q, G.range)), was = seen.find((q) => q.id === s.foe), q = was ?? seen[Math.floor(this.random() * seen.length)]; s.wait = 0.25; s.foe = q ? q.id : -1; if (q) s.left = G.burst; return; }
-    const q = this.m.get(s.foe); if (!q?.alive) { s.left = 0; s.foe = -1; s.wait = G.rest; return; } if (!ready(q)) return; if (--s.left <= 0) { s.wait = G.rest; if (id === 'overwatch') s.foe = -1; } else s.wait = G.every;
+    const q = this.m.get(s.foe); if (!q?.alive || cold(q)) { s.left = 0; s.foe = -1; s.wait = G.rest; return; } if (!ready(q)) return; if (--s.left <= 0) { s.wait = G.rest; if (id === 'overwatch') s.foe = -1; } else s.wait = G.every;
     const r = () => (this.random() + this.random() - 1) * G.spread * 2, d = this.aimAt(from, { x: q.x - q.vx * 0.11 + r(), y: q.y + q.height * 0.6 + r() * 0.8, z: q.z - q.vz * 0.11 + r() }), h = this.fire(by, id, from, d, G.range + 5); if (h.v) this.m.damage(h.v, by, G.damage, false, d, h.at, h.t, streakOf(id).name);
   }
   /** a machine on the ground, going somewhere */
@@ -189,7 +190,7 @@ export class Strikes {
           s.x += (e.x + dir.x * t - s.x) * k; s.y += (e.y + dir.y * t + Math.sin(s.age * 2.3) * 0.06 - s.y) * k; s.z += (e.z + dir.z * t - s.z) * k; const q = m.get(s.foe), to = q?.alive ? Math.atan2(-(q.x - s.x), -(q.z - s.z)) : by.yaw; s.yaw = wrap(s.yaw + clamp(wrap(to - s.yaw), -7 * TICK, 7 * TICK)); this.strafe(s, by, { x: s.x, y: s.y - 0.12, z: s.z }, S); break;
         }
         case 'turncoat': {
-          const S = SX.turncoat, from = { x: s.x, y: s.y + 0.98, z: s.z }, q = m.get(s.foe); let want = s.yaw + Math.sin(s.age * 0.9) * 0.02, up = 0; if (q?.alive) { want = Math.atan2(-(q.x - s.x), -(q.z - s.z)); up = Math.atan2(q.y + 0.9 - from.y, Math.hypot(q.x - s.x, q.z - s.z)); }
+          const S = SX.turncoat, from = { x: s.x, y: s.y + 0.98, z: s.z }, q = m.get(s.foe); let want = s.yaw + Math.sin(s.age * 0.9) * 0.02, up = 0; if (q?.alive && !cold(q)) { want = Math.atan2(-(q.x - s.x), -(q.z - s.z)); up = Math.atan2(q.y + 0.9 - from.y, Math.hypot(q.x - s.x, q.z - s.z)); }
           s.yaw = wrap(s.yaw + clamp(wrap(want - s.yaw), -S.turn * TICK, S.turn * TICK)); s.pitch += clamp(up - s.pitch, -2.5 * TICK, 2.5 * TICK); this.strafe(s, by, from, S, (f) => Math.abs(wrap(Math.atan2(-(f.x - s.x), -(f.z - s.z)) - s.yaw)) < 0.14); break;
         }
         case 'rats': { const q = this.nearest(by, s); if (!q) { this.roll(s, 0, 0); break; } this.run(s, q, SX.rats.speed, 9); if (Math.hypot(q.x - s.x, q.z - s.z) < SX.rats.near && Math.abs(q.y - s.y) < 1.2) this.burst(s, by); break; }
@@ -221,7 +222,7 @@ export class Strikes {
         }
         case 'overclock': {
           const O = SX.overclock; if (!this.falls(s, by, O.fall, 1.5)) break; s.left = Math.min(1, s.age / 8); const beat = Math.floor(s.age / 0.5) !== Math.floor((s.age - TICK) / 0.5);
-          for (const q of m.players) { const F = s.felt!, was = F.get(q.id) ?? 0, on = q.alive && q.team !== by.team && q.protection <= 0 && Math.hypot(q.x - s.x, q.z - s.z) < O.radius && Math.abs(q.y - s.y) < 5; if (!on) { if (was) F.set(q.id, q.alive ? Math.max(0, was - TICK * 1.5) : 0); continue; } F.set(q.id, was + TICK); if (beat) m.damage(q, by, Math.min(O.most, O.from + was * O.gain) * 0.5, false, { x: 0, y: 0.3, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, 'Overclock'); } break;
+          for (const q of m.players) { const F = s.felt!, was = F.get(q.id) ?? 0, on = q.alive && q.team !== by.team && q.protection <= 0 && Math.hypot(q.x - s.x, q.z - s.z) < O.radius && Math.abs(q.y - s.y) < 5; if (!on) { if (was) F.set(q.id, q.alive ? Math.max(0, was - TICK * 1.5) : 0); continue; } F.set(q.id, was + TICK); if (beat) m.damage(q, by, Math.min(O.most, O.from + was * O.gain) * 0.5 * soaked(q, 'fire'), false, { x: 0, y: 0.3, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, 'Overclock'); } break;
         }
         case 'gridlock': { const G = SX.gridlock; if ((s.wait -= TICK) > 0) break; const beat = (s.left -= TICK) <= 0; if (beat) s.left = G.every; for (const q of this.foes(by)) if (Math.hypot(q.x - s.x, q.z - s.z) < G.radius && Math.abs(q.y - s.y) < 1.6) { q.slowed = 0.5; if (beat) { m.events.push({ type: 'strafe', who: by.id, kind: 'gridlock', from: { x: s.x, y: s.y + 1.4, z: s.z }, to: { x: q.x, y: q.y + 0.7, z: q.z } }); m.damage(q, by, G.damage, false, { x: 0, y: 0.4, z: 0 }, { x: q.x, y: q.y + 0.7, z: q.z }, 0, 'Gridlock'); } } break; }
         case 'takeover': this.spikes(s, by); break;
