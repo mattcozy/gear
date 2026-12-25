@@ -40,6 +40,8 @@ describe('public matches', () => {
     f.say(P[0], { t: 'leave' }); await f.tick(); expect(hosts()).toHaveLength(1); expect(f.last(P[2], 'boss').code).toBe(code); expect(f.last(P[1], 'door').by).toBe(id(P[2])); expect(f.last(P[3], 'door').by).toBe(id(P[2])); vi.advanceTimersByTime(5000);
     // one voice of two is only their own line. Two are enough
     f.say(P[1], { t: 'lost', of: id(P[2]) }); expect(f.last(P[1], 'stay')).toBeDefined(); expect(f.last(P[2], 'moved')).toBeUndefined(); f.say(P[3], { t: 'lost', of: id(P[2]) }); await f.tick(); expect(f.last(P[2], 'moved')).toBeDefined(); expect(f.last(P[3], 'boss')).toBeDefined(); expect(hosts()).toHaveLength(1);
+    // they asked to come back to it before they heard
+    f.say(P[3], { t: 'join', code }); expect(f.last(P[3], 'no')).toBeUndefined(); expect(hosts()[0].id).toBe(id(P[3]));
     // word about the host before this one changes nothing
     f.say(P[1], { t: 'lost', of: id(P[2]) }); f.say(P[1], { t: 'lost', of: id(P[2]) }); expect(hosts()[0].id).toBe(id(P[3])); f.say(P[2], { t: 'host', key: 'key-2-0000', code, pub: { v: 18 } }); expect(hosts()).toHaveLength(1); vi.advanceTimersByTime(5000);
     f.D.webSocketClose(P[3] as never); expect(f.last(P[1], 'hostgone')).toBeDefined(); const thief = await f.come(); f.say(thief, { t: 'host', key: 'thief-thief-1', code, pub: { v: 18 } }); expect(f.last(thief, 'moved')).toBeDefined(); expect(hosts()).toHaveLength(0); f.say(P[1], { t: 'lost', of: 1 }); await f.tick(); expect(hosts()).toHaveLength(1); expect(f.last(P[1], 'boss')).toBeDefined();

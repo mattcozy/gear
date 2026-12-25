@@ -1,12 +1,13 @@
 // Public matches without drawing anything: eight people as rooms, through the local desk (CONFIG=public tools/net/local.sh PORT). Hosts leave, vanish and freeze at different moments.
-const PORT = (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.PORT ?? '8811';
-Object.assign(globalThis, { addEventListener() {}, location: { protocol: 'http:', origin: 'http://localhost:' + PORT }, document: { hidden: false } });
+// In a browser (tools/net/wires.mjs) the same eight run over real lines through the pretend relay.
+const env = (globalThis as unknown as { process?: { env: Record<string, string> } }).process?.env ?? {}, PORT = env.PORT ?? '8811', WEB = typeof window !== 'undefined';
+if (!WEB) Object.assign(globalThis, { addEventListener() {}, location: { protocol: 'http:', origin: 'http://localhost:' + PORT }, document: { hidden: false } });
 const { Room } = await import('../../src/net/room'), { kitOf } = await import('../../src/sim/kit'), { Bot, NORMAL } = await import('../../src/sim/bot'), { Nav } = await import('../../src/sim/nav'), { idle } = await import('../../src/sim/player');
 type R = InstanceType<typeof Room> & { ticks: number; asleep: boolean; lazy: boolean; ends: number };
 const T0 = Date.now(), log = (...a: unknown[]) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a), wait = (n: number) => new Promise((r) => setTimeout(r, n)), until = async (f: () => boolean, what: string, most = 15000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > most) throw new Error('never: ' + what); await wait(20); } return (performance.now() - t) / 1000; };
 let bad = 0; const check = (what: string, ok: boolean, more = '') => { if (!ok) bad++; log(ok ? 'ok  ' : 'FAIL', what, more); };
 const everyone: R[] = [], navs = new Map<string, InstanceType<typeof Nav>>(); let beat = performance.now(), stall = 0; setInterval(() => { const n = performance.now(); if (n - beat > 500) log('this computer stalled for', Math.round(n - beat), 'ms'); stall = Math.max(stall, n - beat); beat = n; }, 50);
-if ((globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TALK) { const was = (Room.prototype as unknown as { desk(m: { t: string }): void }).desk; (Room.prototype as unknown as { desk(m: { t: string }): void }).desk = function (this: { key: string }, m) { if (!['count', 'sig', 'left', 'relay'].includes(m.t)) log('   desk to', this.key.slice(0, 3), JSON.stringify(m).slice(0, 90)); was.call(this, m); }; }
+if (env.TALK || (WEB && location.hash === '#talk')) { const was = (Room.prototype as unknown as { desk(m: { t: string }): void }).desk; (Room.prototype as unknown as { desk(m: { t: string }): void }).desk = function (this: { key: string }, m) { if (!['count', 'sig', 'left', 'relay'].includes(m.t)) log('   desk to', this.key.slice(0, 3), JSON.stringify(m).slice(0, 90)); was.call(this, m); }; }
 function person(name: string): R {
   const r = new Room() as R; (r as unknown as { key: string }).key = name + '-key-123456'; r.ticks = 0; r.asleep = r.lazy = false; r.ends = 0; let stop = 0 as never;
   everyone.push(r); r.onStart = (b) => { const id = b.client.match.map.id; if (!navs.has(id)) navs.set(id, new Nav(b.client.match.space, b.client.match.map.spawns.slice(0, 1))); const nav = navs.get(id)!, brain = new Bot(b.client.me, b.client.match, nav, NORMAL); let last = performance.now(); clearInterval(stop); stop = setInterval(() => { if (r.client !== b.client) return clearInterval(stop); const now = performance.now(); for (; now - last > 1000 / 60; last += 1000 / 60) { r.collect(); b.client.frame(); b.client.press(r.lazy || !b.client.me.alive ? idle() : brain.command()); if (!b.client.starved) r.ticks++; } }, 8) as never; setTimeout(() => r.ready(), 200); };
@@ -14,10 +15,12 @@ function person(name: string): R {
 }
 const { Match } = await import('../../src/sim/match'), { MAPS } = await import('../../src/sim/maps'); for (const m of MAPS) navs.set(m.id, new Nav(new Match(m).space, m.spawns.slice(0, 1)));
 const me = (name: string) => ({ name, op: 'wren', kit: kitOf() }), row = (r: R, name: string) => { const p = r.client!.match.players.find((q) => q.name === name); return p ? { k: p.kills, d: p.deaths, pts: r.client!.match.tally(p).points, bot: p.bot } : null; };
+/** its lines stay open, but nothing answers on them */
+const deaf = (r: R) => { const x = r as unknown as Record<string, unknown>; x.heard = x.packet = () => {}; return () => { delete x.heard; delete x.packet; }; };
 /** gone without a word, like a browser that crashed */
-const vanish = (r: R) => { const x = r as unknown as { ws: WebSocket; clockStop(): void; pulse: never; tries: number; status: string; client: null; hosting: boolean; engine: null }; x.tries = 99; clearInterval(x.pulse); x.clockStop(); x.engine = null; const w = x.ws; x.status = 'off'; x.hosting = false; x.client = null; w.onclose = w.onmessage = null; w.close(); };
+const vanish = (r: R) => { const x = r as unknown as { ws: WebSocket; clockStop(): void; pulse: never; tries: number; status: string; client: null; hosting: boolean; engine: null }; x.tries = 99; clearInterval(x.pulse); x.clockStop(); x.engine = null; deaf(r); const w = x.ws; x.status = 'off'; x.hosting = false; x.client = null; w.onclose = w.onmessage = null; w.close(); };
 /** a phone put away: the line to the desk is open, and nothing moves */
-const freeze = (r: R) => { const x = r as unknown as { clockStop(): void; pulse: never; ws: WebSocket; client: null }, was = x.ws.onmessage, held: MessageEvent[] = []; x.clockStop(); clearInterval(x.pulse); x.ws.onmessage = (e) => { held.push(e); }; return () => { x.ws.onmessage = was; for (const e of held) was!.call(x.ws, e); }; };
+const freeze = (r: R) => { const x = r as unknown as { clockStop(): void; pulse: never; ws: WebSocket; client: null }, was = x.ws.onmessage, held: MessageEvent[] = [], hear = deaf(r); x.clockStop(); clearInterval(x.pulse); x.ws.onmessage = (e) => { held.push(e); }; return () => { hear(); x.ws.onmessage = was; for (const e of held) was!.call(x.ws, e); }; };
 const NAMES = ['Ana', 'Ben', 'Cai', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'], hosts = (P: R[]) => P.filter((p) => p.hosting), on = (r: R) => r.status === 'playing' && !r.moving && !!r.client?.me.alive;
 /** everyone left carries on with one host, on their own score */
 async function handed(what: string, P: R[], gone: () => void) {
@@ -40,5 +43,5 @@ try {
   // someone who does nothing
   const q = M[0] ?? P[0], idler = person('Zed'); idler.lazy = true; idler.find('tdm', me('Zed')); await until(() => on(idler), 'the idler'); const w = await until(() => idler.idle > 0, 'a warning', 80000), g = await until(() => idler.status === 'off', 'removed', 45000); check('idle: warned, then removed', w > 50 && g > 20 && /away/.test(idler.note) && q.status === 'playing', `${w.toFixed(0)} s, then ${g.toFixed(0)} s more. ${idler.note}`);
 } catch (e) { check((e as Error).message, false); for (const r of everyone) log(r.code, r.status, r.hosting ? 'HOST' : '', r.moving ? 'moving' : '', r.client?.me.alive ? 'alive' : '', r.client?.fresh ? 'fresh' : '', r.note, 'boss', (r as unknown as { boss: number }).boss, r.list.map((g) => g.name + ':' + g.link).join(' ')); } log(bad ? bad + ' FAILED' : 'ALL OK');
-(globalThis as unknown as { process: { exit(n: number): void } }).process.exit(bad ? 1 : 0);
+if (WEB) (globalThis as unknown as { done: number }).done = bad ? 1 : 2; else (globalThis as unknown as { process: { exit(n: number): void } }).process.exit(bad ? 1 : 0);
 export {};
