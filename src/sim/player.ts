@@ -1,8 +1,9 @@
 // One player, one tick at a time. The same function runs for you, for bots, and later on the server.
 import { MOVE, HEALTH, TICK } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
-import { AUG, GX, equipOf, type AugmentId, type Kit } from './kit';
+import { AUG, GX, PX, equipOf, type AugmentId, type Kit } from './kit';
 import { gearHands, startRoll, stepGear, stepReel, wearing } from './gear';
+import { has as fitted } from './parts';
 import { KNIFE, SWAP_TIME, recoilAt, type Weapon } from './weapons';
 
 /** What a player is asking for this tick. `forward` and `right` run from -1 to 1. */
@@ -52,6 +53,12 @@ export interface Player {
   height: number; eye: number;
   /** 0 from the hip, 1 fully aimed */
   aim: number;
+  /** Liquid Lens: 0 at the gun's normal aim, 1 zoomed all the way in; and seconds left of being shaken loose by a hard hit */
+  zoom: number; jolt: number;
+  /** Servo Bipod: 0 folded, 1 legs locked and the kick held. Anything between is on its way down */
+  bipod: number;
+  /** Magnetic Feed: seconds since a round last slid into the gun in your hands; and each gun's rest since it last fired or reloaded */
+  fed: number; rested: number[];
   /** what you carry, the rounds in each, and which one is out */
   carry: Weapon[]; mags: number[]; slot: number; swap: number;
   /** what each gun still has to wait before its next shot. Putting it away doesn't skip that. */
@@ -100,7 +107,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0, slideRest: 0, slidePace: 0, slideAsked: false, hop: false, fireHeld: false, fireTap: 0, tapAssisted: false, early: { swap: 0, reload: 0, melee: 0, equip: 0 },
-    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99, streak: 0, earned: [0, 0, 0], steer: 0, bonus: 0,
   };
@@ -335,10 +342,11 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   if (E.melee > 0 && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { E.melee = 0; p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
   if (E.swap > 0 && p.carry.length > 1 && !busy && p.ready < 0 && p.rig < 0) {
     p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = (p.slot + 1) % p.carry.length; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
-    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true; E.swap = E.reload = 0; on('swap');
+    p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = 0; p.bloom = 0; p.aim = 0; p.zoom = 0; p.fed = 99; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true; E.swap = E.reload = 0; on('swap');
   }
   const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && p.swap <= 0 && p.knife <= 0 && !p.sprinting && handsFree(p);
   p.aim = clamp(p.aim + (aiming ? dt : -dt * 1.25) / w.aimTime, 0, 1);
+  stepParts(p, aiming, dt); feed(p, dt);
   p.fireWait -= dt; p.sinceShot += dt;
   if (p.sinceShot > 0.2) p.shots = 0;
   p.bloom = Math.max(0, p.bloom - dt * 3.4);
@@ -347,6 +355,29 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; const n = Math.min(w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; on('reloaded'); } }
   else if (!busy && p.swap <= 0 && p.knife <= 0 && p.ready < 0 && !gearHands(p) && p.spare[p.slot] > 0 && p.ammo < w.magazine && (E.reload > 0 || (p.ammo === 0 && p.sinceShot > Math.max(0.25, Math.min(0.5, w.interval))))) { p.reload = p.reloadAll = (p.ammo ? w.reload : w.reloadEmpty ?? w.reload) * (has(p, 'bearings') ? AUG.reload : 1); E.reload = 0; on('reload'); } else if (p.swap <= 0 && p.ammo >= w.magazine) E.reload = 0;
   if (c.fire && p.ammo === 0 && !p.triggerHeld) on('dry');
+}
+
+/** the lens and the legs. Also run for everyone else's body online, from what can be seen of it */
+export function stepParts(p: Player, aiming: boolean, dt: number) {
+  const L = PX.lens, B = PX.bipod; p.jolt = Math.max(0, p.jolt - dt);
+  p.zoom = clamp(p.zoom + (fitted(p.weapon, 'lens') && aiming && p.aim >= 1 && p.jolt <= 0 ? dt / L.time : -dt / L.back), 0, 1);
+  p.bipod = fitted(p.weapon, 'bipod') && p.crouching && p.grounded && p.slide <= 0 && p.roll <= 0 && p.swap <= 0 && Math.hypot(p.vx, p.vz) < B.still ? Math.min(1, p.bipod + dt / B.time) : 0;
+}
+/** a hard blow shakes the lens loose. It starts again once it has settled */
+export const jolt = (p: Player, amount: number) => { if (amount >= PX.lens.hard) p.jolt = PX.lens.back; };
+/** how wide you see down the sights right now, in degrees */
+export function aimFovOf(p: Player): number {
+  const w = p.weapon; if (!fitted(w, 'lens')) return w.aimFov; const T = PX.lens.times, z = p.zoom * p.zoom * (3 - 2 * p.zoom);
+  return (Math.atan(Math.tan((w.aimFov * Math.PI) / 360) / T ** (z - (w.scope ? 0.5 : 0))) * 360) / Math.PI;
+}
+/** Magnetic Feed: spare rounds slide back in while a gun rests, in your hands or on your back */
+function feed(p: Player, dt: number) {
+  p.fed += dt; const F = PX.feed;
+  p.carry.forEach((w, i) => {
+    if (i === p.slot && p.reload > 0) { p.rested[i] = 0; return; } p.rested[i] = Math.min(F.wait, p.rested[i] + dt); const mine = i === p.slot;
+    if (!fitted(w, 'feed') || p.rested[i] < F.wait - 1e-6 || p.spare[i] <= 0 || (mine ? p.ammo : p.mags[i]) >= w.magazine) return;
+    p.rested[i] -= F.every; p.spare[i]--; if (mine) { p.ammo++; p.fed = 0; } else p.mags[i]++;
+  });
 }
 
 export const shootsSliding = (p: Player) => MOVE.slideFire === 'free' || has(p, 'evasion');
@@ -359,12 +390,12 @@ export function tryFire(p: Player, c: Command): boolean {
   const w = p.weapon, held = p.triggerHeld, fire = c.fire || p.fireTap > 0; if (!c.fire) p.triggerHeld = false;
   if (!fire || !p.alive || p.mantle || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.fireWait > 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) return false;
   if (held && !w.auto) return false;
-  p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; return true;
+  p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; p.rested[p.slot] = 0; return true;
 }
 /** how hard every gun kicks, over the pattern it was given */
 const KICK = 1.25;
 export function kick(p: Player) {
-  const [u, r] = recoilAt(p.weapon, p.shots), s = KICK * (1 - p.aim * 0.15);
+  const [u, r] = recoilAt(p.weapon, p.shots), s = KICK * (1 - p.aim * 0.15) * (p.bipod >= 1 ? PX.bipod.kick : 1);
   p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + 0.17);
 }
 export function spreadOf(p: Player): number {
