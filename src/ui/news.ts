@@ -2,7 +2,8 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
-  { date: 'December 24', title: 'New maps, faster feet', lines: [
+  { date: 'December 24', title: 'New maps, new menus', lines: [
+    'New menus. Play now drops you straight into a match, the lobby shows your code with a link to share, and every gun has its picture in Loadouts.',
     'The Stack is rebuilt: a new training campus at midday. Climb the three-level tower for the view, or fight through a shoot-house whose walls have started moving themselves.',
     'Bargain Morty’s is rebuilt: a big all-night store at 2 AM in the rain, still open with nobody in it. Fight down a glowing fridge aisle, through the stockroom, across a wet charging forecourt and through a car wash you can run through.',
     'Dockyard Grid is rebuilt: a port that runs itself, an hour before sunrise. Fight under the side of a moored ship, through a control office and beneath a crane that never stops.',
