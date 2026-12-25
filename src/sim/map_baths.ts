@@ -17,7 +17,7 @@ export const SUMP = { x0: 12.9, x1: 15.9, z0: 8.3, z1: 9.9, y: -0.4 };
 export const TUB = { x: 18.7, z: -0.5, w: 2.9, h: 0.9 }, ISLE = { x: -18.7, z: -0.5, w: 2.7, h: 0.55 }, PLUNGE = { x: 0, z: -11.5, w: 3.4, d: 1.9, h: 0.95 };
 export const SAUNA = { x0: 9.6, x1: 14.8, z0: NORTH + 0.2, z1: -10.7 };
 /** the broken roof over the pool, and the rooflights over the garden and the hot tub */
-export const BATH_GAPS: Gap[] = [{ x: 0, z: -0.4, w: 15, d: 11.4 }, { x: -18, z: -0.6, w: 5.2, d: 8 }, { x: 18, z: -0.6, w: 5.2, d: 8 }];
+export const BATH_GAPS: Gap[] = [{ x: 0, z: -0.4, w: 15, d: 11.4 }, { x: -18, z: 0.1, w: 5.2, d: 10 }, { x: 18, z: 0.1, w: 5.2, d: 10 }];
 /** each room's own piece of roof: x, z, w, d, height */
 export const ROOFS: [number, number, number, number, number][] = [
   [0, -0.25, 23.4, 16.3, HIGH], [-19.75, -0.8, 16.1, 27.2, LOW], [19.75, -0.8, 16.1, 27.2, LOW], [0, -11.4, 23.4, 6, LOW], [0, 10.35, 23.4, 4.9, LOW],
