@@ -3,6 +3,7 @@ import * as T from 'three';
 import { R } from './renderer';
 import { worldGun } from './armory';
 import type { Camo } from '../sim/weapons';
+import type { PartId } from '../sim/parts';
 
 const W = 480, H = 180, kept = new Map<string, HTMLCanvasElement>();
 let set: { scene: T.Scene; cam: T.OrthographicCamera; to: T.WebGLRenderTarget } | null = null;
@@ -12,9 +13,9 @@ const studio = () => {
   // an sRGB target, so the picture comes back the way a page shows it
   const to = new T.WebGLRenderTarget(W, H, { samples: 4, colorSpace: T.SRGBColorSpace }); return { scene, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 20), to };
 };
-export function gunPicture(id: string, camo: Camo): HTMLCanvasElement {
-  const key = id + camo, had = kept.get(key); if (had) return had;
-  const c = document.createElement('canvas'), { scene, cam, to } = (set ??= studio()), gun = worldGun(id, camo); c.width = W; c.height = H; scene.add(gun); gun.traverse((o) => { o.frustumCulled = false; }); scene.updateMatrixWorld(true);
+export function gunPicture(id: string, camo: Camo, parts: readonly PartId[] = []): HTMLCanvasElement {
+  const key = id + camo + parts.join('+'), had = kept.get(key); if (had) return had;
+  const c = document.createElement('canvas'), { scene, cam, to } = (set ??= studio()), gun = worldGun(id, camo, parts); c.width = W; c.height = H; scene.add(gun); gun.traverse((o) => { o.frustumCulled = false; }); scene.updateMatrixWorld(true);
   const box = new T.Box3().setFromObject(gun), mid = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3()), h = Math.max(size.y, (size.z * H) / W) * 0.51, w = (h * W) / H;
   Object.assign(cam, { left: -w, right: w, top: h, bottom: -h }); cam.position.set(mid.x - 5, mid.y, mid.z); cam.lookAt(mid); cam.updateProjectionMatrix();
   const was = R.getRenderTarget(), tint = R.getClearColor(new T.Color()), alpha = R.getClearAlpha(), px = new Uint8Array(W * H * 4);
@@ -24,24 +25,24 @@ export function gunPicture(id: string, camo: Camo): HTMLCanvasElement {
   g.putImageData(out, 0, 0); kept.set(key, c); return c;
 }
 /** a small copy to put on the page. With `ready`, only if the picture already exists, so nothing is drawn in the middle of a match */
-export function gunThumb(id: string, camo: Camo, ready = false): HTMLCanvasElement | null {
-  const from = kept.get(id + camo) ?? (ready ? null : gunPicture(id, camo)); if (!from) return null;
+export function gunThumb(id: string, camo: Camo, ready = false, parts: readonly PartId[] = []): HTMLCanvasElement | null {
+  const from = kept.get(id + camo + parts.join('+')) ?? (ready ? null : gunPicture(id, camo, parts)); if (!from) return null;
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 240; c.height = 90; c.className = 'gunpic'; g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, 240, 90); return c;
 }
 /* ---------- pictures for the menus: made one at a time, whatever is on the page first ---------- */
-const line = new Map<string, { id: string; camo: Camo; boxes: [HTMLElement, boolean][] }>(); let busy = false, spare = () => false;
-const put = (box: HTMLElement, id: string, camo: Camo, big: boolean) => { const c = big ? document.createElement('canvas') : gunThumb(id, camo)!; if (big) { c.width = W; c.height = H; c.className = 'gunpic'; c.getContext('2d')!.drawImage(gunPicture(id, camo), 0, 0); } box.replaceChildren(c); box.classList.remove('soon'); };
+const line = new Map<string, { id: string; camo: Camo; parts: readonly PartId[]; boxes: [HTMLElement, boolean][] }>(); let busy = false, spare = () => false;
+const put = (box: HTMLElement, id: string, camo: Camo, parts: readonly PartId[], big: boolean) => { const c = big ? document.createElement('canvas') : gunThumb(id, camo, false, parts)!; if (big) { c.width = W; c.height = H; c.className = 'gunpic'; c.getContext('2d')!.drawImage(gunPicture(id, camo, parts), 0, 0); } box.replaceChildren(c); box.classList.remove('soon'); };
 function next() {
   // a gun someone is looking at comes first. The rest only while there is nothing better to do
   let key = '', seen = false; for (const [k, j] of line) { if (j.boxes.some(([b]) => b.isConnected)) { key = k; seen = true; break; } if (!key) key = k; } const j = line.get(key); if (!j || (!seen && !spare())) { busy = false; return; }
-  line.delete(key); gunPicture(j.id, j.camo); for (const [b, big] of j.boxes) if (b.isConnected) put(b, j.id, j.camo, big); setTimeout(() => requestAnimationFrame(next), seen ? 0 : 90);
+  line.delete(key); gunPicture(j.id, j.camo, j.parts); for (const [b, big] of j.boxes) if (b.isConnected) put(b, j.id, j.camo, j.parts, big); setTimeout(() => requestAnimationFrame(next), seen ? 0 : 90);
 }
 const pump = () => { if (!busy) { busy = true; requestAnimationFrame(() => setTimeout(next)); } };
 const OUTLINE = '<svg viewBox="0 0 96 36" aria-hidden="true"><path d="M3 14h20l3-3h26l2 3h38v4H60l-3 5h-9l-3 9h-8l2-9h-9l-4-3-15 5H3z"/></svg>';
 /** a gun's picture for a page. Until it is ready, a plain outline of a gun stands in */
-export function gunSlot(id: string, camo: Camo, big = false): HTMLElement {
-  const box = document.createElement('i'), key = id + camo; box.className = 'gunbox'; if (kept.has(key)) { put(box, id, camo, big); return box; }
-  box.classList.add('soon'); box.innerHTML = OUTLINE; const j = line.get(key); if (j) j.boxes.push([box, big]); else line.set(key, { id, camo, boxes: [[box, big]] }); pump(); return box;
+export function gunSlot(id: string, camo: Camo, parts: readonly PartId[] = [], big = false): HTMLElement {
+  const box = document.createElement('i'), key = id + camo + parts.join('+'); box.className = 'gunbox'; if (kept.has(key)) { put(box, id, camo, parts, big); return box; }
+  box.classList.add('soon'); box.innerHTML = OUTLINE; const j = line.get(key); if (j) j.boxes.push([box, big]); else line.set(key, { id, camo, parts, boxes: [[box, big]] }); pump(); return box;
 }
 /** make these in the background, as long as `free` says nothing is being played */
-export function gunsAhead(all: { id: string; camo: Camo }[], free: () => boolean) { spare = free; for (const { id, camo } of all) if (!kept.has(id + camo) && !line.has(id + camo)) line.set(id + camo, { id, camo, boxes: [] }); pump(); }
+export function gunsAhead(all: { id: string; camo: Camo; parts?: readonly PartId[] }[], free: () => boolean) { spare = free; for (const { id, camo, parts = [] } of all) { const key = id + camo + parts.join('+'); if (!kept.has(key) && !line.has(key)) line.set(key, { id, camo, parts, boxes: [] }); } pump(); }

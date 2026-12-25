@@ -436,7 +436,9 @@ export function kit() {
 }
 
 /** `camo` swaps the painted parts; each gun has its own by default */
-export function sketchGun(i, camo) {
+export function sketchGun(i, camo, parts = []) {
+  // its own sights come off for a red dot, a longer magazine takes more rounds
+  const bare = parts.includes('dot') || (i !== 3 && parts.includes('lens')), long = parts.includes('mag');
   const K = kit(),
     { b, P, F, B, C, X, U, L } = K,
     gm = flat('#3b3f43', 0.46, 0.45),
@@ -477,69 +479,6 @@ export function sketchGun(i, camo) {
       X(m, r, x * 2, 0, y, u, 8);
       X(hole, r * 0.45, x * 2 + 0.0006, 0, y, u, 6);
     }
-  };
-  // hooded reflex sight on a clamp mount
-  const reflex = (y, u) => {
-    B(gm, 0.034, 0.012, 0.066, 0, y + 0.006, u, 0.002);
-    bolts(
-      [
-        [u + 0.018, y + 0.006],
-        [u - 0.018, y + 0.006],
-      ],
-      0.0185,
-      0.0042,
-    );
-    P(
-      bk,
-      [
-        [u + 0.03, y + 0.012],
-        [u + 0.03, y + 0.03],
-        [u + 0.006, y + 0.032],
-        [u - 0.016, y + 0.027],
-        [u - 0.034, y + 0.026],
-        [u - 0.034, y + 0.012],
-      ],
-      0.046,
-      { r: 0.004 },
-    );
-    const c = y + 0.046,
-      hw = 0.027,
-      hh = 0.026;
-    F(
-      bk,
-      [
-        [-hw, c - hh],
-        [hw, c - hh],
-        [hw - 0.001, c + hh * 0.35, 0.008],
-        [hw - 0.009, c + hh, 0.008],
-        [-hw + 0.009, c + hh, 0.008],
-        [-hw + 0.001, c + hh * 0.35, 0.008],
-      ],
-      u - 0.004,
-      u + 0.03,
-      {
-        b: 0.002,
-        holes: [
-          outline(
-            [
-              [-hw + 0.0055, c - hh + 0.008],
-              [hw - 0.0055, c - hh + 0.008],
-              [hw - 0.0065, c + hh * 0.3, 0.006],
-              [hw - 0.013, c + hh - 0.0055, 0.006],
-              [-hw + 0.013, c + hh - 0.0055, 0.006],
-              [-hw + 0.0065, c + hh * 0.3, 0.006],
-            ],
-            0.004,
-            T.Path,
-          ),
-        ],
-      },
-    );
-    X(an, 0.006, 0.008, 0.0265, y + 0.022, u - 0.006);
-    X(an, 0.0055, 0.007, -0.0265, y + 0.022, u + 0.004);
-    b.add(glow('#ff3a22', 7), new T.SphereGeometry(0.0017, 8, 8), 0, c, -(u + 0.012));
-    sy = c;
-    dot = -(u + 0.012);
   };
   // flip-up sights: front has ears round a post, rear has a small ring
   const front = (y, u, e = 1) => {
@@ -760,9 +699,9 @@ export function sketchGun(i, camo) {
       { r: 0.005 },
     );
     C(gm, 0.009, 0.36, 0.425, 0.036);
-    front(0.053, 0.38);
+    if (!bare) front(0.053, 0.38);
     // a lit bead on the front post, so the sights read against dark steel
-    b.add(glow('#ffb23a', 2.6), new T.SphereGeometry(0.0017, 8, 8), 0, 0.0932, -0.3805);
+    if (!bare) b.add(glow('#ffb23a', 2.6), new T.SphereGeometry(0.0017, 8, 8), 0, 0.0932, -0.3805);
     F(
       m,
       [
@@ -872,12 +811,12 @@ export function sketchGun(i, camo) {
       { r: 0.004 },
     );
     for (let k = 0; k < 3; k++) B(hole, 0.018, 0.002, 0.004, 0, 0.044 - k * 0.006, -0.156 - k * 0.005, 0.0005, 0.7);
-    rear(0.05, -0.118, 0.03);
+    if (!bare) rear(0.05, -0.118, 0.03);
     {
       const P = mag.P;
-      const c = (t) => [0.07 + 0.082 * t * t, -0.03 - 0.2 * t],
+      const e0 = long ? 1.36 : 1, c = (t) => [0.07 + 0.082 * e0 * e0 * t * t, -0.03 - 0.2 * e0 * t],
         nr = (t) => {
-          const du = 0.164 * t,
+          const du = 0.164 * e0 * t,
             dy = -0.2,
             l = Math.hypot(du, dy);
           return [-dy / l, du / l];
@@ -999,9 +938,9 @@ export function sketchGun(i, camo) {
     sideRail(0.012, 0.14, 0.068, -0.03);
     sideRail(0.012, 0.14, 0.068, 0.03);
     rail(0.056, 0.15, -0.092);
-    front(0.066, 0.125, 0.5);
-    rear(0.066, -0.082, 0.022);
-    reflex(0.07, 0.012);
+
+
+
     P(
       gm,
       [
@@ -1042,27 +981,13 @@ export function sketchGun(i, camo) {
       0.042,
       { r: 0.005, b: 0.005 },
     );
-    {
-      const { P, X } = mag;
-      P(
-        an,
-        [
-          [-0.056, -0.14],
-          [-0.1, -0.14],
-          [-0.122, -0.236],
-          [-0.078, -0.24],
-        ],
+    { const { P, X } = mag, q0 = long ? 0.07 : 0, q1 = q0 * 0.23; P(an, [[-0.056, -0.14], [-0.1, -0.14], [-0.122 - q1, -0.236 - q0], [-0.078 - q1, -0.24 - q0]],
         0.026,
         { r: 0.003, b: 0.003 },
       );
       P(
         gm,
-        [
-          [-0.075, -0.236],
-          [-0.126, -0.231],
-          [-0.129, -0.244],
-          [-0.076, -0.25],
-        ],
+        [[-0.075 - q1, -0.236 - q0], [-0.126 - q1, -0.231 - q0], [-0.129 - q1, -0.244 - q0], [-0.076 - q1, -0.25 - q0]],
         0.032,
         { r: 0.003 },
       );
@@ -1150,8 +1075,9 @@ export function sketchGun(i, camo) {
         0.0095,
         { r: 0.001, b: 0.001 },
       );
-      mag.b.add(glow('#ffe0a0', 0.7), new T.SphereGeometry(0.0034, 8, 8), 0, 0.067, -0.614);
-      U(brass, 0.002, 0.005, 0, 0.064, 0.614);
+      mag.b.add(glow('#ffe0a0', 0.7), new T.SphereGeometry(0.0036, 10, 8), 0, 0.079, -0.614);
+      U(st, 0.0022, 0.014, 0, 0.071, 0.614, 0.0036);
+      U(brass, 0.0015, 0.0025, 0, 0.0655, 0.3);
       P(
         m,
         [
@@ -1302,7 +1228,7 @@ export function sketchGun(i, camo) {
       { r: 0.008, b: 0.006 },
     );
     guard(-0.034, -0.118, -0.042, -0.094);
-    sy = 0.077;
+    sy = 0.079;
     dot = -0.6;
     lm = 'under';
     mz = [0, 0.036, -0.64];
@@ -1410,6 +1336,7 @@ export function sketchGun(i, camo) {
     rail(0.071, 0.095, 0.05, 0.028);
     rail(0.071, -0.028, -0.132, 0.028);
     const y = 0.13;
+    if (!bare) {
     C(an, 0.0195, -0.09, 0.13, y, 0.0195, 0, 24);
     C(an, 0.037, 0.13, 0.2, y, 0.0195, 0, 28);
     C(an, 0.0385, 0.2, 0.238, y, 0.037, 0, 28);
@@ -1447,10 +1374,8 @@ export function sketchGun(i, camo) {
       for (const q of [-1, 1]) for (const e of [-0.005, 0.005]) U(lt, 0.0028, 0.015, q * 0.0245, y, u + e, 0.0028, 8);
       bolts([[u, 0.088]], 0.0185, 0.005);
     }
-    {
-      const { P } = mag;
-      P(
-        gm,
+    }
+    { const { P } = mag; if (long) { P(gm, [[0.094, -0.12], [0.088, -0.185], [-0.004, -0.191], [-0.002, -0.126]], 0.036, { r: 0.003, b: 0.004 }); P(gm, [[0.092, -0.181], [0.091, -0.193], [-0.008, -0.199], [-0.008, -0.186]], 0.04, { r: 0.003 }); } P( gm,
         [
           [0.098, -0.046],
           [0.092, -0.122],
@@ -1567,28 +1492,28 @@ export function sketchGun(i, camo) {
     );
     bolts([[0.097, 0.112]], 0.0235, 0.006);
     const cy = -0.002,
-      R0 = 0.084,
+      n9 = long ? 9 : 6, at9 = long ? 0.0605 : 0.0505, rc = long ? 0.0172 : 0.0195, R0 = long ? 0.0885 : 0.084,
       D = [];
     for (let k = 0; k < 96; k++) {
       const a = (k / 96) * TAU,
-        f = Math.max(0, Math.cos(6 * a)),
+        f = Math.max(0, Math.cos(n9 * a)),
         r = R0 - 0.0135 * Math.pow(f, 1.4);
       D.push([Math.cos(a) * r, cy + Math.sin(a) * r, 0.001]);
     }
     const chm = [];
-    for (let k = 0; k < 6; k++) {
-      const a = Math.PI / 6 + (k / 6) * TAU,
+    for (let k = 0; k < n9; k++) {
+      const a = Math.PI / n9 + (k / n9) * TAU,
         h = new T.Path();
-      h.absarc(Math.cos(a) * 0.0505, cy + Math.sin(a) * 0.0505, 0.0195, 0, TAU);
+      h.absarc(Math.cos(a) * at9, cy + Math.sin(a) * at9, rc, 0, TAU);
       chm.push(h);
     }
     {
       const { F, C } = mag; // the drum turns
       F(m, D, -0.078, 0.058, { b: 0.004, holes: chm });
-      for (let k = 0; k < 6; k++) {
-        const a = Math.PI / 6 + (k / 6) * TAU;
-        C(k % 2 ? brass : lt, 0.0185, -0.052, 0.05, cy + Math.sin(a) * 0.0505, 0.0185, Math.cos(a) * 0.0505, 16);
-        C(hole, 0.007, -0.053, -0.05, cy + Math.sin(a) * 0.0505, 0.007, Math.cos(a) * 0.0505, 10);
+      for (let k = 0; k < n9; k++) {
+        const a = Math.PI / n9 + (k / n9) * TAU;
+        C(k % 2 ? brass : lt, rc - 0.001, -0.052, 0.05, cy + Math.sin(a) * at9, rc - 0.001, Math.cos(a) * at9, 16);
+        C(hole, 0.007, -0.053, -0.05, cy + Math.sin(a) * at9, 0.007, Math.cos(a) * at9, 10);
       }
     }
     C(m, 0.09, 0.058, 0.07, cy, 0.09, 0, 40);
@@ -1609,7 +1534,7 @@ export function sketchGun(i, camo) {
       { r: 0.002 },
     );
     rail(0.126, 0.076, -0.142, 0.03);
-    reflex(0.136, -0.03);
+
     P(
       gm,
       [

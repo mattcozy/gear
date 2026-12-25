@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { puff } from './materials.js';
 import { arm } from './guns.js';
-import { buildGun, forgeGun, holdOf, type Hold } from './armory';
+import { holdOf, LaserLine, wholeGun, type Hold, type Whole } from './armory';
 import { Rig, type Casing } from './guns/rig';
 import { MOVES } from './guns/moves';
 import { has, type Player } from '../sim/player';
@@ -12,8 +12,9 @@ import { CallIn } from './callin';
 import type { EquipId } from '../sim/kit';
 
 const HAND_FOV = 58;
-interface Held { gun: T.Group; mag: T.Group; bolt: T.Group; left: T.Group; right: T.Group; sy: number; mz: number[]; hold: Hold; pistol: boolean; rig?: Rig }
+interface Held { gun: T.Group; mag: T.Group; bolt: T.Group; left: T.Group; right: T.Group; whole: Whole; mz: number[]; hold: Hold; pistol: boolean; rig?: Rig }
 import type { Camo, Weapon } from '../sim/weapons';
+import { has as fitted, type PartId } from '../sim/parts';
 import { KNIFE } from '../sim/weapons';
 import { flatMetal } from './materials.js';
 const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -22,29 +23,32 @@ const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, 
 
 export class ViewModel {
   readonly root = new T.Group(); private guns = new Map<string, Held>(); private now!: Held; private flash: T.Sprite; private light = new T.PointLight('#ffb45c', 0, 9, 1.6);
-  private kick = 0; private kickV = 0; private twist = 0; private run = 0; private slide = 0; private climb = 0; private wall = 0; private sx = 0; private sy = 0; private bob = 0; private t = 0; private flashT = 0; private raise = 1; private dip = 0;
+  private key = ''; private kick = 0; private kickV = 0; private twist = 0; private run = 0; private slide = 0; private climb = 0; private wall = 0; private sx = 0; private sy = 0; private bob = 0; private t = 0; private flashT = 0; private raise = 1; private dip = 0;
   muzzle = new T.Vector3();
+  /** metres to whatever is under the crosshair. The match sets it: the laser's dot and the rangefinder read it */
+  far = Infinity; private laser = new LaserLine(); private from = new T.Vector3(); private to = new T.Vector3(); private fired = false; private wideFov = 0; private squeeze = 0;
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
-    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root); this.root.add(this.gear.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
+    this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root, this.laser.group); this.laser.hide(); this.root.add(this.gear.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
-  ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo); }
+  ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo, w.parts ?? []); }
   /** bring a weapon into your hands. Each one is built the first time and kept. */
-  hold(id: string, camo: Camo) {
-    const key = id + camo; let h = this.guns.get(key);
+  hold(id: string, camo: Camo, parts?: readonly PartId[]) {
+    // without a list of parts, whichever one you already have with that finish
+    const bare = id + camo; if (!parts) { if (this.now && this.guns.get(this.key) === this.now && this.key.startsWith(bare + '|')) return; const had = [...this.guns.keys()].reverse().find((k) => k.startsWith(bare + '|')); if (had) parts = (had.split('|')[1] || '').split('+').filter(Boolean) as PartId[]; }
+    const key = (this.key = bare + '|' + (parts ?? []).join('+')); let h = this.guns.get(key);
     if (!h) {
-      const made = forgeGun(id, camo);
-      if (made) { const rig = new Rig(made, MOVES[id], '#4a5250'), none = new T.Group(); rig.eject = (k, n) => this.eject(k, n); made.group.traverse((o) => { o.castShadow = false; }); h = { gun: made.group, mag: none, bolt: none, left: rig.left, right: rig.right, sy: made.sy, mz: made.mz, hold: holdOf(id), pistol: false, rig }; this.guns.set(key, h); this.root.add(made.group); }
-    }
-    if (!h) {
-      const gun = buildGun(id, camo), u = gun.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, left = arm(u, '#4a5250', -1) as T.Group, right = arm(u, '#4a5250', 1) as T.Group; gun.add(right, left); gun.traverse((o) => { o.castShadow = false; });
-      h = { gun, mag: u.mag, bolt: u.bolt, left, right, sy: u.sy, mz: u.mz, hold: holdOf(id), pistol: id === 'pistol' }; this.guns.set(key, h); this.root.add(gun);
+      const whole = wholeGun(id, camo, false, parts), { made, group: gun, mz } = whole;
+      if (made) { const rig = new Rig(made, MOVES[id], '#4a5250'), none = new T.Group(); rig.eject = (k, n) => this.eject(k, n); made.group.traverse((o) => { o.castShadow = false; }); h = { gun: made.group, mag: none, bolt: none, left: rig.left, right: rig.right, whole, mz, hold: holdOf(id), pistol: false, rig }; }
+      else { const u = gun.userData, left = arm(u, '#4a5250', -1) as T.Group, right = arm(u, '#4a5250', 1) as T.Group; gun.add(right, left); gun.traverse((o) => { o.castShadow = false; });
+      h = { gun, mag: whole.mag, bolt: whole.bolt, left, right, whole, mz, hold: holdOf(id), pistol: id === 'pistol' }; }
+      this.guns.set(key, h); this.root.add(gun);
     }
     if (this.now === h) return; for (const o of this.guns.values()) o.gun.visible = o === h; this.now = h; h.gun.add(this.flash); this.flash.position.set(h.mz[0], h.mz[1], h.mz[2]); this.raise = 1; h.rig?.draw(); this.drum = this.drumTo = 0;
   }
   /** show every gun, spare part and hand at once, so the graphics card meets them before the match does */
-  parade(on: boolean) { this.call.parade(on); for (const h of this.guns.values()) { h.gun.visible = on || h === this.now; if (h.rig) { h.rig.grab.visible = on; for (const p of Object.values(h.rig.made.parts)) p.visible = true; } } }
+  parade(on: boolean) { this.laser.group.visible = on; this.call.parade(on); for (const h of this.guns.values()) { h.gun.visible = on || h === this.now; if (h.rig) { h.rig.grab.visible = on; for (const p of Object.values(h.rig.made.parts)) p.visible = true; } } }
   /** casings leaving your own gun. The match throws them. */
   eject: (kind: Casing, n: number) => void = () => {};
   readonly gear = new GearView(); readonly call = new CallIn(); private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;
@@ -56,17 +60,17 @@ export class ViewModel {
     const edge = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1 }).translate(0, 0.055, -0.0015), steel), guard = new T.Mesh(new T.BoxGeometry(0.05, 0.009, 0.018).translate(0, 0.052, 0), dark), grip = new T.Mesh(new T.CylinderGeometry(0.0125, 0.0135, 0.11, 10), dark);
     edge.rotation.y = guard.rotation.y = Math.PI / 2; const knife = new T.Group(); knife.add(edge, guard, grip); knife.rotation.set(-0.45, 0, -0.35); this.blade.add(knife, arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.blade.visible = false; this.root.add(this.blade);
   }
-  fire() { const H = this.now.hold; this.kickV += H.kick; this.twist = (Math.random() - 0.5) * 1.4 * H.twist; this.drumTo += Math.PI / 3; this.flashT = 0.04; this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar((0.2 + Math.random() * 0.14) * (H.flash ?? (H.kick > 1.5 ? 1.7 : H.kick < 0.7 ? 0.35 : 1))); }
+  fire() { const H = this.now.hold; this.fired = true; this.kickV += H.kick; this.twist = (Math.random() - 0.5) * 1.4 * H.twist; this.drumTo += Math.PI / 3; this.flashT = 0.04; this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar((0.2 + Math.random() * 0.14) * (H.flash ?? (H.kick > 1.5 ? 1.7 : H.kick < 0.7 ? 0.35 : 1))); }
   draw() { this.raise = 1; this.now?.rig?.draw(); }
   land(hard: boolean) { this.dip = hard ? 1 : 0.5; }
   update(p: Player, dt: number, look: { x: number; y: number }, wallGap: number) {
-    this.hold(p.weapon.id, p.weapon.camo); const N = this.now, H = N.hold; this.t += dt; const k = (r: number) => 1 - Math.exp(-r * dt), a = p.aim * p.aim * (3 - 2 * p.aim), speed = p.grounded ? Math.hypot(p.vx, p.vz) : 0, mv = Math.min(1, speed / 4.5);
+    this.hold(p.weapon.id, p.weapon.camo, p.weapon.parts ?? []); const N = this.now, H = N.hold; this.t += dt; const k = (r: number) => 1 - Math.exp(-r * dt), a = p.aim * p.aim * (3 - 2 * p.aim), speed = p.grounded ? Math.hypot(p.vx, p.vz) : 0, mv = Math.min(1, speed / 4.5);
     this.run += ((p.sprinting ? 1 : 0) - this.run) * k(11); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(13); this.climb += ((p.mantle ? 1 : 0) - this.climb) * k(16); this.raise *= Math.exp(-dt * 8); this.dip *= Math.exp(-dt * 9); this.wall += (Math.min(1, Math.max(0, (0.85 - wallGap) / 0.5)) - this.wall) * k(12);
     // recoil is a spring: a sharp shove back, then a quick settle
     if (this.kickV) { this.kick = Math.min(3, this.kick + this.kickV); this.kickV = 0; } this.kick *= Math.exp(-dt * H.settle); this.twist *= Math.exp(-dt * 15);
     this.sx += (Math.max(-0.07, Math.min(0.07, look.x)) - this.sx) * k(11); this.sy += (Math.max(-0.07, Math.min(0.07, look.y)) - this.sy) * k(11);
     this.bob += speed * dt * (p.sprinting ? 1.75 : 1.95); const bs = mv * (1 - a * 0.88) * (p.crouching ? 0.6 : 1), bx = Math.sin(this.bob) * (0.0085 + this.run * 0.014) * bs, by = -Math.abs(Math.cos(this.bob)) * (0.01 + this.run * 0.012) * bs + Math.sin(this.t * 1.7) * 0.0016 * (1 - a * 0.75);
-    this.flashT -= dt; this.flash.visible = this.flashT > 0; this.light.intensity = this.flashT > 0 ? (H.kick < 0.7 ? 2 : 6) : 0;
+    this.flashT -= dt; const quiet = !!N.whole.fitted?.quiet; this.flash.visible = this.flashT > 0 && !quiet; this.light.intensity = this.flashT > 0 && !quiet ? (H.kick < 0.7 ? 2 : 6) : 0;
 
     // reload, as a story: tip the gun, pull the magazine, bring up a fresh one, seat it, rack the handle
     const G = N.rig?.gun, r = p.reload > 0 && !G ? 1 - p.reload / p.reloadAll : 0, tip = hump(0, 0.14, 0.72, 0.98, r), out = r < 0.42 ? ramp(0.14, 0.34, r) : 1 - ramp(0.44, 0.62, r), hand = hump(0.04, 0.14, 0.64, 0.74, r), seat = hump(0.6, 0.63, 0.64, 0.7, r), rack = hump(0.76, 0.82, 0.86, 0.93, r);
@@ -98,11 +102,21 @@ export class ViewModel {
 if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
 
     const tall = this.cam.aspect < 1 ? 0.62 : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a);
-    g.position.set(m(H.hip[0] * tall, 0) + bx - this.sx * 0.45 - rn * 0.035 - this.wall * 0.03, m(H.hip[1], -N.sy) + by + this.sy * 0.35 - rn * 0.04 - this.raise * 0.3 + tip * (N.pistol ? 0.03 : 0.075) - this.climb * 0.2 - this.dip * 0.035 - this.wall * 0.05 + seat * 0.012 - this.slide * 0.012 - cut * 0.24 - low * 0.17 + work * 0.012 - dipOpen * 0.03, m(H.hip[2], H.aimZ) + Math.min(0.16, this.kick * (0.034 + 0.012 * (1 - a))) + this.wall * 0.16 - tip * 0.05 + rack * 0.02);
+    g.position.set(m(H.hip[0] * tall, -N.whole.eye.x) + bx - this.sx * 0.45 - rn * 0.035 - this.wall * 0.03, m(H.hip[1], -N.whole.eye.y) + by + this.sy * 0.35 - rn * 0.04 - this.raise * 0.3 + tip * (N.pistol ? 0.03 : 0.075) - this.climb * 0.2 - this.dip * 0.035 - this.wall * 0.05 + seat * 0.012 - this.slide * 0.012 - cut * 0.24 - low * 0.17 + work * 0.012 - dipOpen * 0.03, m(H.hip[2], N.whole.eye.z) + Math.min(0.16, this.kick * (0.034 + 0.012 * (1 - a))) + this.wall * 0.16 - tip * 0.05 + rack * 0.02);
     g.rotation.set(this.kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 - low * 0.42 + work * 0.03 + dipOpen * 0.12, this.sx * 1.1 + rn * 0.66 + tip * 0.36 + this.climb * 0.5 + this.wall * 0.5 + 0.02 * (1 - a), this.sx * 1.4 + this.twist * 0.012 - tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 + low * 0.2 - work * 0.1, 'YXZ');
     if (G) { g.position.x += G[0]; g.position.y += G[1]; g.position.z += G[2]; g.rotation.x += G[3]; g.rotation.y += G[4]; g.rotation.z += G[5]; }
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
-    const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.cam.fov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
+    // and a Liquid Lens brings the world closer without the gun growing
+    if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4(g.matrixWorld);
+    this.attached(p, dt, N, a, speed);
+  }
+  /** sights, wheels, legs and lights on whatever is in your hands */
+  private attached(p: Player, dt: number, N: Held, a: number, speed: number) {
+    const { fitted: f, live } = N.whole, r = p as Player & { zoom?: number; bipod?: number; fed?: number }; this.squeeze = fitted(p.weapon, 'lens') ? r.zoom ?? 0 : 0;
+    if (f || live) { const s = { ammo: p.ammo, most: p.weapon.magazine, reload: p.reload > 0 ? 1 - p.reload / p.reloadAll : 0, dt, aim: p.aim, cam: this.cam, since: p.sinceShot, drawn: 9, far: this.far, still: p.alive && (r.bipod !== undefined ? r.bipod > 0 : p.crouching && p.grounded && speed < 0.25), pulled: (r.fed ?? 9) < 0.08, fired: this.fired, squeeze: this.squeeze }; live?.(s); f?.live(s); } this.fired = false;
+    // the beam runs from the box to exactly what is under the crosshair. It goes out while the gun is busy or up at your eye
+    const L = f?.laser; if (!L || !p.alive || p.aim > 0.35 || p.reload > 0 || this.run > 0.3 || this.raise > 0.12 || this.slung > 0.2 || p.knife > 0 || p.ready >= 0 || this.wall > 0.4 || !N.gun.visible) { this.laser.hide(); return; }
+    this.from.set(L.at[0], L.at[1], L.at[2]); const ride = L.on ? N.rig?.made.parts[L.on] ?? N.mag : null; this.from.applyMatrix4(N.gun.matrixWorld); if (ride) ride.updateWorldMatrix(true, false); this.cam.worldToLocal(this.from); this.laser.set(this.from, this.to.set(0, 0, -Math.min(this.far, 45) + 0.03), this.far < 45);
   }
 }

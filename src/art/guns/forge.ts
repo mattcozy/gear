@@ -6,6 +6,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO } from '../guns.js';
 import { Batch, cloth, gunmetal, poly, rbox } from '../materials.js';
 import type { Camo } from '../../sim/weapons';
+import type { PartId } from '../../sim/parts';
 
 export type P2 = [number, number, number?];
 type V3 = [number, number, number];
@@ -20,10 +21,12 @@ const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex),
 /** the shades on the rack */
 export const inks = () => ({
   black: steel('#33373b', 2.2), blued: steel('#2b3038', 2.3), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
-  hole: matte('#060607', 1), rubber: matte('#1c1d1f', 1.3), polymer: matte('#2a2c2f', 1.5), tan: matte('#7b6a4e', 1.3), olive: matte('#4b5040', 1.35), red: matte('#8e231a', 1.3), white: matte('#cfd0ca', 1),
+  park: steel('#4c5347', 1.8), hole: matte('#060607', 1), rubber: matte('#1c1d1f', 1.3), polymer: matte('#2a2c2f', 1.5), tan: matte('#7b6a4e', 1.3), olive: matte('#4b5040', 1.35), red: matte('#8e231a', 1.3), white: matte('#cfd0ca', 1),
   canvas: { mat: clothOf(), c: tone('#8a8064'), edge: 1.1 } as Ink, strap: { mat: clothOf(), c: tone('#5c4a33'), edge: 1.2 } as Ink,
 });
 export type Inks = ReturnType<typeof inks>;
+/** does this gun lose its own sights? */
+export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || (!scope && parts.includes('lens'));
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
 export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: shared('camo' + camo, () => CAMO(camo)), c: new T.Color(1, 1, 1), edge: camo === 'walnut' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });
@@ -43,12 +46,14 @@ interface Cut { r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number;
 /** one body of the gun. Moving parts each get their own, with the point they turn about. */
 export class Bench {
   private b = new Batch(); readonly group = new T.Group(); private n = 0;
+  /** everything put on while this is above 1 comes out that much broader, side to side */
+  wide = 1;
   constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.group.position.set(...pivot); }
   /** lay a texture straight on, shade the piece, and brighten the edges hands and slings have rubbed. `edge` tells which faces those are. */
   put(k: Ink, g: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, edge?: (n: T.Vector3) => boolean) {
     g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, count = p.count, col = new Float32Array(count * 3), uv = new Float32Array(count * 2), A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), v = 0.93 + ((this.n++ * 0.618) % 1) * 0.14, worn: boolean[] = [];
     for (let t = 0; t < count; t += 3) { A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); worn.push(!!edge && edge(B.cross(C).normalize())); }
-    g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)));
+    g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1))); if (this.wide !== 1) g.applyMatrix4(new T.Matrix4().makeScale(this.wide, 1, 1));
     const s = (k.mat as T.Material).userData.camo ? 3.4 : 5;
     for (let t = 0; t < count; t += 3) {
       A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); B.cross(C); const nx = Math.abs(B.x), ny = Math.abs(B.y), nz = Math.abs(B.z), end = nz > nx && nz > ny;
@@ -152,10 +157,10 @@ export class Bench {
 }
 
 /** what a finished gun hands over */
-export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; live?: (s: Live) => void }
+export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; /** how far sideways from the barrel the sight line is */ sx?: number; /** how wide the front hand has to open */ span?: number; live?: (s: Live) => void }
 /** what a gun is told every frame while you hold it */
 export interface Live { ammo: number; most: number; reload: number; dt: number; aim: number; cam: T.Camera; since: number; drawn: number }
-export type Maker = (camo: Camo, lite: boolean) => Made;
+export type Maker = (camo: Camo, lite: boolean, parts?: readonly PartId[]) => Made;
 /** put the moving parts on the body */
 export function assemble(body: Bench, parts: Record<string, Bench>, rest: Omit<Made, 'group' | 'parts'>): Made {
   const group = body.build(), out: Record<string, T.Group> = {}; for (const [k, b] of Object.entries(parts)) { out[k] = b.build(); group.add(out[k]); } return { group, parts: out, ...rest };

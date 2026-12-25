@@ -2,7 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
-  { date: 'December 24', title: 'New maps, new menus', lines: [
+  { date: 'December 24', title: 'New maps, new menus, new guns', lines: [
+    'Attachments: put up to three on every gun. Red dots, silencers and longer magazines, plus a lens that zooms while you hold your aim, a grip that fights the kick and a feed that reloads itself.',
+    'Guns are sorted by kind, from assault rifles to launchers, and every gun has its own sights now. The M4 and Warmonger are much wider.',
     'New menus. Play now drops you straight into a match, the lobby shows your code with a link to share, and every gun has its picture in Loadouts.',
     'The Stack is rebuilt: a new training campus at midday. Climb the three-level tower for the view, or fight through a shoot-house whose walls have started moving themselves.',
     'Bargain Morty’s is rebuilt: a big all-night store at 2 AM in the rain, still open with nobody in it. Fight down a glowing fridge aisle, through the stockroom, across a wet charging forecourt and through a car wash you can run through.',
