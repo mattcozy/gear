@@ -82,7 +82,7 @@ const outer: Solid[] = [
   ...tunnel(-11.6, -23.6, '#766254', 'QUILLHAVEN 0412'), barrier(1.4, -23.8, PI / 2 + 0.1), pack(6.4, -21.9, 0.1), cage(18.6, -21.2, 0.3), cage(-19.4, -21, 0.4),
   s('tw', 11.6, -24.8, CL, CW, CH, { r: 0.04 }), s('tw', 11.2, -24.9, CL, CW, CH * 2, { b: CH, r: -0.06 }), s('tw', 12.4, -24.6, CL, CW, CH * 3, { b: CH * 2, r: 0.42 }), s('tw', 11.6, -24.9, CW, CL, CH * 4, { b: CH * 3, r: 0.2 }), s('tw', 16.05, -24.9, 2.44, 2.6, CL, { r: 0.05 }),
   // the quay
-  barrier(-3.2, 23.4, PI / 2), s('reel', 6, 23.2, 1.7, 1.2, 1.7, { r: 0.3 }), cage(11, 17.9, 0.25), pack(-1.6, 18.8, 0.2), cage(1.8, 25.4, 0.1), s('kiosk', -5.4, 25.6, 1.9, 1.1, 2.3), s('kiosk', 21.8, 25.6, 1.9, 1.1, 2.3),
+  barrier(-3.2, 23.4, PI / 2), s('reel', 6, 23.2, 1.7, 1.2, 1.7, { r: 0.3 }), cage(11, 17.9, 0.25), pack(-1.6, 18.8, 0.2), cage(1.8, 25.4, 0.1), s('kiosk', -5.4, 25.6, 1.9, 1.1, 2.3), s('kiosk', -5.6, -26.7, 1.9, 1.1, 2.3), s('kiosk', -29.9, -6.8, 1.1, 1.9, 2.3), s('kiosk', 29.9, 10.8, 1.1, 1.9, 2.3), charger(-6.8, 15.8), s('kiosk', 21.8, 25.6, 1.9, 1.1, 2.3),
   ...[-1, 1].map((q) => s('straddle', S.x, S.z + q * (S.gap + S.side) / 2, S.L, S.side, 1.9)),
   s('box', S.x, S.z, CL, CW, S.low + CH, { b: S.low, color: '#694c45', label: 'QUILLHAVEN 3090 hung' }),
   ...LEGS.map(([x, z]) => s('crane-leg', x, z, 2.6, 0.9, 1.1)), ...LEGS.map(([x, z]) => s('crane-post', x, z, 0.9, 0.9, 15)),
@@ -93,9 +93,9 @@ const at = (x: number, z: number, yaw: number): Spawn => ({ x, y: 0, z, yaw });
 export const DOCKYARD: GameMap = {
   id: 'dockyard', name: 'Dockyard Grid', halfX: HX, halfZ: HZ, side: 'x', home: 6, solids: [...centre, ...cabin, ...office, ...outer],
   spawns: [
-    at(-28, -16.4, W), at(-28.3, -12, W), at(-28, -4.2, W), at(-28.3, 1, W), at(-28, 10.4, W), at(-28, 16, W),
-    at(28, 14.8, E), at(28.3, 5.8, E), at(28, 1.6, E), at(28.3, -3, E), at(28, -12.2, E), at(28, -16, E),
-    at(-17.8, -25.6, W), at(-2.4, -25.9, SO), at(20.6, -25.4, E), at(-19.6, 25.4, W), at(4.6, 21.2, E), at(22.2, 23.4, E), at(-20.8, -14.4, W), at(25.8, 18.6, E), at(20.8, -14.6, N),
+    at(-28, -16.4, W), at(-28, -13, W), at(-28, -4.2, W), at(-28.3, 1, W), at(-26, 13, W), at(-28, 16, W),
+    at(28, 14.8, E), at(28.3, 5.8, E), at(28, 1.6, E), at(28.3, -3, E), at(27.5, -13, E), at(28, -16, E),
+    at(-16, -26.2, W), at(-6, -24.4, SO), at(18.5, -26.3, E), at(-19.6, 25.4, W), at(4.6, 21.2, E), at(23.5, 22, E), at(-22.5, -21, W), at(25.8, 18.6, E), at(21, -15, N),
   ],
   targets: [
     { x: -7.6, y: 0, z: -5.6, yaw: 1.2 }, { x: 6.2, y: 0, z: 2.6, yaw: 2.4 }, { x: -17.3, y: UP, z: -6.2, yaw: 2.2 }, { x: 8, y: UP, z: -8.2, yaw: PI / 2 }, { x: 15.6, y: 0, z: -2.4, yaw: PI / 2 },
