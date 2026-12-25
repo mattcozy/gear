@@ -29,15 +29,15 @@ const stairs = (x: number, z: number, dx: number, dz: number, width: number): So
 const tunnel = (x: number, z: number, color: string, label: string): Solid[] => [...[-1, 1].map((q) => s('tunnel-part', x, z + q * (CW / 2 - 0.05), CL, 0.1, CH)), s('tunnel', x, z, CL, CW, CH, { b: CH - 0.1, color, label })];
 
 const centre: Solid[] = [
-  box(-2.1, 13.5, PI / 2, '#574842', 'QUILLHAVEN 4471'), box(-1.9, 11.02, PI / 2, '#a9aba9', 'VESSAMER 2080 reefer'),
+  box(-2.1, 13.5, PI / 2, '#574842', 'QUILLHAVEN 4471'), box(-1.9, 11.02, PI / 2, '#919391', 'VESSAMER 2080 reefer'),
   box(9, -0.2, 0, '#694c45', 'QUILLHAVEN 9013'), box(11.5, -0.6, 0, '#8b8982', 'OSTRELANE 3312'),
   // three in a row with one dropped across the top at an angle
   box(3.3, -2, 0.05, '#525e57', 'OSTRELANE 0077'), box(-2, -1.5, 0.05, '#887c65', 'QUILLHAVEN 1156'), box(-6.6, 0.1, 0.1, '#4d5964', 'VESSAMER 6604'), box(-4.3, -1.1, -PI / 4 - 0.2, '#6e4841', 'QUILLHAVEN 7008', TOP),
   box(-13.2, -2.7, 0.04, '#6a6f66', 'OSTRELANE 5520'), box(1.3, -11.7, PI / 2 + 0.03, '#585c60', 'VESSAMER 1919 reefer'), box(-10, -13, -0.42, '#766254', 'QUILLHAVEN 3365'),
-  box(-11.7, 9.2, PI / 4 + 0.1, '#b0b1ae', 'OSTRELANE 8841 reefer'), pack(-14.4, 11.4, 0.5),
+  box(-11.7, 9.2, PI / 4 + 0.1, '#979896', 'OSTRELANE 8841 reefer'), pack(-14.4, 11.4, 0.5),
   ...tunnel(3.2, 18.6, '#696c5e', 'OSTRELANE 2468'),
   agv(-15.8, -16.2, 0.9), agv(-16.8, 15.2, 1.9, 'reefer'), agv(13.6, 10, -0.9), agv(17.6, -1.4, 0.06, 'dry'),
-  s('box', -16.8, 15.2, CW, CL, 1.28 + CH, { b: 1.28, r: 1.9, color: '#a4a6a5', label: 'VESSAMER 5108 reefer' }),
+  s('box', -16.8, 15.2, CW, CL, 1.28 + CH, { b: 1.28, r: 1.9, color: '#8d8f8e', label: 'VESSAMER 5108 reefer' }),
   s('box', 17.6, -1.4, CW, CL, 1.28 + CH, { b: 1.28, r: 0.06, color: '#716251', label: 'OSTRELANE 6172' }), box(8.4, 13.8, 0.12, '#546269', 'VESSAMER 8327'), box(17.6, -16.4, 0.35, '#574842', 'OSTRELANE 4419'), box(-5.6, -17.6, 0.08, '#8b8982', 'QUILLHAVEN 5096'),
   pack(-19.4, 5.6, PI / 2), cage(3.2, 9.7, 0.15), charger(20.2, 6.6, PI / 2), pack(20, 8.4, PI / 2 - 0.15), cage(17.6, 15.4, 0.2), cage(6.2, 7, -0.3), cage(-6.6, 5.2, 0.2),
   // west deck and the catwalk across the yard
@@ -71,10 +71,10 @@ const S = STRADDLE;
 const outer: Solid[] = [
   s('edge', 0, -HZ - 0.5, HX * 2 + 2, 1, 14, { soft: true }), s('edge', 0, QUAY + 0.5, HX * 2 + 2, 1, 14, { soft: true }), s('edge', -HX - 0.5, 0, 1, HZ * 2 + 2, 14, { soft: true }), s('edge', HX + 0.5, 0, 1, HZ * 2 + 2, 14, { soft: true }),
   // west: a broken wall of containers screens the spawn, with three ways out
-  box(-23.4, -14.4, 0, '#546269', 'VESSAMER 3141'), box(-23.4, -14.4, 0.03, '#8b8982', 'OSTRELANE 1207', TOP), box(-23.7, -1, 0.02, '#a9aba9', 'QUILLHAVEN 8080 reefer', { d: FORTY }), box(-23.7, -2.6, 0.05, '#4d5964', 'VESSAMER 7205', TOP), box(-23.4, 14.6, -0.05, '#525e57', 'OSTRELANE 6650'),
+  box(-23.4, -14.4, 0, '#546269', 'VESSAMER 3141'), box(-23.4, -14.4, 0.03, '#8b8982', 'OSTRELANE 1207', TOP), box(-23.7, -1, 0.02, '#919391', 'QUILLHAVEN 8080 reefer', { d: FORTY }), box(-23.7, -2.6, 0.05, '#4d5964', 'VESSAMER 7205', TOP), box(-23.4, 14.6, -0.05, '#525e57', 'OSTRELANE 6650'),
   barrier(-24.4, 8.2, 0.12), cage(-26.2, -18.4, 0.2), pack(-20.8, -4.2, 0.1), cage(-27.2, 20.6, 0.3),
   // east, the same idea turned round
-  box(23.4, 14, 0, '#694c45', 'QUILLHAVEN 5523'), box(23.4, 14, -0.04, '#4d5964', 'VESSAMER 4410', TOP), box(23.7, 1, -0.02, '#6a6f66', 'OSTRELANE 9034', { d: FORTY }), box(23.7, 2.8, 0.03, '#a4a6a5', 'VESSAMER 2266 reefer', TOP), box(23.4, -14.6, 0.05, '#887c65', 'QUILLHAVEN 2719'),
+  box(23.4, 14, 0, '#694c45', 'QUILLHAVEN 5523'), box(23.4, 14, -0.04, '#4d5964', 'VESSAMER 4410', TOP), box(23.7, 1, -0.02, '#6a6f66', 'OSTRELANE 9034', { d: FORTY }), box(23.7, 2.8, 0.03, '#8d8f8e', 'VESSAMER 2266 reefer', TOP), box(23.4, -14.6, 0.05, '#887c65', 'QUILLHAVEN 2719'),
   barrier(24.4, -8.2, 0.1), cage(26.6, 11, -0.2), pack(20.8, 4, 0.2), cage(27.3, -20.6, -0.2),
   // charging bays, one in each far corner
   agv(-27.4, -23.6, 0, 'dock'), charger(-24.4, -26.4), agv(27.4, 23.2, 0, 'dock'), charger(24.6, 26.2, PI),
