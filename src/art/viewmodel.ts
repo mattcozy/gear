@@ -74,7 +74,7 @@ export class ViewModel {
 
     // reload, as a story: tip the gun, pull the magazine, bring up a fresh one, seat it, rack the handle
     const G = N.rig?.gun, r = p.reload > 0 && !G ? 1 - p.reload / p.reloadAll : 0, tip = hump(0, 0.14, 0.72, 0.98, r), out = r < 0.42 ? ramp(0.14, 0.34, r) : 1 - ramp(0.44, 0.62, r), hand = hump(0.04, 0.14, 0.64, 0.74, r), seat = hump(0.6, 0.63, 0.64, 0.7, r), rack = hump(0.76, 0.82, 0.86, 0.93, r);
-    const style = H.reload; let dipOpen = 0; N.rig?.pose(p, dt, this.cam); N.mag.visible = out < 0.93; N.bolt.position.z = 0; N.bolt.rotation.z = 0; if (!G) N.right.position.set(0, 0, 0);
+    const style = H.reload; let dipOpen = 0; N.rig?.pose(p, dt); N.mag.visible = out < 0.93; N.bolt.position.z = 0; N.bolt.rotation.z = 0; if (!G) N.right.position.set(0, 0, 0);
     if (style === 'pistol') { N.mag.position.set(0, -out * 0.3, out * 0.05); N.left.position.set(-out * 0.04, -out * 0.3 - hand * 0.05 + rack * 0.1, hand * 0.03 + rack * 0.02); N.left.rotation.set(0, 0, -out * 0.3); }
     else if (style === 'break') {
       // 769: snap the barrels open on their hinge, thumb in two shells, flick it shut
@@ -114,7 +114,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
   /** sights, wheels, legs and lights on whatever is in your hands */
   private attached(p: Player, dt: number, N: Held, a: number, speed: number) {
     const { fitted: f, live } = N.whole, r = p as Player & { zoom?: number; bipod?: number; fed?: number }; this.squeeze = fitted(p.weapon, 'lens') ? r.zoom ?? 0 : 0;
-    if (f || live) { const s = { ammo: p.ammo, most: p.weapon.magazine, reload: p.reload > 0 ? 1 - p.reload / p.reloadAll : 0, dt, aim: p.aim, cam: this.cam, since: p.sinceShot, drawn: 9, far: this.far, still: p.alive && (r.bipod !== undefined ? r.bipod > 0 : p.crouching && p.grounded && speed < 0.25), pulled: (r.fed ?? 9) < 0.08, fired: this.fired, squeeze: this.squeeze }; live?.(s); f?.live(s); } this.fired = false;
+    N.rig?.settle(p, this.cam); if (f || live) { const s = { ammo: p.ammo, most: p.weapon.magazine, reload: p.reload > 0 ? 1 - p.reload / p.reloadAll : 0, dt, aim: p.aim, cam: this.cam, since: p.sinceShot, drawn: 9, far: this.far, still: p.alive && (r.bipod !== undefined ? r.bipod > 0 : p.crouching && p.grounded && speed < 0.25), pulled: (r.fed ?? 9) < 0.08, fired: this.fired, squeeze: this.squeeze }; live?.(s); f?.live(s); } this.fired = false;
     // the beam runs from the box to exactly what is under the crosshair. It goes out while the gun is busy or up at your eye
     const L = f?.laser; if (!L || !p.alive || p.aim > 0.35 || p.reload > 0 || this.run > 0.3 || this.raise > 0.12 || this.slung > 0.2 || p.knife > 0 || p.ready >= 0 || this.wall > 0.4 || !N.gun.visible) { this.laser.hide(); return; }
     this.from.set(L.at[0], L.at[1], L.at[2]); const ride = L.on ? N.rig?.made.parts[L.on] ?? N.mag : null; this.from.applyMatrix4(N.gun.matrixWorld); if (ride) ride.updateWorldMatrix(true, false); this.cam.worldToLocal(this.from); this.laser.set(this.from, this.to.set(0, 0, -Math.min(this.far, 45) + 0.03), this.far < 45);

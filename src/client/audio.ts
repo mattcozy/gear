@@ -77,6 +77,8 @@ export const sound = {
   },
   /** attachments: a round drawn into the magazine, and the bipod's legs snapping down or folding away */
   feed(at?: Vec3) { hit(near(at, 10, 0.02), 'shellin', 0.4, { rate: 1.5, cut: 0.09 }); }, legs(down: boolean, at?: Vec3) { hit(near(at, 14, 0.03), down ? 'hv_in' : 'hv_out', 0.42, { rate: down ? 1.25 : 1.4, cut: 0.16 }); },
+  /** the Liquid Lens taking up its squeeze: a soft, low swell, only in your own ears */
+  bend() { const o = near(undefined, 1, 0); if (!o || !ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = o.t; s.type = 'triangle'; s.frequency.setValueAtTime(70, t); s.frequency.linearRampToValueAtTime(122, t + 0.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.12); g.gain.linearRampToValueAtTime(0.0001, t + 0.55); s.connect(g).connect(o.node); s.start(t); s.stop(t + 0.6); },
   shoot(gun: string, at?: Vec3, quiet = false) { if (quiet) { sound.hush(gun, at); return; } const [name, reach, wet, gain] = GUNS[gun] ?? GUNS.amx27, o = near(at, reach, at ? wet * 1.4 : wet); hit(o, name, gain * (at ? 0.9 : 1), { wander: 0.03 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); } },
   /** the gunship, played end to end for as long as it is up there */
   rotor(at: Vec3) { hit(near(at, 75, 0.2), 'rotor', 0.75, { wander: 0.01 }); }, cannon(at: Vec3) { hit(near(at, 120, 0.4), 'cannon', 0.85, { wander: 0.03 }); },

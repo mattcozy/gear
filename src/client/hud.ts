@@ -30,7 +30,7 @@ const RETICLE: Record<string, string> = {
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
-  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em></div><div class="slot gear"><b></b><em></em><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em></div><div class="slot gear"><b></b><em></em><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
   btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
   /** your rank icon, set as a match starts */ badge = '';
   /** the GEAR slot: ready, going on, running down, or used */
@@ -92,9 +92,9 @@ export class Hud {
   private pics = new Map<string, HTMLElement>(); private badges = new Map<MedalId, HTMLElement>(); private queue: MedalId[] = []; private shownMeds: { id: MedalId; t: number }[] = []; private ptsT = 0; private paidSum = 0; private warmT = 0; private newMatch = true;
   /** put every death and medal picture this match can need on the page, unseen, during the countdown */
   rehearse(foes: Player[], all: Player[]) {
-    for (const p of all) for (const w of p.kit.guns) gunPicture(w.id, w.camo); if (!this.newMatch) return; this.newMatch = false;
+    for (const p of all) for (const w of p.kit.guns) gunPicture(w.id, w.camo, w.parts); if (!this.newMatch) return; this.newMatch = false;
     const pic = this.dead.querySelector('.pic')!, put = (key: string, make: () => HTMLElement) => { let e = this.pics.get(key); if (!e) this.pics.set(key, (e = make())); if (!e.isConnected) pic.append(e); }, icon = (html: string) => () => { const e = document.createElement('div'); e.innerHTML = html; return e; };
-    for (const p of foes) for (const w of p.kit.guns) put(w.id + w.camo, () => gunPicture(w.id, w.camo)); for (const e of EQUIPMENT) put(e.id, icon(equipIcon(e.id))); put('knife', icon(actionIcon('knife'))); put('magnet', icon(gearIcon('magnet'))); for (const s of STREAKS) put(s.id, icon(streakIcon(s.id)));
+    for (const p of foes) for (const w of p.kit.guns) put(w.id + w.camo + (w.parts?.join() ?? ''), () => gunPicture(w.id, w.camo, w.parts)); for (const e of EQUIPMENT) put(e.id, icon(equipIcon(e.id))); put('knife', icon(actionIcon('knife'))); put('magnet', icon(gearIcon('magnet'))); for (const s of STREAKS) put(s.id, icon(streakIcon(s.id)));
     this.root.classList.add('warming'); this.warmT = 1;
   }
   /** who got you, with what, and the GEAR they carry. Gone the moment you are back. */
@@ -138,7 +138,7 @@ export class Hud {
   hit(kill: boolean) { this.mark.className = 'abs mark'; void this.mark.offsetWidth; this.mark.classList.add(kill ? 'kill' : 'hit'); }
   kill(by: Player, who: Player, weapon: string, head: boolean, me: Player) {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
-    const gun = by.kit.guns.find((g) => g.name === weapon), art = by === who ? null : gun ? gunThumb(gun.id, gun.camo, true) : null, id = EQUIPMENT.find((q) => q.name === weapon)?.id, G = GEARS.find((g) => g.name === weapon), K = STREAKS.find((s) => s.name === weapon), icon = by === who || art ? '' : id ? equipIcon(id) : G ? gearIcon(G.id) : K ? streakIcon(K.id) : weapon === 'Knife' ? actionIcon('knife') : '';
+    const gun = by.kit.guns.find((g) => g.name === weapon), art = by === who ? null : gun ? gunThumb(gun.id, gun.camo, true, gun.parts) : null, id = EQUIPMENT.find((q) => q.name === weapon)?.id, G = GEARS.find((g) => g.name === weapon), K = STREAKS.find((s) => s.name === weapon), icon = by === who || art ? '' : id ? equipIcon(id) : G ? gearIcon(G.id) : K ? streakIcon(K.id) : weapon === 'Knife' ? actionIcon('knife') : '';
     if (art || icon) { w.className = 'how'; w.textContent = ''; w.setAttribute('role', 'img'); w.setAttribute('aria-label', weapon + (head ? ', headshot' : '')); if (art) w.append(art); else w.innerHTML = icon; if (head) w.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" class="hs"><circle cx="12" cy="12" r="7"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7"/></svg>'); }
     if (by === who) w.textContent = weapon === FELL.name ? 'fell' : 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
@@ -146,7 +146,7 @@ export class Hud {
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number, far = false) { this.blips.set(p.id, { x: p.x, z: p.z, t: now, far }); }
   reset(team: number, rules: Rules) { this.newMatch = true; this.clearMedals(); this.gearText = this.runText = ''; this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
-  scope(on: boolean) { this.lens.classList.toggle('on', on); }
+  scope(on: boolean, gun = '') { this.lens.classList.toggle('on', on); if (on && this.lens.dataset.gun !== gun) this.lens.dataset.gun = gun; }
   count(n: number) { if (n === this.counted) return; this.counted = n; this.timer.textContent = n > 0 ? String(n) : ''; if (n > 0 && n < 4) sound.tick(); }
   result(t: string, m: Match, me: Player) { this.say('', 0); this.clearMedals(); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }
   /** hold to see the scoreboard */
