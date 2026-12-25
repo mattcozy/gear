@@ -56,7 +56,7 @@ export const MACHINES: Record<string, [wide: number, high: number]> = { frag: [0
 export interface Sensed extends Vec3 { wide: number; high: number }
 export function machines(m: Match, p: Player): Sensed[] {
   const out: Sensed[] = [], R = AUG.machine.range; if (!has(p, 'machine') || !p.alive) return out;
-  for (const list of [m.things, m.rounds.map((r) => ({ ...r, kind: 'round' })), m.doubles.map((d) => ({ ...d, kind: 'double' })), m.strikes.list] as { x: number; y: number; z: number; who: number; kind: string }[][]) for (const t of list) { const s = MACHINES[t.kind], by = s && m.get(t.who); if (by && by.team !== p.team && Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) < R) out.push({ x: t.x, y: t.y, z: t.z, wide: s[0], high: s[1] }); }
+  for (const list of [m.things, m.rounds.map((r) => ({ ...r, kind: 'round' })), m.doubles.map((d) => ({ x: d.body.x, y: d.body.y, z: d.body.z, who: d.who, kind: 'double' })), m.strikes.list] as { x: number; y: number; z: number; who: number; kind: string }[][]) for (const t of list) { const s = MACHINES[t.kind], by = s && m.get(t.who); if (by && by.team !== p.team && Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) < R) out.push({ x: t.x, y: t.y, z: t.z, wide: s[0], high: s[1] }); }
   return out;
 }
 

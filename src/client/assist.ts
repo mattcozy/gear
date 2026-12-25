@@ -20,7 +20,7 @@ export class Assist {
     };
     for (const p of match.players) if (p !== me && p.alive && p.team !== me.team && p.protection <= 0) look('p' + p.id, { x: p.x, y: p.y + p.height * 0.66, z: p.z }, p.slide > 0, /* it can't see a Chameleon Hood any better than you can */ p.veil < 1 ? 45 * p.veil : 45);
     // and it falls for a Body Double, or its silence would give one away
-    for (const d of match.doubles) if (match.get(d.who)?.team !== me.team) look('d' + d.id, { x: d.x, y: d.y + 1.2, z: d.z }, false);
+    for (const d of match.doubles) if (match.get(d.who)?.team !== me.team) look('d' + d.id, { x: d.body.x, y: d.body.y + 1.2, z: d.body.z }, false);
     match.targets.forEach((t, i) => { if (t.down <= 0) look('t' + i, { x: t.x, y: t.y + 1.15, z: t.z }, false); });
     return best;
   }

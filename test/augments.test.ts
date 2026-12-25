@@ -1,3 +1,4 @@
+import { bodyOf } from '../src/sim/gear2';
 import { describe, expect, it } from 'vitest';
 import { AUG, kitOf, type AugmentId, type EquipId } from '../src/sim/kit';
 import { cold, machines, traceOf } from '../src/sim/augments';
@@ -85,6 +86,7 @@ describe('Head', () => {
     const d = duel(['blackbox']); d.m.damage(d.q, d.p, 200, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1, z: -10 }, 10, 'AMX-27'); d.go(0.5); expect(d.p.radio).toBe(0); d.p.z = -9.2; d.go(TICK * 2); expect(d.p.radio).toBeGreaterThan(2.9); d.go(3.2); expect(d.p.radio).toBe(0); expect(d.of('pickup').filter((e) => e.what === 'radio')).toHaveLength(1);
     const o = duel([], ['blackbox']); o.m.damage(o.q, o.p, 200, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1, z: -10 }, 10, 'AMX-27'); o.p.z = -10; o.go(0.2); expect(o.p.radio).toBe(0);
   });
+  it('Machine Sense: sees through a Body Double, at the place it has walked to', () => { const d = duel(['machine']); const body = bodyOf(d.q); Object.assign(body, { x: 2, y: 0, z: -11 }); d.m.doubles.push({ id: 9, who: d.q.id, body, health: 1, age: 0, heading: 0, wait: 9, side: 0, bent: 0 }); const all = machines(d.m, d.p); expect(all).toHaveLength(1); expect(all[0]).toMatchObject({ x: 2, z: -11 }); });
   it('Machine Sense: their machines within 30 m, never yours and never people', () => { const d = duel(['machine']), put = (who: number, z: number) => d.m.things.push({ id: 60 + d.m.things.length, kind: 'mine', who, x: 0, y: 0.05, z, vx: 0, vy: 0, vz: 0, age: 0, stuck: 2, yaw: 0, pitch: 0, tick: 0 }); put(1, -20); put(1, -34); put(0, -5); strike(d.m, d.q, 'gridlock', 3, -9); const all = machines(d.m, d.p); expect(all).toHaveLength(2); expect(machines(d.m, d.q)).toHaveLength(0); });
 });
 
