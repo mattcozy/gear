@@ -146,3 +146,4 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 @media (orientation: portrait) and (max-width: 380px) { #ui .chips .wide { font-size: 1rem; padding: 0 .35rem; } .chips { gap: .25rem; } }
 /* the smallest phones, sideways: a rule's name and note share a line, and its choices get the full width */
 @media (max-height: 520px) and (max-width: 760px) { .rules .row { grid-template-columns: auto minmax(0, 1fr); } .rules .row > .seg { grid-area: 2 / 1 / 3 / 3; } .rules .row > small { grid-area: 1 / 2; text-align: right; } .rows { gap: .2rem 1.5rem !important; } .settings { gap: .3rem; } .stats .left { gap: .3rem; } .stats .menu-list { gap: .3rem; } #ui .stats .item { min-height: 3rem; } }
+@media (orientation: portrait) and (max-width: 380px) { #ui .chips .wide { font-size: .9375rem; padding: 0 .1rem; } .two .kitrow.long .trio { display: none; } .two .chips { gap: .2rem; } }
