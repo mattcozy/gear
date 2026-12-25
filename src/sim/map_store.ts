@@ -60,7 +60,7 @@ const things: Solid[] = [
   // the stockroom: racking to the ceiling, pallets down the middle
   span('mrack', -0.9, 3.4, -10.45, -9.35, HALL), span('mrack', 7.4, X1, -10.45, -9.35, HALL), span('mrack', 8.6, X1, BACK + T / 2, BACK + T / 2 + 1, HALL), s('mpallet', 5.4, -9.9, 1.25, 1.05, 1.35), s('mcagecart', 0.6, -7.2, 1.7, 0.75, 1.75), s('mpallet', 1.4, -12.8, 1.25, 1.05, 1.15), s('mpicker', 8.6, -7.6, 1.1, 0.8, 1.9), s('mbaler', -0.6, -12.6, 1.1, 1.1, 1.9),
   // the office, and the machine in it
-  s('mserver', -5.7, -12.4, 1.8, 1.2, 2.2), s('mdesk', -3.1, -7.35, 1.9, 0.8, 0.75), s('mfile', -5.8, -7.15, 0.9, 0.55, 1.3),
+  s('tw', -5.7, -12.4, 1.8, 1.2, 2.2), s('mdesk', -3.1, -7.35, 1.9, 0.8, 0.75), s('mfile', -5.8, -7.15, 0.9, 0.55, 1.3),
   // the staff room
   s('mkitchen', -11.95, -11.9, 0.7, 2.6, 0.92), s('mtable', -9.6, -10.3, 1.5, 0.9, 0.75), s('mlockers', -7.15, -11.6, 0.55, 2.6, 1.95),
   // the car wash

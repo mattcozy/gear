@@ -439,3 +439,5 @@ export function theatreLamp(b: Batch, x: number, y: number, z: number, a: number
 export const V2 = { hazard: V.hazard, foam: V.foam, jar: () => flat('#8a5a24', 0.25) };
 /** mirror glass that only suggests the room */
 export const mirror = () => std('kitmirror', () => new T.MeshStandardMaterial({ color: '#8f9c9d', roughness: 0.08, metalness: 0.95 })) as Mat;
+/** smooth factory paint with no wear in it: shelving, new appliances */
+export const cleanPaint = (c: string) => flat(c, 0.42, 0.05);
