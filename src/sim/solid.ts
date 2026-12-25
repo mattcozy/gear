@@ -15,32 +15,48 @@ export interface Vec3 { x: number; y: number; z: number }
 export interface RayHit { t: number; normal: Vec3; solid: Solid | null }
 
 const CELL = 4;
-interface Entry extends Solid { cos: number; sin: number; bottom: number }
+export interface Entry extends Solid { cos: number; sin: number; bottom: number }
 
 export class Space {
   readonly solids: Entry[];
   private grid = new Map<number, Entry[]>();
+  /** what has been put up since the match began, and how often that has changed */
+  readonly extra: Entry[] = []; version = 0; private gaps = new Map<Entry, Entry[]>();
 
   /** `ground` gives the height of the bare floor: 0, or lower where it is sunken */
   constructor(solids: Solid[], readonly ground: (x: number, z: number) => number = () => 0) {
     this.solids = solids.map((s) => ({ ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }));
-    for (const s of [...this.solids, ...this.tight()]) {
+    for (const s of [...this.solids, ...this.tight()]) for (const c of this.cells(s)) c.push(s);
+  }
+  /** put something solid up in the middle of a match. Keep what comes back: it is how you take it down again */
+  put(s: Solid): Entry { const e: Entry = { ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }; this.raise(e); return e; }
+  private raise(e: Entry) { this.solids.push(e); this.extra.push(e); const gaps = this.tight(e); this.gaps.set(e, gaps); for (const s of [e, ...gaps]) for (const c of this.cells(s)) c.push(s); this.version++; }
+  take(e: Entry) {
+    const cut = (l: Entry[], s: Entry) => { const i = l.indexOf(s); if (i >= 0) l.splice(i, 1); }; if (!this.extra.includes(e)) return;
+    cut(this.solids, e); cut(this.extra, e); for (const s of [e, ...this.gaps.get(e)!]) for (const c of this.cells(s)) cut(c, s); this.gaps.delete(e); this.version++;
+  }
+  /** do something that will be kept for later matches, as if nothing had been put up */
+  bare<X>(f: () => X): X { const up = [...this.extra]; for (const e of up) this.take(e); try { return f(); } finally { for (const e of up) this.raise(e); } }
+  /** is a body here inside something put up since the match began? */
+  inExtra(x: number, y: number, z: number, height: number, r: number = MOVE.radius) { return this.extra.some((s) => y < s.h - 0.02 && y + height > s.bottom && this.touches(s, x, z, r)); }
+  private cells(s: Entry): Entry[][] {
+    const out: Entry[][] = []; {
       const ex = (Math.abs(s.w * s.cos) + Math.abs(s.d * s.sin)) / 2 + 0.7;
       const ez = (Math.abs(s.w * s.sin) + Math.abs(s.d * s.cos)) / 2 + 0.7;
       for (let i = Math.floor((s.x - ex) / CELL); i <= Math.floor((s.x + ex) / CELL); i++)
         for (let j = Math.floor((s.z - ez) / CELL); j <= Math.floor((s.z + ez) / CELL); j++) {
           const k = this.key(i, j);
-          (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(s);
+          out.push(this.grid.get(k) ?? this.grid.set(k, []).get(k)!);
         }
-    }
+    } return out;
   }
   /** A top with less than a crouch of room over it is no place to stand, so people treat the gap as part of the wall. Bullets and grenades still pass. */
-  private tight(): Entry[] {
+  private tight(only?: Entry): Entry[] {
     const out: Entry[] = [];
     // under the low end of stairs
-    for (const s of this.solids) { const y = this.ground(s.x, s.z), room = s.bottom - y; if (room > 0.02 && room < MOVE.crouchHeight) out.push({ ...s, kind: 'gap', soft: true, b: y, bottom: y, h: s.bottom }); }
+    for (const s of only ? [only] : this.solids) { const y = this.ground(s.x, s.z), room = s.bottom - y; if (room > 0.02 && room < MOVE.crouchHeight) out.push({ ...s, kind: 'gap', soft: true, b: y, bottom: y, h: s.bottom }); }
     for (const s of this.solids) for (const lid of this.solids) {
-      if (lid === s || lid.bottom - s.h < 0.02 || lid.bottom - s.h >= MOVE.crouchHeight) continue;
+      if (lid === s || (only && lid !== only && s !== only) || lid.bottom - s.h < 0.02 || lid.bottom - s.h >= MOVE.crouchHeight) continue;
       const x0 = Math.max(s.x - s.w / 2, lid.x - lid.w / 2), x1 = Math.min(s.x + s.w / 2, lid.x + lid.w / 2), z0 = Math.max(s.z - s.d / 2, lid.z - lid.d / 2), z1 = Math.min(s.z + s.d / 2, lid.z + lid.d / 2), gap = { kind: 'gap', soft: true, b: s.h, bottom: s.h, h: lid.bottom };
       // turned boxes only count when the lid covers them whichever way they face
       const reach = Math.hypot(s.w, s.d) / 2, covered = !lid.r && Math.abs(s.x - lid.x) + reach <= lid.w / 2 && Math.abs(s.z - lid.z) + reach <= lid.d / 2;

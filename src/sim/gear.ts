@@ -2,7 +2,7 @@
 import { MOVE } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
 import { GX, gearOf } from './kit';
-import type { Command, MoveEvent, Player } from './player';
+import { slotTo, type Command, type MoveEvent, type Player } from './player';
 
 /** is it switched on right now? */
 export const wearing = (p: Player, id: string) => p.active > 0 && p.kit.gear === id;
@@ -11,16 +11,24 @@ export const gearHands = (p: Player) => p.rig >= 0 || wearing(p, 'magnet') || p.
 
 /** the button, the putting-on and the clock. Runs every tick you are alive. */
 export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void) {
-  const g = gearOf(p.kit.gear);
+  const g = gearOf(p.kit.gear); stepHood(p, dt);
   if (p.active > 0) {
     p.active -= dt; if (g.id === 'snapback' && !p.reel) leaveTrail(p);
     if (c.gear && g.id === 'snapback' && p.anchor && !p.reel && p.trail.length > 4 && !p.mantle && p.shove <= 0) { startReel(p); on('snap'); }
+    if (c.gear && g.id === 'sleeve') { on('folded'); switchOff(p, on); return; } if (c.gear && g.id === 'double' && p.active > 0) on('turned');
     if (p.active <= 0 && !p.reel) switchOff(p, on); return;
   }
-  if (p.rig >= 0) { p.rig += dt; if (p.rig >= g.rig) { p.rig = -1; p.active = g.time; if (g.id === 'snapback') { p.anchor = { x: p.x, y: p.y, z: p.z }; p.trail = [{ ...p.anchor }]; } on('geared'); } return; }
-  if (c.gear && p.power > 0 && p.ready < 0 && p.knife <= 0 && !p.mantle && p.shove <= 0 && p.slide <= 0) { p.power--; p.rig = 0; p.reload = 0; p.aim = 0; p.sprinting = false; on('rig'); }
+  if (p.rig >= 0) { p.rig += dt; if (p.rig >= g.rig) { p.rig = -1; p.active = g.time; if (g.id === 'snapback') { p.anchor = { x: p.x, y: p.y, z: p.z }; p.trail = [{ ...p.anchor }]; } if (g.id === 'sleeve') p.guard = GX.sleeve.health; on('geared'); } return; }
+  if (c.gear && p.power > 0 && p.ready < 0 && p.knife <= 0 && !p.mantle && p.shove <= 0 && p.slide <= 0) { p.power--; p.rig = 0; p.reload = 0; p.aim = 0; p.sprinting = false; if (g.id === 'sleeve') { p.home = p.slot; slotTo(p, sidearm(p)); } on('rig'); }
 }
-export function switchOff(p: Player, on: (e: MoveEvent) => void) { p.active = 0; p.cling = null; p.anchor = null; p.trail = []; on('gearoff'); }
+/** Riot Sleeve: the gun you can hold in one hand */
+const sidearm = (p: Player) => { const i = p.carry.findIndex((w) => w.id === 'pistol'); return i < 0 ? p.carry.length - 1 : i; };
+/** Chameleon Hood: the picture settles slowly and is lost at once */
+function stepHood(p: Player, dt: number) {
+  const H = GX.hood; p.shown = Math.max(0, p.shown - dt); const to = !wearing(p, 'hood') ? 1 : p.shown > 0 ? H.shown : H.still + (H.moving - H.still) * clamp(Math.hypot(p.vx, p.vy, p.vz) / 3, 0, 1);
+  p.veil += (to - p.veil) * (1 - Math.exp(-(to > p.veil ? H.lose : H.settle) * dt)); if (p.veil > 0.995) p.veil = 1;
+}
+export function switchOff(p: Player, on: (e: MoveEvent) => void) { p.active = 0; p.cling = null; p.armFoe = -1; if (p.kit.gear === 'sleeve') { p.guard = 0; p.early.swap = 0; slotTo(p, p.home); } p.anchor = null; p.trail = []; on('gearoff'); }
 
 /* ---------- Snapback Belt ---------- */
 function leaveTrail(p: Player) {
@@ -34,9 +42,11 @@ function startReel(p: Player) {
   const all = at[at.length - 1]; p.reel = { path, at, gone: 0, speed: Math.max(GX.snapback.speed, all / GX.snapback.longest) }; p.reload = 0; p.aim = 0; p.sprinting = false; p.cling = null; p.slide = p.roll = 0;
 }
 /** along the way you came, so it can never pull you through a wall */
-export function stepReel(p: Player, dt: number, on: (e: MoveEvent) => void) {
-  const r = p.reel!, all = r.at[r.at.length - 1]; r.gone = Math.min(all, r.gone + r.speed * dt); let i = 1; while (i < r.at.length - 1 && r.at[i] < r.gone) i++;
+export function stepReel(p: Player, dt: number, on: (e: MoveEvent) => void, space: Space) {
+  const from = { x: p.x, y: p.y, z: p.z }, r = p.reel!, all = r.at[r.at.length - 1]; r.gone = Math.min(all, r.gone + r.speed * dt); let i = 1; while (i < r.at.length - 1 && r.at[i] < r.gone) i++;
   const a = r.path[i - 1], b = r.path[i], k = clamp((r.gone - r.at[i - 1]) / (r.at[i] - r.at[i - 1] || 1), 0, 1); p.x = a.x + (b.x - a.x) * k; p.y = a.y + (b.y - a.y) * k; p.z = a.z + (b.z - a.z) * k; p.vx = p.vy = p.vz = 0; p.grounded = false;
+  // something was put up across the cable: it stops you short of it
+  if (space.inExtra(p.x, p.y, p.z, MOVE.height) && !space.inExtra(from.x, from.y, from.z, MOVE.height)) { Object.assign(p, from); p.reel = null; p.airTime = 0; on('snapped'); if (p.active > 0 && p.anchor) p.trail = [{ ...p.anchor }]; else switchOff(p, on); return; }
   // the anchor stays put, so you can go out and come back again until the time is up
   if (r.gone >= all) { p.reel = null; p.airTime = 0; on('snapped'); if (p.active > 0 && p.anchor) p.trail = [{ ...p.anchor }]; else switchOff(p, on); }
 }

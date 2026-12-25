@@ -5,7 +5,7 @@ import { TICK } from '../sim/tuning';
 import { wrap } from '../sim/solid';
 import type { Kit } from '../sim/kit';
 import { packParts } from '../sim/parts';
-import { GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
+import { gearOut, GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
 
 interface Queued { seq: number; c: Command; /** where they said this left them */ claim: null | { x: number; y: number; z: number; sum: number; fix: number } }
 interface Seat { p: Player; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
@@ -39,7 +39,7 @@ export class NetHost {
   }
 
   private seenAt(q: Player, seen: number): Pose | null {
-    const at = Math.max(this.tick - (this.options.most ?? NET.rewind), Math.min(this.tick, seen)), i = Math.floor(at), k = at - i, a = this.past[i % 64]?.get(q.id), b = this.past[(i + 1) % 64]?.get(q.id); if (!a) return { ...q, flags: 1, life: 0, kit: 0 }; if (i >= this.tick || !b || b.life !== a.life) return a.flags & 1 ? a : null;
+    const at = Math.max(this.tick - (this.options.most ?? NET.rewind), Math.min(this.tick, seen)), i = Math.floor(at), k = at - i, a = this.past[i % 64]?.get(q.id), b = this.past[(i + 1) % 64]?.get(q.id); if (!a) return { ...q, flags: 1, life: 0, kit: 0, gear: [0, 0] }; if (i >= this.tick || !b || b.life !== a.life) return a.flags & 1 ? a : null;
     if (!(a.flags & 1)) return null; const m = (u: number, v: number) => u + (v - u) * k; return { ...a, x: m(a.x, b.x), y: m(a.y, b.y), z: m(a.z, b.z), height: m(a.height, b.height) };
   }
 
@@ -54,8 +54,8 @@ export class NetHost {
       s.claim = null; if (run.length) { const last = run[run.length - 1]; s.ran = last.seq; s.claim = last.claim; }
     }
     const m = this.match; m.step(all); this.tick++; this.events = m.events; m.events = [];
-    for (const e of this.events) { if (e.type === 'spawn') this.lives.set(e.who, (this.lives.get(e.who) ?? 0) + 1); const n = this.count++; for (const s of this.seats.values()) if (concerns(e, s.p.id)) s.events.push({ n, e, at: this.tick, tick: this.tick }); }
-    const now = new Map<number, Pose>(); for (const p of m.players) now.set(p.id, { id: p.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, height: p.height, flags: look(p), kit: this.kitOf(p), life: this.lives.get(p.id) ?? 0 }); this.past[this.tick % 64] = now;
+    for (const e of this.events) { if (e.type === 'spawn') this.lives.set(e.who, (this.lives.get(e.who) ?? 0) + 1); const n = this.count++; for (const s of this.seats.values()) if (concerns(e, s.p.id) && !(e.type === 'decoy' && m.get(e.who)?.team === s.p.team)) s.events.push({ n, e, at: this.tick, tick: this.tick }); }
+    const now = new Map<number, Pose>(); for (const p of m.players) now.set(p.id, { id: p.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, height: p.height, flags: look(p), gear: gearOut(p), kit: this.kitOf(p), life: this.lives.get(p.id) ?? 0 }); this.past[this.tick % 64] = now;
     for (const s of this.seats.values()) {
       const p = s.p, c = s.claim;
       if (p.alive !== s.wasAlive) { s.wasAlive = p.alive; this.correct(s); }
@@ -67,10 +67,11 @@ export class NetHost {
 
   private tell(poses: Pose[]) {
     if (this.tick % 16 === 0) this.snaps++; const due = [...this.seats.values()].filter((s) => this.tick % s.every() === 0); if (!due.length) return;
-    const m = this.match, turn = (v: number) => Math.round((v / Math.PI) * 127), moving: Item[] = [...m.rounds.map((r) => ({ id: r.id, kind: 'round', who: r.who, x: r.x, y: r.y, z: r.z, a: 0, b: 0 })), ...m.things.filter((t) => t.stuck < 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.strikes.list.map((s) => ({ id: s.id, kind: s.kind, who: s.who, x: s.x, y: s.y, z: s.z, a: turn(wrap(s.yaw)), b: turn(s.pitch) }))], still: Item[] = [...m.things.filter((t) => t.stuck >= 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.drops.map((d) => ({ id: d.id, kind: 'ammo', who: packParts(d.parts), x: d.x, y: d.y, z: d.z, a: GUNS.indexOf(d.weapon), b: PAINTS.indexOf(d.camo as never) }))];
+    const m = this.match, turn = (v: number) => Math.round((v / Math.PI) * 127), moving: Item[] = [...m.rounds.map((r) => ({ id: r.id, kind: 'round', who: r.who, x: r.x, y: r.y, z: r.z, a: 0, b: 0 })), ...m.things.filter((t) => t.stuck < 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.cans.map((c) => ({ id: c.id, kind: 'foamcan', who: c.who, x: c.x, y: c.y, z: c.z, a: turn(wrap(c.yaw)), b: 0 })), ...m.strikes.list.map((s) => ({ id: s.id, kind: s.kind, who: s.who, x: s.x, y: s.y, z: s.z, a: turn(wrap(s.yaw)), b: turn(s.pitch) }))], still: Item[] = [...m.things.filter((t) => t.stuck >= 0).map((t) => ({ id: t.id, kind: t.kind, who: t.who, x: t.x, y: t.y, z: t.z, a: turn(t.yaw), b: turn(t.pitch) })), ...m.drops.map((d) => ({ id: d.id, kind: 'ammo', who: packParts(d.parts), x: d.x, y: d.y, z: d.z, a: GUNS.indexOf(d.weapon), b: PAINTS.indexOf(d.camo as never) }))];
+    const doubles = m.doubles.map((d) => ({ id: d.id, who: d.who, x: d.body.x, y: d.body.y, z: d.body.z, yaw: d.body.yaw, health: d.health, age: d.age }));
     for (const s of due) {
       const full = s.stilled !== this.snaps; s.stilled = this.snaps; s.events = s.events.filter((e) => this.tick - e.at < (matters(e.e) ? 240 : s.every() * 2));
-      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), bonus: s.p.bonus, clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, poses: poses.filter((p) => p.id !== s.p.id), moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
+      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), bonus: s.p.bonus, clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, poses: poses.filter((p) => p.id !== s.p.id), out: { mine: s.p.active > 0, own: gearOut(s.p), doubles, foams: m.foams }, moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
     }
   }
 }
