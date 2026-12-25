@@ -16,7 +16,7 @@ const put = (o: O, p: number[], k = 1) => { for (let q = 0; q < 3; q++) o[q] = p
 /** a surface under shop lights: a little of the light that bounces round a bright room */
 const lifted = (m: Mat, c: string, k: number) => { const q = m as T.MeshStandardMaterial; q.emissive.set(c); q.emissiveIntensity = k; return m; };
 /** shop floor: big pale tiles, buffed every night until the machine stopped halfway. 2.4 m */
-export const buffed = () => lifted(surf('floor', 0.3, (n) => { const a = noise(n, 4, 5, 9), b = noise(n, 128, 2, 17), c = noise(n, 9, 4, 33), r = rng(5), tone = Array.from({ length: 16 }, r), P = hex('#8b8981'), D = hex('#55534c'); return (i, x, y, o) => { const u = x * 4, v = y * 4, e = Math.min(u % 1, v % 1, 1 - (u % 1), 1 - (v % 1)), j = e < 0.012 ? 1 : 0; put(o, P, 0.94 + tone[(u | 0) + (v | 0) * 4] * 0.08 + (b[i] - 0.5) * 0.12); into(o, D, j * 0.5 + ss(0.55, 0.85, a[i]) * 0.22 + ss(0.66, 0.8, c[i]) * 0.14); o[3] = 0.5 - j * 0.3; o[4] = 0.26 + a[i] * 0.2 + j * 0.3; o[5] = 0; }; }), '#cfd6d8', 0.02);
+export const buffed = (col = '#8b8981') => lifted(surf('floor' + col, 0.3, (n) => { const a = noise(n, 4, 5, 9), b = noise(n, 128, 2, 17), c = noise(n, 9, 4, 33), r = rng(5), tone = Array.from({ length: 16 }, r), P = hex(col), D = P.map((v: number) => v * 0.6); return (i, x, y, o) => { const u = x * 4, v = y * 4, e = Math.min(u % 1, v % 1, 1 - (u % 1), 1 - (v % 1)), j = e < 0.012 ? 1 : 0; put(o, P, 0.94 + tone[(u | 0) + (v | 0) * 4] * 0.08 + (b[i] - 0.5) * 0.12); into(o, D, j * 0.5 + ss(0.55, 0.85, a[i]) * 0.22 + ss(0.66, 0.8, c[i]) * 0.14); o[3] = 0.5 - j * 0.3; o[4] = 0.26 + a[i] * 0.2 + j * 0.3; o[5] = 0; }; }), '#cfd6d8', 0.02);
 /** painted board wall inside the shop. 3 m */
 export const board = (col = '#a39e90') => lifted(surf('board' + col, 0.35, (n) => { const a = noise(n, 4, 5, 19), b = noise(n, 128, 2, 7), c = noise(n, 8, 5, 3), P = hex(col), D = hex('#5a554a'); return (i, x, y, o) => { const u = (x * 2.5) % 1, j = Math.min(u, 1 - u) < 0.008 ? 1 : 0; put(o, P, 0.95 + b[i] * 0.08); into(o, D, j * 0.6 + ss(0.6, 0.9, a[i]) * 0.14 + ss(0.7, 0.8, c[i]) * 0.1); void y; o[3] = 0.5 - j * 0.4; o[4] = 0.6 + a[i] * 0.2; o[5] = 0; }; }), '#d8d8cc', 0.03);
 /** the outside of the building: tall steel cladding, rain running down it. 2 m */
@@ -39,8 +39,8 @@ export const printed = () => std('shopprint', () => new T.MeshStandardMaterial({
 export const lit = () => std('shoplit', () => new T.MeshBasicMaterial({ map: sheet().t, color: new T.Color(1.35, 1.35, 1.35) })) as Mat;
 const stick = (g: T.BufferGeometry, c: Cell) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (c.x + 1 + u.getX(i) * (c.w - 2)) / SW, 1 - (c.y + 1 + (1 - u.getY(i)) * (c.h - 2)) / SH); return g; };
 const F = (g: Ctx, s: number, w = 700) => { g.font = `${w} ${s}px 'Saira Condensed'`; };
-type Style = 'price' | 'red' | 'cream' | 'unit' | 'lit' | 'dark' | 'paper' | 'green';
-const LOOK: Record<Style, [string, string]> = { price: ['#ecd37a', '#7a1f12'], red: ['#93301f', '#f3e6c2'], cream: ['#efe4c6', '#8a2a1b'], unit: ['#05080a', '#eef8fa'], lit: ['#fff3d6', '#8a2a1b'], dark: ['#23282c', '#efe4c6'], paper: ['#e9e6dc', '#3a3936'], green: ['#2f5a45', '#f0ecd8'] };
+type Style = 'price' | 'red' | 'cream' | 'unit' | 'lit' | 'dark' | 'paper' | 'green' | 'cold';
+const LOOK: Record<Style, [string, string]> = { price: ['#ecd37a', '#7a1f12'], red: ['#93301f', '#f3e6c2'], cream: ['#efe4c6', '#8a2a1b'], unit: ['#05080a', '#eef8fa'], lit: ['#fff3d6', '#8a2a1b'], dark: ['#23282c', '#efe4c6'], paper: ['#e9e6dc', '#3a3936'], green: ['#2f5a45', '#f0ecd8'], cold: ['#16364a', '#d9f1ff'] };
 /** lines of lettering, the first biggest. Returns a flat piece `w` metres wide */
 export function sign(words: string, style: Style, w: number, ratio = 0.4, px = 256): T.BufferGeometry {
   const L = words.split('|'); return stick(new T.PlaneGeometry(w, w * ratio), cell(words + style + ratio, px, Math.round(px * ratio), (g, W, H) => {
@@ -56,6 +56,8 @@ export function panel(p: Spot, g: T.BufferGeometry, x: number, y: number, z: num
   p.add(o.frame ?? K.dark(), bev(w + 0.03, h + 0.03, t, 0.006), x, y, z, rx, ry).add(m, g, x + s * e * k, y - up * e, z + c * e * k, rx, ry); if (o.both) p.add(m, g, x - s * e, y, z - c * e, 0, ry + PI);
 }
 
+/** cold glass: fogged from the bottom up and in at the edges, beads running down it, one patch wiped by a sleeve. One picture is one door */
+export const fogged = () => std('shopfog', () => { const w = 256, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), a = noise(256, 5, 5, 77), e = noise(256, 60, 2, 9); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const n = a[(j >> 1) * 256 + i], v = j / h, side = Math.min(i, w - i) / w, wipe = ss(0.25, 0.1, Math.hypot((i / w - 0.55) * 0.9, (v - 0.62) * 1.7)), k = Math.min(1, ss(0.52, 1.08, v + (n - 0.5) * 0.5) * 0.8 + ss(0.13, 0, side + (n - 0.5) * 0.09) * 0.75 + ss(0.08, 0, v) * 0.3) * (1 - wipe * 0.85), o = (j * w + i) * 4; im.data[o] = 214; im.data[o + 1] = 233; im.data[o + 2] = 244; im.data[o + 3] = 150 * k * (0.72 + e[(j >> 1) * 256 + i] * 0.4); } x.putImageData(im, 0, 0); const r = rng(4); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 24; i++) { let X0 = r() * w, y = h * (0.35 + r() * 0.4); const L = 40 + r() * 170; for (let k = 0; k < L; k += 3) { x.globalAlpha = 0.55 * (k / L); x.fillRect(X0, y + k, 1.6 + (k / L) * 1.6, 4); X0 += (r() - 0.5) * 0.9; } } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }) as Mat;
 /* ---------- the goods. Everything is Morty's own label ---------- */
 const NAMES: string[][] = [
   ['OAT RINGS', 'CORN FLAKES', 'BRAN BITS', 'RICE PUFFS', 'WHEAT PILLOWS', 'HONEY LOOPS', 'PLAIN PASTA', 'LONG RICE', 'RED LENTILS', 'TEA BAGS', 'INSTANT MASH', 'CRACKERS', 'GINGER SNAPS', 'JAM ROUNDS', 'SALT', 'SUGAR'],
@@ -79,7 +81,7 @@ const packs = () => std('shoppacksmap', () => { const c = document.createElement
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return new T.MeshStandardMaterial({ map: t }); }) as T.MeshStandardMaterial;
 export const goodsM = () => std('shopgoods', () => { const t = packs().map; return new T.MeshStandardMaterial({ map: t, roughness: 0.42, emissive: '#fff4e4', emissiveMap: t, emissiveIntensity: 0.1 }); }) as Mat;
 /** the same goods behind lit glass */
-export const chilled = () => std('shopchill', () => { const t = packs().map; return new T.MeshStandardMaterial({ map: t, roughness: 0.35, emissive: '#eaf6ff', emissiveMap: t, emissiveIntensity: 0.42 }); }) as Mat;
+export const chilled = () => std('shopchill', () => { const t = packs().map; return new T.MeshStandardMaterial({ map: t, roughness: 0.35, emissive: '#eaf6ff', emissiveMap: t, emissiveIntensity: 0.34 }); }) as Mat;
 /** a pile of packs being built, each only the faces anyone can see */
 export class Goods {
   private p: number[] = []; private n: number[] = []; private u: number[] = []; private c = 1; private s = 0; private ox = 0; private oy = 0; private oz = 0;
@@ -134,7 +136,7 @@ const SKYUV = 'vec2(atan(R.z,-R.x)/6.2831853,.5+asin(clamp(R.y,-1.,1.))/3.141592
 export const wet = (sky: T.Texture, front: T.Texture, canopy: number[], list: Seen[]) => mirror({
   OUT: `textureLod(sky,${SKYUV},2.).rgb*1.1`, WET: 'smoothstep(.50,.60,bp.b)', ROUGH: '(.055+.05*(1.-pool))', BASE: '.10', POWER: '3.2', STRETCH: '1.1', SHOW: '.62+.36*pool',
   EXTRA: `if(R.z<0.&&o.z>6.75){float t=(6.75-o.z)/R.z;vec3 p=o+R*t;if(t<best&&p.y<9.&&abs(p.x)<18.){c=textureLod(front,vec2((p.x+18.)/36.,p.y/9.),soft*2.6+t*.03).rgb*1.5;best=t;}}
-  {float t=(${canopy[4].toFixed(2)}-o.y)/R.y;vec3 p=o+R*t;if(t<best&&p.x>(${canopy[0].toFixed(2)})&&p.x<${canopy[2].toFixed(2)}&&p.z>${canopy[1].toFixed(2)}&&p.z<${canopy[3].toFixed(2)}){vec2 g=vec2((p.x-(${canopy[0].toFixed(2)}))/2.7333,(p.z-(${canopy[1].toFixed(2)}))/2.2),q=abs(fract(g)-.5);float e=.05+soft*.12;c=mix(vec3(.10,.095,.085),vec3(2.6,2.35,1.95),smoothstep(.30+e,.30-e,q.x)*smoothstep(.17+e,.17-e,q.y));}}`,
+  {float t=(${canopy[4].toFixed(2)}-o.y)/R.y;vec3 p=o+R*t;if(t<best&&p.x>(${canopy[0].toFixed(2)})&&p.x<${canopy[2].toFixed(2)}&&p.z>${canopy[1].toFixed(2)}&&p.z<${canopy[3].toFixed(2)}){vec2 g=vec2((p.x-(${canopy[0].toFixed(2)}))/2.7333,(p.z-(${canopy[1].toFixed(2)}))/2.2),q=abs(fract(g)-.5);float e=.05+soft*.12;c=mix(vec3(.05,.048,.044),vec3(1.35,1.2,.98),smoothstep(.30+e,.30-e,q.x)*smoothstep(.17+e,.17-e,q.y));}}`,
   RAIN: fine() ? 'for(int k=0;k<2;k++){vec2 g=P*(1.9+float(k)*1.3)+float(k)*7.3,i=floor(g),e=fract(g)-.5;float a=h2(i+13.),t=fract(time*(.8+a*.5)+a*7.);vec2 z=e-(vec2(h2(i+.3+floor(time*(.8+a*.5)+a*7.)),h2(i+5.7+floor(time*(.8+a*.5)+a*7.)))-.5)*.5;float l=length(z)+1e-4,w=l-t*.32;n+=z/l*sin(w*70.)*exp(-abs(w)*34.)*(1.-t)*(.05+.16*pool);}' : '',
 }, { sky: { value: sky }, front: { value: front }, bumps: { value: bumps() }, time: clock }, list);
 /** the shop's buffed floor: ceiling panels, fridges and shelves in it */
@@ -150,3 +152,6 @@ export function rain(drops: number[][]): T.Mesh {
 }
 export { T, Q, at, cyl, glow, rng, skin, std, uvBox, noise, Batch, X };
 export { cb } from './kit_in';
+/** four soft lights to lay on floors and walls, so they cost four draws and not forty */
+import { shine } from './kit_in';
+export const spill = { warm: () => shine('#ffd29a', 0.27), faint: () => shine('#ffd9a0', 0.12), white: () => shine('#dfeaff', 0.2), cold: () => shine('#8cc6ff', 0.12) };

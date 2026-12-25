@@ -2,7 +2,7 @@
 import { BACK, HALL, LOW, MID, OFFICE, STAFF, T as THICK, X0, X1 } from '../sim/map_store';
 import * as I from './kit_in';
 import { pallet, rollcage } from './store_lot';
-import { HP, K, PI, T, X, all, amber, at, bev, cyan, cyl, fine, led, lit, panel, red, rng, sign, skin, uvBox, type B } from './store_bits';
+import { spill, HP, K, PI, T, X, all, amber, at, bev, cyan, cyl, fine, led, lit, panel, red, rng, sign, skin, uvBox, type B } from './store_bits';
 
 const { M } = I; const orange = () => I.cleanPaint('#b0562a'), blue = () => I.cleanPaint('#2c4a66');
 /** pallet racking: blue uprights, orange beams, three floors of boxes */
@@ -19,7 +19,7 @@ function stock(b: B, r: () => number) {
   { const q = all('mpicker')[0], p = at(b, q.x, 0, q.z, -HP); p.add(I.cleanPaint('#b9b8ae'), bev(0.78, 0.8, 0.46, 0.08), 0, 0.5, -0.3).add(K.dark(), bev(0.8, 0.14, 0.5, 0.03), 0, 0.12, -0.3).add(red(), bev(0.79, 0.04, 0.47, 0.01), 0, 0.66, -0.3); for (const e of [-1, 1]) p.add(K.dark(), bev(0.08, 1.8, 0.1, 0.012), e * 0.3, 1, -0.02).add(K.dark(), bev(0.15, 0.06, 0.55, 0.015), e * 0.2, 0.1, 0.27); p.add(K.dark(), bev(0.68, 0.08, 0.1, 0.01), 0, 1.86, -0.02).add(K.black(), cyl(0.09, 0.09, 0.1, 14), 0, 1.72, 0.02, HP).add(amber(), cyl(0.04, 0.04, 0.02, 12), 0, 1.72, 0.08, HP).add(M.card(), I.cb(0.5, 0.34, 0.42, 0.01), 0, 0.32, 0.3).add(lit(), sign('PICKING FOR|NOBODY', 'unit', 0.42, 0.5, 192), 0, 0.92, -0.06, 0).add(K.black(), bev(0.46, 0.25, 0.03, 0.01), 0, 0.92, -0.08); X.shade(b, q.x, 0.004, q.z, 0, q.w, q.d); }
   // floor lines, posters, the clocking board, cables from the office wall
   for (const [x, z, w, d] of [[5.3, -8.4, 0.08, 3.4], [4.2, -8.4, 0.08, 3.4], [5.8, -11.9, 0.08, 2.6], [7.3, -11.9, 0.08, 2.6]]) b.add(K.yellow(), uvBox(w, 0.006, d), x, 0.012, z); const w = at(b, 1.4, 0, MID - THICK / 2 - 0.02, PI); I.noticeBoard(w, 0.4, 1.7, 1.4, 0.9, 3); I.extinguisher(w, -1); I.clock(w, 1.7, 2.4); const e = at(b, X1 - 0.03, 0, -8.6, -HP); I.notice(e, 0.4, 1.7, I.PRINT.poster2, 0.5, 0.7); I.wallScreen(e, -0.9, 1.8, 0.9, 4); X.courierBox(b, 7.05, 0, -6.95, 0.2 + PI, 'DOCKYARD GRID'); for (const [x, z] of [[2.6, -7], [9.6, -12]]) I.box(b, x, 0, z, r() * 2, 0.42, 0.28, 0.32, true); if (fine()) X.litter(b, 4, -10, 4, 10, 0.004);
-  I.lay(b, I.shine('#dfeeff', 0.22), I.LIGHT.pool, 5, -8, 7, 3.4, 0, 0.014); I.lay(b, I.shine('#dfeeff', 0.2), I.LIGHT.pool, 5.4, -11.9, 6, 3, 0, 0.014);
+  I.lay(b, spill.white(), I.LIGHT.pool, 5, -8, 7, 3.4, 0, 0.014); I.lay(b, spill.white(), I.LIGHT.pool, 5.4, -11.9, 6, 3, 0, 0.014);
 }
 /** the stock system: two racks the machine has grown out of, over the desk of the last manager */
 function office(b: B, r: () => number) {
@@ -29,7 +29,7 @@ function office(b: B, r: () => number) {
   const m = at(b, (STAFF + OFFICE) / 2 + 0.6, 0, BACK + THICK / 2 + 0.02); I.wallScreen(m, 0.9, 1.75, 1.2, 4); panel(m, sign('UNIT 0417|RESTOCKING SINCE 02:00|CUSTOMERS EXPECTED 0', 'unit', 1.3, 0.5, 384), -0.45, 1.72, 0.04, { lit: true }); m.add(cyan(), uvBox(2.5, 0.015, 0.02), 0.2, 1.28, 0.02);
   // desk, papers, his mug, the safe
   const d = all('mdesk')[0]; I.desk(b, d.x, 0, d.z, PI, { w: d.w, d: d.d, n: 2 }); I.officeChair(b, d.x - 0.2, 0, d.z - 1, 2.6); const f = all('mfile')[0]; I.cabinet(b, f.x, 0, f.z, PI, f.w, f.d, f.h, M.grey()); const w = at(b, d.x, 0, MID - THICK / 2 - 0.02, PI); I.noticeBoard(w, 0, 1.7, 1.5, 0.8, 8); I.notice(w, 1.2, 1.8, I.PRINT.calendar, 0.34, 0.46); at(b, d.x, 0.755, d.z).add(red(), I.turned([[0.04, 0], [0.045, 0.09], [0.04, 0.09], [0.034, 0.01], [0, 0.01]], 12), -0.75, 0, 0.12); panel(at(b, OFFICE - 0.12, 0, -8.6, -HP), sign('EMPLOYEE OF THE MONTH|UNIT 0417|UNIT 0417|UNIT 0417', 'cream', 0.8, 0.9, 256), 0, 1.7, 0); I.papers(b, -4, 0.01, -9.6, 9, 1.6, r);
-  I.lay(b, I.shine('#8fd8ff', 0.25), I.LIGHT.pool, x + 0.4, front + 1, 4, 3.4, 0, 0.016);
+  I.lay(b, spill.cold(), I.LIGHT.pool, x + 0.4, front + 1, 4, 3.4, 0, 0.016);
 }
 function staff(b: B, r: () => number) {
   const k = all('mkitchen')[0]; I.counter(b, k.x, 0, k.z, HP, k.d, [['sink', -0.7], ['kettle', 0.1], ['microwave', 0.75]], M.white(), k.w); I.wallUnits(b, X0 + 0.18, 1.55, k.z, HP, k.d); const t = all('mtable')[0]; I.meetingTable(b, t.x, 0, t.z, 0, t.w, t.d); for (const [x, z, a] of [[-0.35, -0.8, 0.1], [0.4, 0.82, 3.3], [-1.15, 0.1, 1.7]]) I.meetingChair(b, t.x + x, 0, t.z + z, a, M.blue()); I.mug(at(b, t.x, 0, t.z), 0.3, 0.75, 0.1, M.red()); I.stack(at(b, t.x, 0, t.z), -0.3, 0.75, -0.1, 0.02);

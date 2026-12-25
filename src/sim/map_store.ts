@@ -52,7 +52,7 @@ export const SHELVES: { x: number; z: number; w: number; d: number; h: number }[
 export const CARS = { charge: [-5.4, 15.75, 0], street: [7.3, 16.4, 0.42], wash: [-16.55, -0.7, Math.PI / 2] } as const;
 const things: Solid[] = [
   // the shop: fridges down two walls, a row of freezers facing them, the shelves
-  span('mcool', X0, X0 + 0.9, -5.9, 2.7, 2.3), span('mcool', -9.1, 2.9, MID + T / 2, MID + T / 2 + 0.9, 2.3), s('mfreeze', -8, -0.8, 1.3, 5.4, 2.05), ...SHELVES.map((q) => s('mshelf', q.x, q.z, q.w, q.d, q.h)),
+  span('mcool', X0, X0 + 0.9, -5.9, 3.5, 2.3), span('mcool', -9.1, 2.9, MID + T / 2, MID + T / 2 + 0.9, 2.3), s('mfreeze', -8, -0.85, 1.3, 6.6, 2.05), ...SHELVES.map((q) => s('mshelf', q.x, q.z, q.w, q.d, q.h)),
   s('mtill', -9.1, 4.1, 2.3, 0.85, 1.05), s('mself', -5.6, 4.1, 2.8, 1, 1.4), s('mbaskets', 1.9, 5.75, 0.55, 0.45, 0.85), s('mlockerin', 6.9, 5.98, 2.6, 0.6, 1.95),
   s('mscrub', -2.7, 0.9, 0.75, 1.15, 1.1, { r: 0.35 }), s('mstocker', 1.75, -2.6, 0.7, 0.75, 1.85, { r: 0.2 }), s('mtower', 6.1, -2.5, 1.25, 1.25, 1.75),
   s('mfruit', 6.7, 0.9, 2.5, 1.15, 0.95), s('mfruit', 6.7, 3.4, 2.5, 1.15, 0.95), s('mbakery', 10.55, -0.05, 0.95, 4.2, 1.15), s('mbakewall', X1 - 0.12, -0.05, 0.24, 4.2, 2.3),
