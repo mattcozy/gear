@@ -12,7 +12,7 @@ import { holdOf, laserAt, LaserLine, muzzleAt, worldGun } from '../art/armory';
 import { has as fitted, type PartId } from '../sim/parts';
 import { OPERATORS, operatorOf, type OperatorId } from '../art/operators';
 import { MAPS, mapOf, type GameMap } from '../sim/maps';
-import { EQUIPMENT, GX, kitOf, type EquipId, type GearId, type Kit } from '../sim/kit';
+import { BOT_GEAR, EQUIPMENT, GX, kitOf, type EquipId, type Kit } from '../sim/kit';
 import { wearing } from '../sim/gear';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
 import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
@@ -73,7 +73,7 @@ export let onPause: () => void = () => {}; export const whenPaused = (f: () => v
 /** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 const botGun = (w: Weapon) => (w.camo === 'issue' && Math.random() < 0.45 ? w : withCamo(w, any(CAMOS)[0]));
-const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(['stim', 'knees', 'magnet'] as GearId[]), [any(STREAKS.slice(0, 5)), any(STREAKS.slice(5, 11)), any(STREAKS.slice(11, 16))].map((s) => s.id));
+const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(BOT_GEAR), [any(STREAKS.slice(0, 5)), any(STREAKS.slice(5, 11)), any(STREAKS.slice(11, 16))].map((s) => s.id));
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {

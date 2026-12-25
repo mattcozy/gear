@@ -12,7 +12,7 @@ const MOST = 6;
 function studio() {
   if (set) return set; const scene = new T.Scene(), over = new T.Scene(), cam = new T.OrthographicCamera(-FILM.w / 2, FILM.w / 2, FILM.h / 2, -FILM.h / 2, 0.1, 8), sun = new T.DirectionalLight('#fff', 1), sky = new T.HemisphereLight('#c8d4dc', '#3a3630', 0.6); scene.add(sun, sun.target, sky);
   // the film itself: a trace of grey, a cut edge, and the lines a screen scans in
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = 'rgba(120,136,140,.075)'; x.fillRect(0, 0, 64, 128); for (let y = 0; y < 128; y += 4) { x.fillStyle = 'rgba(8,12,14,.2)'; x.fillRect(0, y, 64, 1.4); } x.strokeStyle = 'rgba(190,204,206,.35)'; x.lineWidth = 1; x.strokeRect(0.5, 0, 63, 127); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = 'rgba(120,136,140,.05)'; x.fillRect(0, 0, 64, 128); for (let y = 0; y < 128; y += 4) { x.fillStyle = 'rgba(8,12,14,.12)'; x.fillRect(0, y, 64, 1.4); } x.strokeStyle = 'rgba(190,204,206,.35)'; x.lineWidth = 1; x.strokeRect(0.5, 0, 63, 127); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
   const film = new T.Mesh(new T.PlaneGeometry(FILM.w, FILM.h), new T.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false })); over.add(film); return (set = { scene, cam, sun, sky, film, over });
 }
 export const doubleKey = (op: string, accent: number, gun: string) => `${op}|${accent}|${gun}`;
