@@ -21,10 +21,12 @@ const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex),
 /** the shades on the rack */
 export const inks = () => ({
   black: steel('#33373b', 2.2), blued: steel('#2b3038', 2.3), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
-  hole: matte('#060607', 1), rubber: matte('#1c1d1f', 1.3), polymer: matte('#2a2c2f', 1.5), tan: matte('#7b6a4e', 1.3), olive: matte('#4b5040', 1.35), red: matte('#8e231a', 1.3), white: matte('#cfd0ca', 1),
+  park: steel('#4c5347', 1.8), hole: matte('#060607', 1), rubber: matte('#1c1d1f', 1.3), polymer: matte('#2a2c2f', 1.5), tan: matte('#7b6a4e', 1.3), olive: matte('#4b5040', 1.35), red: matte('#8e231a', 1.3), white: matte('#cfd0ca', 1),
   canvas: { mat: clothOf(), c: tone('#8a8064'), edge: 1.1 } as Ink, strap: { mat: clothOf(), c: tone('#5c4a33'), edge: 1.2 } as Ink,
 });
 export type Inks = ReturnType<typeof inks>;
+/** does this gun lose its own sights? */
+export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || (!scope && parts.includes('lens'));
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
 export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: shared('camo' + camo, () => CAMO(camo)), c: new T.Color(1, 1, 1), edge: camo === 'walnut' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });

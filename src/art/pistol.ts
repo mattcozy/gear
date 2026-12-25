@@ -1,14 +1,21 @@
-// The sidearm. Placeholder shape carried over from Gunfight until it gets a sketch.
+// The Sidearm: a square slide cut open at the front, a tan grip raked well back, three dots that glow (they are in guns/irons.ts).
 import * as T from 'three';
-import { CAMO } from './guns.js';
-import { Batch, gunmetal, poly, rbox } from './materials.js';
+import type { Camo } from '../sim/weapons';
+import { Bench, coat, inks, type P2 } from './guns/forge';
 
-export function pistol(camo?: string): T.Group {
-  const g = new T.Group(), b = new Batch(), m = new Batch(), gm = gunmetal(), light = gunmetal('#5c6063', 0.3), black = poly(), slide = camo && camo !== 'obsidian' ? CAMO(camo) : gm, tan = camo && camo !== 'obsidian' ? CAMO(camo) : poly('#5d523d', 0.78);
-  const B = (mat: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, r = 0.006, to = b) => to.add(mat, rbox(w, h, d, r), x, y, z, rx);
-  B(slide, 0.032, 0.036, 0.2, 0, 0.03, -0.05, 0, 0.007); for (let k = 0; k < 6; k++) for (const q of [-1, 1]) B(black, 0.003, 0.026, 0.004, q * 0.0165, 0.032, 0.012 + k * 0.007, 0, 0.001);
-  B(black, 0.028, 0.026, 0.17, 0, 0.002, -0.045); b.add(light, new T.CylinderGeometry(0.0075, 0.0075, 0.02, 16), 0, 0.032, -0.155, Math.PI / 2); B(tan, 0.034, 0.11, 0.05, 0, -0.055, 0.03, 0.22, 0.01); B(black, 0.03, 0.006, 0.05, 0, -0.03, -0.015);
-  B(light, 0.03, 0.01, 0.052, 0, -0.112, 0.043, 0.22, 0.006, m); B(gm, 0.022, 0.09, 0.034, 0, -0.06, 0.032, 0.22, 0.004, m);
-  B(gm, 0.006, 0.012, 0.008, 0, 0.054, -0.135, 0, 0.001); for (const q of [-1, 1]) B(gm, 0.006, 0.013, 0.01, q * 0.009, 0.054, 0.04, 0, 0.001);
-  b.build(g); const mag = new T.Group(); m.build(mag); g.add(mag); Object.assign(g.userData, { sy: 0.06, mz: [0, 0.032, -0.17], lh: [-0.016, -0.06, 0.028], rh: [0.004, -0.055, 0.034], lm: 'grip', mag, bolt: new T.Group() }); return g;
+export function pistol(camo: Camo = 'obsidian', parts: readonly string[] = [], lite = false): T.Group {
+  const R = inks(), { black, blued, grey, pale, hole, rubber, polymer, bright } = R, plain = camo === 'obsidian', slide = plain ? blued : coat(camo, blued), hand = plain ? R.tan : coat(camo, R.tan), g = new Bench(lite), m = new Bench(lite), y = 0.032;
+  // slide: flat sides, a chamfered nose, windows down to the barrel
+  g.P(slide, [[0.15, 0.0155], [0.151, 0.041], [0.143, 0.0485], [-0.047, 0.0485], [-0.0525, 0.043], [-0.0525, 0.0145]], 0.0315, { r: 0.0015, b: 0.0032 }); g.PP(slide, [[0.148, 0.018], [0.148, 0.025], [-0.02, 0.025], [-0.026, 0.018]], 0.002, 0.0158, { r: 0.002, b: 0.0008 });
+  if (!lite) { for (let i = 0; i < 7; i++) g.BB(hole, 0.0016, 0.022, 0.0023, 0.0156, 0.0325, -0.0455 + i * 0.0052, 0.0006, -0.16); for (let i = 0; i < 4; i++) g.BB(hole, 0.0016, 0.016, 0.0023, 0.0156, 0.0355, 0.139 - i * 0.0052, 0.0006, -0.16); for (const s of [-1, 1]) { g.P(hole, [[0.108, 0.03], [0.104, 0.0415], [0.072, 0.0415], [0.076, 0.03]], 0.0016, { x: s * 0.0155, r: 0.002, b: 0.0004 }); g.P(pale, [[0.106, 0.0325], [0.1035, 0.039], [0.0735, 0.039], [0.0765, 0.0325]], 0.0016, { x: s * 0.0152, r: 0.002, b: 0.0004 }); } g.B(pale, 0.0185, 0.0018, 0.038, 0.0055, 0.0482, 0.03, 0.0006); g.B(pale, 0.0018, 0.012, 0.038, 0.0155, 0.0415, 0.03, 0.0006); g.B(hole, 0.003, 0.0022, 0.016, 0.0165, 0.0335, 0.002, 0.0006); }
+  g.C(grey, [[0.148, 0], [0.148, 0.0086], [0.1555, 0.0086], [0.157, 0.0076], [0.157, 0.0046], [0.152, 0.0046], [0.152, 0]], y, 0, 20); g.R(hole, 0.0046, 0.1505, 0.1525, y, 0, 12); g.R(blued, 0.0045, 0.146, 0.1525, 0.0205, 0, 12); g.P(black, [[-0.049, 0.04], [-0.0585, 0.038], [-0.0605, 0.029], [-0.055, 0.02], [-0.049, 0.02]], 0.009, { r: 0.002 });
+  // frame: rail slots under the nose, controls you can find with a thumb
+  g.P(polymer, [[0.1465, 0.0145], [-0.05, 0.0145], [-0.06, 0.008, 0.004], [-0.056, 0.0], [-0.03, -0.012], [0.05, -0.012], [0.062, -0.008], [0.143, -0.007], [0.1475, -0.001]], 0.0275, { r: 0.002, b: 0.0028 }); if (!lite) for (let i = 0; i < 3; i++) g.B(hole, 0.0285, 0.0032, 0.0052, 0, -0.0068, 0.126 - i * 0.0145, 0.0004);
+  g.P(grey, [[0.03, 0.013], [0.004, 0.013], [0.001, 0.0085], [0.03, 0.0085]], 0.003, { x: -0.0148, r: 0.001, b: 0.0006 }); g.P(grey, [[-0.022, 0.0125], [-0.038, 0.0125], [-0.04, 0.007], [-0.026, 0.0075]], 0.0035, { x: -0.0148, r: 0.001, b: 0.0006 }); g.pins(pale, [[0.036, 0.004], [-0.018, 0.001]], 0.0142, 0.0022); g.X(grey, 0.0042, 0.004, -0.0165, -0.0165, -0.012, 12);
+  g.guard(polymer, grey, 0.052, -0.006, -0.009, -0.043, 0.0115);
+  // grip: finger swells, a checkered panel each side, a flared mouth
+  g.P(hand, [[0.0, -0.005], [-0.0035, -0.024, 0.008], [-0.0065, -0.036, 0.01], [-0.0135, -0.05, 0.008], [-0.0125, -0.062, 0.01], [-0.0195, -0.076, 0.008], [-0.0215, -0.099, 0.004], [-0.0655, -0.108, 0.005], [-0.06, -0.066, 0.03], [-0.047, -0.026, 0.02], [-0.0615, 0.0035, 0.006], [-0.056, 0.0095, 0.004], [-0.004, 0.006]], 0.0315, { r: 0.004, b: 0.0085 }); const at = (f: number, q: number): P2 => [-0.026 - 0.0215 * f + q, -0.014 - 0.084 * f]; g.PP(rubber, [at(0.12, 0.013), at(0.92, 0.015), at(0.95, -0.013), at(0.4, -0.0125), at(0.12, -0.009)], 0.002, 0.0157, { r: 0.004, b: 0.0008 }); if (!lite) for (let i = 0; i < 9; i++) { const [u, v] = at(0.2 + i * 0.082, 0.001); g.BB(hand, 0.001, 0.002, 0.02, 0.0168, v, u, 0.0004); }
+  g.P(polymer, [[-0.017, -0.097], [-0.0685, -0.1075], [-0.0705, -0.1125], [-0.0165, -0.1025]], 0.0345, { r: 0.0015, b: 0.002 });
+  const long = parts.includes('mag') ? 0.056 : 0, d = long * 0.25; m.P(grey, [[-0.012, -0.03], [-0.044, -0.03], [-0.0625 - d, -0.112 - long], [-0.0235 - d, -0.104 - long]], 0.0205, { r: 0.002, b: 0.002 }); m.P(black, [[-0.0185 - d, -0.1045 - long], [-0.0685 - d, -0.1145 - long], [-0.0705 - d, -0.1235 - long], [-0.0165 - d, -0.1125 - long]], 0.031, { r: 0.003, b: 0.0025 }); if (long && !lite) for (let i = 0; i < 3; i++) m.pins(hole, [[-0.047 - i * 0.004, -0.12 - i * 0.0155]], 0.0105, 0.0024); m.round(R, 0, -0.024, -0.012, 0.028, 0.0045); g.pins(bright, [[-0.05, -0.099]], 0.0162, 0.0022, hole);
+  const out = g.build(), mag = m.build(); out.add(mag); Object.assign(out.userData, { sy: 0.06, mz: [0, y, -0.172], lh: [-0.016, -0.06, 0.028], rh: [0.004, -0.055, 0.034], lm: 'grip', mag, bolt: new T.Group() }); return out;
 }

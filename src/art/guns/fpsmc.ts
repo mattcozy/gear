@@ -1,9 +1,10 @@
 // FPSMC: pressed-steel sub-machine gun, folding stock against the back plate, and a cocking handle right up by the front hand.
-import { assemble, Bench, coat, inks, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, coat, inks, ring, type Maker, type P2 } from './forge';
 
-export const fpsmc: Maker = (camo, lite) => {
-  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.098, body = coat(camo, R.black), wrap = coat(camo, R.olive), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
+export const fpsmc: Maker = (camo, lite, parts = []) => {
+  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.092, long = parts.includes('mag'), body = coat(camo, R.grey), wrap = coat(camo, R.olive), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
   g.C(blued, [[0.25, 0], [0.25, 0.0112], [0.288, 0.0112], [0.292, 0.0092], [0.336, 0.0092], [0.336, 0]], y); g.birdcage(black, hole, 0.332, 0.386, y, 0.0142, 5);
+  g.wide = 0.9;
   // front block carries the sight; the return tube runs along the top
   g.P(black, [[0.29, y + 0.026], [0.246, y + 0.029], [0.246, y - 0.03], [0.276, y - 0.03], [0.288, y - 0.014]], 0.034, { r: 0.003, b: 0.005 }); g.pins(grey, [[0.262, y - 0.018], [0.27, y + 0.016]], 0.0174, 0.0038, hole); g.P(black, [[0.276, y - 0.026], [0.274, y - 0.038], [0.254, y - 0.038], [0.252, y - 0.026]], 0.012, { r: 0.003 });
   // short hand guard, deep ribs
@@ -19,8 +20,12 @@ export const fpsmc: Maker = (camo, lite) => {
   // stock: folded short on its mount, a shaped plate with a slot through it
   g.P(black, [[-0.14, y - 0.002], [-0.166, y - 0.006], [-0.166, y - 0.04], [-0.146, y - 0.042]], 0.03, { b: 0.004 }); g.X(grey, 0.0088, 0.038, 0, y - 0.016, -0.164, 18); g.X(hole, 0.0036, 0.039, 0, y - 0.016, -0.164, 6); g.BB(grey, 0.005, 0.008, 0.05, 0.0165, y - 0.016, -0.188, 0.002);
   const plate: P2[] = [[-0.196, y + 0.006, 0.01], [-0.226, y + 0.004, 0.012], [-0.25, y - 0.066, 0.02], [-0.252, y - 0.112, 0.012], [-0.226, y - 0.116, 0.012], [-0.212, y - 0.06, 0.02]]; g.P(wrap, plate, 0.038, { b: 0.008, holes: [[[-0.215, y - 0.024, 0.005], [-0.226, y - 0.024, 0.005], [-0.24, y - 0.092, 0.006], [-0.23, y - 0.092, 0.006]]], hr: 0.005 }); g.P(rubber, [[-0.225, y + 0.006], [-0.235, y + 0.004, 0.006], [-0.262, y - 0.066, 0.02], [-0.264, y - 0.114, 0.006], [-0.252, y - 0.116], [-0.25, y - 0.066, 0.02]], 0.039, { r: 0.004, b: 0.004 }); if (!lite) g.pins(grey, [[-0.206, y - 0.008]], 0.0196, 0.004, hole);
-  g.post(black, bright, y + 0.0395, 0.222, sy, 0.022); g.peep(black, grey, y + 0.0395, -0.04, sy, 0.0066, 0.032);
-  const mag = new Bench(lite, [0, y - 0.07, -0.09]); mag.mag(blued, blued, polymer, R, 0.09, y - 0.045, 0.172, 0.05, 0.05, 0.0235, { ribs: [-0.3, 0, 0.3], across: 5, straight: 0.1, bottom: 0.011 });
+  g.wide = 1; if (!bared(parts)) {
+    // front: a post inside a full round hood. Rear: a drum lying across the gun, with a shallow notch cut in its top
+    const r = 0.0172; g.P(black, [[0.238, y + 0.039], [0.234, sy - r - 0.001], [0.212, sy - r - 0.001], [0.204, y + 0.039]], 0.017, { r: 0.002, b: 0.002 }); g.F(black, ring(0, sy, r + 0.0028, 30), 0.236, 0.213, { r: 0.001, b: 0.0008, holes: [ring(0, sy, r, 30)] }); g.U(bright, 0.0011, r, 0, sy - r / 2, 0.22, 0.0016, 8);
+    const d = 0.0125, c = sy + 0.0005 - d; g.P(black, [[-0.018, y + 0.039], [-0.022, c + 0.002], [-0.058, c + 0.002], [-0.064, y + 0.039]], 0.03, { r: 0.002, b: 0.002 }); for (const q of [-1, 1]) { g.X(grey, d, 0.0135, q * 0.0132, c, -0.04, 26); g.X(black, d * 0.8, 0.004, q * 0.0212, c, -0.04, 10); if (!lite) for (let i = 0; i < 10; i++) g.X(hole, 0.0009, 0.0137, q * 0.0132, c + Math.sin(i * 0.628) * d, -0.04 + Math.cos(i * 0.628) * d, 5); } g.X(grey, d - 0.0075, 0.014, 0, c, -0.04, 18);
+  }
+  const mag = new Bench(lite, [0, y - 0.07, -0.09]); mag.mag(blued, blued, polymer, R, 0.09, y - 0.045, ...(long ? [0.236, 0.092] : [0.172, 0.05]) as [number, number], 0.05, 0.0225, { ribs: [-0.3, 0, 0.3], across: long ? 7 : 5, straight: 0.1, bottom: 0.011 });
   const ch = new Bench(lite, [-0.026, y + 0.0165, -0.226]); ch.B(grey, 0.014, 0.006, 0.014, -0.022, y + 0.0165, 0.228, 0.001); ch.P(black, [[0.24, y + 0.0245], [0.217, y + 0.0245], [0.213, y + 0.0095], [0.236, y + 0.0095]], 0.02, { x: -0.0375, r: 0.003, b: 0.0035 });
   return assemble(g, { mag, ch }, { sy, mz: [0, y, -0.392], lh: [0, y - 0.013, -0.19], rh: [0, y - 0.086, 0.078], lm: 'under' });
 };

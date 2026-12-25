@@ -1,6 +1,6 @@
 // Warmonger: slabs of steel, half as wide again as anything else on the rack, a sight like a gutter, and a lit screen on the magazine housing that counts for you.
 import { BoxGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { assemble, Bench, coat, inks, type Live, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, coat, inks, type Live, type Maker, type P2 } from './forge';
 
 const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
 /** two lit digits, drawn bar by bar */
@@ -48,12 +48,12 @@ export const warmonger: Maker = (camo, lite, parts = []) => {
   // shoulder joint and stock
   g.P(black, [[-0.155, y + 0.009], [-0.196, y + 0.007], [-0.2, y - 0.036], [-0.157, y - 0.036]], 0.038, { b: 0.006 }); g.P(body, [[-0.174, y + 0.014], [-0.188, y + 0.0135], [-0.192, y - 0.042], [-0.176, y - 0.042]], 0.046, { b: 0.003 }); g.pins(grey, [[-0.182, y - 0.014]], 0.0238, 0.0052, hole);
   g.P(shell, [[-0.198, y + 0.012], [-0.34, y + 0.014], [-0.352, y + 0.006], [-0.36, y - 0.098], [-0.334, y - 0.108], [-0.282, y - 0.058, 0.01], [-0.204, y - 0.038]], 0.043, { r: 0.004, b: 0.009, holes: [[[-0.268, y - 0.036], [-0.326, y - 0.04], [-0.334, y - 0.08]]] }); g.P(body, [[-0.21, y + 0.018], [-0.322, y + 0.02], [-0.332, y + 0.004], [-0.214, y - 0.004]], 0.036, { b: 0.006 }); g.P(rubber, [[-0.35, y + 0.018], [-0.372, y + 0.01, 0.008], [-0.382, y - 0.1, 0.01], [-0.358, y - 0.112]], 0.045, { b: 0.007 }); g.slot(hole, 0.05, 0.005, 0.0218, y - 0.018, -0.27);
-  g.wide = 1; if (!parts.some((p) => p === 'dot' || p === 'lens')) {
+  g.wide = 1; if (!bared(parts)) {
     // rear: a gutter milled from one block. Two thick walls, a flat floor, open to the sky
     const f = sy - 0.0235, H = 0.049, h = 0.0315; g.F(black, [[-H + 0.006, y + 0.036], [H - 0.006, y + 0.036], [H, y + 0.044], [H, sy + 0.002], [H - 0.005, sy + 0.0105], [h + 0.002, sy + 0.0105, 0.002], [h, sy + 0.008, 0.002], [h, f + 0.008, 0.009], [h - 0.009, f, 0.009], [-h + 0.009, f, 0.009], [-h, f + 0.008, 0.009], [-h, sy + 0.008, 0.002], [-h - 0.002, sy + 0.0105, 0.002], [-H + 0.005, sy + 0.0105], [-H, sy + 0.002], [-H, y + 0.044]], 0.022, -0.026, { r: 0.002, b: 0.0025 });
     for (const q of [-1, 1]) { g.F(body, [[q * (H - 0.002), y + 0.046], [q * (H + 0.0035), y + 0.05], [q * (H + 0.0035), sy - 0.004], [q * (H - 0.002), sy + 0.001]], 0.015, -0.019, { r: 0.001, b: 0.001 }); g.X(grey, 0.0058, 0.005, q * (H + 0.0034), sy - 0.019, 0.004, 6); if (!lite) g.B(bright, 0.0042, 0.0006, 0.002, q * (h + 0.0085), sy + 0.0105, -0.0245, 0.0002); }
     // front: a blade as thick as a finger, a lit stripe let into the face
-    g.P(black, [[0.352, y + 0.038], [0.346, y + 0.049], [0.312, y + 0.049], [0.304, y + 0.038]], 0.05, { r: 0.002, b: 0.003 }); g.P(black, [[0.349, y + 0.046], [0.336, sy - 0.002], [0.332, sy], [0.324, sy], [0.314, y + 0.046]], 0.0072, { r: 0.001, b: 0.0009 }); g.B(R.brass, 0.0022, 0.013, 0.0012, 0, sy - 0.0085, 0.3208, 0.0003, -0.27); for (const q of [-1, 1]) g.P(black, [[0.348, y + 0.046], [0.342, y + 0.056], [0.318, y + 0.056], [0.31, y + 0.046]], 0.008, { x: q * 0.02, b: 0.0018 });
+    g.P(black, [[0.352, y + 0.038], [0.346, y + 0.049], [0.312, y + 0.049], [0.304, y + 0.038]], 0.05, { r: 0.002, b: 0.003 }); g.P(black, [[0.349, y + 0.046], [0.336, sy - 0.002], [0.332, sy], [0.324, sy], [0.314, y + 0.046]], 0.0094, { r: 0.001, b: 0.0009 }); for (const q of [-1, 1]) g.P(bright, [[0.3315, sy - 0.0004], [0.3236, sy - 0.0004], [0.3176, sy - 0.021], [0.3206, sy - 0.021], [0.3258, sy - 0.0028], [0.3315, sy - 0.0028]], 0.0014, { x: q * 0.0043, r: 0.0003, b: 0.0002 }); g.B(bright, 0.0094, 0.0011, 0.0012, 0, sy - 0.0008, 0.3236, 0.0002); g.B(R.brass, 0.003, 0.0135, 0.0012, 0, sy - 0.0098, 0.3205, 0.0003, -0.27); for (const q of [-1, 1]) g.P(black, [[0.348, y + 0.046], [0.342, y + 0.056], [0.318, y + 0.056], [0.31, y + 0.046]], 0.008, { x: q * 0.02, b: 0.0018 });
   }
   // a second, smaller read-out turned toward your eye
   g.P(black, [[0.078, y + 0.024], [0.05, y + 0.03], [0.044, y + 0.012], [0.05, y + 0.002], [0.078, y + 0.002]], 0.022, { r: 0.002, b: 0.003, x: -0.042 });
