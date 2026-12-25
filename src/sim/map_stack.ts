@@ -25,6 +25,7 @@ const rail = (x0: number, z0: number, x1: number, z1: number, y: number) => s('t
 /** glass on a rail: stops people, not bullets */
 const glass = (x0: number, z0: number, x1: number, z1: number, b: number, h: number) => s('tglass', (x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) + 0.05, Math.abs(z1 - z0) + 0.05, h, { b, soft: true });
 
+export const SILL = 0.68;
 const T = TOWER, R = T.rx, A = L1 - 0.22, B = L2 - 0.22;
 const tower: Solid[] = [
   // ground: a room you run through on the slant, under a deck on columns
@@ -42,13 +43,13 @@ const tower: Solid[] = [
   ...flight('tstair', 3, -4.05, -0.42, 0, 1.4, 10, L1, L2), ...flight('tstair', -3, 3.25, 0.42, 0, 1.4, 10, L1, L2),
   // the observation room, a landing outside each door
   span('tdeck', -R - 0.08, T.rz0 - 0.08, R + 0.08, T.rz1 + 0.08, L2, { b: B }), span('tdeck', -2.88, -4.8, -1.2, T.rz0 - 0.08, L2, { b: B }), span('tdeck', 1.2, T.rz1 + 0.08, 2.88, 4, L2, { b: B }),
-  ...wall('tsill', 'x', T.rz0, -R, R, L2 + 0.95, [[T.doorN - 0.65, T.doorN + 0.65, 0, 0.95]], 0.14, L2), ...wall('tsill', 'x', T.rz1, -R, R, L2 + 0.95, [[T.doorS - 0.65, T.doorS + 0.65, 0, 0.95]], 0.14, L2),
-  ...wall('tsill', 'z', -R, T.rz0 + 0.07, T.rz1 - 0.07, L2 + 0.95, [], 0.14, L2), ...wall('tsill', 'z', R, T.rz0 + 0.07, T.rz1 - 0.07, L2 + 0.95, [], 0.14, L2),
-  glass(-1.35, T.rz0, R, T.rz0, L2 + 0.95, T.top - 0.3), glass(-R, T.rz1, 1.35, T.rz1, L2 + 0.95, T.top - 0.3), glass(-R, T.rz0, -R, T.rz1, L2 + 0.95, T.top - 0.3), glass(R, T.rz0, R, T.rz1, L2 + 0.95, T.top - 0.3),
+  ...wall('tsill', 'x', T.rz0, -R, R, L2 + SILL, [[T.doorN - 0.65, T.doorN + 0.65, 0, SILL]], 0.14, L2), ...wall('tsill', 'x', T.rz1, -R, R, L2 + SILL, [[T.doorS - 0.65, T.doorS + 0.65, 0, SILL]], 0.14, L2),
+  ...wall('tsill', 'z', -R, T.rz0 + 0.07, T.rz1 - 0.07, L2 + SILL, [], 0.14, L2), ...wall('tsill', 'z', R, T.rz0 + 0.07, T.rz1 - 0.07, L2 + SILL, [], 0.14, L2),
+  glass(-1.35, T.rz0, R, T.rz0, L2 + SILL, T.top - 0.3), glass(-R, T.rz1, 1.35, T.rz1, L2 + SILL, T.top - 0.3), glass(-R, T.rz0, -R, T.rz1, L2 + SILL, T.top - 0.3), glass(R, T.rz0, R, T.rz1, L2 + SILL, T.top - 0.3),
   ...[-1, 1].flatMap((q) => [T.rz0, T.rz1].map((z) => s('tpost', q * R, z, 0.16, 0.16, T.top - 0.3, { b: L2 }))), s('tdesk', 0.3, -0.4, 2.2, 0.9, L2 + 0.95, { b: L2 }),
   span('troof', -R - 0.7, T.rz0 - 0.7, R + 0.7, T.rz1 + 0.7, T.top, { b: T.top - 0.3 }), span('air', -R - 0.7, T.rz0 - 0.7, R + 0.7, T.rz1 + 0.7, 16, { b: T.top, soft: true }),
   // rails, with gaps where people climb on and where they can drop off
-  rail(T.x0 + 0.05, T.z0 + 0.05, -0.6, T.z0 + 0.05, L1), rail(1.2, T.z0 + 0.05, T.x1 - 0.05, T.z0 + 0.05, L1), rail(T.x0 + 0.05, T.z0 + 0.05, T.x0 + 0.05, -2.3, L1), rail(T.x0 + 0.05, -0.5, T.x0 + 0.05, 3, L1), rail(T.x0 + 0.05, 4.3, T.x0 + 0.05, T.z1 - 0.05, L1),
+  rail(T.x0 + 0.05, T.z0 + 0.05, -1.5, T.z0 + 0.05, L1), rail(1.2, T.z0 + 0.05, T.x1 - 0.05, T.z0 + 0.05, L1), rail(T.x0 + 0.05, T.z0 + 0.05, T.x0 + 0.05, -2.3, L1), rail(T.x0 + 0.05, -0.5, T.x0 + 0.05, 3, L1), rail(T.x0 + 0.05, 4.3, T.x0 + 0.05, T.z1 - 0.05, L1),
   rail(T.x1 - 0.05, T.z0 + 0.05, T.x1 - 0.05, -1.4, L1), rail(T.x1 - 0.05, 0, T.x1 - 0.05, 1.65, L1), rail(T.x1 - 0.05, 3.35, T.x1 - 0.05, T.z1 - 0.05, L1), rail(T.x0 + 0.05, T.z1 - 0.05, -1, T.z1 - 0.05, L1), rail(1, T.z1 - 0.05, T.x1 - 0.05, T.z1 - 0.05, L1),
   rail(-2.83, -4.75, -1.25, -4.75, L2), rail(-2.83, -4.75, -2.83, T.rz0 - 0.1, L2), rail(1.25, 3.95, 2.83, 3.95, L2), rail(2.83, T.rz1 + 0.1, 2.83, 3.95, L2),
 ];
@@ -94,17 +95,18 @@ const yard: Solid[] = [
   // the arrivals wall at each end, its gate, and the screen behind the gate
   ...mir([s('gwall', -25, -3.6, 0.3, 4.4, 3), s('gwall', -25, 5.4, 0.3, 5.2, 3), s('gate', -21.2, 0.6, 0.34, 5.2, 2.8), s('gbeam', -25, 0.7, 0.36, 4.2, 3.1, { b: 2.4 }), s('canopy', -27.9, 3.6, 4.4, 5, 2.9, { b: 2.7 }), s('ccol', -26.1, 1.3, 0.2, 0.2, 2.7), s('ccol', -26.1, 5.9, 0.2, 0.2, 2.7), s('ccol', -30, 1.3, 0.2, 0.2, 2.7), s('ccol', -30, 5.9, 0.2, 0.2, 2.7), s('kiosk2', -28.6, -8, 1.6, 2.6, 2.5), s('kiosk2', -28.8, 9.6, 1.6, 2.6, 2.5), s('cbench', -30, 3.6, 0.5, 2.6, 0.46)]),
   // north: low walls with raised ends, two solar shelters, the drone pad
-  ...mir([low(-3.9, -9, 3.4), low(-8.6, -9, 3), s('lowwall', -2.4, -9, 0.9, 0.36, 1.7), s('lowwall', -9.9, -9, 0.9, 0.36, 1.7), s('canopy', -7, -15.4, 5.4, 2.6, 2.9, { b: 2.7 }), ...[-9.4, -4.6].flatMap((x) => [-16.4, -14.4].map((z) => s('ccol', x, z, 0.14, 0.14, 2.7))), s('cbench', -7, -16.3, 3.6, 0.5, 0.46)]),
+  ...mir([low(-3.9, -9, 3.4), s('waterb', -8.4, -9, 3, 0.5, 1), s('lowwall', -2.4, -9, 0.9, 0.36, 1.7), s('canopy', -7, -15.4, 5.4, 2.6, 2.9, { b: 2.7 }), ...[-9.4, -4.6].flatMap((x) => [-16.4, -14.4].map((z) => s('ccol', x, z, 0.14, 0.14, 2.7))), s('cbench', -7, -16.3, 3.6, 0.5, 0.46)]),
   s('drone', 0, -13.4, 2.6, 2.6, 0.95, { r: 0.3 }), s('dcase', -2, -16.6, 1.2, 0.8, 0.95), s('dcase', 1.9, -16.7, 0.9, 0.9, 1.2), s('mast2', 10, -11.9, 0.7, 0.7, 12), s('charge2', -9.9, -12.2, 1.1, 0.7, 1.9),
   // middle, west and east
-  board(-6.3, -6.7, 2.4, PI / 2 + 0.2), board(6.1, -6.9, 2.4, PI / 2 - 0.25), board(-13.8, 0.6, 2.8, PI / 2 + 0.12), board(13.8, 0.8, 2.8, PI / 2 - 0.12), board(-12.4, 6, 2.8, 0.95), board(12.6, 5.4, 2.8, 1.05), board(-6.8, 5, 2.4, -1.25), board(7.2, 5.4, 2.4, 1.15), board(-13, -4.3, 2.8, PI / 2 + 0.15), board(13.2, -4.4, 2.8, PI / 2 - 0.15), board(-2.8, 13.2, 3, PI / 2 - 0.1, 2.2), board(-11.9, 16.4, 2, PI / 2, 2.2), board(11.2, 16.3, 2.2, PI / 2, 2.2), board(-24.4, 15.4, 2, PI / 2, 2.2), board(24.9, -5.9, 1.9, PI / 2 + 0.2, 2.2), board(4, -14.6, 3, PI / 2 + 0.3, 2.2), board(-4.2, -12, 2.4, PI / 2 + 0.2, 2.2),
-  low(-4.4, 8.8, 2.8, -0.5), low(4.2, 8.6, 2.8, 0.7), low(-9.4, 2.6, 2.2, 0.3), low(8.8, -3.4, 2.4, 0.25), 
+  s('bscreen', -6.3, -6.7, 2, 0.4, 1.95, { r: PI / 2 + 0.2 }), board(6.1, -6.9, 2.4, PI / 2 - 0.25), board(-13.8, 0.6, 2.8, PI / 2 + 0.12), board(13.8, 0.8, 2.8, PI / 2 - 0.12), board(-12.4, 6, 2.8, 0.95), board(12.6, 5.4, 2.8, 1.05), board(-6.8, 5, 2.4, -1.25), s('bscreen', 7.2, 5.4, 1.9, 0.4, 1.95, { r: 1.15 }), board(-13, -4.3, 2.8, PI / 2 + 0.15), board(13.2, -4.4, 2.8, PI / 2 - 0.15), board(-2.8, 13.2, 3, PI / 2 - 0.1, 2.2), board(-11.9, 16.4, 2, PI / 2, 2.2), board(11.2, 16.3, 2.2, PI / 2, 2.2), board(-24.4, 15.4, 2, PI / 2, 2.2), board(24.9, -5.9, 1.9, PI / 2 + 0.2, 2.2), board(4, -14.6, 3, PI / 2 + 0.3, 2.2), board(-4.2, -12, 2.4, PI / 2 + 0.2, 2.2),
+  s('waterb', -4.4, 8.8, 3, 0.5, 1, { r: -0.5 }), s('waterb', 4.2, 8.6, 3, 0.5, 1, { r: 0.7 }), s('kitpile', -9.4, 2.7, 1.6, 1.2, 1.2, { r: 0.3 }), s('bscreen', 8.8, -3.4, 1.9, 0.4, 1.95, { r: 0.25 }), s('kitpile', -16.6, -1.2, 1.7, 1.2, 1.3, { r: -0.2 }), s('shellcar', 17, -1.5, 4.3, 1.75, 1.42, { r: 0.12 }),
+  ...mir([s('canopy', -17, -1.4, 5.4, 3, 3.1, { b: 2.9 }), ...[-19.5, -14.5].flatMap((x) => [-2.7, -0.1].map((z) => s('ccol', x, z, 0.14, 0.14, 2.9)))]), 
   s('cartbox', -8, -4.4, 1.7, 1.1, 1.15, { r: 0.3 }), s('cartbox', 16.8, 2.6, 1.7, 1.1, 1.15, { r: -0.3 }), s('cartbox', -18.4, 2, 1.7, 1.1, 1.15, { r: 1.2 }), s('cartbox', 9.4, 9.2, 1.7, 1.1, 1.15, { r: 0.5 }), s('buggy', 0.3, 15.6, 3.2, 1.5, 1.35, { r: 0.12 }),
   bed(-18.4, -4.2, 1.7, 1.7), trunk(-18.4, -4.2), bed(18.4, 6, 1.7, 1.7), trunk(18.4, 6), bed(-17.6, 5, 1.8, 1.2), trunk(-17.6, 5), bed(19.2, -5.2, 1.8, 1.2), trunk(19.2, -5.2), bed(-28.4, 14.6, 1.7, 1.7), trunk(-28.4, 14.6), bed(28.4, 14.6, 1.7, 1.7), trunk(28.4, 14.6), bed(-28.2, -13.8, 1.7, 1.7), trunk(-28.2, -13.8), bed(28.2, -13.8, 1.7, 1.7), trunk(28.2, -13.8),
   bot(10.6, -5.6), bot(-10.8, -5.2), bot(11, 2.4, 0.6), bot(-10.6, 8.4, 0.3), bot(-22.4, 7.4), bot(21.6, -5.6, 0.4),
 ];
 
-const W = -PI / 2, EA = PI / 2, SO = PI, at = (x: number, z: number, yaw: number): Spawn => ({ x, y: 0, z, yaw });
+const W = -PI / 2, EA = PI / 2, at = (x: number, z: number, yaw: number): Spawn => ({ x, y: 0, z, yaw });
 export const STACK: GameMap = {
   id: 'stack', name: 'The Stack', halfX: HX, halfZ: HZ, side: 'x', home: 6, solids: [...tower, ...house, ...tent, ...street, ...pavilion, ...modules, ...yard],
   spawns: [

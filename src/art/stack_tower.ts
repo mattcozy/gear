@@ -2,8 +2,8 @@
 import * as T from 'three';
 import * as I from './kit_in';
 import * as X from './kit_out';
-import { L1, L2, TOWER as W } from '../sim/map_stack';
-import { HP, K, LIT, M, PI, all, alu, at, cb, char, charL, clad, cladD, concD, cyl, deckM, display, dress, fine, led, pv, rng, safe, say, sign, tan, uvBox, white, type B, type Mat } from './stack_bits';
+import { L1, L2, SILL, TOWER as W } from '../sim/map_stack';
+import { HP, K, LIT, M, PI, all, alu, at, cb, char, charL, clad, cladD, concD, cyl, deckM, display, dress, mark, MARK, pane2, fine, led, pv, rng, safe, say, sign, tan, uvBox, white, type B, type Mat } from './stack_bits';
 
 /** a bar from one point to another */
 const bar = (b: B, m: Mat, a: number[], c: number[], w = 0.06, h = w) => { const dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2], L = Math.hypot(dx, dy, dz); b.add(m, uvBox(w, h, L), (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, -Math.asin(dy / L), Math.atan2(dx, dz)); };
@@ -21,7 +21,7 @@ export function tower(b: B) {
   for (const y of [A - 0.09, B2 - 0.09]) { for (const z of [W.rz0, W.rz1]) b.add(char(), uvBox(W.rx * 2, 0.16, 0.2), 0, y, z); for (const x of [-W.rx, W.rx]) b.add(char(), uvBox(0.2, 0.16, W.rz1 - W.rz0), x, y, (W.rz0 + W.rz1) / 2); }
   for (const q of all('tcol')) { b.add(char(), cb(0.24, q.h, 0.1, 0.01), q.x, q.h / 2, q.z).add(char(), cb(0.1, q.h, 0.24, 0.01), q.x, q.h / 2, q.z).add(alu(), cb(0.42, 0.04, 0.42, 0.01), q.x, 0.02, q.z).add(safe(), uvBox(0.255, 0.18, 0.255), q.x, 1.5, q.z); X.shade(b, q.x, 0, q.z, 0, 0.3, 0.3); if (fine()) for (const e of [-1, 1]) for (const f of [-1, 1]) b.add(K.steel(), cyl(0.016, 0.016, 0.05, 6), q.x + e * 0.16, 0.05, q.z + f * 0.16); }
   // decks: timber-look boards on a steel tray, joists and lights underneath
-  for (const q of all('tdeck')) { b.add(char(), uvBox(q.w, 0.19, q.d, 0.4), q.x, q.b! + 0.095, q.z).add(deckM(), uvBox(q.w - 0.08, 0.035, q.d - 0.08, 0.9), q.x, q.h - 0.0175, q.z); }
+  for (const q of all('tdeck')) { b.add(char(), uvBox(q.w, 0.19, q.d, 0.4), q.x, q.b! + 0.095, q.z).add(deckM(), uvBox(q.w - 0.08, 0.035, q.d - 0.08, 0.9), q.x, q.h - 0.0175, q.z); for (let z = q.z - q.d / 2 + 0.2; z < q.z + q.d / 2 - 0.1; z += 0.2) b.add(K.black(), uvBox(q.w - 0.1, 0.004, 0.012), q.x, q.h, z); }
   for (let z = Z0 + 0.8; z < Z1; z += 1.15) b.add(charL(), uvBox(X1 - X0 - 0.2, 0.09, 0.07), 0, A - 0.045, z);
   for (const [x, z, w, d] of [[-3.6, 0.3, 0.07, 7], [3.6, 0.3, 0.07, 7], [0, 4, 6, 0.07], [0, -4, 6, 0.07]]) b.add(led(), uvBox(w, 0.03, d), x, A - 0.1, z);
   for (const [z, l] of [[Z0 - 0.012, PI], [Z1 + 0.012, 0]]) b.add(white(), cb(X1 - X0 + 0.02, 0.2, 0.03, 0.006), 0, L1 - 0.11, z, 0, l); for (const x of [X0 - 0.012, X1 + 0.012]) b.add(white(), cb(0.03, 0.2, Z1 - Z0 + 0.02, 0.006), x, L1 - 0.11, (Z0 + Z1) / 2);
@@ -38,12 +38,15 @@ export function tower(b: B) {
   // level one: a screen each side on the closed walls, a bench, scuffs on the boards
   const n1 = at(b, 0, L1, 0); display(n1, LIT.notes, 1.7, 0.9, 1.6, W.rz0 + 0.12); display(n1, LIT.heat, 1.7, -0.9, 1.6, W.rz1 - 0.12, PI); say(n1, 'L1', 0.9, 1.7, 1.75, W.rz1 + 0.09); say(n1, 'L1', 0.9, -0.2, 1.75, W.rz0 - 0.09, PI);
   // outside: the name, level marks, a conduit up each face, the wall clock nobody stopped
-  const S = at(b, 0, 0, 0); for (const e of [-1, 1]) say(S, 'THE STACK', 3.6, e * (W.rx + 0.078), L2 + 0.46, -0.4, e * HP); say(S, 'THE STACK', 3, 0.9, L2 + 0.46, W.rz0 - 0.078, PI);
+  const S = at(b, 0, 0, 0); for (const e of [-1, 1]) say(S, 'THE STACK', 3, e * (W.rx + 0.19), L2 + 0.23, -0.4, e * HP); say(S, 'THE STACK', 3, 0.9, L2 + 0.23, W.rz0 - 0.19, PI); { const Y = L2 + 0.22; for (const e of [-1, 1]) S.add(char(), cb(0.1, 0.9, W.rz1 - W.rz0 + 0.3, 0.012), e * (W.rx + 0.13), Y, -0.4); S.add(char(), cb(W.rx * 2 - 1.9, 0.9, 0.1, 0.012), 0.95, Y, W.rz0 - 0.13); }
   for (const x of [-W.rx - 0.1, W.rx + 0.1]) { const q = Math.sign(x); sign(S, 'TOWER', 1.5, x, 1.9, q > 0 ? 0.9 : -0.9, q * HP); say(S, 'L1', 1, x - q * 0.01, L1 + 0.6, -0.4, q * HP); for (const z of [W.rz0 + 0.35, W.rz1 - 0.35]) S.add(M.steel(), cyl(0.022, 0.022, B2 - 0.2, 6), x + q * 0.02, B2 / 2, z); }
+  // wear, vents, downpipes: water from the roof runs down two corners, the plant grilles sit low on the ground room
+  X.downpipe(b, -W.rx - 0.06, W.top - 0.3, W.rz1 - 0.6, -HP, W.top - 0.4); X.downpipe(b, W.rx + 0.06, W.top - 0.3, W.rz0 + 0.6, HP, W.top - 0.4); for (const [x, y, z, ry] of [[-W.rx - 0.09, 0.5, -1.4, -HP], [W.rx + 0.09, 0.5, 0.5, HP], [-1.9, 0.5, W.rz0 - 0.09, PI], [1.9, 2.4, W.rz1 + 0.09, 0], [-W.rx - 0.09, L1 + 0.45, 1.9, -HP]]) { S.add(char(), cb(0.8, 0.44, 0.05, 0.01), x, y, z, 0, ry); for (let i = 0; i < 6; i++) S.add(alu(), uvBox(0.7, 0.02, 0.05), x + Math.sin(ry) * 0.025, y - 0.16 + i * 0.065, z + Math.cos(ry) * 0.025, 0.5, ry); }
+  for (const e of [-1, 1]) X.airUnit(b, e * 2.1, 0.02, e > 0 ? W.rz1 + 0.35 : W.rz0 - 0.35, e > 0 ? 0 : PI, 0.95, 0.7, 0.35); { const r = rng(15); for (let i = 0; i < (fine() ? 46 : 14); i++) mark(S, [MARK.scuff, MARK.scuff2, MARK.dust, MARK.paint2][i % 4], 0.5 + r() * 1.1, 0.5 + r() * 1.1, X0 + 0.7 + r() * (X1 - X0 - 1.4), L1 + 0.006, Z0 + 0.7 + r() * (Z1 - Z0 - 1.4), r() * 6, -HP); }
   // the observation room: sill, mullions, glass, a slim roof with a deep edge
-  dress(b, 'tsill', { body: cladD(), top: L2 + 0.95, floors: [L2], cap: alu(), capH: 0.05, base: null });
+  dress(b, 'tsill', { body: cladD(), top: L2 + SILL, floors: [L2], cap: alu(), capH: 0.05, base: null });
   for (const q of all('tpost')) b.add(char(), cb(0.13, q.h - q.b!, 0.13, 0.01), q.x, (q.h + q.b!) / 2, q.z);
-  for (const q of all('tglass')) { const ax = q.w > q.d, L = Math.max(q.w, q.d), h = q.h - q.b!, p = at(b, q.x, q.b!, q.z, ax ? 0 : HP), n = Math.round(L / 1.35); p.add(M.glass(), new T.PlaneGeometry(L, h), 0, h / 2, 0); for (let i = 1; i < n; i++) p.add(char(), cb(0.05, h, 0.08, 0.006), -L / 2 + (i * L) / n, h / 2, 0); p.add(char(), uvBox(L, 0.05, 0.08), 0, h - 0.025, 0); }
+  for (const q of all('tglass')) { const ax = q.w > q.d, L = Math.max(q.w, q.d), h = q.h - q.b!, p = at(b, q.x, q.b!, q.z, ax ? 0 : HP), n = Math.round(L / 1.35); p.add(pane2(), new T.PlaneGeometry(L, h), 0, h / 2, 0); for (let i = 1; i < n; i++) p.add(char(), cb(0.05, h, 0.08, 0.006), -L / 2 + (i * L) / n, h / 2, 0); p.add(char(), uvBox(L, 0.05, 0.08), 0, h - 0.025, 0); }
   for (const [x, z, q] of [[W.doorN, W.rz0, 1], [W.doorS, W.rz1, 1]]) for (const e of [-1, 1]) b.add(char(), cb(0.06, W.top - 0.3 - L2, 0.12, 0.008), x + e * 0.65 * q, (W.top - 0.3 + L2) / 2, z);
   const r = all('troof')[0], rp = at(b, r.x, r.b!, r.z); rp.add(clad(), uvBox(r.w, 0.1, r.d, 0.3), 0, 0.05, 0).add(char(), cb(r.w + 0.06, 0.18, r.d + 0.06, 0.03), 0, 0.19, 0); for (const e of [-1, 1]) rp.add(led(), uvBox(r.w - 1.2, 0.02, 0.06), 0, -0.004, e * (r.d / 2 - 0.35)).add(led(), uvBox(0.06, 0.02, r.d - 1.2), e * (r.w / 2 - 0.35), -0.004, 0);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) rp.add(pv(), cb(1.2, 0.04, 1.85, 0.004), -2.35 + i * 1.3, 0.42, -2 + j * 2, 0.08); for (const z of [-3, 0, 2.9]) rp.add(alu(), uvBox(5.6, 0.1, 0.05), 0, 0.33, z);
