@@ -143,8 +143,8 @@ describe('the five guns', () => {
 describe('ammo and knife', () => {
   it('runs dry, and a dropped gun tops you up without going over the start', () => {
     const m = new Match(DOCKYARD, rng(6), { ...TDM, warmup: 0 }), p = m.add('a', 0, false); p.ammo = 0; p.spare[0] = 10; for (let i = 0; i < 160; i++) m.step(new Map()); expect(p.ammo).toBe(10); expect(p.spare[0]).toBe(0); p.ammo = 0; for (let i = 0; i < 160; i++) m.step(new Map()); expect(p.ammo).toBe(0); expect(p.reload).toBe(0);
-    m.drops.push({ id: 99, x: p.x, y: p.y, z: p.z, weapon: 'ripper', camo: 'red', age: 0 }); m.step(new Map()); expect(p.spare[0]).toBe(30); expect(p.spare[1]).toBe(36); expect(m.drops.length).toBe(0);
-    p.spare = [90, 36]; m.drops.push({ id: 100, x: p.x, y: p.y, z: p.z, weapon: 'ripper', camo: 'red', age: 0 }); m.step(new Map()); expect(m.drops.length).toBe(1);
+    m.drops.push({ id: 99, x: p.x, y: p.y, z: p.z, weapon: 'ripper', camo: 'red', parts: [], age: 0 }); m.step(new Map()); expect(p.spare[0]).toBe(30); expect(p.spare[1]).toBe(36); expect(m.drops.length).toBe(0);
+    p.spare = [90, 36]; m.drops.push({ id: 100, x: p.x, y: p.y, z: p.z, weapon: 'ripper', camo: 'red', parts: [], age: 0 }); m.step(new Map()); expect(m.drops.length).toBe(1);
   });
   it('practice never runs out', () => { const m = new Match(DOCKYARD, rng(6)), p = m.add('a', 0, false); p.ammo = 0; for (let i = 0; i < 160; i++) m.step(new Map()); expect(p.ammo).toBe(30); m.respawn(p); expect(p.spare[0]).toBe(Infinity); });
   it('one stab kills, but only within reach, in front, and not through a wall', () => {

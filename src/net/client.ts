@@ -2,11 +2,12 @@
 import { Match, type GameEvent, type MatchFacts, type Rules, type Thing } from '../sim/match';
 import type { GameMap } from '../sim/maps';
 import { wrap } from '../sim/solid';
-import { eyeOf, makePlayer, type Command, type Player } from '../sim/player';
+import { eyeOf, jolt, makePlayer, stepParts, type Command, type Player } from '../sim/player';
 import { WEAPONS } from '../sim/weapons';
-import { gearOf, type EquipId, type Kit } from '../sim/kit';
+import { PX, gearOf, type EquipId, type Kit } from '../sim/kit';
 import { MOVE } from '../sim/tuning';
 import { PILOTED, STRIKE_KINDS, type Strike } from '../sim/streaks';
+import { cleanParts, unpackParts } from '../sim/parts';
 import { GUNS, LOOK, NET, PAINTS, PHASES, getSnap, putInput, rounded, sumOf, type Item, type Pose } from './wire';
 
 /** someone in the match. `n` counts their loadouts */
@@ -41,7 +42,7 @@ export class NetClient {
   }
   /** a loadout that someone will wear from now on */
   kit(id: number, n: number, k: Kit) { this.kits.set(id + ':' + n, k); }
-  private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
+  private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.rested = k.guns.map(() => 0); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
 
   /** start a tick: move everyone else to where they are drawn now. `behind` is how many ticks late this one is being run. Returns what you should see and hear. */
   frame(behind = 0): GameEvent[] { this.ticks++; this.look(this.now - behind); const out = this.queue.filter((q) => q.tick <= this.view + 0.5).map((q) => q.e); if (out.length) this.queue = this.queue.filter((q) => q.tick > this.view + 0.5); out.forEach((e) => { this.note(e); if (e.type === 'shot') this.aimed(e); }); return out; }
@@ -60,7 +61,7 @@ export class NetClient {
     const s = getSnap(a); if (!s) return []; const news: GameEvent[] = [], id = this.me.id;
     for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
     this.late.push(this.now - s.tick); if (this.late.length > 60) this.late.shift(); const at = this.snaps.findIndex((x) => x.tick >= s.tick), shot: Shot = { tick: s.tick, poses: new Map(s.poses.map((p) => [p.id, p])), moving: new Map(s.moving.map((i) => [i.id, i])) }; if (at < 0) this.snaps.push(shot); else if (this.snaps[at].tick !== s.tick) this.snaps.splice(at, 0, shot); if (this.snaps.length > 40) this.snaps.shift(); if (s.tick <= this.heard) return news;
-    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.still) this.still = s.still; if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
+    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.still) this.still = s.still; if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
     if (s.fix && s.fix.id !== this.fix && this.wear(me, s.fix.kit)) { const was = me.alive; this.putRight(s.fix.id, s.fix.put, s.seq); if (me.alive && !was) news.push({ type: 'spawn', who: id }); }
     return news;
   }
@@ -88,17 +89,17 @@ export class NetClient {
     }
     const seen = (i: Item) => { let s = this.seen.get(i.id); if (!s) this.seen.set(i.id, (s = { first: this.view, stuck: -1 })); return s; }, thing = (i: Item, stuck: number): Thing => ({ id: i.id, kind: i.kind as EquipId, who: i.who, x: i.x, y: i.y, z: i.z, vx: 0, vy: 0, vz: 0, age: (this.view - seen(i).first) / 60, stuck, yaw: ((i.a << 24) >> 24) / 127 * Math.PI, pitch: ((i.b << 24) >> 24) / 127 * Math.PI, tick: 0 });
     const flying = [...a.moving.values()].map((A) => { const B = b?.moving.get(A.id); return B ? { ...A, x: A.x + (B.x - A.x) * along, y: A.y + (B.y - A.y) * along, z: A.z + (B.z - A.z) * along } : A; });
-    m.rounds = flying.filter((i) => i.kind === 'round').map((i) => ({ id: i.id, who: i.who, x: i.x, y: i.y, z: i.z, vx: 0, vy: 0, vz: 0, age: (this.view - seen(i).first) / 60, bounces: 0 }));
+    m.rounds = flying.filter((i) => i.kind === 'round').map((i) => ({ id: i.id, who: i.who, x: i.x, y: i.y, z: i.z, vx: 0, vy: 0, vz: 0, age: (this.view - seen(i).first) / 60, bounces: 0, fuse: PX.airburst.fuse, air: null }));
     m.strikes.list = flying.filter((i) => STRIKES.has(i.kind)).map((i) => ({ id: i.id, kind: i.kind as Strike['kind'], who: i.who, x: i.x, y: i.y, z: i.z, yaw: ((i.a << 24) >> 24) / 127 * Math.PI, pitch: ((i.b << 24) >> 24) / 127 * Math.PI, age: (this.view - seen(i).first) / 60, health: 1, wait: 0, left: 0, foe: -1 })); this.me.steer = m.strikes.list.find((s) => PILOTED.has(s.kind) && s.who === this.me.id)?.id ?? 0;
     m.things = [...flying.filter((i) => i.kind !== 'round' && !STRIKES.has(i.kind)).map((i) => thing(i, -1)), ...this.still.filter((i) => i.kind !== 'ammo' && !a.moving.has(i.id)).map((i) => { const s = seen(i); if (s.stuck < 0) s.stuck = this.view; return thing(i, (this.view - s.stuck) / 60); })];
-    m.drops = this.still.filter((i) => i.kind === 'ammo').map((i) => ({ id: i.id, x: i.x, y: i.y, z: i.z, weapon: GUNS[i.a] ?? GUNS[0], camo: PAINTS[i.b] ?? WEAPONS[GUNS[0]].camo, age: (this.view - seen(i).first) / 60 })); if (this.seen.size > 400) this.seen = new Map([...this.seen].slice(-200));
+    m.drops = this.still.filter((i) => i.kind === 'ammo').map((i) => ({ parts: cleanParts(WEAPONS[GUNS[i.a] ?? GUNS[0]], unpackParts(i.who)), id: i.id, x: i.x, y: i.y, z: i.z, weapon: GUNS[i.a] ?? GUNS[0], camo: PAINTS[i.b] ?? WEAPONS[GUNS[0]].camo, age: (this.view - seen(i).first) / 60 })); if (this.seen.size > 400) this.seen = new Map([...this.seen].slice(-200));
   }
   /** what a body needs to be drawn with, worked out from a few flags */
   private dress(q: Player, f: number) {
     const on = (k: keyof typeof F) => !!(f & F[k]), sp = Math.hypot(q.vx, q.vz) || 1, step = 1 / 60, was = q.reload > 0, rolled = q.roll > 0; q.alive = on('alive'); q.grounded = on('grounded'); q.crouching = on('crouching'); q.sprinting = on('sprinting'); q.protection = on('safe') ? 0.5 : 0; q.aim = on('aiming') ? 1 : 0; q.knife = on('knifing') ? 0.3 : 0; q.ready = on('holding') ? 0.5 : -1; q.slot = on('second') ? 1 : 0; q.weapon = q.carry[q.slot] ?? q.carry[0];
     q.slide = on('sliding') ? 0.3 : 0; if (q.slide > 0 || on('rolling')) { q.slideX = q.vx / sp; q.slideZ = q.vz / sp; } q.rig = on('rigging') ? Math.max(0, q.rig) + step : -1; q.active = on('geared') ? Math.max(0.1, (q.active || gearOf(q.kit.gear).time) - step) : 0; if (q.active <= 0) { q.anchor = null; q.reel = null; }
     if (!on('reloading')) q.reload = 0; else if (!was) q.reload = q.reloadAll = q.weapon.reload; else q.reload = Math.max(0.02, q.reload - step); if (!on('rolling')) q.roll = 0; else if (!rolled) q.roll = q.rollAll = 0.45; else q.roll = Math.max(0.02, q.roll - step);
-    q.shove = on('thrown') ? 0.2 : 0; if (q.shove > 0) { q.shoveX = q.vx / sp; q.shoveZ = q.vz / sp; }
+    stepParts(q, q.aim >= 1, step); q.shove = on('thrown') ? 0.2 : 0; if (q.shove > 0) { q.shoveX = q.vx / sp; q.shoveZ = q.vz / sp; }
     if (!on('clinging')) q.cling = null; else if (!q.cling) { const S = this.match.space, r = MOVE.radius; q.cling = { x: 0, y: -1, z: 0 }; for (let n = 0; n < 16; n++) { const x = Math.cos((n * Math.PI) / 8), z = Math.sin((n * Math.PI) / 8); if (S.blocked(q.x - x * 0.12, q.y, q.z - z * 0.12, q.height, 0.16, r - 0.03)) { q.cling = { x, y: 0, z }; break; } } }
   }
 }

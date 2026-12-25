@@ -14,7 +14,7 @@ export const PARTS: Part[] = [
   { id: 'silencer', name: 'Silencer', slot: 'muzzle', about: 'Quiet, hides the flash, and keeps you off the enemy radar when you fire.', cost: 'Loses power sooner.', fit: (w) => ({ silenced: true, range: w.range * 0.82 }) },
   { id: 'barrel', name: 'Extended barrel', slot: 'muzzle', about: 'Hits hard from further away.', cost: 'Slower to raise.', fit: (w) => ({ range: w.range * 1.35, falloff: w.falloff * 0.8, aimTime: w.aimTime * 1.1 }) },
   { id: 'choke', name: 'Choke', slot: 'muzzle', about: 'Pulls the shot into a tighter circle.', cost: 'Easier to miss up close.', fit: (w) => ({ hipSpread: w.hipSpread * 0.72, hipSpreadMax: w.hipSpreadMax * 0.75, aimSpread: w.aimSpread * 0.68, range: w.range * 1.2 }) },
-  { id: 'mag', name: 'Extended mag', slot: 'magazine', about: 'About half as many rounds again.', cost: 'Slower to reload.', fit: (w) => ({ magazine: Math.ceil(w.magazine * 1.45), reload: w.reload * 1.12, reloadEmpty: w.reloadEmpty && w.reloadEmpty * 1.12 }) },
+  { id: 'mag', name: 'Extended mag', slot: 'magazine', about: 'About half as many rounds again.', cost: 'Slower to reload.', /* never fewer spares than it takes to fill the gun once */ fit: (w) => ({ magazine: Math.ceil(w.magazine * 1.45), reserve: Math.max(w.reserve, Math.ceil(w.magazine * 1.45)), reload: w.reload * 1.12, reloadEmpty: w.reloadEmpty && w.reloadEmpty * 1.12 }) },
   { id: 'gyro', name: 'Gyro Grip', slot: 'tech', about: 'A spinning weight in the grip fights the kick for you.', cost: 'You walk a little slower.', fit: (w) => ({ recoil: kick(w, 0.7), moveScale: w.moveScale * 0.97 }) },
   { id: 'feed', name: 'Magnetic Feed', slot: 'tech', about: 'Pulls spare rounds back into the gun while you aren’t firing.', cost: 'Slower to reload by hand.', fit: (w) => ({ reload: w.reload * 1.1, reloadEmpty: w.reloadEmpty && w.reloadEmpty * 1.1 }) },
   { id: 'laser', name: 'Laser', slot: 'tech', about: 'Shots from the hip land much closer together.', cost: 'Others can see the beam.', fit: (w) => ({ hipSpread: w.hipSpread * 0.62, hipSpreadMoving: w.hipSpreadMoving * 0.7, hipSpreadMax: w.hipSpreadMax * 0.7 }) },
@@ -43,6 +43,12 @@ export function cleanParts(w: Weapon, ids: unknown): PartId[] {
   return ok;
 }
 export const has = (w: Weapon, id: PartId) => !!w.parts?.includes(id);
+
+/** a gun's attachments in one byte, for online play: one digit for each place on the gun */
+const PLACES = SLOTS.map(([s]) => PARTS.filter((p) => p.slot === s).map((p) => p.id));
+export const packParts = (ids: readonly PartId[] = []) => PLACES.reduce((n, all) => n * (all.length + 1) + 1 + all.findIndex((id) => ids.includes(id)), 0);
+/** nothing here checks that they fit the gun: that is `cleanParts` */
+export function unpackParts(v: unknown): PartId[] { const out: PartId[] = []; if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return out; let n = v; for (const all of [...PLACES].reverse()) { const k = n % (all.length + 1); n = Math.floor(n / (all.length + 1)); if (k) out.unshift(all[k - 1]); } return out; }
 
 const built = new Map<string, Weapon>();
 /** the same gun, same camo, with these attached. `w` must be bare. The same object comes back every time, so guns can be compared with === */

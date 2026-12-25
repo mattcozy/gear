@@ -14,6 +14,7 @@ const put = (s: unknown, now = NOW, c = code(1)) => api(ask('PUT', '/api/save', 
 
 describe('the backup server', () => {
   it('keeps a save and gives it back, under a hash and nothing else', async () => { expect((await put(at({ dev1: 900 }))).status).toBe(200); expect(total((await back()) as Save)).toBe(900); expect(await back(code(2))).toBe(404); const row = JSON.stringify(db.raw.prepare('SELECT * FROM saves').all()); expect(row).not.toContain(code(1)); expect(row).not.toContain('gear.test'); });
+  it('takes progress from before and after attachments, and stores neither loadouts nor attachments', async () => { const old = at({ phone: 900 }, { picks: ['m4:red'] }); await put(old); expect(await back()).toEqual(clean(old)); expect((await put({ ...at({ phone: 950 }, { picks: ['m4:red'] }), loadouts: [{ primary: 'm4', parts1: ['dot'] }] }, NOW + 2 * MIN)).status).toBe(200); const s = (await back()) as Save; expect(total(s)).toBe(950); expect(JSON.stringify(s)).not.toContain('parts1'); });
   it('adds two devices together', async () => { await put(at({ phone: 900 }, { picks: ['amx27:red'] })); const r = await put(at({ laptop: 500 }, { picks: ['769:gold'] }), NOW + 2 * MIN); const s = clean((await r.json()).save); expect(total(s)).toBe(1400); expect(s.picks).toEqual(['769:gold', 'amx27:red']); });
   it('never goes backwards', async () => { await put(at({ phone: 9000 })); await put(at({ phone: 10 }), NOW + 2 * MIN); expect(total((await back()) as Save)).toBe(9000); });
   it('holds back an edited level, and catches up with an honest one', async () => {
