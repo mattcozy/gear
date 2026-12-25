@@ -1,5 +1,6 @@
 // Playing with friends: the code and link, the join sheet, and who is here. All of it talks to `room` in src/net/room.ts.
 import { h } from './dom';
+import type { SheetLook } from './parts';
 import * as game from '../client/game';
 import { CODE, room } from '../net/room';
 import { arrange } from '../net/people';
@@ -9,7 +10,7 @@ import { TOUCH } from '../client/input';
 import { Lobby, type Setup } from '../sim/lobby';
 import type { Match } from '../sim/match';
 
-interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; tap(f: () => void): () => void; sides(): string; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
+interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void, look?: SheetLook): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; tap(f: () => void): () => void; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
 let app: App; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const card = () => ({ name: profile.name, op: profile.operator, kit: kit() });
 /** in somebody else's lobby */
@@ -24,17 +25,29 @@ let count: HTMLElement | null = null; const said = () => (room.count ? `${room.c
 /** the live count, kept up to date wherever it is shown */
 export const countEl = () => (count = h('small', { class: 'online-count' }, said()));
 
+/** a link that opens the game and joins this lobby */
+const link = () => `${location.origin}${location.pathname}#${room.code}`;
+/** a phone offers its own share sheet; anything else copies the link and says so */
+async function share(b: HTMLElement) {
+  const say = (t: string) => { b.textContent = t; setTimeout(() => { if (b.isConnected) b.textContent = SHARE; }, 2500); };
+  if (TOUCH && navigator.share) { try { await navigator.share({ title: 'GEAR', text: `Join my GEAR match. The code is ${room.code}.`, url: link() }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(link()); say('Copied'); } catch { say('Read them the code'); }
+}
+const SHARE = TOUCH && 'share' in navigator ? 'Share link' : 'Copy link';
 /** the top of the lobby: the code once there is one, or the way to get one */
 export function party(S: Setup) {
-  const note = line(), head = room.code && room.status !== 'joining' ? h('div', { class: 'code-row' }, h('span', {}, 'Code'), h('b', { 'aria-label': 'Code ' + room.code.split('').join(' ') }, room.code), countEl()) : room.status === 'off' ? h('button', { class: 'go second', onclick: app.tap(() => host(S)) }, 'Invite friends') : null;
-  const p = note ? h('p', { class: room.note ? 'bad' : '', role: 'status' }, note) : null; return h('div', { class: 'party' }, head, head?.tagName === 'DIV' ? p : h('div', { class: 'under' }, p, countEl()));
+  const note = line(), p = note ? h('p', { class: room.note ? 'bad' : '', role: 'status' }, note) : null;
+  if (room.status === 'off') return h('div', { class: 'party' }, p, h('button', { class: 'plain', 'data-k': 'invite', onclick: app.tap(() => host(S)) }, room.note ? 'Try again' : 'Get a code for friends'));
+  if (!room.code || room.status === 'joining') return h('div', { class: 'party' }, p);
+  const b: HTMLElement = h('button', { class: 'plain', 'data-k': 'share', 'aria-live': 'polite', onclick: app.tap(() => void share(b)) }, SHARE);
+  return h('div', { class: 'party' }, h('span', {}, 'Friends join with this code'), h('div', { class: 'code-row' }, h('b', { 'aria-label': 'Code ' + room.code.split('').join(' ') }, room.code), b), p);
 }
 export const host = (S: Setup) => room.host(card(), S);
 /** letters to press as well as a box to type in, because an Xbox controller has no keyboard */
 export function joinSheet() {
   const read = (v: string) => v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE), set = (v: string) => { i.value = read(v); if (i.value.length === CODE) { done(); room.join(i.value, card()); } };
-  const i = h('input', { type: 'text', class: 'code-in', placeholder: 'Four letters', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, inputMode: TOUCH ? 'none' : 'text', 'aria-label': 'Code', oninput: () => set(i.value) });
-  const done = app.modal('Join friends', [i, h('div', { class: 'letters' }, ...[...LETTERS].map((l) => h('button', { onclick: app.tap(() => set(i.value + l)) }, l)), h('button', { class: 'wide', onclick: app.tap(() => { i.value = i.value.slice(0, -1); }) }, 'Delete'))], () => { removeEventListener('keydown', typed, true); app.draw(); }), typed = (e: KeyboardEvent) => { if (document.activeElement === i || e.ctrlKey || e.metaKey) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); set(i.value + e.key); } else if (e.key === 'Backspace') set(i.value.slice(0, -1)); }; addEventListener('keydown', typed, true); if (!TOUCH) setTimeout(() => i.focus(), 30);
+  const i = h('input', { type: 'text', class: 'code-in', placeholder: '• • • •', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, inputMode: TOUCH ? 'none' : 'text', 'aria-label': 'Code', oninput: () => set(i.value) });
+  const done = app.modal('Join a friend', [h('p', {}, 'Type the four letters on your friend’s screen. You join after the last one.'), i, h('div', { class: 'letters' }, ...[...LETTERS].map((l) => h('button', { onclick: app.tap(() => set(i.value + l)) }, l)), h('button', { class: 'del', onclick: app.tap(() => { i.value = i.value.slice(0, -1); }) }, 'Delete'))], () => { removeEventListener('keydown', typed, true); app.draw(); }, { done: 'Back', plain: true, cls: 'joining' }), typed = (e: KeyboardEvent) => { if (document.activeElement === i || e.ctrlKey || e.metaKey) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); set(i.value + e.key); } else if (e.key === 'Backspace') set(i.value.slice(0, -1)); }; addEventListener('keydown', typed, true); if (!TOUCH) setTimeout(() => i.focus(), 30);
 }
 /** the player list, from who is really here plus the bots the host asked for */
 function sync() {

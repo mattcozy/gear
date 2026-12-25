@@ -28,10 +28,20 @@ export function gunThumb(id: string, camo: Camo, ready = false): HTMLCanvasEleme
   const from = kept.get(id + camo) ?? (ready ? null : gunPicture(id, camo)); if (!from) return null;
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 240; c.height = 90; c.className = 'gunpic'; g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, 240, 90); return c;
 }
-const line: (() => void)[] = []; let busy = false;
-/** the same for menus: the picture appears a moment later, one gun at a time, so opening a list never stalls */
-export function gunSlot(id: string, camo: Camo): HTMLElement {
-  const box = document.createElement('i'); box.className = 'gunbox'; const had = gunThumb(id, camo, true); if (had) { box.append(had); return box; }
-  const next = () => { const f = line.shift(); if (!f) { busy = false; return; } f(); requestAnimationFrame(() => setTimeout(next)); };
-  line.push(() => { if (box.isConnected) box.append(gunThumb(id, camo)!); }); if (!busy) { busy = true; requestAnimationFrame(() => setTimeout(next)); } return box;
+/* ---------- pictures for the menus: made one at a time, whatever is on the page first ---------- */
+const line = new Map<string, { id: string; camo: Camo; boxes: [HTMLElement, boolean][] }>(); let busy = false, spare = () => false;
+const put = (box: HTMLElement, id: string, camo: Camo, big: boolean) => { const c = big ? document.createElement('canvas') : gunThumb(id, camo)!; if (big) { c.width = W; c.height = H; c.className = 'gunpic'; c.getContext('2d')!.drawImage(gunPicture(id, camo), 0, 0); } box.replaceChildren(c); box.classList.remove('soon'); };
+function next() {
+  // a gun someone is looking at comes first. The rest only while there is nothing better to do
+  let key = '', seen = false; for (const [k, j] of line) { if (j.boxes.some(([b]) => b.isConnected)) { key = k; seen = true; break; } if (!key) key = k; } const j = line.get(key); if (!j || (!seen && !spare())) { busy = false; return; }
+  line.delete(key); gunPicture(j.id, j.camo); for (const [b, big] of j.boxes) if (b.isConnected) put(b, j.id, j.camo, big); setTimeout(() => requestAnimationFrame(next), seen ? 0 : 90);
 }
+const pump = () => { if (!busy) { busy = true; requestAnimationFrame(() => setTimeout(next)); } };
+const OUTLINE = '<svg viewBox="0 0 96 36" aria-hidden="true"><path d="M3 14h20l3-3h26l2 3h38v4H60l-3 5h-9l-3 9h-8l2-9h-9l-4-3-15 5H3z"/></svg>';
+/** a gun's picture for a page. Until it is ready, a plain outline of a gun stands in */
+export function gunSlot(id: string, camo: Camo, big = false): HTMLElement {
+  const box = document.createElement('i'), key = id + camo; box.className = 'gunbox'; if (kept.has(key)) { put(box, id, camo, big); return box; }
+  box.classList.add('soon'); box.innerHTML = OUTLINE; const j = line.get(key); if (j) j.boxes.push([box, big]); else line.set(key, { id, camo, boxes: [[box, big]] }); pump(); return box;
+}
+/** make these in the background, as long as `free` says nothing is being played */
+export function gunsAhead(all: { id: string; camo: Camo }[], free: () => boolean) { spare = free; for (const { id, camo } of all) if (!kept.has(id + camo) && !line.has(id + camo)) line.set(id + camo, { id, camo, boxes: [] }); pump(); }
