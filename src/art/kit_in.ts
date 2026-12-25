@@ -439,3 +439,6 @@ export function theatreLamp(b: Batch, x: number, y: number, z: number, a: number
 export const V2 = { hazard: V.hazard, foam: V.foam, jar: () => flat('#8a5a24', 0.25) };
 /** mirror glass that only suggests the room */
 export const mirror = () => std('kitmirror', () => new T.MeshStandardMaterial({ color: '#8f9c9d', roughness: 0.08, metalness: 0.95 })) as Mat;
+
+/** quilted acoustic foam, warm grey, for padded walls. Faces lay it out at about 0.6 to the metre */
+export const softness = () => paintwork('#a99c86');
