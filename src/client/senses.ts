@@ -30,7 +30,7 @@ export class Senses {
   }
   update(cam: T.PerspectiveCamera, high: number, dt: number, seen: Sensed[], calm: boolean, rush: number, clock: number) {
     this.n = 0; const px = (2 * OUT * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, high);
-    for (const t of this.traces) { if (t.left <= 0) continue; t.left -= dt; const k = Math.max(0, t.left / t.all); this.line(cam, t.from, t.to, px * (2 + 3 * k), AMBER, Math.min(1, k * 1.6), 0.08 * k); }
+    for (const t of this.traces) { if (t.left <= 0) continue; t.left -= dt; const k = Math.max(0, t.left / t.all); this.line(cam, t.from, t.to, px * (1 + 1.4 * k), AMBER, Math.min(0.8, k), 0); }
     const away = (q: Vec3) => (q.x - cam.position.x) ** 2 + (q.y - cam.position.y) ** 2 + (q.z - cam.position.z) ** 2; if (seen.length > BOXES) seen = [...seen].sort((q, r) => away(q) - away(r)).slice(0, BOXES);
     const breathe = 0.62 + Math.sin(clock * 3.2) * 0.14;
     for (const s of seen) { // the corners of a box around it, a third of each side long
