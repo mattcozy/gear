@@ -151,9 +151,9 @@ export const SWAP_TIME = 0.42;
 export const THROW_TIME = 0.32;
 
 const painted = new Map<string, Weapon>();
-/** the same gun wearing another camo */
+/** the same gun wearing another camo, with whatever is attached still on it */
 export function withCamo(w: Weapon, camo: Camo): Weapon {
-  if (w.camo === camo) return w; const k = w.id + camo; let p = painted.get(k); if (!p) painted.set(k, (p = { ...w, camo })); return p;
+  if (w.camo === camo) return w; const k = `${w.id}|${camo}|${w.parts?.join('+') ?? ''}`; let p = painted.get(k); if (!p) painted.set(k, (p = { ...w, camo })); return p;
 }
 
 export const KNIFE = { reach: 2.1, lunge: 2.9, windup: 0.11, time: 0.62, cone: 0.6 } as const;

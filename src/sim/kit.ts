@@ -53,6 +53,18 @@ export const GX = {
   snapback: { speed: 30, longest: 1.1, gap: 0.35 },
 } as const;
 
+/* Attachments whose work isn't one of the gun's own numbers. The rest are in parts.ts. */
+export const PX = {
+  /** zoom on top of the gun's normal aim, seconds to get there and back, and the damage in one blow that shakes it loose. A sniper's scope starts wider than usual by the root of `times` and ends tighter by the same */
+  lens: { times: 2.2, time: 0.7, back: 0.18, hard: 40 },
+  /** seconds without firing or reloading before the first round, and between rounds after that */
+  feed: { wait: 1.5, every: 0.45 },
+  /** seconds crouched and slower than `still` before the legs lock, and what is left of the kick */
+  bipod: { time: 0.35, still: 0.4, kick: 0.45 },
+  /** metres before it can go off, and the fuse when there is nothing to measure */
+  airburst: { safe: 4, fuse: 1.5 },
+} as const;
+
 /* Killstreaks: pick three. What each one does is in streaks.ts. */
 export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';
 export interface Streak { id: StreakId; name: string; kills: number; about: string; /** you choose the spot first */ place?: boolean; /** you fly, drive or aim it yourself */ pilot?: boolean }
