@@ -3,6 +3,7 @@ import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
   { date: 'December 24', title: 'New maps, faster feet', lines: [
+    'Bargain Morty’s is rebuilt: a big all-night store at 2 AM in the rain, still open with nobody in it. Fight down a glowing fridge aisle, through the stockroom, across a wet charging forecourt and through a car wash you can run through.',
     'Dockyard Grid is rebuilt: a port that runs itself, an hour before sunrise. Fight under the side of a moored ship, through a control office and beneath a crane that never stops.',
     'The Baths is rebuilt: a bright modern bathhouse with sun coming through its broken glass roof, a pool you can wade across, a glowing sauna, hot tubs and a plant room behind the walls.',
     'Mujin Auto-Rail is rebuilt: a park at dusk, a sunken station with trains you can run through, a ticket hall and a lit-up plaza.',

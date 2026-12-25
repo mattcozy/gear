@@ -3,7 +3,7 @@ import type { Solid } from './solid';
 import { DOCKYARD, type GameMap, type Spawn, type TargetSpot } from './dockyard';
 import { MAYDAY } from './map_mayday';
 import { STACK_MAP } from './layouts.js';
-import { HX as STORE_X, HZ as STORE_Z, ROOFS as STORE_ROOFS, STORE_GAPS, STORE_SOLIDS, STORE_SPAWNS, STORE_TARGETS } from './map_store';
+import { HX as STORE_X, HZ as STORE_Z, ROOFS as STORE_ROOFS, STORE_GAPS, STORE_SKY, STORE_SOLIDS, STORE_SPAWNS, STORE_TARGETS } from './map_store';
 import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 import { RISE_MAP, ROOM, SUITE, SUITE_GAPS, WARD, WARD_GAPS } from './map_rise';
 import { MUJIN_RAW } from './map_mujin';
@@ -36,7 +36,7 @@ export const BATHS: GameMap = {
   spawns: at(BATHS_SPAWNS), targets: plates(BATHS_TARGETS), ground: bathGround, wet: inPool,
 };
 export const STORE: GameMap = {
-  id: 'store', name: 'Bargain Morty’s', halfX: STORE_X, halfZ: STORE_Z, side: 'z', home: 4, solids: [...STORE_SOLIDS, ...STORE_ROOFS.flatMap(([x, z, w, d, b]) => roof(x, z, w, d, b, STORE_GAPS.filter((g) => Math.abs(g.x - x) < w / 2 && Math.abs(g.z - z) < d / 2)))], gaps: STORE_GAPS,
+  id: 'store', name: 'Bargain Morty’s', halfX: STORE_X, halfZ: STORE_Z, side: 'z', home: 4, solids: [...STORE_SOLIDS, ...STORE_ROOFS.flatMap(([x, z, w, d, b]) => roof(x, z, w, d, b, STORE_GAPS.filter((g) => Math.abs(g.x - x) < w / 2 && Math.abs(g.z - z) < d / 2)))], gaps: STORE_SKY,
   spawns: at(STORE_SPAWNS), targets: plates(STORE_TARGETS),
 };
 export const OFFICE: GameMap = {

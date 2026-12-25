@@ -16,6 +16,8 @@ export const DOORS = { x0: -2.9, x1: 0.5, h: 2.6 }, GLASS: [number, number][] = 
 export const HOLE = { x: 9.2, z: 3.8 };
 /** the two broken rooflights: rain comes through both */
 export const STORE_GAPS: Gap[] = [{ x: -2.45, z: -0.7, w: 5.4, d: 5.4 }, { x: 6.7, z: 2.2, w: 4.4, d: 6 }];
+/** everywhere the sky shows, in pieces a few steps across: a drop goes to the nearest one, so it lands in the yard for someone in the yard and through a rooflight for someone in the shop */
+export const STORE_SKY: Gap[] = [...STORE_GAPS, { x: -13.8, z: 14.6, w: 7, d: 4.6 }, { x: -13.6, z: 9.6, w: 7, d: 4.4 }, { x: -3, z: 9.2, w: 8, d: 1.9 }, { x: 5, z: 9.2, w: 6, d: 1.9 }, { x: 11.2, z: 14.6, w: 5, d: 4.6 }, { x: -9, z: 19.6, w: 6, d: 4 }, { x: 8.6, z: 20, w: 5, d: 3 }, { x: 15.4, z: 15.4, w: 4.6, d: 3 }, { x: 14.4, z: 0.6, w: 4, d: 4 }, { x: 15, z: -9.4, w: 4, d: 4 }, { x: 14.6, z: -18.4, w: 6, d: 5.4 }, { x: 2.4, z: -17, w: 4.6, d: 5 }, { x: -4, z: -17.4, w: 5, d: 5 }, { x: -11, z: -18, w: 6, d: 6 }, { x: -15, z: -10.4, w: 4.4, d: 5 }];
 /** each part of the building has its own roof: x, z, w, d, height */
 export const ROOFS: [number, number, number, number, number][] = [[-0.45, 0, 24.5, 13.3, HALL], [4.8, -10.15, 14, 7, HALL], [-7.45, -10.15, 10.5, 7, LOW]];
 
@@ -82,6 +84,6 @@ const rim: Solid[] = [net(0, -HZ - 0.5, HX * 2 + 2, 1), net(0, HZ + 0.5, HX * 2 
 export const STORE_SOLIDS: Solid[] = [...shell, ...things, ...rim];
 export const STORE_SPAWNS: number[][] = [
   [-10.2, -20.2, 2.6], [-8, -20.4, 3], [-5.4, -20.5, 3.14], [-3.6, -19.6, 3.4], [-6, 20.4, 0.3], [-4, 20.3, 0], [-1.8, 20.4, -0.2], [2, 20.7, 0],
-  [-15.8, 20, -0.7], [16.6, -8, 1.6], [-14.6, -14.6, 2.6], [13, 20.4, 0.4], [16.6, -20, 2.4], [-13.4, -10.4, 2.9], [8.6, 20.4, 0.3], [16.9, 14.2, 1.2], [10.2, -20.2, 2.6], [-16.4, -20, -2.6],
+  [-12, 19.4, -0.4], [16.6, -8, 1.6], [-14.6, -14.6, 2.6], [13, 20.4, 0.4], [16.6, -20, 2.4], [-13.4, -10.4, 2.9], [8.6, 20.4, 0.3], [15.2, 14.6, 0.4], [13.4, -20.9, 2.4], [-16.4, -20, -2.6],
 ];
 export const STORE_TARGETS: number[][] = [[-6.2, -2, -0.8], [-10.2, 1, -0.8], [1.2, -8, 2.9], [13.6, -7, 2.9], [14, 9.6, 1.3], [8, -1.2, 1.8], [-15, 5.4, -1.6]];
