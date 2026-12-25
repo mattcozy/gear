@@ -70,7 +70,7 @@ describe('GEAR', () => {
     const n = make('snapback'); wear(n); go(n, 20.2, { forward: 0.3 }); expect(n.a.anchor).toBeNull(); expect(Math.hypot(n.a.x, n.a.z)).toBeGreaterThan(5);
   });
   it('Teflon Knees: with nobody in sight it still finds cover from what lies ahead', () => { const s = make('knees', [{ x: 2.5, z: -2, w: 3, d: 0.6, h: 1.3, kind: 'barrier' }]); wear(s); expect(s.m.coverFor(s.a)).toBeTruthy(); go(s, 0.8, { crouch: true }); expect(s.a.crouching).toBe(true); expect(s.a.x).toBeGreaterThan(0.6); });
-  it('every one is described', () => { expect(GEARS.length).toBe(7); for (const g of GEARS) expect(g.about.length).toBeGreaterThan(30); expect(GX.boots.height).toBe(3); });
+  it('every one is described', () => { expect(GEARS.length).toBe(13); for (const g of GEARS) expect(g.about.length).toBeGreaterThan(30); expect(GX.boots.height).toBe(3); });
 });
 
 describe('GEAR on every map', () => {

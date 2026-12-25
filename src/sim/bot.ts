@@ -53,7 +53,7 @@ export class Bot {
     // a wall went up or came down: think again
     if (this.built !== this.match.space.version) { this.built = this.match.space.version; if (this.path.length) { this.lastSeen ??= this.path[this.path.length - 1]; this.path = []; } }
     if (f) {
-      this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
+      this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), /* a shield leaves the legs bare: go for those once the first burst has bounced off */ chest = f.guard > 0 && this.seen > 1 && !f.crouching ? f.y + 0.24 : f.y + f.height * 0.68;
       // the aim error shrinks the longer they track you, and grows again when you move across them
       const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (0.28 + shrink) * (1 + across * 0.09) * (this.match.strikes.dark(p.team) ? 2.8 : 1);
       wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * 0.6; turn = S.turn;

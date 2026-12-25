@@ -82,12 +82,12 @@ export const GX = {
   magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1, damage: 75, /** for hitting something solid after flying at least this far */ wall: 15, far: 3 },
   kickback: { force: 52, most: 15, ground: 0.6, up: 7.5, side: 16, /** above this it only holds you up, so nobody fights from the clouds */ ceiling: 4, /** aim lower than this in the air and it is flight, not fighting */ down: -0.6 },
   snapback: { speed: 30, longest: 1.1, gap: 0.35 },
-  sleeve: { health: 260, /** half the angle it covers, in radians */ half: 0.95, move: 0.88, /** how far from your middle it stands, and from where to where it covers you standing up */ out: 0.5, low: 0.45, top: 1.42, /** the share of a blast it takes, and the most one blow (a knife) can do to it */ blast: 0.8, blow: 90, /** what a thrown piece bouncing off does to it */ knock: 12 },
-  double: { speed: 6.4, health: 60, /** its pace as it sets off, and how fast it picks up */ start: 2.6, gain: 3, turn: 8, /** seconds sideways along something before that becomes its way */ lost: 1.6, /** seconds between its harmless shots */ every: [1.1, 2.6], /** a bot this near sees through it after this long */ near: 12, doubt: 1.5 },
+  sleeve: { health: 140, /** half the angle it covers, in radians */ half: 0.95, move: 0.88, /** how far from your middle it stands, and from where to where it covers you standing up */ out: 0.5, low: 0.45, top: 1.42, /** the share of a blast it takes, and the most one blow (a knife) can do to it */ blast: 0.8, blow: 90, /** what a thrown piece bouncing off does to it */ knock: 12 },
+  double: { speed: 6.4, health: 40, /** its pace as it sets off, and how fast it picks up */ start: 2.6, gain: 3, turn: 8, /** seconds sideways along something before that becomes its way */ lost: 1.6, /** seconds between its harmless shots */ every: [1.1, 2.6], /** a bot this near sees through it after this long */ near: 12, doubt: 1.5 },
   hood: { still: 0.06, moving: 0.38, shown: 0.9, /** seconds a shot or a hit gives you away */ time: 0.8, /** how fast the picture settles, and is lost */ settle: 5, lose: 16, /** how far off a bot could notice someone in plain view */ sight: 45 },
   ear: { range: 28, /** metres to a step */ stride: 1.7, run: 2.3, /** slower than this is no step */ least: 1.2, walk: 0.45, sprint: 0.8, land: 1 },
   foam: { throw: 11, lift: 2, gravity: 13, grow: 0.5, wide: 3.4, high: 2.1, thick: 0.6, health: 420, life: 20, /** how wide a panel is, more or less */ panel: 0.68, /** blasts count this many times over */ blast: 3 },
-  arm: { range: 24, half: 0.7, every: 0.34, damage: 15, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
+  arm: { range: 24, half: 0.7, every: 0.34, damage: 12, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
 } as const;
 
 /** what bots bring */
