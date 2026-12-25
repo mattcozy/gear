@@ -7,7 +7,8 @@ import { arrange } from '../net/people';
 import { kit, profile } from '../client/profile';
 import { operatorOf } from '../art/operators';
 import { TOUCH } from '../client/input';
-import { Lobby, type Setup } from '../sim/lobby';
+import { Lobby, type Mode, type Setup } from '../sim/lobby';
+import { mapOf } from '../sim/maps';
 import type { Match } from '../sim/match';
 
 interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void, look?: SheetLook): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; tap(f: () => void): () => void; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
@@ -15,13 +16,22 @@ let app: App; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const card = () => ({ name: profile.name, op: profile.operator, kit: kit() });
 /** in somebody else's lobby */
 export const guest = () => room.status !== 'off' && !room.hosting;
-export const line = () => (room.note ? room.note : room.status === 'opening' ? 'Getting your code' : room.status === 'joining' ? (room.returning ? 'Reconnecting' : 'Joining') : room.hosting && TOUCH ? 'Keep GEAR open on this phone' : room.status === 'lobby' && !room.hosting ? 'Waiting for the host' : '');
+export const line = () => (room.moving ? 'The host left. Finding a new one' : room.finding ? 'Finding a match' : room.note ? room.note : room.status === 'opening' ? 'Getting your code' : room.status === 'joining' ? (room.returning ? 'Reconnecting' : 'Joining') : room.hosting && TOUCH ? 'Keep GEAR open on this phone' : room.status === 'lobby' && !room.hosting ? 'Waiting for the host' : '');
 /** next to someone's name: who they came as, and anything worth knowing about their line */
 export const how = (seat: number) => { const g = room.list.find((x) => x.seat === seat); return !g ? '' : g.link === 'lost' ? 'Dropped out' : g.host ? `${operatorOf(g.op).name}, host` : operatorOf(g.op).name; };
 export const crowd = () => (room.status === 'off' || !room.list.length ? '' : `${room.list.length} ${room.list.length === 1 ? 'person' : 'people'}`);
 export const swap = () => { const me = room.list.find((g) => g.seat === room.seat || (room.hosting && g.host)); if (me) room.side(1 - me.team); };
 
 let count: HTMLElement | null = null; const said = () => (room.count ? `${room.count.online} playing now` : '');
+/** public matches: shown only while they are switched on. When their share of the free relay is used up, the button says so */
+export const publicItem = () => { const p = room.count?.pub; return !p ? null : app.item('Find a match', p === 1 ? findSheet : null, p === 1 ? 'Play against other people.' : 'Full for now. It opens again soon.'); };
+const found = (mode: Mode, done: () => void) => () => { done(); room.find(mode, card()); };
+function findSheet() { const done: () => void = app.modal('Find a match', [h('div', { class: 'menu-list' }, app.item('Teams', found('tdm', () => done()), 'Four against four. First to 50.'), app.item('Free-for-all', found('ffa', () => done()), 'Eight players, no teams. First to 25.')), h('p', { class: 'help' }, 'Bots fill any empty places.')], () => app.draw(), { done: 'Back', plain: true }); }
+/** what stands in the lobby's left column during public play: the search, or the vote for the next map */
+export function between(pic: (map: string) => string): HTMLElement[] {
+  const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : room.finding || room.status === 'joining' ? 'Finding a match' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : room.finding || room.status === 'joining' ? `${room.mode === 'ffa' ? 'Free-for-all' : 'Teams'}. This takes a few seconds.` : 'It starts by itself.'))];
+  return [h('div', { class: 'vote' }, h('h2', { role: 'timer' }, `Next match in ${V.left}`), h('p', {}, 'Pick the map you want.'), h('div', {}, ...V.maps.map((id, i) => h('button', { class: 'opt' + (V.mine === i ? ' on' : ''), 'data-k': 'map' + i, 'data-first': i === 0, 'aria-pressed': String(V.mine === i), onclick: app.tap(() => room.choose(i)) }, h('img', { src: pic(id), alt: '' }), h('span', {}, mapOf(id).name), h('small', {}, V.counts[i] === 1 ? '1 vote' : `${V.counts[i] ?? 0} votes`)))))];
+}
 /** the live count, kept up to date wherever it is shown */
 export const countEl = () => (count = h('small', { class: 'online-count' }, said()));
 
@@ -61,11 +71,12 @@ let lock: { release(): Promise<void> } | null = null; const awake = async (on: b
 let hid = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden) { lock = null; if (room.status === 'playing' || room.hosting) void awake(true); room.woke(performance.now() - hid); } else hid = performance.now(); });
 
 export function setup(a: App) {
-  app = a; let key = '', out = true, mine = false;
+  app = a; let key = '', out = true, mine = false, shown: number | undefined;
   room.onChange = () => {
     // somebody else's lobby is gone, or never opened: nothing to stay in, so back to the menu with the reason
-    if (mine && room.status === 'off') { mine = false; if (room.note && app.screen() === 'lobby') { out = true; key = ''; return app.menu(room.note); } } if (room.status !== 'off') mine = guest();
-    if (count) count.textContent = said(); void awake(room.status === 'playing' || room.hosting); if (room.status !== 'off' && !app.lobby()) app.setLobby(new Lobby(profile.name)); const off = room.status === 'off', L = app.lobby(); if (off && !out && L) { L.mine = 0; L.members = L.members.filter((m) => !m.bot).slice(0, 1); L.members[0].id = 0; L.members[0].name = profile.name; L.arrange(game.lastSetup()); } out = off; sync(); const now = [room.status, room.code, room.note, room.list.length, JSON.stringify(room.setup)].join(); if (now === key) return; const was = key; key = now;
+    if (mine && room.status === 'off') { mine = false; if (room.note && app.screen() === 'lobby') { out = true; key = ''; return app.menu(room.note); } } if (room.status !== 'off') mine = guest() || room.pub;
+    if (room.count?.pub !== shown) { shown = room.count?.pub; if (app.screen() === 'menu' && !document.querySelector('.modal')) app.redraw(); }
+    if (count) count.textContent = said(); void awake(room.status === 'playing' || room.hosting); if (room.status !== 'off' && !app.lobby()) app.setLobby(new Lobby(profile.name)); const off = room.status === 'off', L = app.lobby(); if (off && !out && L) { L.mine = 0; L.members = L.members.filter((m) => !m.bot).slice(0, 1); L.members[0].id = 0; L.members[0].name = profile.name; L.arrange(game.lastSetup()); } out = off; sync(); const now = [room.status, room.code, room.note, room.list.length, JSON.stringify(room.setup), room.finding, room.moving, JSON.stringify(room.vote)].join(); if (now === key) return; const was = key; key = now;
     if (guest() && app.screen() === 'menu') return app.go('lobby'); if (was) app.redraw();
   };
   room.onStart = (b) => { app.stopLeaving(); game.end(); app.loading(b.map, () => { if (room.client !== b.client) return; app.begun(b.ticket); game.beginOnline(b); room.ready(); }); };

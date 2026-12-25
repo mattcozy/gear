@@ -87,7 +87,7 @@ const playFoot = () => [main('Play now', playNow, `${mapOf(S.map).name}, against
 const join = (code: string) => { last = null; room.join(code, online.card()); };
 function playTab() {
   back = () => go('title');
-  return frame({ cls: 'home', left: [mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'menu-list' }, item('Play with friends', () => { last = null; openLobby(); online.host(S); }, 'You host. They join with a code or link.'), item('Join a friend', () => online.joinSheet(), 'Type their four-letter code.')), extras(), online.countEl()], foot: playFoot() });
+  return frame({ cls: 'home', left: [mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'menu-list' }, online.publicItem(), item('Play with friends', () => { last = null; openLobby(); online.host(S); }, 'You host. They join with a code or link.'), item('Join a friend', () => online.joinSheet(), 'Type their four-letter code.')), extras(), online.countEl()], foot: playFoot() });
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '0%'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -122,11 +122,16 @@ const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselve
 const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.refresh(); return; } lobby?.arrange(S); };
 const rulesLine = (s: Setup) => `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
 function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); }
-function leaveLobby() { const out = () => { lobby = null; last = null; room.leave(); go('menu', 'play'); }; if (room.status === 'off') out(); else ask('Leave the lobby?', room.hosting ? 'You are the host, so this closes it for everyone.' : 'You can come back with the same code.', 'Leave', 'Stay', out); }
+function leaveLobby() { const out = () => { lobby = null; last = null; room.leave(); go('menu', 'play'); }; if (room.status === 'off' || room.pub) out(); else ask('Leave the lobby?', room.hosting ? 'You are the host, so this closes it for everyone.' : 'You can come back with the same code.', 'Leave', 'Stay', out); }
 /** the loadout button, with what is on the gun */
 const carrying = (b: HTMLElement) => { const m = mini(active(), 'primary'); if (m) b.append(m); return b; };
+/** public play: the search, then the pause between matches. Leaving is one press, and the next match starts by itself */
+function publicScreen() {
+  back = leaveLobby; listKey = ''; listEl = room.finding || !room.list.length ? null : h('div', { class: 'teams' }); const away = room.finding || room.status === 'joining';
+  return frame({ cls: 'in-lobby in-public', title: away ? 'Find a match' : 'Public match', out: away ? 'Cancel' : 'Leave', left: [last && !away ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, ...online.between((id) => PICS[id]), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)))], right: listEl ? [listEl] : [] });
+}
 function lobbyScreen() {
-  back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
+  if (room.pub) return publicScreen(); back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
   return frame({ cls: 'in-lobby', title: 'Lobby', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode === 'tdm' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
     right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch)] });
 }
@@ -175,7 +180,7 @@ game.whenOver((m, me) => {
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume; const { match: m } = game.state();
-  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
+  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting && !room.pub ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
 const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.status !== 'off') room.leave(); lobby = null; last = null; game.end(); go('menu', 'play'); };

@@ -5,9 +5,9 @@ import { CREDIT, FRIENDS, type Desk, type DeskEnv, type Socket, type Who } from 
 export const GB = 1e9;
 /** Gigabytes in any 31 days in a row, so it doesn't matter which day the account's own month starts on */
 export const MONTH = { free: 1000, warn: 500, stop: 700 } as const;
-/** Bytes a second that the relay sends to one person, by what they get: a guest hears the host, a host hears each guest. Measured with eight people (tools/net/cost.ts).
+/** Bytes a second that the relay sends to one person, by what they get: a guest hears the host, a host hears each guest. Measured with eight people (tools/net/cost.ts): about 10,000 and 6,600.
     A report below `least` is not believed, and when there is none `worst` is counted */
-export const RATE = { guest: { least: 8000, usual: 18000, worst: 40000 }, host: { least: 3000, usual: 6500, worst: 14000 } } as const;
+export const RATE = { guest: { least: 5000, worst: 25000 }, host: { least: 3500, worst: 17000 } } as const;
 /** for one address in ten minutes, and how many of its people may be in public matches at once */
 export const LIMIT = { find: 60, open: 10, lend: 60, people: 16, span: 6e5 } as const;
 /** seconds a relay pass lasts. Longer than anybody stays, short enough that a copied one is soon worthless */

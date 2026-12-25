@@ -198,6 +198,7 @@ function tick(cmd: Command, behind = 0) {
 function tickOnline(cmd: Command, behind: number) {
   const n = net!; remember(); const y0 = me.y, grounded = me.grounded, gun = me.kit, evs = [...room.collect(), ...n.frame(behind)]; evs.push(...n.press(cmd)); if (me.kit !== gun) { hands.ready(me.kit.guns); hands.gear.ready(me.kit.gear); hands.hold(me.weapon.id, me.weapon.camo, me.weapon.parts ?? []); }
   if (grounded && me.grounded && !me.mantle && Math.abs(me.y - y0) > 0.04 && Math.abs(me.y - y0) < 1) lift = Math.max(-0.6, Math.min(0.6, lift + y0 - me.y)); evs.forEach(handle); for (const c of corpses) c.body.step(match.space, TICK);
+  if (room.moving) hud.say('The host left. Finding a new one', 1.2); else if (room.idle) hud.say(`Still there? Move, or lose your place in ${room.idle}`, 1.2);
   if (room.waiting && !room.hosting) hud.say(`Waiting for the host. ${Math.max(0, 40 - room.waiting)}`, 1.2);
 }
 
