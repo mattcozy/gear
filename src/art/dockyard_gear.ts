@@ -4,7 +4,7 @@ import * as X from './kit_out';
 import type { Solid } from '../sim/solid';
 import { CH, CL, LEGS, STRADDLE, UP } from '../sim/map_dockyard';
 import { DOCKYARD } from '../sim/dockyard';
-import { HP, K, LIT, PI, amber, at, bev, crateBox, cyan, cyl, display, fine, green, led, rng, skin, sodium, steel, uvBox, word, words, type B, type Spot } from './dockyard_bits';
+import { HP, K, LIT, PI, amber, at, bev, crateBox, cyan, cyl, display, fine, glow, green, led, rng, skin, sodium, steel, uvBox, word, words, type B, type Spot } from './dockyard_bits';
 
 export const all = (k: string) => DOCKYARD.solids.filter((q) => q.kind === k);
 const orange = () => steel('#a9653c', 0.35), pale = () => steel('#a9aca8', 0.3), hazard = (p: Spot, w: number, h: number, x: number, y: number, z: number, ry = 0) => { const n = Math.max(3, Math.round(w / 0.24)), c = Math.cos(ry), s = Math.sin(ry); for (let i = 0; i < n; i++) p.add(i % 2 ? K.black() : K.yellow(), uvBox(w / n, h, 0.012), x + (-w / 2 + ((i + 0.5) * w) / n) * c, y, z - (-w / 2 + ((i + 0.5) * w) / n) * s, 0, ry); };
@@ -14,6 +14,7 @@ const lidar = (p: Spot, x: number, y: number, z: number) => p.add(K.black(), cyl
 
 /* ---------- the yard crane ---------- */
 const TOP = 15.2;
+const warm = () => glow('#ffcf94', 4);
 export function yardCrane(b: B) {
   const o = orange(), d = K.dark(), low = !fine();
   for (const [x, z] of LEGS) { const p = at(b, x, 0, z, 0), out = Math.sign(z), sx = Math.sign(x);
@@ -22,9 +23,9 @@ export function yardCrane(b: B) {
     p.add(o, bev(0.86, TOP - 1.05, 0.86, 0.05, 0.33), 0, (TOP + 1.05) / 2, 0).add(pale(), bev(1.02, 0.16, 1.02, 0.03, 0.33), 0, 1.2, 0).add(pale(), bev(0.98, 0.12, 0.98, 0.03, 0.33), 0, 7.6, 0);
     for (const e of [-1, 1]) p.add(led(), uvBox(0.04, 5.6, 0.03), e * 0.3, 10.6, -out * 0.44); p.add(d, uvBox(0.78, 5.8, 0.02), 0, 10.6, -out * 0.432);
     p.add(words(), word('YC-07', 1.7), 0, 4.6, -out * 0.436, 0, out > 0 ? PI : 0, HP); display(p, LIT.crane, 0.74, 0, 2.15, -out * 0.46, out > 0 ? PI : 0); camera(p, 0, 3.1, -out * 0.42, out > 0 ? PI : 0); camera(p, -sx * 0.42, 6.4, 0, -sx * HP); p.add(amber(), cyl(0.07, 0.07, 0.12, 10), -sx * 0.3, 1.36, 0.36);
-    X.ladder(b, x, 1.2, z + out * 0.43, out > 0 ? 0 : PI, TOP - 1.4); p.add(K.black(), X.pipe([[sx * 0.46, 1, 0.2], [sx * 0.5, 4, 0.2], [sx * 0.46, 8, 0.2], [sx * 0.46, TOP, 0.2]], 0.05, 5)); X.shade(b, x, 0, z, 0, 2.6, 0.9); }
+    for (const e of [-0.36, 0.36]) p.add(d, bev(0.52, 0.36, 0.2, 0.04), e * 1.1, 7.95, -out * 0.62, out * -0.7).add(warm(), uvBox(0.44, 0.28, 0.02), e * 1.1, 7.87, -out * 0.73, out * -0.7); p.add(d, bev(1.3, 0.08, 0.3, 0.02), 0, 8.14, -out * 0.52); X.ladder(b, x, 1.2, z + out * 0.43, out > 0 ? 0 : PI, TOP - 1.4); p.add(K.black(), X.pipe([[sx * 0.46, 1, 0.2], [sx * 0.5, 4, 0.2], [sx * 0.46, 8, 0.2], [sx * 0.46, TOP, 0.2]], 0.05, 5)); X.shade(b, x, 0, z, 0, 2.6, 0.9); }
   // the beams the bridge runs on
-  for (const z of [LEGS[0][1], LEGS[2][1]]) { const p = at(b, 0, 0, z, 0), out = Math.sign(z); p.add(o, bev(46, 1.15, 0.8, 0.05, 0.33), 0, TOP + 0.58, 0).add(pale(), bev(46.2, 0.08, 1.1, 0.02, 0.33), 0, TOP + 1.18, 0).add(K.steel(), uvBox(45.6, 0.12, 0.1), 0, TOP + 1.28, 0).add(led(), uvBox(40, 0.05, 0.05), 0, TOP + 0.08, -out * 0.42).add(d, uvBox(40.2, 0.1, 0.04), 0, TOP + 0.08, -out * 0.405); for (let i = 0; i < 12; i++) p.add(o, uvBox(0.05, 1, 0.9, 0.33), -21 + i * 3.8, TOP + 0.58, 0); for (const e of [-1, 1]) { p.add(o, uvBox(0.34, 3.4, 0.4, 0.33), e * 19.6, TOP - 1.1, 0, 0, 0, -e * 0.78); p.add(K.yellow(), bev(0.4, 0.5, 0.5, 0.05), e * 22.9, TOP + 1.5, 0); } p.add(words(), word('NORR', 4.6), 0, TOP + 0.6, -out * 0.406, 0, out > 0 ? PI : 0); }
+  for (const z of [LEGS[0][1], LEGS[2][1]]) { const p = at(b, 0, 0, z, 0), out = Math.sign(z); p.add(o, bev(46, 1.15, 0.8, 0.05, 0.33), 0, TOP + 0.58, 0).add(pale(), bev(46.2, 0.08, 1.1, 0.02, 0.33), 0, TOP + 1.18, 0).add(K.steel(), uvBox(45.6, 0.12, 0.1), 0, TOP + 1.28, 0).add(led(), uvBox(40, 0.05, 0.05), 0, TOP + 0.08, -out * 0.42).add(d, uvBox(40.2, 0.1, 0.04), 0, TOP + 0.08, -out * 0.405); for (let i = 0; i < 12; i++) p.add(o, uvBox(0.05, 1, 0.9, 0.33), -21 + i * 3.8, TOP + 0.58, 0); for (const e of [-1, 1]) { p.add(o, uvBox(0.34, 3.4, 0.4, 0.33), e * 19.6, TOP - 1.1, 0, 0, 0, -e * 0.78); p.add(K.yellow(), bev(0.4, 0.5, 0.5, 0.05), e * 22.9, TOP + 1.5, 0); } p.add(words(), word('VESSAMER', 4.6), 0, TOP + 0.6, -out * 0.406, 0, out > 0 ? PI : 0); }
   // rails in the ground under it, with a drip of grease along them
   for (const z of [LEGS[0][1], LEGS[2][1]]) b.add(K.steel(), uvBox(58, 0.02, 0.09), 0, 0.012, z).add(d, uvBox(58, 0.012, 0.34), 0, 0.006, z);
 }
@@ -38,7 +39,7 @@ export function bridge(b: B) {
   const hy = 11.55; for (const x of [-0.95, 0.95]) for (const z of [-2.2, -0.75, 0.75, 2.2]) t.add(K.black(), cyl(0.022, 0.022, Y + 0.8 - hy, 5), x, (Y + 0.8 + hy) / 2, z * 0.9 + (z > 0 ? 0.1 : -0.1), z * -0.012);
   // spreader: head block, telescopic arms, twistlocks at the corners, cameras and lamps looking down
   t.add(d, bev(1.9, 0.42, 2.6, 0.06), 0, hy, 0).add(K.yellow(), bev(1.1, 0.34, 5.3, 0.05), 0, hy - 0.36, 0); for (const e of [-1, 1]) { t.add(K.yellow(), bev(2.44, 0.3, 0.34, 0.04), 0, hy - 0.4, e * 2.86); for (const q of [-1, 1]) t.add(d, bev(0.2, 0.34, 0.2, 0.03), q * 1.12, hy - 0.52, e * 2.9).add(d, uvBox(0.05, 0.42, 0.3), q * 1.27, hy - 0.62, e * 2.9).add(led(), bev(0.3, 0.05, 0.18, 0.01), q * 0.8, hy - 0.56, e * 3.08); } for (const q of [-1, 1]) t.add(led(), uvBox(0.04, 0.05, 4.6), q * 0.57, hy - 0.5, 0); t.add(green(), uvBox(0.3, 0.1, 0.03), 0, hy, 1.32);
-  crateBox(b, 0, hy - 0.72 - CH, Z, 0, CL, '#4d6470', 'NORR', { hung: true }); void low;
+  crateBox(b, 0, hy - 0.72 - CH, Z, 0, CL, '#4d6470', 'VESSAMER', { hung: true }); void low;
 }
 
 /* ---------- vehicles ---------- */
@@ -59,7 +60,7 @@ export function straddle(b: B) {
     p.add(words(), word('SC-12', 2.4), 0, 1.57, q * (Z + 0.353), 0, q > 0 ? 0 : PI).add(d, bev(1.5, 0.5, 0.2, 0.04), 1.9, 2.15, q * (Z + 0.1)); X.ladder(b, S.x - 3.3, 1.9, S.z + q * (Z + 0.28), q > 0 ? 0 : PI, H - 1.9, false); }
   for (const x of [-3.3, 3.3]) p.add(m, bev(0.56, 0.7, S.gap + 1.4, 0.05, 0.33), x, H + 0.1, 0); p.add(d, bev(3.6, 1.3, 2.6, 0.08), 0.6, H + 1.05, 0).add(m, bev(1.6, 1, 1.9, 0.08, 0.33), -2.2, H + 0.9, 0); for (let i = 0; i < 6; i++) p.add(K.galv(), uvBox(3, 0.05, 0.03), 0.6, H + 0.7 + i * 0.16, 1.31); p.add(amber(), cyl(0.09, 0.09, 0.16, 10), -2.2, H + 1.5, 0.6);
   const y = S.low + CH; for (const x of [-1.9, 1.9]) for (const z of [-0.8, 0.8]) p.add(K.black(), cyl(0.024, 0.024, H - y - 0.4, 5), x, (H + y + 0.4) / 2, z); p.add(K.yellow(), bev(5.2, 0.3, 0.9, 0.05), 0, y + 0.42, 0); for (const e of [-1, 1]) { p.add(K.yellow(), bev(0.32, 0.28, 2.44, 0.04), e * 2.88, y + 0.38, 0); for (const z of [-1.1, 1.1]) p.add(d, bev(0.18, 0.3, 0.18, 0.03), e * 2.9, y + 0.14, z); }
-  crateBox(b, S.x, S.low, S.z, HP, CL, '#74463a', 'KRGU', { hung: true }); for (const e of [-1, 1]) for (const z of [-1.5, 1.5]) p.add(led(), bev(0.36, 0.06, 0.2, 0.01), e * 2.8, S.low + 3.1, z);
+  crateBox(b, S.x, S.low, S.z, HP, CL, '#74463a', 'QUILLHAVEN', { hung: true }); for (const e of [-1, 1]) for (const z of [-1.5, 1.5]) p.add(led(), bev(0.36, 0.06, 0.2, 0.01), e * 2.8, S.low + 3.1, z);
 }
 
 /* ---------- yard furniture ---------- */
@@ -86,6 +87,7 @@ export function decks(b: B) {
   for (const q of all('stair')) { const dir = q.label!, ax = dir[1] === 'x', sg = dir[0] === '+' ? 1 : -1, p = at(b, q.x, q.b ?? 0, q.z, ax ? (sg > 0 ? 0 : PI) : sg > 0 ? -HP : HP), h = q.h - (q.b ?? 0), w = ax ? q.d : q.w, a = Math.atan2(UP / 10, 0.5), n = Math.round(q.h / 0.3); p.add(X.treads(), uvBox(0.5, 0.05, w, 1), 0, h - 0.025, 0).add(K.yellow(), uvBox(0.05, 0.055, w), -0.225, h - 0.025, 0); for (const e of [-1, 1]) { p.add(st, uvBox(0.64, 0.24, 0.06, 0.33), 0, h - 0.13, (e * w) / 2, 0, 0, a); if (n % 2) p.add(st, cyl(0.025, 0.025, 0.95, 6), 0, h + 0.45, (e * w) / 2); p.add(st, cyl(0.026, 0.026, 0.6, 6), 0, h + 0.92, (e * w) / 2, 0, 0, a - HP).add(st, cyl(0.018, 0.018, 0.6, 5), 0, h + 0.5, (e * w) / 2, 0, 0, a - HP); if (!low && n % 3 === 0) p.add(led(), uvBox(0.12, 0.03, 0.02), 0, h + 0.1, e * (w / 2 - 0.035)); } }
   for (const q of all('rail')) { const X0 = q.w > q.d, L = Math.max(q.w, q.d); if (L > 0.3) X.railing(b, q.x, q.b!, q.z, X0 ? 0 : HP, L - 0.04, K.yellow(), q.h - q.b!); }
   for (const q of all('panel')) { const X0 = q.w > q.d, L = Math.max(q.w, q.d), h = q.h - UP, p = at(b, q.x, UP, q.z, X0 ? 0 : HP), n = Math.max(1, Math.round(L / 1.1)); for (let i = 0; i <= n; i++) p.add(st, bev(0.07, h, 0.1, 0.01, 0.33), -L / 2 + 0.035 + (i * (L - 0.07)) / n, h / 2, 0); p.add(steel('#8b9493', 0.5), uvBox(L - 0.1, h - 0.14, 0.03, 0.33), 0, h / 2, 0).add(st, bev(L, 0.06, 0.1, 0.01, 0.33), 0, h - 0.03, 0).add(st, bev(L, 0.06, 0.1, 0.01, 0.33), 0, 0.05, 0); if (h < 1.7) p.add(words(), word('CREW ONLY', L * 0.66), 0, h * 0.55, 0.02).add(words(), word('CREW ONLY', L * 0.66), 0, h * 0.55, -0.02, 0, PI); for (const Y of [h * 0.3, h * 0.8]) for (const e of [-1, 1]) p.add(st, uvBox(L, 0.03, 0.02), 0, Y, e * 0.022); }
+  for (const x of [-7, 4]) { const p = at(b, x, UP, -9.26, 0); p.add(st, cyl(0.04, 0.05, 3.2, 8), 0, 1.6, 0).add(st, bev(1.5, 0.07, 0.07, 0.01), 0, 3.2, 0.05); for (const e of [-0.48, 0.48]) for (const f of [1, -1]) p.add(K.dark(), bev(0.5, 0.34, 0.18, 0.04), e, 3.2, f * 0.18, f * 0.75).add(warm(), uvBox(0.42, 0.26, 0.02), e, 3.13, f * 0.27, f * 0.75); }
   // the canopy over the west deck: thin steel, a light strip, cameras. It hangs clear of anyone's head
   { const x = -17.3, z = 0.4, w = 3.2, D = 4.8, p = at(b, x, UP, z, 0); for (const e of [-1, 1]) for (const f of [-1, 1]) p.add(st, bev(0.1, 2.5, 0.1, 0.015, 0.33), e * (w / 2 - 0.14), 1.25, f * (D / 2 - 0.3)); p.add(steel('#7d8a8c', 0.5), uvBox(w + 0.5, 0.05, D + 0.4, 0.33), 0, 2.6, 0, 0, 0, 0.05).add(st, bev(w + 0.5, 0.12, 0.08, 0.02, 0.33), 0, 2.52, D / 2).add(st, bev(w + 0.5, 0.12, 0.08, 0.02, 0.33), 0, 2.52, -D / 2).add(sodium(), bev(0.1, 0.05, D - 1, 0.01), 0, 2.5, 0); camera(p, w / 2, 2.42, D / 2 - 0.2, 0.7); }
 }
@@ -93,10 +95,10 @@ export function decks(b: B) {
 /* ---------- what it has built out of six containers ---------- */
 export function welded(b: B) {
   const L = all('tw'), r = rng(18), col = ['#4b5358', '#54463d', '#46525a', '#5b5a52', '#4a4f4c'], hexm = skin('#171b1e', 0.36, 0.6); L.forEach((q, i) => { if (q.h - (q.b ?? 0) > 4) { // the one it stood on end
-      const g = new Map<T.Material, T.BufferGeometry[]>(), tmp = { add(m: T.Material, geo: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const e = new T.Object3D(); e.position.set(x, y, z); e.rotation.set(rx, ry, rz, 'YXZ'); e.updateMatrix(); const n = geo.index ? geo.toNonIndexed() : geo.clone(); n.applyMatrix4(e.matrix); (g.get(m) ?? g.set(m, []).get(m)!).push(n); return tmp; } }; crateBox(tmp as unknown as B, 0, -CH / 2, 0, 0, CL, '#6a7164', 'TIDE', {}); for (const [m, a] of g) for (const n of a) b.add(m, n.rotateX(-HP), q.x, CL / 2, q.z, 0, q.r); return; }
-    const along = q.w > q.d; crateBox(b, q.x, q.b ?? 0, q.z, (q.r ?? 0) + (along ? HP : 0), CL, col[i], ['KRGU', 'NORR', 'TIDE', 'KRGU'][i] ?? '', {}); });
+      const g = new Map<T.Material, T.BufferGeometry[]>(), tmp = { add(m: T.Material, geo: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const e = new T.Object3D(); e.position.set(x, y, z); e.rotation.set(rx, ry, rz, 'YXZ'); e.updateMatrix(); const n = geo.index ? geo.toNonIndexed() : geo.clone(); n.applyMatrix4(e.matrix); (g.get(m) ?? g.set(m, []).get(m)!).push(n); return tmp; } }; crateBox(tmp as unknown as B, 0, -CH / 2, 0, 0, CL, '#6a7164', 'OSTRELANE', {}); for (const [m, a] of g) for (const n of a) b.add(m, n.rotateX(-HP), q.x, CL / 2, q.z, 0, q.r); return; }
+    const along = q.w > q.d; crateBox(b, q.x, q.b ?? 0, q.z, (q.r ?? 0) + (along ? HP : 0), CL, col[i], ['QUILLHAVEN', 'VESSAMER', 'OSTRELANE', 'QUILLHAVEN'][i] ?? '', {}); });
   // six-sided columns grown through the joints, tallest at the back, and cable as thick as an arm feeding it
   const put = (x: number, z: number, y: number, h: number, R = 0.2) => b.add(hexm, cyl(R * 0.94, R, h, 6), x, y + h / 2, z); for (let i = 0; i < (fine() ? 74 : 34); i++) { const a = r() * 6.28, k = r(), x = 13.9 + Math.cos(a) * k * 2.2, z = -26.3 + r() * 0.75; put(x, z, 0, 3 + (1 - k) * 8.5 * (0.4 + r() * 0.6), 0.17 + r() * 0.1); } for (let i = 0; i < 26; i++) put(11.6 + (r() - 0.5) * 3.4, -24.9 + (r() - 0.5) * 2.2, 10.35, 0.3 + r() * r() * 3.2, 0.2); for (const y of [CH, CH * 2, CH * 3]) for (let i = 0; i < 16; i++) { const e = r() < 0.5 ? -1 : 1; b.add(hexm, cyl(0.13, 0.13, 0.3 + r() * 0.5, 6), 11.7 + (r() - 0.5) * 5.2, y + (r() - 0.5) * 0.3, -24.85 + e * (1.2 + r() * 0.12), HP); }
   for (let i = 0; i < 7; i++) { const x = 9.2 + i * 1.25, y = 3 + r() * 6; b.add(K.rubber(), X.pipe([[x, y, -26], [x + 0.3, y * 0.7, -26.9], [x + 0.6, 0.3, -27.2], [x + 1.4, 0.12, -28.4]], 0.09, 6)); } for (const [x, y, w] of [[10.2, 3.8, 1], [13.2, 6.4, 1.2], [12.6, 1.6, 1.2]]) b.add(cyan(), uvBox(w, 0.04, 0.03), x, y, -23.62);
-  const p = at(b, 0, 0, 0, 0); display(p, LIT.yard, 1.5, 15.95, 2.2, -23.55, 0.05); display(p, LIT.cargo, 1.4, 9.9, 1.75, -23.5, 0.04); for (const [x, y, z, a] of [[14.6, 7.4, -23.4, 0.2], [8.7, 8.6, -23.8, -0.5]]) camera(p, x, y, z, a);
+  const p = at(b, 0, 0, 0, 0); display(p, LIT.yard, 1.5, 15.95, 2.2, -23.5, 0.05); display(p, LIT.cargo, 1.4, 9.9, 1.75, -23.5, 0.04); for (const [x, y, z, a] of [[14.6, 7.4, -23.4, 0.2], [8.7, 8.6, -23.8, -0.5]]) camera(p, x, y, z, a);
 }

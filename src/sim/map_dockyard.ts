@@ -29,16 +29,16 @@ const stairs = (x: number, z: number, dx: number, dz: number, width: number): So
 const tunnel = (x: number, z: number, color: string, label: string): Solid[] => [...[-1, 1].map((q) => s('tunnel-part', x, z + q * (CW / 2 - 0.05), CL, 0.1, CH)), s('tunnel', x, z, CL, CW, CH, { b: CH - 0.1, color, label })];
 
 const centre: Solid[] = [
-  box(-2.1, 13.5, PI / 2, '#574842', 'KRGU 4471'), box(-1.9, 11.02, PI / 2, '#a9aba9', 'NORR 2080 reefer'),
-  box(9, -0.2, 0, '#694c45', 'KRGU 9013'), box(11.5, -0.6, 0, '#8b8982', 'TIDE 3312'),
+  box(-2.1, 13.5, PI / 2, '#574842', 'QUILLHAVEN 4471'), box(-1.9, 11.02, PI / 2, '#a9aba9', 'VESSAMER 2080 reefer'),
+  box(9, -0.2, 0, '#694c45', 'QUILLHAVEN 9013'), box(11.5, -0.6, 0, '#8b8982', 'OSTRELANE 3312'),
   // three in a row with one dropped across the top at an angle
-  box(3.3, -2, 0.05, '#525e57', 'TIDE 0077'), box(-2, -1.5, 0.05, '#887c65', 'KRGU 1156'), box(-6.6, 0.1, 0.1, '#4d5964', 'NORR 6604'), box(-4.3, -1.1, -PI / 4 - 0.2, '#6e4841', 'KRGU 7008', TOP),
-  box(-13.2, -2.7, 0.04, '#6a6f66', 'TIDE 5520'), box(1.3, -11.7, PI / 2 + 0.03, '#585c60', 'NORR 1919 reefer'), box(-10, -13, -0.42, '#766254', 'KRGU 3365'),
-  box(-11.7, 9.2, PI / 4 + 0.1, '#b0b1ae', 'TIDE 8841 reefer'), pack(-14.4, 11.4, 0.5),
-  ...tunnel(3.2, 18.6, '#696c5e', 'TIDE 2468'),
+  box(3.3, -2, 0.05, '#525e57', 'OSTRELANE 0077'), box(-2, -1.5, 0.05, '#887c65', 'QUILLHAVEN 1156'), box(-6.6, 0.1, 0.1, '#4d5964', 'VESSAMER 6604'), box(-4.3, -1.1, -PI / 4 - 0.2, '#6e4841', 'QUILLHAVEN 7008', TOP),
+  box(-13.2, -2.7, 0.04, '#6a6f66', 'OSTRELANE 5520'), box(1.3, -11.7, PI / 2 + 0.03, '#585c60', 'VESSAMER 1919 reefer'), box(-10, -13, -0.42, '#766254', 'QUILLHAVEN 3365'),
+  box(-11.7, 9.2, PI / 4 + 0.1, '#b0b1ae', 'OSTRELANE 8841 reefer'), pack(-14.4, 11.4, 0.5),
+  ...tunnel(3.2, 18.6, '#696c5e', 'OSTRELANE 2468'),
   agv(-15.8, -16.2, 0.9), agv(-16.8, 15.2, 1.9, 'reefer'), agv(13.6, 10, -0.9), agv(17.6, -1.4, 0.06, 'dry'),
-  s('box', -16.8, 15.2, CW, CL, 1.28 + CH, { b: 1.28, r: 1.9, color: '#a4a6a5', label: 'NORR 5108 reefer' }),
-  s('box', 17.6, -1.4, CW, CL, 1.28 + CH, { b: 1.28, r: 0.06, color: '#716251', label: 'TIDE 6172' }), box(8.4, 13.8, 0.12, '#546269', 'NORR 8327'), box(17.6, -16.4, 0.35, '#574842', 'TIDE 4419'), box(-5.6, -17.6, 0.08, '#8b8982', 'KRGU 5096'),
+  s('box', -16.8, 15.2, CW, CL, 1.28 + CH, { b: 1.28, r: 1.9, color: '#a4a6a5', label: 'VESSAMER 5108 reefer' }),
+  s('box', 17.6, -1.4, CW, CL, 1.28 + CH, { b: 1.28, r: 0.06, color: '#716251', label: 'OSTRELANE 6172' }), box(8.4, 13.8, 0.12, '#546269', 'VESSAMER 8327'), box(17.6, -16.4, 0.35, '#574842', 'OSTRELANE 4419'), box(-5.6, -17.6, 0.08, '#8b8982', 'QUILLHAVEN 5096'),
   pack(-19.4, 5.6, PI / 2), cage(3.2, 9.7, 0.15), charger(20.2, 6.6, PI / 2), pack(20, 8.4, PI / 2 - 0.15), cage(17.6, 15.4, 0.2), cage(7.6, 4.6, -0.3), cage(-6.6, 5.2, 0.2),
   // west deck and the catwalk across the yard
   deck(-17.3, -2, 3, 10.2), deck(-17.3, -8.2, 3, 2.2), deck(-2.4, -8.2, 26.8, 2.2), ...stairs(15.75, -8.2, -0.5, 0, 2), ...stairs(-17.3, 7.85, 0, -0.5, 1.9),
@@ -71,20 +71,20 @@ const S = STRADDLE;
 const outer: Solid[] = [
   s('edge', 0, -HZ - 0.5, HX * 2 + 2, 1, 14, { soft: true }), s('edge', 0, QUAY + 0.5, HX * 2 + 2, 1, 14, { soft: true }), s('edge', -HX - 0.5, 0, 1, HZ * 2 + 2, 14, { soft: true }), s('edge', HX + 0.5, 0, 1, HZ * 2 + 2, 14, { soft: true }),
   // west: a broken wall of containers screens the spawn, with three ways out
-  box(-23.4, -14.4, 0, '#546269', 'NORR 3141'), box(-23.4, -14.4, 0.03, '#8b8982', 'TIDE 1207', TOP), box(-23.7, -1, 0.02, '#a9aba9', 'KRGU 8080 reefer', { d: FORTY }), box(-23.7, -2.6, 0.05, '#4d5964', 'NORR 7205', TOP), box(-23.4, 14.6, -0.05, '#525e57', 'TIDE 6650'),
+  box(-23.4, -14.4, 0, '#546269', 'VESSAMER 3141'), box(-23.4, -14.4, 0.03, '#8b8982', 'OSTRELANE 1207', TOP), box(-23.7, -1, 0.02, '#a9aba9', 'QUILLHAVEN 8080 reefer', { d: FORTY }), box(-23.7, -2.6, 0.05, '#4d5964', 'VESSAMER 7205', TOP), box(-23.4, 14.6, -0.05, '#525e57', 'OSTRELANE 6650'),
   barrier(-24.4, 8.2, 0.12), cage(-26.2, -18.4, 0.2), pack(-20.8, -4.2, 0.1), cage(-27.2, 20.6, 0.3),
   // east, the same idea turned round
-  box(23.4, 14, 0, '#694c45', 'KRGU 5523'), box(23.4, 14, -0.04, '#4d5964', 'NORR 4410', TOP), box(23.7, 1, -0.02, '#6a6f66', 'TIDE 9034', { d: FORTY }), box(23.7, 2.8, 0.03, '#a4a6a5', 'NORR 2266 reefer', TOP), box(23.4, -14.6, 0.05, '#887c65', 'KRGU 2719'),
+  box(23.4, 14, 0, '#694c45', 'QUILLHAVEN 5523'), box(23.4, 14, -0.04, '#4d5964', 'VESSAMER 4410', TOP), box(23.7, 1, -0.02, '#6a6f66', 'OSTRELANE 9034', { d: FORTY }), box(23.7, 2.8, 0.03, '#a4a6a5', 'VESSAMER 2266 reefer', TOP), box(23.4, -14.6, 0.05, '#887c65', 'QUILLHAVEN 2719'),
   barrier(24.4, -8.2, 0.1), cage(26.6, 11, -0.2), pack(20.8, 4, 0.2), cage(27.3, -20.6, -0.2),
   // charging bays, one in each far corner
   agv(-27.4, -23.6, 0, 'dock'), charger(-24.4, -26.4), agv(27.4, 23.2, 0, 'dock'), charger(24.6, 26.2, PI),
   // north lane, behind port control, and the stack the machine has welded together
-  ...tunnel(-11.6, -23.6, '#766254', 'KRGU 0412'), barrier(1.4, -23.8, PI / 2 + 0.1), pack(6.4, -21.9, 0.1), cage(18.6, -21.2, 0.3), cage(-19.4, -21, 0.4),
+  ...tunnel(-11.6, -23.6, '#766254', 'QUILLHAVEN 0412'), barrier(1.4, -23.8, PI / 2 + 0.1), pack(6.4, -21.9, 0.1), cage(18.6, -21.2, 0.3), cage(-19.4, -21, 0.4),
   s('tw', 11.6, -24.8, CL, CW, CH, { r: 0.04 }), s('tw', 11.2, -24.9, CL, CW, CH * 2, { b: CH, r: -0.06 }), s('tw', 12.4, -24.6, CL, CW, CH * 3, { b: CH * 2, r: 0.42 }), s('tw', 11.6, -24.9, CW, CL, CH * 4, { b: CH * 3, r: 0.2 }), s('tw', 16.05, -24.9, 2.44, 2.6, CL, { r: 0.05 }),
   // the quay
   barrier(-3.2, 23.4, PI / 2), s('reel', 6, 23.2, 1.7, 1.2, 1.7, { r: 0.3 }), cage(11, 17.9, 0.25), pack(-1.6, 18.8, 0.2), cage(1.8, 25.4, 0.1), s('kiosk', -5.4, 25.6, 1.9, 1.1, 2.3), s('kiosk', 21.8, 25.6, 1.9, 1.1, 2.3),
   ...[-1, 1].map((q) => s('straddle', S.x, S.z + q * (S.gap + S.side) / 2, S.L, S.side, 1.9)),
-  s('box', S.x, S.z, CL, CW, S.low + CH, { b: S.low, color: '#694c45', label: 'KRGU 3090 hung' }),
+  s('box', S.x, S.z, CL, CW, S.low + CH, { b: S.low, color: '#694c45', label: 'QUILLHAVEN 3090 hung' }),
   ...LEGS.map(([x, z]) => s('crane-leg', x, z, 2.6, 0.9, 1.1)), ...LEGS.map(([x, z]) => s('crane-post', x, z, 0.9, 0.9, 15)),
 ];
 
