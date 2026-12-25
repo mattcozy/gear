@@ -1,5 +1,6 @@
 // The one place weapon numbers live. Client, bots and (later) the server all read this table.
 import { ARSENAL } from './arsenal';
+import type { PartId } from './parts';
 
 export type Category = 'Assault rifle' | 'SMG' | 'LMG' | 'Shotgun' | 'Sniper' | 'Launcher' | 'Pistol';
 
@@ -43,6 +44,8 @@ export interface Weapon {
   blast?: { damage: number; radius: number; speed: number; fuse: number; self: number };
   /** the look it comes with */
   camo: Camo;
+  /** what is attached: see parts.ts. Already counted in the numbers above */
+  parts?: PartId[];
 }
 
 /** 'issue' is how a gun leaves the factory. Only guns that have a factory finish offer it. */
@@ -164,3 +167,9 @@ export function recoilAt(w: Weapon, shot: number): [number, number] {
   const n = w.recoil.length;
   return w.recoil[shot < n ? shot : n - w.recoilLoop + ((shot - n) % w.recoilLoop)];
 }
+
+/** the kinds of gun, in the order the menus show them */
+export const KINDS: [Category, string, string][] = [
+  ['Assault rifle', 'Assault rifles', 'Good at every distance'], ['SMG', 'SMGs', 'Fast and close'], ['LMG', 'LMGs', 'Big magazines, slow to move'],
+  ['Shotgun', 'Shotguns', 'One room, one shot'], ['Sniper', 'Snipers', 'One hit from far away'], ['Launcher', 'Launchers', 'Explosives'],
+];
