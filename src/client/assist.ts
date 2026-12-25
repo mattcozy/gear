@@ -13,12 +13,14 @@ export class Assist {
 
   private find(match: Match, me: Player): Mark | null {
     const eye = eyeOf(me), a = aimOf(me); let best: Mark | null = null;
-    const look = (key: string, at: Vec3, sliding: boolean) => {
-      const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z, flat = Math.hypot(dx, dz); if (flat > 45 || flat < 0.4) return;
+    const look = (key: string, at: Vec3, sliding: boolean, range = 45) => {
+      const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z, flat = Math.hypot(dx, dz); if (flat > range || flat < 0.4) return;
       const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, flat), off = Math.hypot(wrap(yaw - a.yaw) * Math.cos(pitch), pitch - a.pitch); if (off > 0.32 || (best && off >= best.off)) return;
       if (match.space.clear(eye, at)) best = { key, yaw, pitch, off, dist: flat, size: Math.atan(0.34 / flat), sliding };
     };
-    for (const p of match.players) if (p !== me && p.alive && p.team !== me.team && p.protection <= 0) look('p' + p.id, { x: p.x, y: p.y + p.height * 0.66, z: p.z }, p.slide > 0);
+    for (const p of match.players) if (p !== me && p.alive && p.team !== me.team && p.protection <= 0) look('p' + p.id, { x: p.x, y: p.y + p.height * 0.66, z: p.z }, p.slide > 0, /* it can't see a Chameleon Hood any better than you can */ p.veil < 1 ? 45 * p.veil : 45);
+    // and it falls for a Body Double, or its silence would give one away
+    for (const d of match.doubles) if (match.get(d.who)?.team !== me.team) look('d' + d.id, { x: d.body.x, y: d.body.y + 1.2, z: d.body.z }, false);
     match.targets.forEach((t, i) => { if (t.down <= 0) look('t' + i, { x: t.x, y: t.y + 1.15, z: t.z }, false); });
     return best;
   }

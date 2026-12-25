@@ -56,6 +56,10 @@ async function load(c: AudioContext, k: number) {
   // some decoders add a sliver of silence at the front. There's a click at exactly 0.1 seconds: see where it landed
   const d = b.getChannelData(0), n = Math.floor(b.sampleRate * 0.35); let i = 0; while (i < n && Math.abs(d[i]) < 0.4) i++; shifts[k] = i < n ? i / b.sampleRate - 0.1 : 0; tapes[k] = b;
 }
+/** a low knock: a tone that falls as it dies */
+function thump(o: Out | null, from: number, to: number, long: number, gain: number, when = 0) { if (!o || !ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = o.t + when; s.frequency.setValueAtTime(from, t); s.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(g).connect(o.node); s.start(t); s.stop(t + long + 0.02); }
+/** air through a gap: noise round one pitch, `swell` of the way to its loudest */
+function hush_(o: Out | null, pitch: number, q: number, long: number, gain: number, swell = 0.03, when = 0) { if (!o || !ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = o.t + when; s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + long * swell + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + long); s.connect(f).connect(g).connect(o.node); s.start(t, Math.random() * 0.6); s.stop(t + long + 0.02); }
 interface How { when?: number; rate?: number; wander?: number; cut?: number }
 /** play one take, never the same one twice running, at a slightly different speed each time */
 function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander = 0.04, cut = 0 }: How = {}) {
@@ -97,6 +101,12 @@ export const sound = {
   earned() { hit(near(undefined, 1, 0.1), 'earned', 0.7, { wander: 0 }); }, called(mine: boolean, kind: string) { hit(near(undefined, 1, 0.15), !mine ? 'alarm' : kind === 'signal' ? 'sweep' : 'earned', mine ? 0.75 : 0.55, { wander: 0 }); }, sweep() { hit(near(undefined, 1, 0.1), 'sweep', 0.22, { wander: 0 }); },
   boom(at: Vec3) { const o = near(at, 140, 0.5); hit(o, 'boom', 1.25, { rate: 1 - (o?.far ?? 0) * 0.2 }); },
   bang(at: Vec3) { hit(near(at, 100, 0.5), 'bang', 1.1); },
+  /* Augments: small sounds made here, close to your own body */
+  beat(quick: number) { const o = near(undefined, 1, 0); thump(o, 62, 34, 0.13, 0.75 * quick); thump(o, 54, 30, 0.12, 0.5 * quick, 0.17); }, pump() { const o = near(undefined, 1, 0.02); hush_(o, 1900, 3, 0.16, 0.16); },
+  breath() { const o = near(undefined, 1, 0.04); hush_(o, 620, 1.1, 1.1, 0.07, 0.35); hush_(o, 420, 1, 1.3, 0.05, 0.3, 1.3); },
+  slap(at?: Vec3) { const o = near(at, 26, 0.12); hush_(o, 1500, 0.8, 0.07, 1); thump(o, 190, 70, 0.09, 0.9); hush_(o, 3100, 9, 0.13, 0.16, 0.02, 0.03); },
+  nape(pan: number) { const o = near(pan ? { x: ear.x + Math.cos(ear.yaw) * pan, y: ear.y, z: ear.z - Math.sin(ear.yaw) * pan } : undefined, 40, 0); thump(o, 1250, 1130, 0.05, 0.13); thump(o, 1250, 1130, 0.05, 0.1, 0.09); },
+  radio() { const o = near(undefined, 1, 0.05); hush_(o, 1700, 2.2, 0.5, 0.2, 0.02); for (let i = 0; i < 4; i++) hush_(o, 900 + Math.random() * 500, 14, 0.09, 0.7, 0.01, 0.12 + i * 0.1); },
   /** ears after a flashbang */
   ring(seconds: number) { hit(near(undefined, 1, 0), 'ring', 0.9, { wander: 0, cut: Math.min(3.6, seconds) }); },
   bounce(at: Vec3, speed: number) { hit(near(at, 26, 0.08), 'bounce', Math.min(0.8, 0.12 + speed / 22)); },
