@@ -5,13 +5,13 @@ import { mapOf } from '../sim/maps';
 import { Nav } from '../sim/nav';
 import { Bot, EASY, NORMAL, outfit } from '../sim/bot';
 import { CAMOS, PISTOL, PRIMARIES, withCamo } from '../sim/weapons';
-import { kitOf, type EquipId, type GearId, type Kit } from '../sim/kit';
+import { BOT_GEAR, kitOf, type EquipId, type Kit } from '../sim/kit';
 import type { Command, Player } from '../sim/player';
 import { NetHost } from './host';
 import { plain, type Facts, type Seat } from './people';
 
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
-export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(['stim', 'knees', 'magnet'] as GearId[]));
+export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(BOT_GEAR));
 export interface Place { name: string; team: number; bot: boolean; op: string; kit: Kit | null }
 
 export class Engine {

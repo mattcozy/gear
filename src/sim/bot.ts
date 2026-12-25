@@ -4,7 +4,7 @@ import { clamp, wrap, type Vec3 } from './solid';
 import { eyeOf, idle, slideTime, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
-import { BOT_PARTS, equipOf, type Kit } from './kit';
+import { BOT_PARTS, GX, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
 
@@ -22,6 +22,8 @@ export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
   private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private chaining = false;
+  /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
+  private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
   constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
@@ -46,7 +48,10 @@ export class Bot {
     if (p.shove > 0) { this.path = []; this.goal = null; }
     this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
     // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
-    if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' ? !f && this.path.length > 8 : false)) c.gear = true;
+    if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' || G === 'double' || G === 'hood' ? !f && this.path.length > 8 : G === 'ear' ? !f && this.path.length > 3 : G === 'arm' ? (f ? Math.hypot(f.x - p.x, f.z - p.z) < GX.arm.range - 4 : this.path.length > 14) : G === 'sleeve' ? !!f && Math.hypot(f.x - p.x, f.z - p.z) < 16 && this.seen < 0.8 : G === 'foam' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) > 9 : false)) c.gear = true;
+    if (p.felt && p.felt.time > this.stepped) { this.stepped = p.felt.time + 0.8; if (!f) { this.lastSeen = { x: p.felt.x, y: p.felt.y, z: p.felt.z }; this.path = []; } }
+    // a wall went up or came down: think again
+    if (this.built !== this.match.space.version) { this.built = this.match.space.version; if (this.path.length) { this.lastSeen ??= this.path[this.path.length - 1]; this.path = []; } }
     if (f) {
       this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), chest = f.y + f.height * 0.68;
       // the aim error shrinks the longer they track you, and grows again when you move across them
@@ -75,6 +80,8 @@ export class Bot {
         c.forward = Math.cos(rel); c.right = -Math.sin(rel);
         c.sprint = Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
         if (wearing(p, 'stim') && p.slide <= 0 && p.grounded && Math.abs(rel) < 0.3 && this.path.length > 9 && this.dodge < 0) { c.crouch = true; this.dodge = 1.2 + this.random(); }
+        // someone's foam across the only way: shoot it down
+        if (this.match.space.extra.length && Math.abs(rel) < 0.3) { const e = eyeOf(p), h = this.match.space.ray(e, { x: -Math.sin(p.yaw), y: 0, z: -Math.cos(p.yaw) }, 5); if (h.solid?.kind === 'foam') { c.sprint = false; c.fire = p.weapon.auto || !p.triggerHeld; if (h.t < 1.2) c.forward = 0; this.stuck = 0; } }
         this.chain(c, rel);
         // pushing against something for a while: hop, then give up on this route
         if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < 0.012) this.stuck += TICK; else this.stuck = Math.max(0, this.stuck - TICK * 2);
@@ -90,7 +97,7 @@ export class Bot {
   /** on a long clear run, slide, jump out of it and sometimes land in another. Only for getting about, never in a fight. */
   private chain(c: Command, rel: number) {
     const p = this.me, S = this.skill; if (!S.chain) return; this.chainWait -= TICK;
-    const clear = (far: number) => { const n = this.path[Math.min(this.path.length - 1, 8)]; return Math.abs(wrap(Math.atan2(-(n.x - p.x), -(n.z - p.z)) - p.yaw)) < 0.35 && this.nav.straight(p, { x: p.x - Math.sin(p.yaw) * far, y: p.y, z: p.z - Math.cos(p.yaw) * far }); };
+    const clear = (far: number) => { const n = this.path[Math.min(this.path.length - 1, 8)]; return Math.abs(wrap(Math.atan2(-(n.x - p.x), -(n.z - p.z)) - p.yaw)) < 0.35 && this.nav.straight(p, { x: p.x - Math.sin(p.yaw) * far, y: p.y, z: p.z - Math.cos(p.yaw) * far }, this.match.space); };
     if (!this.chaining) {
       if (this.chainWait > 0 || !c.sprint || !p.sprinting || !p.grounded || p.active > 0 || p.slideCooldown > 0 || p.stamina < 0.35 || Math.abs(rel) > 0.25) return;
       this.chainWait = 0.15; if (!clear(6)) return; this.chainWait = this.between(S.chain); this.slides = this.random() < 0.4 ? 1 : 0; this.chaining = true; c.crouch = true; return;
@@ -109,16 +116,17 @@ export class Bot {
   private pause(rest?: number) { const S = this.skill; this.burst = this.between(S.burst); this.rest = rest ?? this.between(S.rest); this.errYaw = this.random() * 2 - 1; this.errPitch = this.random() * 2 - 1; }
 
   private look() {
-    const p = this.me, eye = eyeOf(p); let best: Player | null = null, bd = Infinity;
-    for (const q of this.match.players) {
+    const p = this.me, eye = eyeOf(p); let best: Player | null = null, bd = Infinity; const fakes = this.match.doubles.length ? this.match.tech.bodies(p.team).filter((d) => (this.doubt.get(d.id) ?? 0) < GX.double.doubt) : [];
+    for (const d of fakes) if (d.body === this.foe && Math.hypot(d.body.x - p.x, d.body.z - p.z) < GX.double.near) this.doubt.set(d.id, (this.doubt.get(d.id) ?? 0) + 0.145);
+    for (const q of fakes.length ? [...this.match.players, ...fakes.map((d) => d.body)] : this.match.players) {
       if (q === p || !q.alive || q.team === p.team || q.protection > 0.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z), off = Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw));
-      const sees = off < 1.05 || q === this.foe || (d < 5 && off < 1.8);
+      const sees = (off < 1.05 || q === this.foe || (d < 5 && off < 1.8)) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
       if (sees && d < bd && (this.match.space.clear(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.space.clear(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
       // gunfire nearby gives away roughly where you are
       else if (!best && d < 28 && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = { x: q.x, y: q.y, z: q.z }; this.path = []; }
     }
-    if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
+    if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react) * (2 - best.veil); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
     if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z }; else if (this.foe && this.foe.alive && this.lastSeen && this.random() < 0.5) this.tryLob(this.lastSeen);
     this.foe = best;
   }
@@ -129,11 +137,11 @@ export class Bot {
       const spots = this.nav.nodes;
       const low = p.spare.every((n, i) => n < p.carry[i].magazine), near = low ? [...this.match.drops].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : undefined;
       this.goal = near ?? this.lastSeen ?? spots[Math.floor(this.random() * spots.length)]; this.lastSeen = null;
-      this.path = this.nav.path(p, this.goal);
+      this.path = this.nav.path(p, this.goal, this.match.space);
     }
     while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < 0.4 && Math.abs(this.path[0].y - p.y) < 1.2) this.path.shift();
     // cut corners where the straight line is clear
-    if (this.path.length > 1) { const k = Math.min(this.path.length - 1, 5); if (this.nav.straight(p, this.path[k])) this.path.splice(0, k); }
+    if (this.path.length > 1) { const k = Math.min(this.path.length - 1, 5); if (this.nav.straight(p, this.path[k], this.match.space)) this.path.splice(0, k); }
     return this.path[0] ?? null;
   }
 }

@@ -2,12 +2,12 @@
 import { MOVE } from './tuning';
 import type { Space, Vec3 } from './solid';
 
-const CELL = 0.5, DROP = 3.3;
+const CELL = 0.5, DROP = 3.3, DETOUR = 12;
 interface Node extends Vec3 { out: number[]; cost: number[] }
 
 const kept = new WeakMap<object, Nav>();
 /** the one for this map, built the first time anyone asks */
-export const navOf = (map: object, space: Space, seeds: Vec3[]): Nav => { let n = kept.get(map); if (!n) kept.set(map, (n = new Nav(space, seeds))); return n; };
+export const navOf = (map: object, space: Space, seeds: Vec3[]): Nav => { let n = kept.get(map); if (!n) kept.set(map, (n = space.bare(() => new Nav(space, seeds)))); return n; };
 
 export class Nav {
   nodes: Node[] = [];
@@ -47,12 +47,12 @@ export class Nav {
     return this.space.blocked(a.x + dx, y, a.z + dz, MOVE.height) ? null : y;
   }
   /** is the straight line between two points walkable? */
-  straight(a: Vec3, b: Vec3): boolean {
+  straight(a: Vec3, b: Vec3, /** the match's own, with whatever has been put up in it */ space = this.space): boolean {
     const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / 0.25); let y = a.y;
     for (let i = 1; i <= n; i++) {
       const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
-      if (this.space.blocked(x, y, z, MOVE.height, MOVE.step, 0.36)) return false;
-      const f = this.space.floor(x, y, z); if (Math.abs(f - y) > 0.5) return false; y = f;
+      if (space.blocked(x, y, z, MOVE.height, MOVE.step, 0.36)) return false;
+      const f = space.floor(x, y, z); if (Math.abs(f - y) > 0.5) return false; y = f;
     }
     return Math.abs(y - b.y) < 0.6;
   }
@@ -61,7 +61,8 @@ export class Nav {
     for (let i = 0; i < this.nodes.length; i++) { const n = this.nodes[i], dx = n.x - p.x, dz = n.z - p.z, dy = (n.y - p.y) * 3, d = dx * dx + dz * dz + dy * dy; if (d < bd) { bd = d; best = i; } }
     return best;
   }
-  path(from: Vec3, to: Vec3): Vec3[] {
+  /** walls put up since the match began cost `DETOUR` to go through, so the way round wins unless it is long, and someone shut in still gets a path */
+  path(from: Vec3, to: Vec3, space = this.space): Vec3[] {
     const s = this.nearest(from), g = this.nearest(to); if (s < 0 || g < 0) return [];
     // scratch space is kept between searches. `mark` says which numbers belong to this one.
     const N = this.nodes.length; if (this.cost.length !== N) { this.cost = new Float64Array(N); this.prev = new Int32Array(N); this.mark = new Int32Array(N); this.done = new Int32Array(N); }
@@ -72,8 +73,8 @@ export class Nav {
       if (i === g) break; if (done[i] === run) continue; done[i] = run;
       const n = this.nodes[i], c = cost[i];
       for (let k = 0; k < n.out.length; k++) {
-        const j = n.out[k], v = c + n.cost[k]; if (mark[j] === run && v >= cost[j]) continue;
-        cost[j] = v; prev[j] = i; mark[j] = run; const m = this.nodes[j], key = v + Math.hypot(m.x - G.x, m.z - G.z); let q = size++; while (q) { const p = (q - 1) >> 1; if (keys[p] <= key) break; keys[q] = keys[p]; vals[q] = vals[p]; q = p; } keys[q] = key; vals[q] = j;
+        const j = n.out[k], m = this.nodes[j], v = c + n.cost[k] + (space.extra.length && space.inExtra(m.x, m.y + MOVE.step, m.z, 1) ? DETOUR : 0); if (mark[j] === run && v >= cost[j]) continue;
+        cost[j] = v; prev[j] = i; mark[j] = run; const key = v + Math.hypot(m.x - G.x, m.z - G.z); let q = size++; while (q) { const p = (q - 1) >> 1; if (keys[p] <= key) break; keys[q] = keys[p]; vals[q] = vals[p]; q = p; } keys[q] = key; vals[q] = j;
       }
     }
     if (mark[g] !== run) return [];
