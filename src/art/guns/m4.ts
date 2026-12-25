@@ -1,15 +1,15 @@
-// M4: flat-top carbine. Four rails with ribbed covers, folding irons, a wide charging handle and a collapsing stock.
+// M4: flat-top carbine, broad in the shoulder. Four rails with ribbed covers, a wide-open rear ring, a wide charging handle and a collapsing stock.
 import { CylinderGeometry } from 'three';
-import { assemble, Bench, coat, inks, ring, type Maker } from './forge';
+import { assemble, Bench, coat, inks, ring, type Maker, type P2 } from './forge';
 
-export const m4: Maker = (camo, lite) => {
-  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.1, body = coat(camo, R.black), shell = coat(camo, R.polymer), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
+export const m4: Maker = (camo, lite, parts = []) => {
+  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.097, body = coat(camo, R.black), shell = coat(camo, R.polymer), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
   // barrel, gas block, flash hider
   g.C(blued, [[0.3, 0], [0.3, 0.0098], [0.392, 0.0098], [0.396, 0.0086], [0.412, 0.0086], [0.416, 0.0098], [0.462, 0.0098], [0.466, 0.0112], [0.474, 0.0112], [0.474, 0]], y); g.birdcage(black, hole, 0.474, 0.522, y, 0.0135);
   g.P(black, [[0.37, y - 0.016], [0.374, y + 0.018], [0.366, y + 0.03], [0.345, y + 0.03], [0.338, y - 0.016]], 0.026, { b: 0.0025 }); g.pins(pale, [[0.362, y - 0.008], [0.346, y - 0.008]], 0.0134, 0.0026); g.R(blued, 0.0045, 0.33, 0.345, y + 0.0225, 0, 10);
   g.P(black, [[0.366, y - 0.014], [0.364, y - 0.024], [0.348, y - 0.024], [0.346, y - 0.014]], 0.008, { r: 0.003, holes: lite ? [] : [ring(0.356, y - 0.0195, 0.0022, 8)] });
   // handguard: a tube of rails, vent holes along each shoulder, covers clipped on the sides and belly
-  const a = 0.128, z = 0.334; g.C(rubber, [[a, 0], [a, 0.0225], [z, 0.0225], [z, 0]], y, 0, 18); g.C(black, [[z - 0.004, 0], [z - 0.004, 0.0268], [z + 0.003, 0.0268], [z + 0.005, 0.022], [z + 0.005, 0]], y, 0, 24);
+  g.wide = 1.3; const a = 0.128, z = 0.334; g.C(rubber, [[a, 0], [a, 0.0225], [z, 0.0225], [z, 0]], y, 0, 18); g.C(black, [[z - 0.004, 0], [z - 0.004, 0.0268], [z + 0.003, 0.0268], [z + 0.005, 0.022], [z + 0.005, 0]], y, 0, 24);
   for (const [cx, cy] of [[0.0205, 0.0165], [-0.0205, 0.0165], [0.0205, -0.0165], [-0.0205, -0.0165]]) g.F(body, [[cx - 0.0055 * Math.sign(cx), y + cy + 0.0085 * Math.sign(cy)], [cx + 0.0045 * Math.sign(cx), y + cy + 0.0035 * Math.sign(cy)], [cx + 0.0062 * Math.sign(cx), y + cy - 0.0065 * Math.sign(cy)], [cx - 0.004 * Math.sign(cx), y + cy - 0.0055 * Math.sign(cy)]], a + 0.002, z - 0.003, { r: 0.002 });
   if (!lite) for (let i = 0; i < 8; i++) for (const q of [-1, 1]) for (const v of [-1, 1]) g.put(hole, new CylinderGeometry(0.0043, 0.0043, 0.0022, 12), q * 0.0225, y + v * 0.0198, -(0.15 + i * 0.0235), 0, 0, -q * v * 0.72);
   g.rail(black, y + 0.0245, z - 0.002, a, 0.0215); for (const s of [-1, 1]) { g.B(black, 0.004, 0.021, z - a - 0.012, s * 0.0265, y, (a + z) / 2, 0.001); }
@@ -37,11 +37,17 @@ export const m4: Maker = (camo, lite) => {
   g.P(body, [[-0.112, y + 0.022], [-0.13, y + 0.0225, 0.01], [-0.132, y - 0.014], [-0.112, y - 0.014]], 0.036, { r: 0.006, b: 0.007 });
   g.P(shell, [[-0.19, y + 0.026], [-0.32, y + 0.028], [-0.345, y + 0.024], [-0.353, y - 0.1, 0.012], [-0.335, y - 0.104, 0.01], [-0.29, y - 0.05, 0.03], [-0.215, y - 0.0275, 0.02], [-0.19, y - 0.02]], 0.041, { r: 0.007, b: 0.009, hr: 0.007, holes: [[[-0.265, y - 0.029], [-0.325, y - 0.03], [-0.333, y - 0.074]]] });
   g.P(shell, [[-0.2, y + 0.016], [-0.33, y + 0.016], [-0.33, y + 0.0015], [-0.2, y + 0.0015]], 0.0475, { r: 0.006, b: 0.004 }); g.P(rubber, [[-0.341, y + 0.03], [-0.358, y + 0.025, 0.008], [-0.367, y - 0.03, 0.05], [-0.366, y - 0.102, 0.01], [-0.346, y - 0.107], [-0.349, y - 0.03]], 0.044, { r: 0.005, b: 0.006 }); g.slot(hole, 0.026, 0.0075, 0.0241, y + 0.0088, -0.235); g.P(polymer, [[-0.205, y - 0.02], [-0.262, y - 0.032], [-0.262, y - 0.038], [-0.2, y - 0.0285]], 0.016, { r: 0.002 });
-  g.post(black, bright, y + 0.0335, 0.318, sy); g.peep(black, grey, y + 0.0355, -0.068, sy);
+  g.wide = 1; if (!parts.some((p) => p === 'dot' || p === 'lens')) {
+    // front: a hair-thin post, two ears standing well clear of it
+    g.P(black, [[0.334, y + 0.0335], [0.329, y + 0.0445], [0.307, y + 0.0445], [0.302, y + 0.0335]], 0.034, { r: 0.0015, b: 0.0015 }); g.F(black, [[-0.017, y + 0.042], [0.017, y + 0.042], [0.018, y + 0.0485], [0.0225, sy - 0.012, 0.012], [0.0235, sy + 0.0095, 0.002], [0.0195, sy + 0.0095, 0.002], [0.0188, sy - 0.0105, 0.012], [0.0125, y + 0.0525, 0.006], [-0.0125, y + 0.0525, 0.006], [-0.0188, sy - 0.0105, 0.012], [-0.0195, sy + 0.0095, 0.002], [-0.0235, sy + 0.0095, 0.002], [-0.0225, sy - 0.012, 0.012], [-0.018, y + 0.0485]], 0.314, 0.322, { r: 0.002, b: 0.0008 });
+    g.U(bright, 0.00115, sy - y - 0.05, 0, (sy + y + 0.05) / 2, 0.318, 0.0017, 8); g.U(black, 0.0042, 0.004, 0, y + 0.054, 0.318, 0.0046, 12); g.X(grey, 0.003, 0.038, 0, y + 0.0395, 0.32);
+    // rear: one clean oval, wider than it is tall, on a low hinge
+    const oval = (w: number, h: number, n = 26): P2[] => ring(0, 0, 1, n).map(([p, q]) => [p * w, sy + q * h, 0.002]); g.P(black, [[-0.046, y + 0.0355], [-0.052, y + 0.0455], [-0.08, y + 0.0455], [-0.086, y + 0.0355]], 0.046, { r: 0.002, b: 0.002 }); g.F(black, [[-0.015, y + 0.043], [0.015, y + 0.043], [0.009, sy - 0.0165], [-0.009, sy - 0.0165]], -0.0665, -0.0715, { r: 0.002, b: 0.0008 }); g.F(black, oval(0.0252, 0.0192), -0.0655, -0.0725, { b: 0.0012, holes: [oval(0.0218, 0.0158)] }); for (const q of [-1, 1]) g.P(black, [[-0.056, y + 0.043], [-0.06, sy - 0.013, 0.003], [-0.064, sy - 0.008, 0.002], [-0.075, sy - 0.008, 0.002], [-0.079, y + 0.043]], 0.0042, { x: q * 0.0268, b: 0.0008 }); g.X(grey, 0.0062, 0.05, 0, y + 0.0425, -0.069, 18); g.X(hole, 0.0026, 0.0506, 0, y + 0.0425, -0.069, 6);
+  }
   // moving parts
-  const mag = new Bench(lite, [0, y - 0.07, -0.063]); mag.mag(polymer, polymer, polymer, R, 0.063, y - 0.05, 0.168, 0.03, 0.062, 0.0225, { ribs: [-0.4, -0.14, 0.14, 0.4], across: 4, straight: 0.25, bottom: 0.014 });
-  const ch = new Bench(lite, [0, y + 0.019, 0.112]); ch.T(black, [[-0.098, 0.0062], [-0.098, -0.0062], [-0.114, -0.0062], [-0.1155, -0.0255], [-0.1235, -0.0265], [-0.13, -0.012], [-0.13, 0.012], [-0.1235, 0.0265], [-0.1155, 0.0255], [-0.114, 0.0062]], 0.0095, y + 0.021, { r: 0.0025, b: 0.0022 }); ch.B(black, 0.0118, 0.006, 0.09, 0, y + 0.0195, -0.068, 0.001);
+  const mag = new Bench(lite, [0, y - 0.07, -0.063]); mag.mag(polymer, polymer, polymer, R, 0.063, y - 0.05, ...(long ? [0.232, 0.058] : [0.168, 0.03]) as [number, number], 0.062, 0.0275, { ribs: [-0.4, -0.14, 0.14, 0.4], across: long ? 6 : 4, straight: 0.25, bottom: 0.014 });
+  const ch = new Bench(lite, [0, y + 0.019, 0.112]); ch.wide = 1.3; ch.T(black, [[-0.098, 0.0062], [-0.098, -0.0062], [-0.114, -0.0062], [-0.1155, -0.0255], [-0.1235, -0.0265], [-0.13, -0.012], [-0.13, 0.012], [-0.1235, 0.0265], [-0.1155, 0.0255], [-0.114, 0.0062]], 0.0095, y + 0.021, { r: 0.0025, b: 0.0022 }); ch.B(black, 0.0118, 0.006, 0.09, 0, y + 0.0195, -0.068, 0.001);
   ch.T(grey, [[-0.111, -0.0165], [-0.1115, -0.031, 0.004], [-0.1245, -0.0305, 0.003], [-0.1265, -0.0155]], 0.0062, y + 0.022, { r: 0.002, b: 0.0015 }); if (!lite) { for (let i = 0; i < 4; i++) ch.B(black, 0.0014, 0.0072, 0.0016, -0.0302, y + 0.022, -0.1135 - i * 0.003, 0.0004); for (const s of [-1, 1]) ch.B(hole, 0.011, 0.0025, 0.0012, s * 0.0135, y + 0.0205, -0.1268, 0.0004, 0, 0, s * 0.42); ch.X(pale, 0.0018, 0.0102, 0, y + 0.021, -0.1185, 8); }
-  const catch_ = new Bench(lite, [-0.0205, y - 0.02, -0.02]); catch_.B(grey, 0.002, 0.004, 0.006, -0.0232, y - 0.029, 0.0205, 0.0006);
-  return assemble(g, { mag, ch, catch: catch_ }, { sy, mz: [0, y, -0.53], lh: [0, y - 0.006, -0.232], rh: [0, y - 0.082, 0.082], lm: 'under' });
+  const catch_ = new Bench(lite, [-0.0205, y - 0.02, -0.02]); catch_.wide = 1.3; catch_.B(grey, 0.002, 0.004, 0.006, -0.0232, y - 0.029, 0.0205, 0.0006);
+  return assemble(g, { mag, ch, catch: catch_ }, { sy, mz: [0, y, -0.53], lh: [0, y - 0.006, -0.232], rh: [0, y - 0.082, 0.082], lm: 'under', span: 1.26 });
 };

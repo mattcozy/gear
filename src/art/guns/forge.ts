@@ -6,6 +6,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO } from '../guns.js';
 import { Batch, cloth, gunmetal, poly, rbox } from '../materials.js';
 import type { Camo } from '../../sim/weapons';
+import type { PartId } from '../../sim/parts';
 
 export type P2 = [number, number, number?];
 type V3 = [number, number, number];
@@ -43,12 +44,14 @@ interface Cut { r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number;
 /** one body of the gun. Moving parts each get their own, with the point they turn about. */
 export class Bench {
   private b = new Batch(); readonly group = new T.Group(); private n = 0;
+  /** everything put on while this is above 1 comes out that much broader, side to side */
+  wide = 1;
   constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.group.position.set(...pivot); }
   /** lay a texture straight on, shade the piece, and brighten the edges hands and slings have rubbed. `edge` tells which faces those are. */
   put(k: Ink, g: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, edge?: (n: T.Vector3) => boolean) {
     g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, count = p.count, col = new Float32Array(count * 3), uv = new Float32Array(count * 2), A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), v = 0.93 + ((this.n++ * 0.618) % 1) * 0.14, worn: boolean[] = [];
     for (let t = 0; t < count; t += 3) { A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); worn.push(!!edge && edge(B.cross(C).normalize())); }
-    g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)));
+    g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1))); if (this.wide !== 1) g.applyMatrix4(new T.Matrix4().makeScale(this.wide, 1, 1));
     const s = (k.mat as T.Material).userData.camo ? 3.4 : 5;
     for (let t = 0; t < count; t += 3) {
       A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); B.cross(C); const nx = Math.abs(B.x), ny = Math.abs(B.y), nz = Math.abs(B.z), end = nz > nx && nz > ny;
@@ -152,10 +155,10 @@ export class Bench {
 }
 
 /** what a finished gun hands over */
-export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; live?: (s: Live) => void }
+export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; /** how far sideways from the barrel the sight line is */ sx?: number; /** how wide the front hand has to open */ span?: number; live?: (s: Live) => void }
 /** what a gun is told every frame while you hold it */
 export interface Live { ammo: number; most: number; reload: number; dt: number; aim: number; cam: T.Camera; since: number; drawn: number }
-export type Maker = (camo: Camo, lite: boolean) => Made;
+export type Maker = (camo: Camo, lite: boolean, parts?: readonly PartId[]) => Made;
 /** put the moving parts on the body */
 export function assemble(body: Bench, parts: Record<string, Bench>, rest: Omit<Made, 'group' | 'parts'>): Made {
   const group = body.build(), out: Record<string, T.Group> = {}; for (const [k, b] of Object.entries(parts)) { out[k] = b.build(); group.add(out[k]); } return { group, parts: out, ...rest };
