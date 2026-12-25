@@ -2,7 +2,7 @@
 // The look blends Matt's two sketches: operator in the middle and tabs on top, a plain list menu, and the player list with its countdown.
 import { h, move, PadNav } from './dom';
 import { ask, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
-import { at, editor, landing, shut } from './loadouts';
+import { at, editor, landing, mini, shut, stepOut } from './loadouts';
 import * as game from '../client/game';
 import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
@@ -97,7 +97,7 @@ function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
   return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.'))], foot: playFoot() });
 }
-function loadoutTab() { back = () => { if (at.slot) { shut(); draw(); } else go('menu', 'play'); }; const e = editor(draw); return frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); }
+function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'play'); }; const e = editor(draw); return frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); }
 
 /* ---------- levels ---------- */
 /** what this match is worth so far, read off the match's own sheet */
@@ -123,9 +123,11 @@ const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.r
 const rulesLine = (s: Setup) => `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
 function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); }
 function leaveLobby() { const out = () => { lobby = null; last = null; room.leave(); go('menu', 'play'); }; if (room.status === 'off') out(); else ask('Leave the lobby?', room.hosting ? 'You are the host, so this closes it for everyone.' : 'You can come back with the same code.', 'Leave', 'Stay', out); }
+/** the loadout button, with what is on the gun */
+const carrying = (b: HTMLElement) => { const m = mini(active(), 'primary'); if (m) b.append(m); return b; };
 function lobbyScreen() {
   back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
-  return frame({ cls: 'in-lobby', title: 'Lobby', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`), room.status !== 'off' && G.mode === 'tdm' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
+  return frame({ cls: 'in-lobby', title: 'Lobby', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode === 'tdm' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
     right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch)] });
 }
 /** who is on each side. People stand out from bots, and empty places say so */
@@ -139,7 +141,7 @@ function sides(L: Lobby, scores = false) {
 function paintPlayers() { if (!listEl || !lobby) return; const key = JSON.stringify(lobby.members) + JSON.stringify(room.list) + profile.name + S.mode; if (key === listKey) return; listKey = key; listEl.replaceChildren(...sides(lobby)); }
 const loadoutSheet = () => {
   shut(); if (!narrow()) at.slot = 'primary'; const box = h('div', { class: 'two' }), paint = () => { const was = box.contains(document.activeElement) ? landing(focused()) : null, e = editor(paint); box.replaceChildren(e.list, ...(e.pane ? [e.pane] : [])); box.classList.toggle('editing', !!at.slot); if (was !== null) refocus(e.pane && was === 'slot ' + at.slot ? e.pane : box, was); if (screen === 'lobby') subject(); }; paint();
-  modal('Loadout', [box], () => { shut(); if (screen === 'paused') game.kitNext(kit()); room.update(online.card()); draw(); }, { cls: 'wide', step: () => { if (!narrow() || !at.slot) return false; shut(); paint(); return true; } });
+  modal('Loadout', [box], () => { shut(); if (screen === 'paused') game.kitNext(kit()); room.update(online.card()); draw(); }, { cls: 'wide', step: () => { if (!at.extra && !narrow()) return false; if (!stepOut()) return false; paint(); return true; } });
 };
 /** map, mode and every rule on one sheet. A phone shows the maps and the rules one at a time */
 function matchSheet() {
@@ -173,7 +175,7 @@ game.whenOver((m, me) => {
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume; const { match: m } = game.state();
-  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, item('Loadout', () => loadoutSheet(), 'Changes arrive with your next life.'), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
+  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
 const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.status !== 'off') room.leave(); lobby = null; last = null; game.end(); go('menu', 'play'); };
@@ -203,12 +205,12 @@ function place() {
 /* ---------- running it ---------- */
 const goBack = () => { const m = topSheet(); if (m) m.dispatchEvent(new Event('close')); else back(); };
 /** LB and RB: the tabs of whatever is on top */
-const turn = (box: ParentNode, d: number) => { const all = [...box.querySelectorAll<HTMLElement>('.tabs button')].filter((b) => b.offsetParent); all[(all.findIndex((b) => b.classList.contains('on')) + d + all.length) % all.length]?.click(); };
-const nav = new PadNav({ back: goBack, tab: (d) => { const m = topSheet(); if (m) return turn(m, d); if (screen !== 'menu') return; const i = TABS.findIndex(([t]) => t === tab); go('menu', TABS[(i + d + TABS.length) % TABS.length][0]); }, any: () => { if (screen !== 'title') return false; root.querySelector<HTMLElement>('.title')?.click(); return true; } });
+const turn = (box: ParentNode, d: number) => { const of = (q: string) => [...box.querySelectorAll<HTMLElement>(q)].filter((b) => b.offsetParent), near = of('.turns button'), all = near.length ? near : of('.tabs button'); all[(all.findIndex((b) => b.classList.contains('on')) + d + all.length) % all.length]?.click(); };
+const nav = new PadNav({ back: goBack, tab: (d) => { const m = topSheet(); if (m) return turn(m, d); if (screen !== 'menu') return; if (at.slot && root.querySelector('.turns')) return turn(root, d); const i = TABS.findIndex(([t]) => t === tab); go('menu', TABS[(i + d + TABS.length) % TABS.length][0]); }, any: () => { if (screen !== 'title') return false; root.querySelector<HTMLElement>('.title')?.click(); return true; } });
 addEventListener('keydown', (e) => {
   if (screen === 'match' || screen === 'loading' || (e.target as HTMLElement).matches?.('input[type=text],textarea') && !(e.key === 'Escape' || (/^Arrow(Up|Down)$/.test(e.key) && (e.target as HTMLElement).tagName === 'INPUT'))) return;
   if (screen === 'title') { if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) { e.preventDefault(); root.querySelector<HTMLElement>('.title')?.click(); } return; }
-  const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; if (d) { if (e.target instanceof HTMLInputElement && d[0]) return; e.preventDefault(); document.documentElement.classList.add('keys'); move(...d); } else if (e.key === 'Escape' && !e.repeat) goBack();
+  const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; if (d) { if (e.target instanceof HTMLInputElement && d[0]) return; e.preventDefault(); document.documentElement.classList.add('keys'); move(...d); } else if (/^[qe]$/i.test(e.key) && !e.repeat && (topSheet() ?? root).querySelector('.turns')) turn(topSheet() ?? root, /q/i.test(e.key) ? -1 : 1); else if (e.key === 'Escape' && !e.repeat) goBack();
 });
 addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };

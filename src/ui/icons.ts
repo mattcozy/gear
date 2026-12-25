@@ -1,5 +1,7 @@
 // Every small picture in the game, drawn as plain strokes so they stay clear at thumb size: GEAR, equipment, thumb buttons and medals.
 import type { EquipId, GearId } from '../sim/kit';
+import type { PartId } from '../sim/parts';
+import type { Category } from '../sim/weapons';
 import type { StreakId } from '../sim/streaks';
 import { medalOf, type MedalId } from '../sim/medals';
 
@@ -104,3 +106,29 @@ const ST: Record<StreakId, string> = {
   singularity: '<circle cx="24" cy="24" r="11" style="fill:currentColor"/><path d="M14 29C5 35 1 40 4 43c5 4 20-6 29-15S47 9 44 5c-3-3-9 1-15 6" class="w"/>',
 };
 export const streakIcon = (id: StreakId) => svg(ST[id] ?? ST.signal);
+
+/* Attachments, side on, muzzle to the left like the guns. The parts marked with a class of their own move, slowly, in the menu */
+const F: Record<PartId, string> = {
+  dot: '<path d="M10 38h28M14 38v-5h20v5"/><path d="M14 33V13c0-3 2-5 5-5h10c3 0 5 2 5 5v20z"/><circle cx="24" cy="21" r="3" class="d"/>',
+  // a drop of clear liquid held in a ring, bulging as it zooms
+  lens: '<path d="M10 42h28M18 42v-5M30 42v-5"/><circle cx="24" cy="21" r="16"/><g class="swell"><path d="M24 9c6 6 6 18 0 24-6-6-6-18 0-24z" class="w"/></g><path d="M12 21h4M32 21h4" class="t"/>',
+  silencer: '<path d="M4 17h31v14H4zM35 21h9v6h-9"/><path d="M11 17v14M18 17v14M25 17v14" class="t"/><path d="M8 40h20M8 8h20" class="w" stroke-dasharray="2 6"/>',
+  barrel: '<path d="M4 20h28v8H4zM32 16h12v16H32z"/><path d="M4 16v16" class="w"/><path d="M12 38H4l4-4M4 38l4 4" class="w"/><path d="M16 38h16" class="w"/>',
+  choke: '<path d="M44 14H26L10 20v8l16 6h18z"/><path d="M26 14v20" class="t"/><path d="M4 21h3M2 24h5M4 27h3" class="w"/>',
+  mag: '<path d="M14 5h17l-2 17 4 20H17L13 22z"/><path d="M13 22h16" class="t"/><path d="M39 26v14M32 33h14" class="w"/>',
+  // a flywheel inside a grip
+  gyro: '<path d="M13 4h22l-2 10v22c0 4-4 8-9 8s-9-4-9-8V14z"/><g class="whirl"><circle cx="24" cy="25" r="7" class="w"/><path d="M24 18v14M17 25h14" class="w"/></g>',
+  // rounds pulled up between two poles
+  feed: '<path d="M11 44V12c0-4 3-7 7-7h12c4 0 7 3 7 7v32"/><path d="M11 36h6M31 36h6" class="t"/><g class="rise"><path d="M20 21l4-5 4 5v5h-8z" class="w"/><path d="M20 35l4-5 4 5v5h-8z" class="w"/></g>',
+  laser: '<path d="M22 16h22v14H22zM28 30v7M38 30v7"/><path d="M34 16v14" class="t"/><path d="M18 23H3" class="w"/><circle cx="4" cy="23" r="2" class="d"/>',
+  bipod: '<path d="M6 10h36v7H6z"/><path d="M22 17L9 43M26 17l13 26M4 43h10M34 43h10"/><circle cx="24" cy="17" r="4" class="w"/>',
+  airburst: '<path d="M4 40h9"/><path d="M8 34c4-12 11-18 20-19" stroke-dasharray="4 5"/><circle cx="32" cy="16" r="4.5"/><path d="M32 3v5M32 24v6M19 16h-1M45 16h-5M41 7l-3 3M41 25l-3-3M23 7l3 3" class="w"/>',
+};
+export const partIcon = (id: PartId) => svg(F[id]);
+/** each kind of gun as a solid shape */
+const K: Record<Category, string> = {
+  'Assault rifle': 'M2 9h14l2-3h16l2 3h6l10-2h8v9H52l-8-2-4 1 2 8h-5l-3-8h-4l-3 8h-6l2-9h-8l-1-2H2z', SMG: 'M12 9h8l2-3h18l1 3h4v7h-7l2 7h-5l-3-6h-4v7h-6v-8h-6l-1-3h-3zM47 9h11v3H50v7h-3z',
+  LMG: 'M1 8h17l2-3h20l2 3h8l12-1v9H52l-9-1 2 8h-5l-3-7h-2v8H22v-8h-6l-1-4H1zM8 14l-5 9h3l5-9z', Shotgun: 'M1 8h40l8 1 13 6v6l-14-5h-6l-3 5h-4l1-6H20v-1H1z',
+  Sniper: 'M1 11h22V8h-3V4h20v4h-3v3l12-1 13 3v7l-14-4h-5l-3 5h-4l1-6H22l-1-3H1z', Launcher: 'M2 7h18l2-3h18l2 4h12l8 2v7l-11-2h-7l2 8h-5l-4-7a8 8 0 0 1-15 1l-1-2H2z', Pistol: 'M18 6h28v7l2 10h-8l-3-8h-8l-1-2H18z',
+};
+export const kindIcon = (k: Category) => `<svg viewBox="0 0 64 26" aria-hidden="true"><path d="${K[k]}" fill="currentColor"/></svg>`;
