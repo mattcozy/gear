@@ -48,7 +48,7 @@ export const augOf = (id: string) => AUGMENTS.find((a) => a.id === id);
 /** one to a place, in the order body, hands, head. The first one given for a place wins */
 export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) => (Array.isArray(v) ? (v.find((x) => typeof x === 'string' && augOf(x)?.group === g) as AugmentId | undefined) : null) ?? null);
 export const AUG = {
-  reload: 0.72, swap: 0.65, slideTime: 0.8, slideSpeed: 10.4, print: 2,
+  reload: 0.8, swap: 0.69, slideTime: 0.8, slideSpeed: 10.4, print: 2,
   tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, wait: 0.5 },
   draw: 0.4, loads: { thick: 0.5, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { mags: 1, third: 3 },
   trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15, /** seconds without firing before it moves */ again: 1.2 }, nape: { cone: 0.06, range: 45, hold: 0.25, /** further round than this is outside your view, and seconds between warnings */ view: 0.9, again: 1.1 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
