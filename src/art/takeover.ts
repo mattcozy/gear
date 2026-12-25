@@ -75,7 +75,7 @@ const SAYS: Record<string, [string, string][]> = {
   mayday: [['RACE CONTROL', 'DRIVERS NO LONGER NEEDED'], ['LAP TIMES', 'IMPROVING WITHOUT YOU']],
   rise: [['PATIENTS', '8 REMAIN'], ['NEW WING', 'REBUILDING 73%']],
   mujin: [['NO STAFF ON DUTY', 'None are needed'], ['TRAINS RUN ON TIME', 'With or without you'], ['DOORS ARE WATCHING', 'Stand clear']],
-  stack: [['UNIT 0219', 'LAYOUT 219. DESIGNED BY NOBODY']], baths: [['POOL', 'COOLANT SOURCE'], ['BATHERS', '0 TODAY']], store: [['BARGAIN MORTY’S', 'IS NOW UNIT 0417'], ['CUSTOMERS', '8 REMAIN']],
+  stack: [['UNIT 0219', 'LAYOUT 219. DESIGNED BY NOBODY']], baths: [['POOL', 'COOLANT SOURCE'], ['BATHERS', '0 TODAY']], store: [['THANK YOU FOR SHOPPING', '8 REMAIN'], ['BARGAIN MORTY’S', 'IS NOW UNIT 0417']],
 };
 /** a notice on a wall, in its own words. The panel is solid so the seams behind it never run through the writing */
 function notice(a: string, b: string) {

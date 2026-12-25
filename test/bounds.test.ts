@@ -18,12 +18,12 @@ describe('low ceilings', () => {
     }
   });
   it('Bargain Morty’s: climbing the drinks coolers keeps your eyes under the ceiling the whole way, and never jerks them', () => {
-    const m = new Match(mapOf('store'), rng(3), open), p = m.add('a', 0, false), space = m.space; Object.assign(p, { x: -4.7, y: 0, z: -10.4 }); let climbed = false, up = 0, last = p.y + p.eye;
+    const m = new Match(mapOf('store'), rng(3), open), p = m.add('a', 0, false), space = m.space; Object.assign(p, { x: -4.7, y: 0, z: -5.0 }); let climbed = false, up = 0, last = p.y + p.eye;
     for (let i = 0; i < 90; i++) { m.step(new Map([[p.id, { ...idle(0, 0), forward: p.y < 2.25 ? 1 : 0, jump: i > 4 && i < 20 }]])); climbed ||= !!p.mantle; up = Math.max(up, p.y); const eye = p.y + p.eye; expect(eye, `tick ${i}`).toBeLessThan(space.roof(p.x, p.y + 0.3, p.z) - 0.1); expect(Math.abs(eye - last), `tick ${i}`).toBeLessThan(0.25); last = eye; }
     expect(climbed).toBe(true); expect(up).toBeCloseTo(2.3, 1); expect(p.crouching).toBe(true);
   });
   it('a magnet throw off a high shelf does not shove you through the shop', () => {
-    const m = new Match(mapOf('store'), rng(3), open), p = m.add('a', 0, false); const shelf = m.space.floor(2.2, 2.4, -5.9); expect(shelf).toBeGreaterThan(1.7); Object.assign(p, { x: 2.2, y: shelf, z: -5.9, crouching: true, height: MOVE.crouchHeight, shove: 0.5, shoveX: 0, shoveZ: 1, shoveY: shelf + 1.1 });
+    const m = new Match(mapOf('store'), rng(3), open), p = m.add('a', 0, false); const shelf = m.space.floor(-4.45, 2.4, -2.8); expect(shelf).toBeGreaterThan(1.7); Object.assign(p, { x: -4.45, y: shelf, z: -2.8, crouching: true, height: MOVE.crouchHeight, shove: 0.5, shoveX: 0, shoveZ: 1, shoveY: shelf + 1.1 });
     let x = p.x, z = p.z; for (let i = 0; i < 60; i++) { m.step(new Map()); expect(Math.hypot(p.x - x, p.z - z), `tick ${i}`).toBeLessThan(1); x = p.x; z = p.z; }
   });
 });
