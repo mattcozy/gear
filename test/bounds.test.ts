@@ -14,8 +14,8 @@ const open = { ...PRACTICE, mode: 'tdm' as const, limit: 1e9, seconds: 1e9 };
 describe('low ceilings', () => {
   it('The Baths: climbing the broken wall in the shower room ducks you under the ceiling, not outside the map', () => {
     for (const side of [-1, 1]) {
-      const m = new Match(mapOf('baths'), rng(3), open), p = m.add('a', 0, false); Object.assign(p, { x: side * 7.2, y: 0, z: -5.6 }); const yaw = side * Math.PI / 2, log: string[] = []; let top = 0, low: number = MOVE.height;
-      for (let i = 0; i < 60; i++) { m.step(new Map([[p.id, { ...idle(yaw, 0), forward: p.y < 1.6 ? 1 : 0, jump: i > 4 && i < 40 }]])); for (const e of m.events) if (e.type === 'move') log.push(e.what); m.events = []; top = Math.max(top, p.y); if (p.y > 1.65 && !p.mantle) low = p.height; expect(Math.hypot(p.x - side * 6.35, p.z + 5.85), `tick ${i}`).toBeLessThan(2.5); }
+      const m = new Match(mapOf('baths'), rng(3), open), p = m.add('a', 0, false); Object.assign(p, { x: side * 8.9, y: 0, z: -9.3 }); const yaw = side * Math.PI / 2, log: string[] = []; let top = 0, low: number = MOVE.height;
+      for (let i = 0; i < 60; i++) { m.step(new Map([[p.id, { ...idle(yaw, 0), forward: p.y < 1.6 ? 1 : 0, jump: i > 4 && i < 40 }]])); for (const e of m.events) if (e.type === 'move') log.push(e.what); m.events = []; top = Math.max(top, p.y); if (p.y > 1.65 && !p.mantle) low = p.height; expect(Math.hypot(p.x - side * 8.05, p.z + 9.3), `tick ${i}`).toBeLessThan(2.5); }
       expect(log).toContain('mantle'); expect(top).toBeCloseTo(1.7, 1); expect(low).toBe(MOVE.crouchHeight);
     }
   });

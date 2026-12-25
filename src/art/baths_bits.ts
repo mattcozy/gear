@@ -1,6 +1,6 @@
 // What The Baths are made of: slim glazed tiles, big porcelain slabs, pool mosaic, every printed word on one sheet, and the moving light: water, the glimmer it throws, steam and sun shafts.
 import * as T from 'three';
-import { Batch, Q, hex, mix, noise, paint, rng, ss, std, surface, uvBox } from './materials.js';
+import { Batch, Q, flatMetal, hex, mix, noise, paint, rng, ss, std, surface, uvBox } from './materials.js';
 import * as I from './kit_in';
 import { at } from './pieces.js';
 import type { Solid } from '../sim/solid';
@@ -26,6 +26,7 @@ export const clear = () => std('bathglass', () => new T.MeshStandardMaterial({ c
 export const frosted = () => std('bathfrost', () => new T.MeshStandardMaterial({ color: '#d8e4df', transparent: true, opacity: 0.62, roughness: 0.6, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, emissive: '#c4d8d4', emissiveIntensity: 0.12 })) as Mat;
 export const edge = () => std('bathedge', () => new T.MeshStandardMaterial({ color: '#5f8f80', roughness: 0.15, metalness: 0.1, emissive: '#3c6a5c', emissiveIntensity: 0.35 })) as Mat;
 
+export const linen = () => flatMetal('#d6d2c7', 0.95, 0) as Mat;
 export const ice = () => std('bathice', () => new T.MeshStandardMaterial({ color: '#dcebee', transparent: true, opacity: 0.7, roughness: 0.12, flatShading: true })) as Mat;
 
 /* ---------- every word in the building: 256 x 64 cells, four across ---------- */
@@ -58,7 +59,7 @@ void main(){vec2 q=W.xz;vec2 g=vec2(cos(q.x*2.3+t*1.1+sin(q.y*1.3+t*.5)*1.3)+.5*
 for(int i=0;i<6;i++){float a=t-rg[i].z;if(a<2.6){vec2 d=q-rg[i].xy;float l=length(d)+.001,w=l-a*1.7;g+=d/l*cos(w*8.)*exp(-abs(w)*2.4)*(1.-a/2.6)*rg[i].w*.3;}}
 vec3 N=normalize(vec3(-g.x,1.,-g.y)),V=normalize(cameraPosition-W),R=reflect(-V,N);float f=.03+.97*pow(1.-max(0.,dot(V,N)),4.);
 float bars=smoothstep(.35,.65,.5+.5*sin(atan(R.z,R.x)*16.+R.y*5.)),h=smoothstep(.05,.5,R.y);vec3 sky=up*mix(.34,1.05,h*.7+bars*.3);
-float in1=smoothstep(sun.x-.3,sun.x+.3,q.x)*smoothstep(sun.z+.3,sun.z-.3,q.x)*smoothstep(sun.y-.3,sun.y+.3,q.y)*smoothstep(sun.w+.3,sun.w-.3,q.y);float gl=pow(max(0.,dot(normalize(vec3(R.x,R.y,R.z)),sd)),240.)*9.*in1;
+float in1=smoothstep(sun.x-.3,sun.x+.3,q.x)*smoothstep(sun.z+.3,sun.z-.3,q.x)*smoothstep(sun.y-.3,sun.y+.3,q.y)*smoothstep(sun.w+.3,sun.w-.3,q.y);float gl=pow(max(0.,dot(normalize(vec3(R.x,R.y,R.z)),sd)),600.)*5.*in1;
 vec3 col=mix(tint*(.75+.5*in1),sky,clamp(f,0.,1.))+vec3(1.,.9,.72)*gl;gl_FragColor=vec4(col,clamp(a0+f*1.1+gl,0.,.96));${END}` });
 /** water sliding down a wall */
 export const sheetwater = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { t: clock }, vertexShader: WORLD, fragmentShader: `uniform float t;varying vec3 W;varying vec2 U;float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.17);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
