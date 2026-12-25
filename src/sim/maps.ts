@@ -2,7 +2,8 @@
 import type { Solid } from './solid';
 import { DOCKYARD, type GameMap, type Spawn, type TargetSpot } from './dockyard';
 import { MAYDAY } from './map_mayday';
-import { STACK_MAP, STORE_MAP } from './layouts.js';
+import { STORE_MAP } from './layouts.js';
+import { STACK } from './map_stack';
 import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 import { RISE_MAP, ROOM, SUITE, SUITE_GAPS, WARD, WARD_GAPS } from './map_rise';
 import { MUJIN_RAW } from './map_mujin';
@@ -26,11 +27,6 @@ const STORE_GAPS: Gap[] = [{ x: -4.3, z: STORE_MAP.OZ + 1.6, w: 5.4, d: 5.4 }, {
 const at = (list: number[][]): Spawn[] => list.map(([x, z, yaw]) => ({ x, y: 0, z, yaw }));
 const plates = (list: number[][]): TargetSpot[] => list.map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw }));
 
-export const STACK: GameMap = {
-  id: 'stack', name: 'The Stack', halfX: 24.4, halfZ: 14, side: 'x', home: 4, solids: solids(STACK_MAP.solids),
-  spawns: at([[-22.6,0.7,-1.31],[-23,2,-1.05],[-21.5,1.5,-1.05],[-21.5,-0.5,-2.36],[22.6,0.7,1.31],[23,2,1.05],[21.5,1.5,1.05],[21.5,-0.5,2.36],[-17.4,-5.4,-1.57],[17.4,-5.4,1.57],[0,13,0.52],[0,-13,-2.62],[-14,13,-0.52],[14,13,1.57],[-5.5,1,-0.52],[7,2.5,-0.26],[-10.5,-13,-2.88],[10.5,-13,2.88]]),
-  targets: plates([[1.5,-4.5,1.57],[-13.5,4.5,-0.79],[14.5,5,1.57],[-17.5,-12.5,-1.57],[17.5,-12.5,1.57],[7,13,1.57],[-7,13,-1.57]]),
-};
 /** the pool hall stands taller than the rooms round it, so each has its own roof and shares the list of openings */
 export const BATHS: GameMap = {
   id: 'baths', name: 'The Baths', halfX: 27.6, halfZ: 14.2, side: 'x', home: 4, solids: [...BATHS_SOLIDS, ...ROOFS.flatMap(([x, z, w, d, b]) => roof(x, z, w, d, b, BATH_GAPS.filter((g) => Math.abs(g.x - x) < w / 2 && Math.abs(g.z - z) < d / 2)))], gaps: BATH_GAPS,
@@ -47,6 +43,7 @@ export const OFFICE: GameMap = {
 /** open air between two roofed buildings, so it has no `gaps`: machines treat it as outdoors, and what falls still needs sky above it */
 export const RISE: GameMap = { ...RISE_MAP, solids: [...RISE_MAP.solids, ...roof(WARD.x, WARD.z, WARD.w, WARD.d, ROOM, WARD_GAPS), ...roof(SUITE.x, SUITE.z, SUITE.w, SUITE.d, ROOM, SUITE_GAPS)] };
 export const MUJIN: GameMap = MUJIN_RAW;
+export { STACK };
 export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN];
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;
 export type { GameMap };
