@@ -57,6 +57,8 @@ export function nap(p: Person, ms: number, away = true) { if (p.asleep) return; 
 export function outage(p: Person, ms: number) { p.cut = true; real.out(() => { for (const w of [...p.ws]) { const e = w.end; if (e?.on) { e.on = false; desk.webSocketClose(e as never); } w.down(1006); } }, Math.min(ms - 1, 9000)); real.out(() => { p.cut = false; back(p); }, ms); if (ms > 15000) real.out(() => lose(p), 15000); }
 /** the direct line goes dead without a word. It fails for good after a quarter of a minute */
 export function numb(p: Person, ms = 1e9) { p.numb = true; real.out(() => { if (p.numb) { lose(p); p.numb = false; } }, Math.min(ms, 15000)); }
+/** a direct line that stops for a moment and then delivers what it held, late and behind what went through the desk meanwhile */
+export function stutter(p: Person, ms: number) { p.numb = true; real.out(() => { p.numb = false; back(p); }, ms); }
 const back = (p: Person) => { for (const pc of p.pcs) for (const c of [...pc.chans, ...(pc.other?.chans ?? [])]) if (c.readyState === 'open') for (const a of c.held.splice(0)) c.send(a); };
 const lose = (p: Person) => { for (const pc of [...p.pcs]) for (const q of [pc, pc.other]) if (q) { for (const c of q.chans) c.readyState = 'closed'; as(q.who, () => { q.connectionState = 'failed'; q.onconnectionstatechange(); }); } };
 /** what each person can see: how many of the others are alive and moving on their screen, and whether the host's match moves them */
