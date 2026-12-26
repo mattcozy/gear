@@ -43,4 +43,22 @@ export const FPSMC: Weapon = {
   magazine: 30, reserve: 120, interval: 0.07, reload: 1.85, reloadEmpty: 2.3, aimTime: 0.16, aimFov: 57, moveScale: 1.08, hipSpread: 0.021, hipSpreadMoving: 0.008, hipSpreadMax: 0.052, aimSpread: 0.003,
   recoil: [[0.0072, -0.0008], [0.0066, 0.0016], [0.006, 0.0028], [0.0055, 0.0022], [0.005, -0.0006], [0.0046, -0.003], [0.0044, -0.0036], [0.0042, -0.0016], [0.0042, 0.0016], [0.0042, 0.0036], [0.0042, 0.003], [0.0042, -0.0004], [0.0042, -0.003]], recoilLoop: 8, camo: 'issue',
 };
-export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC];
+/** Three rounds to a pull, gone before you can blink. Put all three in and one more finishes it. */
+export const FAMAS: Weapon = {
+  id: 'famas', name: 'FAMAS', category: 'Assault rifle', auto: false, silenced: false, damage: 31, headMultiplier: 1.4, range: 30, falloff: 0.02, minDamage: 0.62,
+  magazine: 30, reserve: 90, interval: 0.055, burst: { rounds: 3, rest: 0.2 }, reload: 2.3, reloadEmpty: 2.75, aimTime: 0.165, aimFov: 51, moveScale: 1.01, hipSpread: 0.024, hipSpreadMoving: 0.013, hipSpreadMax: 0.056, aimSpread: 0.001,
+  recoil: [[0.0062, 0.0006], [0.0066, -0.0008], [0.0072, 0.0012]], recoilLoop: 3, camo: 'issue',
+};
+/** The first two rounds of every pull leave as one, before the kick arrives. After that it is a steady, ordinary rifle. */
+export const AN94: Weapon = {
+  id: 'an94', name: 'AN-94', category: 'Assault rifle', auto: true, silenced: false, damage: 33, headMultiplier: 1.4, range: 31, falloff: 0.02, minDamage: 0.62,
+  magazine: 30, reserve: 90, interval: 0.1, opener: { rounds: 2, interval: 0.035, rest: 0.13 }, reload: 2.4, reloadEmpty: 2.9, aimTime: 0.2, aimFov: 51, moveScale: 0.98, hipSpread: 0.023, hipSpreadMoving: 0.014, hipSpreadMax: 0.057, aimSpread: 0.001,
+  recoil: [[0.0055, -0.0006], [0.0065, 0.0012], [0.0085, 0.0018], [0.008, 0.0006], [0.0074, -0.0014], [0.0068, -0.0024], [0.0064, -0.0014], [0.0062, 0.001], [0.0062, 0.0024], [0.0062, 0.0016], [0.0062, -0.0008], [0.0062, -0.0022]], recoilLoop: 6, camo: 'issue',
+};
+/** One hit ends it, at any distance, anywhere. You pay for that in every other way. */
+export const INTERMISSION: Weapon = {
+  id: 'intermission', name: 'Intermission', category: 'Sniper', auto: false, silenced: false, damage: 140, headMultiplier: 1.5, range: 200, falloff: 0, minDamage: 1, scope: true,
+  magazine: 4, reserve: 12, interval: 1.75, reload: 3.7, reloadEmpty: 4.1, aimTime: 0.52, aimFov: 13, moveScale: 0.83, hipSpread: 0.12, hipSpreadMoving: 0.04, hipSpreadMax: 0.17, aimSpread: 0,
+  recoil: [[0.095, 0.008]], recoilLoop: 1, camo: 'issue',
+};
+export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION];
