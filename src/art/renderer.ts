@@ -2,7 +2,7 @@ import * as T from 'three';
 // Muzzle flashes and blasts are always in the scene, because adding a light rebuilds every shader. While one is dark, or behind a surface, don't work out its shine.
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight', 'if ( directLight.visible && dot( geometryNormal, directLight.direction ) > 0. ) RE_Direct( directLight');
 export const canvas = document.getElementById('view') as HTMLCanvasElement;
-export const R = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: matchMedia('(pointer:coarse)').matches ? 'default' : 'high-performance' });
+export const R = new T.WebGLRenderer({ canvas, context: (window as unknown as { __lent?: { gl?: WebGL2RenderingContext } }).__lent?.gl, antialias: false, powerPreference: matchMedia('(pointer:coarse)').matches ? 'default' : 'high-performance' });
 R.shadowMap.enabled = true;
 R.shadowMap.type = T.PCFShadowMap;
 R.outputColorSpace = T.SRGBColorSpace;

@@ -10,12 +10,14 @@ import { setVolume, taped } from './audio';
 import { setMusic, hearing } from './music';
 import { WEAPONS } from '../sim/weapons';
 import { forceDesk, room } from '../net/room';
+import { oops } from '../net/oops';
+addEventListener('error', (e) => oops('Error', e.error ?? e.message)); addEventListener('unhandledrejection', (e) => oops('Promise', e.reason));
 
 setVolume(settings.volume); setMusic(settings.music, settings.volume); app.open();
 // ?perf shows how this device is coping
 let readout: typeof import('./readout') | null = null; if (new URLSearchParams(location.search).has('perf')) void import('./readout').then((m) => { readout = m; });
 let last = performance.now(), running = true;
-function frame(now: number) { const raw = (now - last) / 1000; last = now; perf(raw); readout?.open(); app.step(Math.min(0.05, Math.max(0, raw))); readout?.close(raw, game.tools.scene); if (running) requestAnimationFrame(frame); }
+function frame(now: number) { const raw = (now - last) / 1000; last = now; perf(raw); if (running) requestAnimationFrame(frame); readout?.open(); try { app.step(Math.min(0.05, Math.max(0, raw))); } catch (e) { oops('Drawing', e); } readout?.close(raw, game.tools.scene); }
 requestAnimationFrame((t) => { last = t; frame(t); document.getElementById('boot')?.remove(); });
 const refit = () => { resize(); settle(30); app.resized(); };
 addEventListener('resize', refit); addEventListener('orientationchange', () => setTimeout(refit, 250));

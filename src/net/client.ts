@@ -46,6 +46,9 @@ export class NetClient {
   moved(list: Person[]) { const m = this.match; Object.assign(this, { waiting: [], snaps: [], late: [], delay: -1, heard: 0, ran: 0, fix: 0, had: new Set(), queue: [], seen: new Map(), still: [], view: 0, slip: { x: 0, y: 0, z: 0 }, starved: false, kits: new Map(), worn: new Map() }); m.things = []; m.rounds = []; m.drops = []; m.cans = []; m.doubles = []; m.foams = []; m.strikes.list = []; this.me.alive = false; this.me.respawn = 0; this.me.steer = 0; this.people(list); }
   /** nothing has been heard from this host yet */
   get fresh() { return this.heard === 0; }
+  /** Alive and pressing buttons, but the host has run none of them, or has sent no picture, for this many seconds. More than a few means this seat needs plugging in again */
+  get ignored() { return this.match.phase === 'over' ? 0 : (this.seq - this.ranAt) / 60; } private ranAt = 0; private ranWas = -1;
+  /** give a new seat time to answer */ again() { this.ranAt = this.seq; }
   /** a loadout that someone will wear from now on */
   kit(id: number, n: number, k: Kit) { this.kits.set(id + ':' + n, k); }
   private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.rested = k.guns.map(() => 0); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
@@ -56,7 +59,7 @@ export class NetClient {
   private aimed(e: Extract<GameEvent, { type: 'shot' }>) { const p = this.match.get(e.who), from = (e.from = p ? eyeOf(p) : { ...(e.impacts[0]?.to ?? { x: 0, y: 0, z: 0 }) }); e.impacts.forEach((i, n) => { if (i.hit !== 'world' || n > 3) return; const x = i.to.x - from.x, y = i.to.y - from.y, z = i.to.z - from.z, l = Math.hypot(x, y, z); if (l < 0.01) return; const r = this.match.space.ray(from, { x: x / l, y: y / l, z: z / l }, l + 0.5); if (r.t < l + 0.5) i.normal = r.normal; else i.normal = { x: -x / l, y: -y / l, z: -z / l }; }); }
   /** press the buttons for one tick. Returns what you should hear and see at once. */
   press(raw: Command): GameEvent[] {
-    const c = rounded(raw), m = this.match, me = this.me; this.seq++; this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
+    const c = rounded(raw), m = this.match, me = this.me; this.seq++; if (this.ran !== this.ranWas) { this.ranWas = this.ran; this.ranAt = this.seq; } this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
     m.time = this.view / 60; const things = m.things, rounds = m.rounds; if (!me.alive) me.respawn -= 1 / 60; if (m.phase !== 'over') m.drive(me, c); m.things = things.filter((t) => t.id < 1e6); m.rounds = rounds; const mine = m.events.filter((e) => OWN.has(e.type)); m.events = []; for (const k of ['x', 'y', 'z'] as const) this.slip[k] *= 0.75;
     if (this.seq % this.every === 0) this.send(putInput({ seq: this.seq, heard: this.heard, fix: this.fix, view: this.view, at: me, sum: sumOf(me), /* a line that loses nothing only needs what the host hasn't run yet */ commands: (this.every === NET.every ? this.waiting.slice(-NET.every - NET.repeat) : this.waiting.filter((w) => w.seq > this.ran).slice(-16)).map((w) => w.c) }));
     return mine;

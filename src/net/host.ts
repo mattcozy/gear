@@ -34,8 +34,8 @@ export class NetHost {
   /** a packet from a player. Nothing in it is trusted: it holds only buttons, and a guess that is checked. */
   receive(p: Player, a: Uint8Array) {
     const s = this.seats.get(p.id), i = getInput(a); if (!s || !i || ++s.packets > 6) return; s.quiet = 0; if (i.heard > s.heard && i.heard <= this.tick) { s.heard = i.heard; s.events = s.events.filter((e) => e.tick > i.heard); } s.fixed = i.fix;
-    // a jump of more than two seconds is not a late packet
-    if (i.seq > s.got + 120 && s.got > 0) return;
+    // A jump of more than two seconds is somebody whose line went quiet, or who was in before this match began to run. Pick them up from here: refusing them would leave them standing still for good
+    if (i.seq > s.got + 120 && s.got > 0) { s.queue.length = 0; s.got = Math.max(s.got, i.seq - i.commands.length); s.low.length = 0; this.correct(s); }
     i.commands.forEach((c, k) => { const back = i.commands.length - 1 - k, seq = i.seq - back; if (seq <= s.got) return; c.seq = seq; c.seen = Math.max(1, Math.min(this.tick, i.view - back)); s.queue.push({ seq, c, claim: back === 0 ? { ...i.at, sum: i.sum, fix: i.fix } : null }); s.got = seq; });
     const c = i.commands.at(-1); if (c) { const { yaw, pitch, assisted: _, seq: _s, seen: _n, ...keys } = c, at = yaw + pitch * 10; if (p.alive && !s.born) s.born = this.tick; else if (!p.alive) s.born = 0; if (Object.values(keys).some(Boolean) || (at !== s.look && s.born && this.tick - s.born > 90)) s.busy = this.tick; s.look = at; }
     if (s.queue.length > 30) { s.stats.dropped += s.queue.length - 30; s.queue.splice(0, s.queue.length - 30); }

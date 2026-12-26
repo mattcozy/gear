@@ -9,6 +9,7 @@ import { NetClient } from './client';
 import { Engine, type Saved } from './engine';
 import { decent } from './names';
 import { NET } from './wire';
+import { about, oops } from './oops';
 import { arrange, plain, readKit, readName, sane, sideFor, type Facts, type Guest, type Seat } from './people';
 
 export type Status = 'off' | 'opening' | 'joining' | 'lobby' | 'starting' | 'playing';
@@ -174,7 +175,7 @@ export class Room {
   /** the match runs on a worker's clock: a page's own timers slow down when it is not in front */
   private run() {
     let w: Worker | null = null; try { w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),4)'], { type: 'text/javascript' }))); } catch { /* plain timer */ }
-    const E = this.engine!; let last = performance.now(), owed = 0; const go = () => { const now = performance.now(); owed = Math.min(owed + now - last, 250); last = now; for (; owed >= TICK * 1000; owed -= TICK * 1000) E.tick(); this.mine(now); this.flush(); if (this.pub && now - this.savedAt > PUB.save) this.keep(); if (now - this.lastFacts > 5000) this.settle(); }; const t = w ? 0 : setInterval(go, 8); if (w) w.onmessage = go; this.clockStop = () => { w?.terminate(); clearInterval(t); };
+    const E = this.engine!; let last = performance.now(), owed = 0; const go = () => { const now = performance.now(); owed = Math.min(owed + now - last, 250); last = now; for (; owed >= TICK * 1000; owed -= TICK * 1000) { try { E.tick(); } catch (e) { oops('The match on the host', e); } } this.mine(now); this.flush(); if (this.pub && now - this.savedAt > PUB.save) this.keep(); if (now - this.lastFacts > 5000) this.settle(); }; const t = w ? 0 : setInterval(go, 8); if (w) w.onmessage = go; this.running = true; this.clockStop = () => { this.running = false; w?.terminate(); clearInterval(t); };
   }
   /** The host plays through the same door as everyone else, with about the same delay as their friends, so hosting is no advantage */
   private toHost: { at: number; a: Uint8Array }[] = []; private toMe: { at: number; a: Uint8Array }[] = [];
@@ -192,6 +193,14 @@ export class Room {
     if (this.status !== 'starting') return; this.status = 'playing'; this.play(true); if (!this.hosting) return void this.peers.get(0)?.pipe?.sure({ t: 'ready' });
     const E = this.engine!, from = performance.now(), begin = () => { if (this.engine !== E) return; const wait = [...this.peers.values()].filter((p) => p.body >= 0 && !p.ready).length; if (wait && performance.now() - from < 12000) return void setTimeout(begin, 100); E.plug(this.body, (a) => this.toMe.push({ at: performance.now() + this.fair, a })); this.run(); }; begin(); this.onChange();
   }
+  /** Buttons are being pressed and the match takes no notice, or no picture comes. Whatever the reason, sit down again: it costs nothing, and the other way is a player nobody can see or hit */
+  private heed() {
+    const c = this.client; if (!c || this.status !== 'playing' || this.moving || c.ignored < 3) return; const E = this.engine; c.again(); if (this.hosting) { if (E && !E.over && this.running) { oops('The host was not heard by their own match', this.state()); E.plug(this.body, (a) => this.toMe.push({ at: performance.now() + this.fair, a })); } return; }
+    if (!c.fresh) oops('A player was not heard by the host', this.state()); this.peers.get(0)?.pipe?.sure({ t: 'ready' });
+  }
+  private running = false;
+  /** for reports: what this device is in the match, and over which line */
+  state() { const h = this.peers.get(0), c = this.client; return `${this.pub ? 'public' : 'friends'} ${this.hosting ? 'host' : 'guest'} ${this.status}${this.moving ? ' moving' : ''} ${this.hosting ? [...this.peers.values()].map((p) => `${p.pipe?.kind ?? 'lost'}${p.ready ? '' : ' loading'}`).join('+') || 'alone' : `${h?.pipe?.kind ?? 'lost'} ping ${Math.round(h?.ping ?? 0)}`} v${NET.version}${c ? ` body ${this.body} ignored ${c.ignored.toFixed(1)}` : ''}`; }
   private play(on: boolean) { this.playing = on; this.tell({ t: 'play', on }); }
   private finish(all: Facts, sheet: MatchSheet | null, scores: number[]) { const c = this.client; if (!c || this.status === 'lobby') return; this.sheet = sheet; c.facts(all); c.match.scores = scores; c.match.phase = 'over'; this.onOver(sheet); }
   /** a new loadout, name or operator */
@@ -279,6 +288,7 @@ export class Room {
         if (p.direct && now - p.direct.heard > 700) p.direct.sure({ t: 'ping', at: now }); if (p.desk && p.pipe === p.desk && now - p.heard > 5000) p.desk.sure({ t: 'ping', at: now });
         if (this.hosting && now - p.heard > (this.pub ? 20000 : WAIT.guest)) this.drop(p);
       }
+      this.heed();
       if (this.pub) { if (++beats % 3 === 0) { if (this.hosting) this.idlers(); if (beats % 30 === 0) void this.weigh(); if (now - this.rxAt > PUB.bytes) this.report(); } if (this.hosting || !this.pub) return; if (this.moving) return this.missing(); if (boss?.pipe && this.status !== 'joining' && this.silent > (this.status === 'starting' || (this.status === 'playing' && this.client?.fresh) ? PUB.load : this.status === 'lobby' ? 4000 : PUB.quiet)) this.adrift(); return; }
       if (this.hosting) return; const h = this.peers.get(0); if (!h?.pipe) return; const quiet = now - h.heard, was = this.waiting; this.waiting = this.status === 'playing' && quiet > 2500 ? Math.round(quiet / 1000) : 0; if (quiet > WAIT.host) { this.waiting = 0; this.lost(); } else if (was !== this.waiting) this.onChange();
     }, this.pub ? 330 : 1000);
@@ -288,6 +298,6 @@ export class Room {
 }
 /** "no time limit" doesn't survive JSON */
 const wireRules = (r: Rules) => ({ ...r, seconds: Number.isFinite(r.seconds) ? r.seconds : null });
-export const room = new Room(); export const forceDesk = () => { Room.forceDesk = true; };
+export const room = new Room(); about.now = () => room.state(); export const forceDesk = () => { Room.forceDesk = true; };
 // closing the tab says goodbye, so friends are not left waiting for a host who has gone
 addEventListener('pagehide', () => { if (room.hosting) room.leave(); });
