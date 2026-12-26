@@ -63,7 +63,12 @@ const LIT: Record<string, string> = { soot: '#4a2412', rebar: '#4d2412', hazard:
 const tint = (c: Camo): string | undefined => { const [id, f] = c.split('-'); return f === 'dark' ? '#1c1e1f' : f === 'lit' ? LIT[id] : TINT[id]; };
 /** the forged guns share pale textures and keep their real shade in the corners */
 const SHADE = new T.Color('#c8c8c8');
-const cache = new Map<string, T.Group>();
+const cache = new Map<string, T.Group>(), PLAIN = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }), SHINY = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.6 });
+/** how many guns are kept between matches. Every bot brings another gun in another finish, and each is a few buffers on the graphics card */
+export const GUNS_KEPT = 16;
+/** between matches, when nobody is holding one: let go of all but the newest */
+export function forgetGuns() { for (const [k, g] of cache) { if (cache.size <= GUNS_KEPT) break; (g.children[0] as T.Mesh).geometry.dispose(); cache.delete(k); } }
+export const gunsKept = () => cache.size;
 /** the gun as other people carry it: squeezed into one mesh so a full lobby stays cheap to draw */
 export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
   const key = id + camo + parts.join('+'); let made = cache.get(key);
@@ -75,7 +80,7 @@ export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
       for (let i = 0; i < n; i++) a.set(own ? [c.r * own.getX(i), c.g * own.getY(i), c.b * own.getZ(i)] : [c.r, c.g, c.b], i * 3);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('color', new T.BufferAttribute(a, 3)); pieces.push(g);
     });
-    made = new T.Group(); made.add(new T.Mesh(mergeGeometries(pieces)!, new T.MeshStandardMaterial({ vertexColors: true, roughness: camo === 'gold' ? 0.25 : 0.42, metalness: camo === 'gold' ? 0.6 : 0.35 }))); cache.set(key, made);
+    made = new T.Group(); made.add(new T.Mesh(mergeGeometries(pieces)!, camo === 'gold' ? SHINY : PLAIN)); cache.set(key, made);
   }
   return made.clone();
 }
