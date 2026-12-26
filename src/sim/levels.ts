@@ -74,7 +74,6 @@ const per = (kind: 'gold' | 'pick', upTo: number) => Math.ceil((steps(kind, upTo
 /** how many picks a level brings */
 export const picksAt = (level: number) => { const k = rewardAt(level)?.kind; return k === 'gold' || k === 'pick' ? per(k, level) - per(k, level - 1) : 0; };
 /* ---------- camos earned by kills: ten on each gun with that gun, five for every gun with all of them together ---------- */
-export const gunKills = (s: Save, gun: string) => Object.values(s.by).reduce((n, e) => n + (e.g[gun] ?? 0), 0);
 export const allKills = (s: Save) => GUNS.reduce((n, w) => n + gunKills(s, w.id), 0);
 /** kills a camo takes, and whether they count with every gun. null for the ones that come another way */
 export const killsFor = (c: Camo): { kills: number; every: boolean } | null => { const m = MARKS.find(([k]) => k === c), r = RARES.find(([k]) => k === c); return m ? { kills: m[2], every: false } : r ? { kills: r[2], every: true } : null; };
@@ -86,6 +85,7 @@ export const owns = (s: Save, gun: string, camo: Camo) => {
 };
 /* ---------- attachments: every gun earns its own, by kills with that gun, in the order the menu shows them ---------- */
 export const PART_KILLS = [5, 12, 20, 32, 48, 70, 100];
+export const gunKills = (s: Save, gun: string) => Object.values(s.by).reduce((n, e) => n + (e.g[gun] ?? 0), 0);
 /** kills this gun needs for this attachment */
 export const partAt = (gun: string, id: PartId) => { const i = WEAPONS[gun] ? partsFor(WEAPONS[gun]).findIndex((p) => p.id === id) : -1; return i < 0 ? Infinity : PART_KILLS[i]; };
 /** `kept` also holds whatever was already on a gun before attachments had to be earned */

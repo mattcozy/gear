@@ -110,8 +110,8 @@ const frozen = (E: Coat): Look => { const g = E.glow; if (!g) return E.at; const
 const stills = new Map<string, HTMLCanvasElement>();
 export function stillOf(k: Earned, n = 128): HTMLCanvasElement { const key = k + n; let c = stills.get(key); if (!c) stills.set(key, (c = canvas(n, frozen(COATS[k])))); return c; }
 
-/** a strip of it for a button: half a tile across, so it is the size it looks on a gun, and quick enough to paint fifteen at once */
-export const stripOf = (k: Earned) => canvas(264, frozen(COATS[k]), 132, 48);
+/** a piece of it for a button, quick enough to paint fifteen at once */
+export const stripOf = (k: Earned) => canvas(170, frozen(COATS[k]), 132, 100);
 
 /* ---------- the five that move share one clock and one shader, whatever they are ---------- */
 const clock = { value: 0 }, calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
