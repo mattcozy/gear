@@ -86,11 +86,7 @@ export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
       for (let i = 0; i < n; i++) a.set(own ? [c.r * own.getX(i), c.g * own.getY(i), c.b * own.getZ(i)] : [c.r, c.g, c.b], i * 3);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (camo !== 'issue') g.setAttribute('uv', coated && uv ? uv : new T.BufferAttribute(new Float32Array(n * 2).fill(BARE), 2)); g.setAttribute('color', new T.BufferAttribute(a, 3)); pieces.push(g);
     });
-<<<<<<< HEAD
-    made = new T.Group(); made.add(new T.Mesh(mergeGeometries(pieces)!, camo === 'gold' ? SHINY : PLAIN)); cache.set(key, made);
-=======
     made = new T.Group(); made.add(new T.Mesh(mergeGeometries(pieces)!, wornOf(camo))); cache.set(key, made);
->>>>>>> 223a969
   }
   return made.clone();
 }
