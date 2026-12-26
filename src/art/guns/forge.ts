@@ -58,7 +58,7 @@ export class Bench {
     for (let t = 0; t < count; t += 3) {
       A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); B.cross(C); const nx = Math.abs(B.x), ny = Math.abs(B.y), nz = Math.abs(B.z), end = nz > nx && nz > ny;
       for (let j = t; j < t + 3; j++) {
-        const X = p.getX(j), Y = p.getY(j), Z = p.getZ(j); uv[j * 2] = (end ? X : Z) * s; uv[j * 2 + 1] = (end ? Y : Y - Math.abs(X)) * s;
+        const X = p.getX(j), Y = p.getY(j), Z = p.getZ(j); uv[j * 2] = (end ? X : Z) * s; uv[j * 2 + 1] = (end ? Y : ny > nx * 1.4 ? X : Y - Math.abs(X)) * s;
         // wear comes and goes along an edge
         const rub = worn[t / 3] ? 1 + (k.edge - 1) * (0.45 + 0.55 * Math.sin(Z * 61 + Y * 43 + this.n) ** 2) : 1; col[j * 3] = k.c.r * v * rub; col[j * 3 + 1] = k.c.g * v * rub; col[j * 3 + 2] = k.c.b * v * rub;
       }
@@ -157,7 +157,7 @@ export class Bench {
 }
 
 /** what a finished gun hands over */
-export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; /** how far sideways from the barrel the sight line is */ sx?: number; /** how wide the front hand has to open */ span?: number; live?: (s: Live) => void }
+export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; /** how far sideways from the barrel the sight line is */ sx?: number; /** how wide the front hand has to open */ span?: number; /** where the front arm's elbow is, from its wrist */ elbow?: V3; live?: (s: Live) => void }
 /** what a gun is told every frame while you hold it */
 export interface Live { ammo: number; most: number; reload: number; dt: number; aim: number; cam: T.Camera; since: number; drawn: number }
 export type Maker = (camo: Camo, lite: boolean, parts?: readonly PartId[]) => Made;

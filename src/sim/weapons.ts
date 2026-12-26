@@ -22,6 +22,8 @@ export interface Weapon {
   reserve: number;
   /** seconds between shots */
   interval: number;
+  /** the first rounds of every pull leave this close together and kick only once they are all away, then it waits `rest` and settles to `interval` */
+  opener?: { rounds: number; interval: number; rest: number };
   reload: number;
   /** some guns take longer from empty, because the action has to be worked too */
   reloadEmpty?: number;

@@ -17,7 +17,7 @@ export type ReloadStyle = 'mag' | 'pistol' | 'break' | 'bolt' | 'drum' | 'rig';
 export type Cue = [at: number, name: string, gain: number];
 export interface Hold {
   /** hip position: right, down, forward */
-  hip: [number, number, number]; /** and how it is turned there: up, left, over */ tilt?: [number, number, number]; aimZ: number; rh: number[]; lh: number[]; muzzle: number[];
+  hip: [number, number, number]; /** how the gun is turned at the hip: muzzle up, to the left, over */ tilt?: [number, number, number]; aimZ: number; rh: number[]; lh: number[]; muzzle: number[];
   /** how far in front of the chest other people hold it */
   ahead: number; reload: ReloadStyle;
   /** how hard it shoves your hands, how fast it settles, and how much it twists */

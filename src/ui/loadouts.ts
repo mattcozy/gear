@@ -25,7 +25,7 @@ let picks: { of: Loadout; ids: StreakId[]; last: StreakId } | null = null, /** w
 
 /** one plain sentence for each gun */
 const SAYS: Record<string, string> = {
-  amx27: 'Steady and simple. A good first gun.', m4: 'Fires fast and kicks little.', warmonger: 'Hits and kicks harder than the others.', ripper: 'The fastest gun here, and silenced.', fpsmc: 'More reach and punch than the Sonic Ripper.', ruin: 'Sixty rounds, and light enough to move with.', mp60: 'A hundred rounds. Slow to raise and slow to reload.',
+  amx27: 'Steady and simple. A good first gun.', m4: 'Fires fast and kicks little.', warmonger: 'Hits and kicks harder than the others.', ripper: 'The fastest gun here, and silenced.', fpsmc: 'More reach and punch than the Sonic Ripper.', famas: 'Half rifle, half SMG. Very fast.', an94: 'The first two rounds land as one.', intermission: 'One hit kills. Fast, and it kicks.', ruin: 'Sixty rounds, and light enough to move with.', mp60: 'A hundred rounds. Slow to raise and slow to reload.',
   '769': 'Two huge shots, then a reload.', quad: 'Four barrels, weaker each, for a second try.', snpr67: 'Reaches right across the map.', kar98: 'Quicker to aim, for closer shots.', bucker: 'Bouncing explosives, six at a time.', pistol: 'Quick to draw when your main gun runs dry.', strgr: 'Empties fast. Deadly across a room, weak past it.',
 };
 type Bar = [string, (w: Weapon) => number]; const hit = (w: Weapon) => (w.blast ? w.blast.damage : w.damage * (w.pellets ?? 1)), few = (v: number) => Math.max(0.04, Math.min(1, v));

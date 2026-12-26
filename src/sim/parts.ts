@@ -37,7 +37,7 @@ const SETS: Record<Category, PartId[]> = {
   Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser', 'dual'],
 };
 /** and what single guns can't: guns loaded barrel by barrel have no magazine, and one gun is quiet already */
-const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer'], pistol: ['dual'] };
+const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer'], /* it already kills at any distance, so these would cost it nothing or give it nothing */ intermission: ['silencer', 'barrel'], pistol: ['dual'] };
 /** what an attachment leaves no room for: with a gun in each hand there is no eye behind a sight */
 export const SHUTS: Partial<Record<PartId, Slot>> = { dual: 'sight' };
 export const partsFor = (w: Weapon): Part[] => PARTS.filter((p) => SETS[w.category].includes(p.id) && !NOT[w.id]?.includes(p.id));

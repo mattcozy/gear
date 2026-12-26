@@ -29,7 +29,7 @@ export class Rig {
   readonly gun = [0, 0, 0, 0, 0, 0]; eject: (kind: Casing, n: number) => void = () => {};
   constructor(readonly made: Made, private moves: Moves, tint: string) {
     const M = made, O = [0, 0, 0], hand = (g: T.Group, u: object, side: number, at: number[]) => { g.add(arm(u, tint, side) as T.Group); g.position.set(at[0], at[1], at[2]); M.group.add(g); };
-    hand(this.left, { lh: O, rh: O, lm: M.lm, rm: M.rm }, -1, M.lh); hand(this.grab, { lh: O, rh: O, lm: 'grip' }, -1, M.lh); hand(this.right, { lh: O, rh: O, lm: M.lm, rm: M.rm ?? 'grip' }, 1, M.rh); this.grab.visible = false; if (M.span) this.left.scale.x = M.span;
+    hand(this.left, { lh: O, rh: O, lm: M.lm, rm: M.rm, elbow: M.elbow }, -1, M.lh); hand(this.grab, { lh: O, rh: O, lm: 'grip' }, -1, M.lh); hand(this.right, { lh: O, rh: O, lm: M.lm, rm: M.rm ?? 'grip' }, 1, M.rh); this.grab.visible = false; if (M.span) this.left.scale.x = M.span;
     for (const [k, g] of Object.entries(M.parts)) this.rest.set(k, g.position.toArray()); this.rest.set('left', M.lh); this.rest.set('right', M.rh); this.rest.set('gun', O); for (const k of this.rest.keys()) { this.at.set(k, [0, 0, 0, 0, 0, 0]); this.want.set(k, [0, 0, 0, 0, 0, 0]); }
   }
   /** which hands are drawn: both, or only the left (-1) or right (1) one */

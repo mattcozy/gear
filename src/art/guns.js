@@ -1761,7 +1761,7 @@ export function arm(u, tint, side) {
   // `rm` is for guns whose right hand differs from the usual partner of `lm`
   const rm = u.rm ?? (u.lm === 'under' ? 'wrist' : 'grip'),
     w = right ? (rm === 'wrist' ? wrist(u.rh, 1) : grip(u.rh, 1, -0.28)) : u.lm === 'under' ? under(u.lh, -1) : grip(u.lh, -1, 0);
-  sleeve(w, right ? [w[0] + 0.15, w[1] - 0.19, w[2] + 0.34] : [w[0] - 0.36, w[1] - 0.27, w[2] + 0.32], side);
+  sleeve(w, right ? [w[0] + 0.15, w[1] - 0.19, w[2] + 0.34] : u.elbow ? [w[0] + u.elbow[0], w[1] + u.elbow[1], w[2] + u.elbow[2]] : [w[0] - 0.36, w[1] - 0.27, w[2] + 0.32], side);
   const o = new T.Group();
   b.build(o, false);
   return o;
