@@ -4,6 +4,7 @@ import { h } from './dom';
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
   { date: 'December 26', title: 'Four new guns, and multiplayer fixed', lines: [
     'Fixed: in a match with other people, whoever loaded fastest could end up standing still for everyone else, unable to hurt anyone or be hurt.',
+    'Xbox: if the browser refuses to start 3D graphics, the game now keeps trying and starts by itself. Your device always gets the newest version.',
     'Joining a friend from a slow device no longer gives up too early, and you hear at once when the host leaves. Playing many matches in a row uses less memory.',
     'Fixed: a friend could be left behind in the lobby when the host started, or stuck in a match that had ended. Leaving and coming straight back works too.',
     'FAMAS: full auto, half rifle and half submachine gun. AN-94: the first two rounds of every burst leave together.',
