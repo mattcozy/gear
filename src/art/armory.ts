@@ -29,11 +29,11 @@ export interface Hold {
 }
 const MODEL: Record<string, number> = { amx27: 0, ripper: 1, '769': 2, snpr67: 3, bucker: 4 };
 export const HOLDS: Record<string, Hold> = {
-  amx27: { hip: [0.105, -0.178, -0.335], aimZ: -0.37, rh: [0, -0.086, 0.098], lh: [0, -0.092, -0.262], muzzle: [0, 0.012, -0.62], ahead: 0.26, reload: 'mag', kick: 1, settle: 13, twist: 1 },
-  ripper: { hip: [0.105, -0.175, -0.34], aimZ: -0.36, rh: [0, -0.09, 0.072], lh: [0, -0.074, -0.104], muzzle: [0, 0.022, -0.29], ahead: 0.33, reload: 'mag', kick: 0.55, settle: 17, twist: 1.5 },
-  '769': { hip: [0.11, -0.165, -0.43], aimZ: -0.4, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
-  snpr67: { hip: [0.11, -0.19, -0.45], aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
-  bucker: { hip: [0.12, -0.2, -0.46], aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
+  amx27: { hip: [0.142, -0.112, -0.42], tilt: [0.1, 0.09, 0], aimZ: -0.37, rh: [0, -0.086, 0.098], lh: [0, -0.092, -0.262], muzzle: [0, 0.012, -0.62], ahead: 0.26, reload: 'mag', kick: 1, settle: 13, twist: 1 },
+  ripper: { hip: [0.138, -0.115, -0.4], tilt: [0.11, 0.12, 0], aimZ: -0.36, rh: [0, -0.09, 0.072], lh: [0, -0.074, -0.104], muzzle: [0, 0.022, -0.29], ahead: 0.33, reload: 'mag', kick: 0.55, settle: 17, twist: 1.5 },
+  '769': { hip: [0.138, -0.142, -0.46], tilt: [0.065, 0.08, 0], aimZ: -0.4, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
+  snpr67: { hip: [0.132, -0.18, -0.48], tilt: [0.07, 0.095, -0.03], aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
+  bucker: { hip: [0.14, -0.185, -0.5], tilt: [0.07, 0.08, 0], aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
   pistol: { hip: [0.092, -0.135, -0.4], aimZ: -0.42, rh: [0.004, -0.055, 0.034], lh: [-0.016, -0.06, 0.028], muzzle: [0, 0.032, -0.17], ahead: 0.46, reload: 'pistol', kick: 1.25, settle: 12, twist: 1.2 },
   ...FORGED_HOLDS,
 };
