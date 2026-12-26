@@ -1,5 +1,7 @@
 // The five guns, modelled from Matt's sketches. Side outlines are traced as [u, y] points, where u is metres toward the muzzle.
 import { T, glow, rbox, Batch, paint, cloth } from './materials.js';
+import { earnedCoat, stillOf } from './camos';
+import { isEarned } from '../sim/weapons';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ---------- camos: painted once, tile cleanly, shared by every copy ---------- */
@@ -230,13 +232,42 @@ function earned(k) {
   }
   return m;
 }
+/** one tile of any camo with its light painted in, for guns seen from outside */
+const outside = {};
+export function stillCamo(k) {
+  if (outside[k]) return outside[k];
+  let c;
+  if (isEarned(k)) c = stillOf(k, 128);
+  else {
+    const m = CAMO(k);
+    c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(m.map.image, 0, 0, 128, 128);
+    if (m.emissiveMap) {
+      x.globalCompositeOperation = 'lighter';
+      x.drawImage(m.emissiveMap.image, 0, 0, 128, 128);
+    }
+  }
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.anisotropy = 2;
+  return (outside[k] = t);
+}
 /** a flat sample of a camo for the menus */
 export function camoPicture(k) {
-  const m = CAMO(k),
-    c = document.createElement('canvas');
+  const c = document.createElement('canvas');
   c.width = 132;
   c.height = 48;
   const x = c.getContext('2d');
+  // the earned ones are painted small, without making the real thing. Half a tile, so it is the size it looks on a gun
+  if (isEarned(k)) {
+    x.drawImage(stillOf(k, 192), 0, 0, 144, 52, 0, 0, 132, 48);
+    return c.toDataURL();
+  }
+  const m = CAMO(k);
   x.drawImage(m.map.image, 0, 0, m.map.image.width, m.map.image.height, 0, 0, 132, 132);
   if (m.emissiveMap) {
     x.globalCompositeOperation = 'lighter';
@@ -246,7 +277,7 @@ export function camoPicture(k) {
 }
 export function CAMO(k) {
   if (CAMOS[k]) return CAMOS[k];
-  let m = EARNED[k.split('-')[0]] && earned(k);
+  let m = isEarned(k) ? earnedCoat(k) : EARNED[k.split('-')[0]] && earned(k);
   const N = 256;
   if (k === 'silver')
     m = paint(

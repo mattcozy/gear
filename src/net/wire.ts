@@ -3,7 +3,7 @@ import { WEAPONS } from '../sim/weapons';
 import { GEARS, GX, EQUIPMENT } from '../sim/kit';
 import type { Foam } from '../sim/gear2';
 import { MEDALS } from '../sim/medals';
-import { CAMOS, FINISHES, PATTERNS, type Camo } from '../sim/weapons';
+import { CAMOS, FINISHES, MARKS, PATTERNS, RARES, type Camo } from '../sim/weapons';
 import { STREAKS, STRIKE_KINDS } from '../sim/streaks';
 import type { GameEvent, Impact } from '../sim/match';
 import type { Command, Player } from '../sim/player';
@@ -106,7 +106,7 @@ const GEARED = 1 << LOOK.indexOf('geared');
 export const look = (p: Player) => [p.alive, p.grounded, p.crouching, p.sprinting, p.slide > 0, p.roll > 0, p.aim > 0.5, p.reload > 0, p.knife > 0, p.active > 0, p.rig >= 0, p.ready >= 0, !!p.cling, p.protection > 0, p.slot > 0, p.shove > 0].reduce((n, v, i) => n | (v ? 1 << i : 0), 0);
 export interface Item extends Vec3 { id: number; /** a piece of equipment, 'round' or 'ammo' */ kind: string; /** whose. For ammo, what is attached to the gun (see packParts) */ who: number; /** which way it points. For ammo, which gun and camo */ a: number; b: number }
 export type Happened = [n: number, age: number, e: GameEvent];
-export const GUNS = Object.keys(WEAPONS), PAINTS: Camo[] = [...CAMOS.map(([c]) => c), ...PATTERNS.flatMap(([p]) => FINISHES.map(([f]) => (p + f) as Camo))];
+export const GUNS = Object.keys(WEAPONS), PAINTS: Camo[] = [...CAMOS.map(([c]) => c), ...PATTERNS.flatMap(([p]) => FINISHES.map(([f]) => (p + f) as Camo)), /* new ones go last: a place in this list is what gets sent */ ...MARKS.map(([c]) => c), ...RARES.map(([c]) => c)];
 export interface Snap { tick: number; /** newest command of yours it includes */ seq: number; health: number; /** seconds of blindness and of walking on glass left */ blind: number; slowed: number; /** your killstreak: kills so far, and what you have earned, two bits each */ streak: number; earned: number; bonus: number; clock: number; phase: number; scores: number[]; poses: Pose[]; out: Out; moving: Item[]; /** what lies still, sent now and then */ still: Item[] | null; /** number, age in ticks and what it was */ events: Happened[]; fix: null | { id: number; /** the loadout it belongs to */ kit: number; put: (p: Player) => void } }
 /** these fly higher than a millimetre count can reach, so they are sent at a quarter of the size */
 const HIGH = new Set<string>(STRIKE_KINDS);

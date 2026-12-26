@@ -1,7 +1,7 @@
 // Which model belongs to which weapon id, and how each one is held and reloaded.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { sketchGun } from './guns.js';
+import { CAMO, sketchGun, stillCamo } from './guns.js';
 import { pistol } from './pistol';
 import { FORGED, FORGED_HOLDS } from './guns/index';
 import { bared, type Made } from './guns/forge';
@@ -57,13 +57,14 @@ export const buildGun = (id: string, camo?: Camo, lite = false, parts: Parts = [
 /** where shots leave a gun other people carry, and where its laser starts (null without one) */
 export const muzzleAt = (w: { id: string; parts?: Parts }) => muzzleOf(w.id, w.parts, holdOf(w.id).muzzle), laserAt = (w: { id: string; parts?: Parts }) => laserOf(w.id, w.parts);
 
-const TINT: Record<string, string> = { silver: '#aeb3b9', red: '#96241f', walnut: '#5f3b22', obsidian: '#231b30', gold: '#cf9a2c', soot: '#262624', rebar: '#8d877b', hazard: '#a57e28', fracture: '#1d3038', takeover: '#5c6266' };
-/** seen from across the map a blacked-out finish is just dark, and a glowing one keeps a hint of its light */
-const LIT: Record<string, string> = { soot: '#4a2412', rebar: '#4d2412', hazard: '#5a4214', fracture: '#1f454f', takeover: '#2d4a50' };
-const tint = (c: Camo): string | undefined => { const [id, f] = c.split('-'); return f === 'dark' ? '#1c1e1f' : f === 'lit' ? LIT[id] : TINT[id]; };
 /** the forged guns share pale textures and keep their real shade in the corners */
 const SHADE = new T.Color('#c8c8c8');
-const cache = new Map<string, T.Group>();
+const cache = new Map<string, T.Group>(), WOOD = '#5f3b22', BARE = -99, worn = new Map<Camo, T.MeshStandardMaterial>();
+/** one material a camo: its real pattern on the painted parts, plain colour on the rest, all in one draw */
+const wornOf = (camo: Camo) => {
+  let m = worn.get(camo); if (m) return m; m = new T.MeshStandardMaterial({ vertexColors: true, roughness: camo === 'gold' ? 0.25 : 0.42, metalness: camo === 'gold' ? 0.6 : 0.35 }); worn.set(camo, m); if (camo === 'issue') return m;
+  m.map = stillCamo(camo); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec3 painted=texture2D(map,vMapUv).rgb;diffuseColor.rgb*=mix(vec3(1.),painted,step(-50.,vMapUv.x));`); }; m.customProgramCacheKey = () => 'worn'; return m;
+};
 /** the gun as other people carry it: squeezed into one mesh so a full lobby stays cheap to draw */
 export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
   const key = id + camo + parts.join('+'); let made = cache.get(key);
@@ -71,11 +72,11 @@ export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
     const src = buildGun(id, camo, true, parts), pieces: T.BufferGeometry[] = [], c = new T.Color(); src.updateMatrixWorld(true);
     src.traverse((o) => {
       const m = o as T.Mesh; if (!m.isMesh) return; const mat = m.material as T.MeshStandardMaterial, g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld), n = g.attributes.position.count, a = new Float32Array(n * 3);
-      const own = g.attributes.color, plain = !own && id === 'pistol'; c.copy(mat.userData.camo && !(own && camo === 'issue') ? new T.Color(tint(camo) ?? mat.userData.tint ?? '#8a8d90') : plain ? new T.Color('#33383b') : own ? SHADE : mat.color); if (own && camo === 'issue' && mat.userData.camo) c.set(TINT.walnut); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);
+      const own = g.attributes.color, plain = !own && id === 'pistol', coated = !!mat.userData.camo && camo !== 'issue' && mat.map === CAMO(camo).map, uv = g.attributes.uv; c.copy(coated ? new T.Color(1, 1, 1) : plain ? new T.Color('#33383b') : own ? SHADE : mat.color); if (own && !coated && mat.userData.camo) c.set(WOOD); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);
       for (let i = 0; i < n; i++) a.set(own ? [c.r * own.getX(i), c.g * own.getY(i), c.b * own.getZ(i)] : [c.r, c.g, c.b], i * 3);
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('color', new T.BufferAttribute(a, 3)); pieces.push(g);
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (camo !== 'issue') g.setAttribute('uv', coated && uv ? uv : new T.BufferAttribute(new Float32Array(n * 2).fill(BARE), 2)); g.setAttribute('color', new T.BufferAttribute(a, 3)); pieces.push(g);
     });
-    made = new T.Group(); made.add(new T.Mesh(mergeGeometries(pieces)!, new T.MeshStandardMaterial({ vertexColors: true, roughness: camo === 'gold' ? 0.25 : 0.42, metalness: camo === 'gold' ? 0.6 : 0.35 }))); cache.set(key, made);
+    made = new T.Group(); made.add(new T.Mesh(mergeGeometries(pieces)!, wornOf(camo))); cache.set(key, made);
   }
   return made.clone();
 }
