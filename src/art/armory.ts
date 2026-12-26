@@ -48,7 +48,7 @@ type Parts = readonly PartId[];
 /** a gun with everything on it, and where its parts ended up */
 export interface Whole { group: T.Group; made: Made | null; fitted: Fitted | null; live: Made['live']; mag: T.Group; bolt: T.Group; /** where your eye goes when you aim: sideways, up, and how far back. The one place that says so */ eye: { x: number; y: number; z: number }; mz: number[] }
 export function wholeGun(id: string, camo: Camo, lite = false, parts: Parts = []): Whole {
-  const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[]) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
+  const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[], lite) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
   const own = made || bared(parts) ? null : irons(id, lite); if (own) group.add(own.group);
   const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number]); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
   const s = fitted?.sight; return { group, made, fitted, live: own?.live, mag: u.mag ?? none, bolt: u.bolt ?? none, eye: s ? { x: s.x, y: s.y, z: s.aimZ } : { x: own?.sx ?? made?.sx ?? 0, y: own?.sy ?? made?.sy ?? u.sy, z: own?.aimZ ?? holdOf(id).aimZ }, mz: fitted?.muzzle ?? mz };

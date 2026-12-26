@@ -16,9 +16,9 @@ export interface Ink { mat: T.Material; c: T.Color; edge: number }
 const BASE = '#c8c8c8', LIFT = 1 / new T.Color(BASE).r;
 const made = new Map<string, T.Material>();
 const shared = (key: string, from: () => T.Material, set: Partial<T.MeshStandardMaterial> = {}) => { let m = made.get(key); if (!m) { m = from().clone(); Object.assign(m, { vertexColors: true }, set); made.set(key, m); } return m; };
-const steelOf = () => shared('steel', () => gunmetal(BASE, 0.4), { metalness: 0.62, envMapIntensity: 1.7 }), matteOf = () => shared('matte', () => poly(BASE, 0.7)), clothOf = () => shared('cloth', () => cloth(BASE));
+const steelOf = () => shared('steel', () => drawn(0.4), { metalness: 0.62, envMapIntensity: 1.6 }), matteOf = () => shared('matte', () => poly(BASE, 0.7)), clothOf = () => shared('cloth', () => cloth(BASE));
 const tone = (hex: string) => new T.Color(hex).multiplyScalar(LIFT);
-const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex), edge }), matte = (hex: string, edge = 1.45): Ink => ({ mat: matteOf(), c: tone(hex), edge });
+const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex).multiplyScalar(0.94), edge: edge * 1.25 }), matte = (hex: string, edge = 1.45): Ink => ({ mat: matteOf(), c: tone(hex), edge });
 /** bare steel drawn out along the gun: fine brush lines and a few long scratches, no blotches */
 let grain: CanvasTexture | null = null;
 function brushLines() {
@@ -27,10 +27,11 @@ function brushLines() {
   x.lineCap = 'round'; for (let i = 0; i < 16; i++) { const a = r() * n, y = r() * n, l = 40 + r() * 150, d = (r() - 0.5) * 34; for (const [k, s, w] of [[1.2, 'rgba(40,42,46,.35)', 1.6], [0, 'rgba(255,255,255,.62)', 1]] as const) { x.strokeStyle = s; x.lineWidth = w; x.beginPath(); x.moveTo(a, y + k); x.lineTo(a + l, y + d + k); x.stroke(); } }
   grain = new CanvasTexture(c); grain.colorSpace = SRGBColorSpace; grain.wrapS = grain.wrapT = RepeatWrapping; grain.anisotropy = 8; return grain;
 }
-export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => { const m = gunmetal(BASE, 0.36).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; }, { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
+const drawn = (rough: number) => { const m = gunmetal(BASE, rough).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; };
+export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => drawn(0.36), { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
 /** the shades on the rack */
 export const inks = () => ({
-  black: steel('#33373b', 2.2), blued: steel('#2b3038', 2.3), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
+  black: steel('#3b4045', 2.3), blued: steel('#31373f', 2.4), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
   park: steel('#4c5347', 1.8), hole: matte('#060607', 1), rubber: matte('#1c1d1f', 1.3), polymer: matte('#2a2c2f', 1.5), tan: matte('#7b6a4e', 1.3), olive: matte('#4b5040', 1.35), red: matte('#8e231a', 1.3), white: matte('#cfd0ca', 1),
   canvas: { mat: clothOf(), c: tone('#8a8064'), edge: 1.1 } as Ink, strap: { mat: clothOf(), c: tone('#5c4a33'), edge: 1.2 } as Ink,
 });
@@ -60,8 +61,8 @@ export class Bench {
   /** everything put on while this is above 1 comes out that much broader, side to side */
   wide = 1;
   /** dirt gathers low on each piece, in its cut edges and round its bolts, and leaves the rubbed edges bright */
-  grime = false;
-  constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.group.position.set(...pivot); }
+  grime: boolean;
+  constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.grime = !lite; this.group.position.set(...pivot); }
   /** lay a texture straight on, shade the piece, and brighten the edges hands and slings have rubbed. `edge` tells which faces those are. */
   put(k: Ink, g: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, edge?: (n: T.Vector3) => boolean) {
     g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, count = p.count, col = new Float32Array(count * 3), uv = new Float32Array(count * 2), A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), v = 0.93 + ((this.n++ * 0.618) % 1) * 0.14, worn: boolean[] = [], dirt: number[] = [];
@@ -81,6 +82,8 @@ export class Bench {
     // Batch keeps only positions, normals and uvs, so go round it
     const m = (this.b as unknown as { m: Map<T.Material, T.BufferGeometry[]> }).m; if (!m.has(k.mat)) m.set(k.mat, []); m.get(k.mat)!.push(g);
   }
+  /** something that keeps its own material and its own shape, such as a lit bead */
+  raw(m: T.Material, g: T.BufferGeometry, x = 0, y = 0, z = 0) { this.b.add(m, g, x, y, z); }
   private solid(sh: T.Shape, d: number, o: Cut) {
     const bv = this.lite ? 0 : Math.min(o.b ?? 0.003, d * 0.45); return toCreasedNormals(new T.ExtrudeGeometry(sh, { depth: d - bv * 2, bevelEnabled: bv > 0, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: bv > 0.007 ? 3 : 1, curveSegments: o.seg ?? (this.lite ? 1 : 3) }).translate(0, 0, -d / 2 + bv), 0.75);
   }
