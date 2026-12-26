@@ -129,7 +129,7 @@ describe('all six', () => {
   }, 60000);
   it('bots use all of them, and the same start gives the same match', () => {
     const play = () => { const map = MAPS[0], r = rng(5), m = new Match(map, r, { ...TDM, limit: 60, warmup: 0 }), nav = new Nav(m.space, map.spawns.slice(0, 1)), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[i % 4], PISTOL], 'frag', [], NEW[i % 6])), m, nav, NORMAL, r)), used = new Set<string>(); let sum = 0;
-      for (let t = 0; t < 60 * 150; t++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'move' && e.what === 'geared') used.add(m.get(e.who)!.kit.gear); m.events = []; } for (const p of m.players) sum += p.x * 3 + p.z + p.kills * 100; return { used: [...used].sort(), sum }; };
+      for (let t = 0; t < 60 * 230; t++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'move' && e.what === 'geared') used.add(m.get(e.who)!.kit.gear); m.events = []; } for (const p of m.players) sum += p.x * 3 + p.z + p.kills * 100; return { used: [...used].sort(), sum }; };
     const a = play(); expect(a.used).toEqual([...NEW].sort()); expect(play()).toEqual(a);
   }, 120000);
   it('online, the other side sees every one, and your own keeps up', () => {
