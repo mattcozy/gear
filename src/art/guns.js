@@ -405,7 +405,7 @@ export function sketchGun(i, camo, parts = [], lite = false) {
     hole = R.hole,
     brass = R.brass,
     dull = brushed('#6d757a', 1.9),
-    paintOf = (own, factory) => ((camo || own) === own && factory ? factory : coat(camo || own, factory));
+    paintOf = (own, factory) => { const c = !camo || camo === 'issue' ? own : camo; return c === own && factory ? factory : coat(c, factory); };
   let sy = 0.1,
     mz,
     lh,
@@ -415,6 +415,7 @@ export function sketchGun(i, camo, parts = [], lite = false) {
     az = -0.3,
     dot = -0.04;
   const rail = (y, u0, u1, w = 0.026, x = 0) => {
+    if (lite) return B(gm, w, 0.0095, u0 - u1, x, y + 0.0048, (u0 + u1) / 2);
     const p = [[u0, y]],
       n = Math.round((u0 - u1) / 0.0175),
       s = (u0 - u1) / n;
@@ -427,13 +428,16 @@ export function sketchGun(i, camo, parts = [], lite = false) {
   };
   const sideRail = (y, u0, u1, x) => {
     const n = Math.round((u0 - u1) / 0.015);
-    B(gm, 0.007, 0.026, u0 - u1, x, y, (u0 + u1) / 2, 0.002);
+    B(gm, lite ? 0.01 : 0.007, 0.026, u0 - u1, x, y, (u0 + u1) / 2, 0.002);
+    if (lite) return;
     for (let k = 0; k < n; k++) B(gm, 0.011, 0.024, 0.008, x, y, u0 - 0.0075 - (k * (u0 - u1)) / n, 0.0015);
   };
   const slot = (l, y, u, x, m = hole, h = 0.007) => {
+    if (lite && l * h < 0.0003) return;
     for (const q of [-1, 1]) B(m, 0.003, h, l, q * x, y, u, 0.0014);
   };
   const bolts = (L2, x, r = 0.0045, m = lt) => {
+    if (lite) return;
     for (const [u, y] of L2) {
       X(m, r, x * 2, 0, y, u, 8);
       X(hole, r * 0.45, x * 2 + 0.0006, 0, y, u, 6);
@@ -1506,8 +1510,8 @@ export function sketchGun(i, camo, parts = [], lite = false) {
     const cy = -0.002,
       n9 = long ? 9 : 6, at9 = long ? 0.0605 : 0.0505, rc = long ? 0.0172 : 0.0195, R0 = long ? 0.0885 : 0.084,
       D = [];
-    for (let k = 0; k < 96; k++) {
-      const a = (k / 96) * TAU,
+    for (let k = 0; k < (lite ? 36 : 96); k++) {
+      const a = (k / (lite ? 36 : 96)) * TAU,
         f = Math.max(0, Math.cos(n9 * a)),
         r = R0 - 0.0135 * Math.pow(f, 1.4);
       D.push([Math.cos(a) * r, cy + Math.sin(a) * r, 0.001]);
@@ -1515,7 +1519,7 @@ export function sketchGun(i, camo, parts = [], lite = false) {
     const chm = [];
     for (let k = 0; k < n9; k++) {
       const a = Math.PI / n9 + (k / n9) * TAU;
-      chm.push(ring(Math.cos(a) * at9, cy + Math.sin(a) * at9, rc, 20));
+      chm.push(ring(Math.cos(a) * at9, cy + Math.sin(a) * at9, rc, lite ? 7 : 20));
     }
     {
       const { F, C } = mag; // the drum turns
