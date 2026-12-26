@@ -108,7 +108,9 @@ export class Match {
   get(id: number) { return this.players.find((p) => p.id === id); }
   setTargets(on: boolean) { this.targets.length = 0; if (on) for (const t of this.map.targets) this.targets.push({ ...t, health: 100, down: 0 }); }
 
-  respawn(p: Player) { const s = this.pickSpawn(p); spawn(p, s.x, s.y, s.z, s.yaw); this.events.push({ type: 'spawn', who: p.id }); }
+  /** the way a spawn looks, or the nearest way with some room in it when a wall is right in front */
+  facing(s: Spawn) { const far = (yaw: number) => this.space.ray({ x: s.x, y: s.y + MOVE.eye, z: s.z }, { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, 6).t; if (far(s.yaw) >= 2) return s.yaw; let best = s.yaw, most = far(s.yaw); for (let n = 1; n <= 8; n++) for (const d of [n, -n]) { const yaw = s.yaw + (d * Math.PI) / 8, t = far(yaw); if (t >= 5) return yaw; if (t > most) { most = t; best = yaw; } } return best; }
+  respawn(p: Player) { const s = this.pickSpawn(p); spawn(p, s.x, s.y, s.z, this.facing(s)); this.events.push({ type: 'spawn', who: p.id }); }
 
   /** who died where, and who came back where, in the last few seconds. Both make a bad place to put somebody */
   private graves: { x: number; y: number; z: number; team: number; who: number; t: number }[] = []; private came: { s: Spawn; team: number; t: number }[] = [];
