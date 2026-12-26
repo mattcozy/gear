@@ -1,7 +1,7 @@
 // Attachments. One body for each, set on every gun by the table MOUNTS: where its sight sits, how thick its barrel is, where there is room for a box.
 // They keep their factory finish. The gun wears the camo.
 import { AdditiveBlending, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3 } from 'three';
-import { Bench, inks, ring, type Live, type P2 } from './forge';
+import { Bench, brushed, inks, ring, type Live, type P2 } from './forge';
 import type { PartId } from '../../sim/parts';
 
 type V3 = [number, number, number];
@@ -10,7 +10,7 @@ interface Mount {
   sight: { y: number; u: number; w: number; eye?: number; on?: string; k?: number };
   /** the bore, where attachments start, the thickness there, and the fat of a silencer. `x` for guns with more than one barrel */
   muzzle?: { y: number; u: number; r: number; can: number; long: number; look: 'round' | 'slab' | 'ribbed' | 'square' | 'plain'; bar: number; style: 'ports' | 'shroud' | 'heavy' | 'chambers' | 'comp'; on?: string };
-  gyro?: V3; feed?: { at: V3; w: number; l: number }; laser?: V3; laserOn?: string; bipod?: V3; fuse?: V3; scope?: { y: number; u: number; r: number; x?: number };
+  gyro?: V3; /** the front grip hangs here, or where the gyro does */ grip?: V3; feed?: { at: V3; w: number; l: number }; laser?: V3; laserOn?: string; bipod?: V3; fuse?: V3; scope?: { y: number; u: number; r: number; x?: number };
 }
 // along the gun, up, out to the right
 const MOUNTS: Record<string, Mount> = {
@@ -73,17 +73,23 @@ export interface Fitted {
   on: Record<string, Group>; sight?: { x: number; y: number; aimZ: number }; muzzle?: V3; quiet: boolean; live: (s: Live & { far: number; still: boolean; fired: boolean; squeeze: number; pulled: boolean }) => void; /** where the laser leaves its box, and what that box rides on */ laser?: { at: V3; on: string };
 }
 /** everything on this gun, built. `mz` is where the bare gun's muzzle is. */
-export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3): Fitted | null {
+export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3, /** the middle of the magazine's bottom end */ foot?: V3): Fitted | null {
   const M = MOUNTS[id]; if (!M || !parts.length) return null;
-  const R = inks(), { black, blued, grey, pale, hole, rubber, bright, copper, brass } = R, benches = new Map<string, Bench>(), glass = new Map<string, Group>(), lives: Fitted['live'][] = [], out: Fitted = { on: {}, quiet: false, live: (s) => { for (const f of lives) f(s); } };
+  const R = inks(), { black, blued, grey, pale, hole, rubber, bright, copper, brass, polymer } = R, benches = new Map<string, Bench>(), glass = new Map<string, Group>(), lives: Fitted['live'][] = [], out: Fitted = { on: {}, quiet: false, live: (s) => { for (const f of lives) f(s); } };
   const on = (k = '') => { let b = benches.get(k); if (!b) benches.set(k, (b = new Bench(lite))); return b; }, lit = (k = '') => { let g = glass.get(k); if (!g) glass.set(k, (g = new Group())); return g; };
 
   /* ---------- sights ---------- */
-  if (parts.includes('dot') || (parts.includes('lens') && !M.scope)) {
+  if (parts.includes('dot') || parts.includes('holo') || (parts.includes('lens') && !M.scope)) {
     const { y, u, w, eye: far = 0.285, on: k = '' } = M.sight, K = M.sight.k ?? 1, g = on(k), sy = y + RISE * K, h = w / 2, aimed = { x: 0, y: sy, aimZ: u - far }; out.sight = aimed;
     // the clamp both share: jaws round the rail, a cross bolt you could turn with a coin
     g.P(black, [[u + 0.027, y - 0.005], [u + 0.027, y + 0.004], [u + 0.021, y + 0.0085], [u - 0.021, y + 0.0085], [u - 0.027, y + 0.004], [u - 0.027, y - 0.005]], w, { r: 0.0015, b: 0.0015 }); g.X(grey, 0.0048, 0.006, h + 0.002, y + 0.0005, u - 0.008, 14); g.X(hole, 0.0016, 0.0066, h + 0.002, y + 0.0005, u - 0.008, 6);
-    if (parts.includes('dot')) {
+    if (parts.includes('holo')) {
+      // a squared-off hood round a thick pane, a long body under it, two buttons on the back. The ring hangs far ahead
+      const hw = 0.0225 * K, up = sy + 0.0165 * K, lo = sy - 0.0165 * K, t = 0.0032, F = (e: number): P2[] => [[-hw - e, lo - (e ? 0.003 : 0), 0.0015], [hw + e, lo - (e ? 0.003 : 0), 0.0015], [hw + e, up - 0.007 + e * 0.4, 0.002], [hw - 0.007 + e * 0.4, up + e, 0.002], [-hw + 0.007 - e * 0.4, up + e, 0.002], [-hw - e, up - 0.007 + e * 0.4, 0.002]], shell = brushed('#4a5156', 2.2);
+      g.F(shell, F(t), u + 0.026, u + 0.002, { b: 0.0012, holes: [F(0)], hr: 0.0015 }); g.P(black, [[u + 0.031, y + 0.006], [u + 0.029, lo - 0.001], [u - 0.022, lo - 0.001], [u - 0.031, lo - 0.005], [u - 0.031, y + 0.006]], w * 1.02, { r: 0.002, b: 0.0022 }); g.PP(shell, [[u + 0.028, lo - 0.004], [u + 0.026, up - 0.004], [u + 0.005, up - 0.004], [u - 0.012, lo - 0.003], [u - 0.012, y + 0.01], [u + 0.024, y + 0.01]], 0.0024, hw + t + 0.0006, { r: 0.002, b: 0.0008 });
+      if (!lite) { g.pins(pale, [[u + 0.02, up - 0.009], [u + 0.012, lo + 0.003]], hw + t + 0.0021, 0.0021, hole); for (const q of [-1, 1]) g.X(rubber, 0.0026, 0.0014, q * (w * 0.51 + 0.0004), y + 0.0135, u - 0.02 - q * 0.0001, 12); g.B(rubber, 0.018, 0.0055, 0.0014, 0, lo - 0.0085, u - 0.0312, 0.0005); g.B(hole, 0.0008, 0.0055, 0.0016, 0, lo - 0.0085, u - 0.0312, 0.0002);
+        const L = lit(k), G = pane(new PlaneGeometry(hw * 2, up - lo)), c = '#ff9a3d'; G.position.set(0, sy, -u - 0.012); L.add(G); const tick = (a: number) => dash(a ? 0.0022 : 0.0007, a ? 0.0007 : 0.0022, a * 0.0098, a ? 0 : -0.0098, c, 0.9); lives.push(mark(L, [disc(0.0008, '#ffd9ae'), hoop(0.0082, 0.0007, c, 0.9), hoop(0.0082, 0.0021, WARM, 0.14), tick(0), tick(-1), tick(1)], [0, sy, -u - 0.0115], [hw - 0.001, 0.0155 * K])); }
+    } else if (parts.includes('dot')) {
       // an open window: a thin frame, thicker at its foot, the light engine tucked behind the lip where you never see it
       const hw = 0.0215 * K, top = sy + 0.0185 * K, bot = sy - 0.0185 * K, t = 0.0021, out_: P2[] = [[-hw - t, y + 0.007], [hw + t, y + 0.007], [hw + t, top - 0.006, 0.006], [hw - 0.006, top + t, 0.006], [-hw + 0.006, top + t, 0.006], [-hw - t, top - 0.006, 0.006]], hole_: P2[] = [[-hw, bot, 0.002], [hw, bot, 0.002], [hw, top - 0.007, 0.006], [hw - 0.0065, top, 0.006], [-hw + 0.0065, top, 0.006], [-hw, top - 0.007, 0.006]];
       g.F(black, out_, u + 0.012, u + 0.001, { r: 0.002, b: 0.0008, holes: [hole_] }); g.P(black, [[u + 0.012, y + 0.006], [u + 0.012, bot - 0.001], [u - 0.012, bot - 0.004], [u - 0.026, bot - 0.0055], [u - 0.026, y + 0.006]], w * 0.92, { r: 0.002, b: 0.002 }); g.PP(black, [[u + 0.012, bot], [u + 0.012, sy - 0.004], [u - 0.02, bot - 0.004]], 0.0032, hw + 0.0002, { r: 0.002, b: 0.0008 });
@@ -122,6 +128,12 @@ export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3)
       else if (Z.style === 'chambers') { const q = r * 1.5, w: P2[] = [[-q, y - r * 0.9], [q, y - r * 0.9], [q, y + r * 0.9], [-q, y + r * 0.9]]; g.C(blued, [[a - 0.004, 0], [a - 0.004, r + 0.0022], [a + 0.014, r + 0.0022], [a + 0.018, r * 0.96], [e - 0.05, r * 0.9], [e - 0.05, 0]], y, 0, 24); g.F(black, w, e - 0.056, e, { r: 0.004, b: 0.0016, holes: lite ? [] : [ring(0, y, b, 14)] }); if (!lite) { for (const s of [0.012, 0.027, 0.042]) for (const x of [-1, 1]) g.B(hole, 0.008, r * 1.15, 0.0072, x * (q - 0.0026), y, e - s, 0.001, 0, 0, x * 0.3); g.R(hole, b * 0.98, e - 0.014, e - 0.012, y, 0, 12); } }
       else { const p = Z.style === 'comp'; g.C(p ? grey : blued, [[a - 0.002, 0], [a - 0.002, r + (p ? 0.0035 : 0.002)], [a + 0.012, r + (p ? 0.0035 : 0.002)], [a + 0.016, r * 0.86], [e - 0.05, r * 0.82], [e - 0.046, r + 0.0008], ...tail], y, 0, 24); if (!lite) for (let i = 0; i < 3; i++) { for (const x of [-1, 1]) g.B(hole, 0.002, r * 1.1, 0.0062, x * (r + 0.0002), y + r * 0.1, e - 0.011 - i * 0.0115, 0.0008); g.B(hole, r * 1.0, 0.002, 0.0062, 0, y + r + 0.0002, e - 0.011 - i * 0.0115, 0.0008); } if (!lite) g.R(hole, b * 1.02, e - 0.013, e - 0.0112, y, 0, 12); }
     }
+    if (parts.includes('brake')) {
+      // a squared steel block with three pairs of ports cut on the slant, clamped behind with a ring
+      const e = u + 0.078, a = r * 1.62, c = r * 1.24, b = Math.max(0.0045, r * 0.46), raw = brushed('#5b6267', 2.2); move(e); g.C(grey, [[u - 0.006, 0], [u - 0.006, r + 0.0022], [u + 0.006, r + 0.0022], [u + 0.006, 0]], y, 0, 12);
+      g.F(raw, [[-a, y - c * 0.55], [-a * 0.66, y - c], [a * 0.66, y - c], [a, y - c * 0.55], [a, y + c * 0.55], [a * 0.66, y + c], [-a * 0.66, y + c], [-a, y + c * 0.55]], u + 0.004, e, { r: 0.002, b: 0.002, holes: lite ? [] : [ring(0, y, b, 16)] });
+      if (!lite) { g.R(hole, b * 0.98, e - 0.018, e - 0.016, y, 0, 14); for (let i = 0; i < 3; i++) for (const q of [-1, 1]) g.B(hole, a * 0.5, c * 1.2, 0.0098, q * a * 0.86, y, e - 0.0135 - i * 0.0175, 0.0014, 0, 0, q * 0.36); for (let i = 0; i < 2; i++) g.B(hole, r * 0.8, 0.002, 0.004, 0, y + c, e - 0.022 - i * 0.0175, 0.0006); g.pins(pale, [[u + 0.012, y - c * 0.5]], a * 0.96, 0.0026, hole); }
+    }
     if (parts.includes('choke')) {
       const e = u + 0.062; move(e); for (const [x, v] of bores) { g.C(grey, [[u, r - 0.004], [u, r + 0.0008], [u + 0.012, r + 0.0008], [u + 0.015, r - 0.0002], [e - 0.006, r - 0.002], [e - 0.002, r - 0.0022], [e, r - 0.004], [e, 0.0088], [u + 0.02, 0.0088]], v, x, 24); g.R(hole, 0.0088, e - 0.03, e - 0.028, v, x, 14); if (!lite) for (let j = 0; j < 6; j++) { const t = (j / 6) * Math.PI * 2 + 0.52; for (const q of [0.028, 0.043]) g.put(hole, new CircleGeometry(0.0026, 10).scale(1.8, 1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), x + Math.cos(t) * (r - 0.0009), v + Math.sin(t) * (r - 0.0009), -(u + q), 0, 0, t - Math.PI / 2); } }
       const w = id === 'quad' ? 0.034 : 0.0195, a = Math.min(...bores.map((q) => q[1])) - 0.0185, c = Math.max(...bores.map((q) => q[1])) + 0.0185; g.F(black, ([[-w, a], [w, a], [w, c], [-w, c]] as P2[]).map(([p, q]) => [p, q, 0.014] as P2), u + 0.004, u + 0.015, { b: 0.0014 }); if (!lite) g.pins(bright, [[u + 0.0095, y]], w + 0.0004, 0.003, hole);
@@ -133,6 +145,15 @@ export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3)
     // a short stub of a grip with a steel wheel spinning in a cage. Firing winds it up
     const [u, y] = M.gyro, g = on(), c = y - 0.034; g.P(black, [[u + 0.02, y + 0.004], [u + 0.022, y - 0.01], [u + 0.024, c, 0.012], [u + 0.018, c - 0.02, 0.012], [u - 0.018, c - 0.02, 0.012], [u - 0.024, c, 0.012], [u - 0.022, y - 0.01], [u - 0.02, y + 0.004]], 0.026, { r: 0.003, b: 0.002, hr: 0.002, holes: lite ? [] : [ring(u, c, 0.0158, 24)] }); g.PP(grey, [[u + 0.012, y + 0.002], [u + 0.012, y - 0.008], [u - 0.012, y - 0.008], [u - 0.012, y + 0.002]], 0.003, 0.0135, { b: 0.0008 });
     if (lite) g.X(grey, 0.0165, 0.02, 0, c, u); else { g.L(grey, 0.0016, [-0.0125, c, -u - 0.018], [-0.0125, c, -u + 0.018]); g.L(grey, 0.0016, [0.0125, c, -u - 0.018], [0.0125, c, -u + 0.018]); g.X(bright, 0.0036, 0.03, 0, c, u, 12); const wheel = new Bench(false, [0, c, -u]); wheel.X(brass, 0.0149, 0.0195, 0, c, u, 26); wheel.X(hole, 0.0112, 0.0201, 0, c, u, 22); for (let i = 0; i < 3; i++) wheel.B(brass, 0.0204, 0.0036, 0.025, 0, c, u, 0.0006, (i / 3) * Math.PI); wheel.X(pale, 0.005, 0.0212, 0, c, u, 14); const w = wheel.build(); lit().add(w); let v = 3, a = 0; lives.push((s) => { if (s.fired) v = Math.min(75, v + 16); v += (3 - v) * (1 - Math.exp(-s.dt * 0.9)); a += v * s.dt; w.rotation.x = a % (Math.PI * 2); }); }
+  }
+  const hung = M.grip ?? M.gyro; if (parts.includes('grip') && hung) {
+    // a wedge that leans back toward you, ribbed where your fingers go, on a clamp with one big screw
+    const [u, y] = hung, g = on(); g.P(black, [[u + 0.03, y + 0.004], [u + 0.03, y - 0.007], [u - 0.032, y - 0.007], [u - 0.032, y + 0.004]], 0.027, { r: 0.002, b: 0.0018 });
+    g.P(polymer, [[u + 0.027, y - 0.005], [u + 0.029, y - 0.013, 0.004], [u - 0.004, y - 0.049, 0.007], [u - 0.017, y - 0.052, 0.007], [u - 0.023, y - 0.044, 0.006], [u - 0.029, y - 0.005]], 0.027, { r: 0.004, b: 0.0065 }); if (!lite) { for (let i = 0; i < 5; i++) g.B(rubber, 0.0278, 0.0034, 0.0032, 0, y - 0.0185 - i * 0.0062, u + 0.0245 - i * 0.0057, 0.0009, 0.8); g.PP(rubber, [[u + 0.012, y - 0.013], [u - 0.009, y - 0.04, 0.005], [u - 0.018, y - 0.04, 0.005], [u - 0.021, y - 0.013]], 0.0016, 0.0136, { r: 0.003, b: 0.0006 }); g.pins(pale, [[u - 0.0225, y - 0.0015]], 0.0142, 0.0044, hole); }
+  }
+  if (parts.includes('quick') && foot) {
+    // a rubber boot over the end of the magazine and a loop of cord to hook a finger through
+    const [x, y, z] = foot, g = on('mag'), k = id === 'pistol' ? 0.72 : 1; g.B(rubber, 0.03 * k, 0.013, 0.05 * k, x, y + 0.003, -z, 0.003); g.L(R.strap, 0.0032, [x, y, z - 0.013 * k], [x, y - 0.019, z - 0.009 * k], 10); g.L(R.strap, 0.0032, [x, y - 0.019, z - 0.009 * k], [x, y - 0.019, z + 0.009 * k], 10); g.L(R.strap, 0.0032, [x, y - 0.019, z + 0.009 * k], [x, y, z + 0.013 * k], 10); if (!lite) g.BB(grey, 0.0012, 0.004, 0.022 * k, 0.0152 * k, y + 0.004, -z, 0.0005);
   }
   if (parts.includes('feed') && M.feed) {
     // copper wound round the magazine well, held in a dark collar. It glows for a blink when a round comes home
@@ -158,7 +179,7 @@ export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3)
 }
 /** where shots leave a gun with these on, for the ones other people carry */
 export function muzzleOf(id: string, parts: readonly PartId[] | undefined, bare: number[]): number[] {
-  const Z = MOUNTS[id]?.muzzle; if (!Z || !parts) return bare; const to = parts.includes('silencer') ? Z.u + Z.long : parts.includes('barrel') ? Z.u + Z.r * 4 + Z.bar : parts.includes('choke') ? Z.u + 0.062 : 0; return to ? [bare[0], bare[1], -to - 0.012] : bare;
+  const Z = MOUNTS[id]?.muzzle; if (!Z || !parts) return bare; const to = parts.includes('silencer') ? Z.u + Z.long : parts.includes('barrel') ? Z.u + Z.r * 4 + Z.bar : parts.includes('choke') ? Z.u + 0.062 : parts.includes('brake') ? Z.u + 0.078 : 0; return to ? [bare[0], bare[1], -to - 0.012] : bare;
 }
 /** where the laser box is on a gun, or null */
 export const laserOf = (id: string, parts: readonly PartId[] | undefined): V3 | null => { const L = parts?.includes('laser') && MOUNTS[id]?.laser; return L ? [L[2], L[1], -L[0] - 0.031] : null; };

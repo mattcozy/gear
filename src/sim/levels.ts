@@ -78,7 +78,7 @@ export const owns = (s: Save, gun: string, camo: Camo) => {
   return s.kept.includes(key) || (at ? (at.prestige ? r.prestige >= at.prestige : r.prestige > 0 || r.level >= at.level!) : s.picks.includes(key));
 };
 /* ---------- attachments: every gun earns its own, by kills with that gun, in the order the menu shows them ---------- */
-export const PART_KILLS = [5, 12, 20, 32, 48, 70, 100];
+export const PART_KILLS = [5, 12, 20, 32, 48, 70, 100, 135, 175, 220, 270];
 export const gunKills = (s: Save, gun: string) => Object.values(s.by).reduce((n, e) => n + (e.g[gun] ?? 0), 0);
 /** kills this gun needs for this attachment */
 export const partAt = (gun: string, id: PartId) => { const i = WEAPONS[gun] ? partsFor(WEAPONS[gun]).findIndex((p) => p.id === id) : -1; return i < 0 ? Infinity : PART_KILLS[i]; };

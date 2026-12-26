@@ -132,6 +132,14 @@ const F: Record<PartId, string> = {
   gyro: '<path d="M13 4h22l-2 10v22c0 4-4 8-9 8s-9-4-9-8V14z"/><g class="whirl"><circle cx="24" cy="25" r="7" class="w"/><path d="M24 18v14M17 25h14" class="w"/></g>',
   // rounds pulled up between two poles
   feed: '<path d="M11 44V12c0-4 3-7 7-7h12c4 0 7 3 7 7v32"/><path d="M11 36h6M31 36h6" class="t"/><g class="rise"><path d="M20 21l4-5 4 5v5h-8z" class="w"/><path d="M20 35l4-5 4 5v5h-8z" class="w"/></g>',
+  // a square window, a ring and a dot hanging in it
+  holo: '<path d="M8 40h32M12 40v-5h24v5"/><path d="M10 35V9h28v26z"/><circle cx="24" cy="21" r="8" class="w"/><circle cx="24" cy="21" r="1.6" class="d"/>',
+  // gas thrown out and back through slanted ports
+  brake: '<path d="M8 17h24v14H8zM32 20h12v8H32z"/><path d="M14 17l3 14M21 17l3 14" class="t"/><path d="M12 12L6 5M20 12l-4-8M12 36l-6 7M20 36l-4 8" class="w"/>',
+  // a short mag with a loop to pull it by
+  quick: '<path d="M16 6h16l-1 12 2 12H19l-3-10z"/><path d="M16 18h15" class="t"/><path d="M22 30c0 6-1 11 4 11s5-5 4-11"/><path d="M42 12v20M37 27l5 5 5-5" class="w"/>',
+  // a grip that leans back toward you
+  grip: '<path d="M4 8h40v7H4z"/><path d="M12 15h26l-4 6-14 17c-2 2-7 2-9 0-2-2-2-5 0-7l6-10z"/><path d="M21 21l-8 11M28 21L17 34" class="t"/>',
   // two of the same gun, back to back
   dual: '<path d="M22 9H5v8h7l2 12h7l-1-12h2zM26 9h17v8h-7l-2 12h-7l1-12h-2z"/><path d="M24 5v28" class="t"/><path d="M14 40h-9l4-4M5 40l4 4M34 40h9l-4-4M43 40l-4 4" class="w"/>',
   laser: '<path d="M22 16h22v14H22zM28 30v7M38 30v7"/><path d="M34 16v14" class="t"/><path d="M18 23H3" class="w"/><circle cx="4" cy="23" r="2" class="d"/>',

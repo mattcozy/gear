@@ -149,7 +149,7 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
 }
 function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null): void {
   p.yaw = c.yaw; p.pitch = clamp(c.pitch, -1.45, 1.45);
-  p.slideCooldown -= dt; p.slideRest -= dt; p.clingWait -= dt; p.thrust -= dt; p.sprintOut -= dt / (has(p, 'draw') ? AUG.draw : 1); p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; stepBody(p, dt, on);
+  p.slideCooldown -= dt; p.slideRest -= dt; p.clingWait -= dt; p.thrust -= dt; p.sprintOut -= dt / ((has(p, 'draw') ? AUG.draw : 1) * (p.weapon.parts?.includes('grip') ? PX.grip : 1)); p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; stepBody(p, dt, on);
 
   const jumpPressed = c.jump && !p.jumpHeld; p.jumpHeld = c.jump;
   p.jumpWait = jumpPressed ? MOVE.jumpBuffer : p.jumpWait - dt;

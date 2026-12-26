@@ -49,7 +49,7 @@ export const inks = () => ({
 });
 export type Inks = ReturnType<typeof inks>;
 /** does this gun lose its own sights? */
-export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || (!scope && parts.includes('lens'));
+export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || parts.includes('holo') || (!scope && parts.includes('lens'));
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
 export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: shared('camo' + camo, () => CAMO(camo)), c: new T.Color(1, 1, 1), edge: camo === 'walnut' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });

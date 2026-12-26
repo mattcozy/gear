@@ -366,7 +366,7 @@ export function kit(lite = false) {
 /** `camo` swaps the painted parts; each gun has its own by default */
 export function sketchGun(i, camo, parts = [], lite = false) {
   // its own sights come off for a red dot, a longer magazine takes more rounds
-  const bare = parts.includes('dot') || (i !== 3 && parts.includes('lens')), long = parts.includes('mag');
+  const bare = parts.includes('dot') || parts.includes('holo') || (i !== 3 && parts.includes('lens')), long = parts.includes('mag');
   const K = kit(lite),
     { g: b, P, F, B, C, X, U, L } = K,
     R = inks(),

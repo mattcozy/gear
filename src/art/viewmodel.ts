@@ -70,7 +70,7 @@ export class ViewModel {
     const H = this.now.hold, W = this.now.twin; this.fired = true; const twist = (Math.random() - 0.5) * 1.4 * H.twist;
     // two guns take turns: the flash, the casing and the tracer all belong to whichever one it was
     if (W) { this.side = this.lone ? 0 : 1 - this.side; this.since[this.side] = 0; const g = this.side ? W.gun : this.now.gun; if (this.flash.parent !== g) g.add(this.flash); this.muzzle.set(this.now.mz[0], this.now.mz[1], this.now.mz[2]).applyMatrix4(g.matrixWorld); }
-    if (W && this.side) { this.kickV2 += H.kick; this.twist2 = twist; } else { this.kickV += H.kick; this.twist = twist; } this.drumTo += Math.PI / 3; this.flashT = 0.04; this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar((0.2 + Math.random() * 0.14) * (H.flash ?? (H.kick > 1.5 ? 1.7 : H.kick < 0.7 ? 0.35 : 1))); }
+    if (W && this.side) { this.kickV2 += H.kick; this.twist2 = twist; } else { this.kickV += H.kick; this.twist = twist; } this.drumTo += Math.PI / 3; this.flashT = 0.04; this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar((0.2 + Math.random() * 0.14) * (H.flash ?? (H.kick > 1.5 ? 1.7 : H.kick < 0.7 ? 0.35 : 1)) * (this.key.includes('brake') ? 1.7 : 1)); }
   draw() { this.raise = 1; this.now?.rig?.draw(); this.now?.twin?.rig.draw(); this.since.fill(9); this.side = 1; }
   land(hard: boolean) { this.dip = hard ? 1 : 0.5; }
   update(p: Player, dt: number, look: { x: number; y: number }, wallGap: number) {
@@ -80,7 +80,7 @@ export class ViewModel {
     if (this.kickV) { this.kick = Math.min(3, this.kick + this.kickV); this.kickV = 0; } this.kick *= Math.exp(-dt * H.settle); this.twist *= Math.exp(-dt * 15); if (this.kickV2) { this.kick2 = Math.min(3, this.kick2 + this.kickV2); this.kickV2 = 0; } this.kick2 *= Math.exp(-dt * H.settle); this.twist2 *= Math.exp(-dt * 15); this.since[0] += dt; this.since[1] += dt; this.lone = p.guard > 0;
     this.sx += (Math.max(-0.07, Math.min(0.07, look.x)) - this.sx) * k(11); this.sy += (Math.max(-0.07, Math.min(0.07, look.y)) - this.sy) * k(11);
     this.bob += speed * dt * (p.sprinting ? 1.75 : 1.95); const bs = mv * (1 - a * 0.88) * (p.crouching ? 0.6 : 1), bx = Math.sin(this.bob) * (0.0085 + this.run * 0.014) * bs, by = -Math.abs(Math.cos(this.bob)) * (0.01 + this.run * 0.012) * bs + Math.sin(this.t * 1.7) * 0.0016 * (1 - a * 0.75);
-    this.flashT -= dt; const quiet = !!N.whole.fitted?.quiet; this.flash.visible = this.flashT > 0 && !quiet; this.light.intensity = this.flashT > 0 && !quiet ? (H.kick < 0.7 ? 2 : 6) : 0;
+    this.flashT -= dt; const quiet = !!N.whole.fitted?.quiet; this.flash.visible = this.flashT > 0 && !quiet; this.light.intensity = this.flashT > 0 && !quiet ? (H.kick < 0.7 ? 2 : 6) * (p.weapon.parts?.includes('brake') ? 1.5 : 1) : 0;
 
     // reload, as a story: tip the gun, pull the magazine, bring up a fresh one, seat it, rack the handle
     const G = N.rig?.gun, r = p.reload > 0 && !G ? 1 - p.reload / p.reloadAll : 0, tip = hump(0, 0.14, 0.72, 0.98, r), out = r < 0.42 ? ramp(0.14, 0.34, r) : 1 - ramp(0.44, 0.62, r), hand = hump(0.04, 0.14, 0.64, 0.74, r), seat = hump(0.6, 0.63, 0.64, 0.7, r), rack = hump(0.76, 0.82, 0.86, 0.93, r);

@@ -50,8 +50,13 @@ export interface Whole { group: T.Group; made: Made | null; fitted: Fitted | nul
 export function wholeGun(id: string, camo: Camo, lite = false, parts: Parts = []): Whole {
   const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[], lite) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
   const own = made || bared(parts) ? null : irons(id, lite); if (own) group.add(own.group);
-  const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number]); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
+  const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number], parts.includes('quick') ? footOf(made?.parts.mag ?? u.mag) : undefined); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
   const s = fitted?.sight; return { group, made, fitted, live: own?.live, mag: u.mag ?? none, bolt: u.bolt ?? none, eye: s ? { x: s.x, y: s.y, z: s.aimZ } : { x: own?.sx ?? made?.sx ?? 0, y: own?.sy ?? made?.sy ?? u.sy, z: own?.aimZ ?? holdOf(id).aimZ }, mz: fitted?.muzzle ?? mz };
+}
+/** the middle of the lowest end of a magazine, wherever that gun's magazine ends */
+function footOf(g?: T.Group): [number, number, number] | undefined {
+  if (!g) return; const p = new T.Vector3(), all: T.Vector3[] = []; let low = Infinity; g.updateMatrixWorld(true); g.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 2) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); low = Math.min(low, p.y); all.push(p.clone()); } });
+  if (!all.length) return; const lo = new T.Vector3(9, 9, 9), hi = new T.Vector3(-9, -9, -9); for (const q of all) if (q.y < low + 0.009) { lo.min(q); hi.max(q); } return [(lo.x + hi.x) / 2, low, (lo.z + hi.z) / 2];
 }
 export const buildGun = (id: string, camo?: Camo, lite = false, parts: Parts = []): T.Group => wholeGun(id, camo ?? 'issue', lite, parts).group;
 /** where shots leave a gun other people carry, and where its laser starts (null without one) */

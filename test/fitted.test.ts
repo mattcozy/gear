@@ -1,14 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { join } from '../src/client/progress';
-import { blank as blankSave } from '../src/sim/levels';
+import { PART_KILLS, blank as blankSave, partAt } from '../src/sim/levels';
 import { Bot, NORMAL, outfit } from '../src/sim/bot';
 import { DOCKYARD } from '../src/sim/dockyard';
 import type { GameMap } from '../src/sim/dockyard';
 import { BOT_PARTS, PX, kitOf } from '../src/sim/kit';
 import { Match, TDM } from '../src/sim/match';
 import { Nav } from '../src/sim/nav';
-import { PARTS, SLOTS, cleanParts, packParts, partsFor, unpackParts, withParts, type PartId } from '../src/sim/parts';
+import { PACKED, PARTS, SLOTS, cleanParts, packParts, partsFor, unpackParts, withParts, type PartId } from '../src/sim/parts';
 import { aimFovOf, idle, type Command, type Player } from '../src/sim/player';
+import { getSnap, putSnap } from '../src/net/wire';
 import { Space } from '../src/sim/solid';
 import { TICK } from '../src/sim/tuning';
 import { BUCKER, PISTOL, PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Weapon } from '../src/sim/weapons';
@@ -81,14 +82,26 @@ describe('fitted guns in a match', () => {
   });
   it('kills score for the gun, and what falls carries its attachments', () => { const g = withParts(withCamo(WEAPONS.m4, 'gold'), ['dot', 'mag']), { m, p } = alone(g), foe = m.add('b', 1, false, kitOf([g, PISTOL])); foe.protection = 0; m.damage(foe, p, 200, false, { x: 0, y: 0, z: 1 }, foe, 5, p.weapon.name); expect(p.kills).toBe(1); expect(m.drops[0]).toMatchObject({ weapon: 'm4', camo: 'gold', parts: ['dot', 'mag'] }); });
   it('a new camo keeps the attachments, and never leaks onto the bare gun', () => { const g = withCamo(fit('m4', 'mag'), 'red'); expect(g.parts).toEqual(['mag']); expect(withCamo(WEAPONS.m4, 'red').parts).toBeUndefined(); expect(withCamo(WEAPONS.m4, 'red').magazine).toBe(30); });
-  it('every mix fits in a byte and comes back the same', () => { for (const w of [...PRIMARIES, ...SECONDARIES]) { const all = SLOTS.map(([s]) => [null, ...partsFor(w).filter((p) => p.slot === s)]); for (const a of all[0]) for (const b of all[1]) for (const c of all[2]) for (const d of all[3]) { const ids = cleanParts(w, [a, b, c, d].map((p) => p?.id)), n = packParts(ids); expect(n).toBeLessThan(256); expect(cleanParts(w, unpackParts(n))).toEqual(ids); } } for (const x of [null, 'x', -1, 1.5, NaN, 1e9]) expect(Array.isArray(unpackParts(x))).toBe(true); });
+  it('every mix fits in two bytes and comes back the same', () => { for (const w of [...PRIMARIES, ...SECONDARIES]) { const all = SLOTS.map(([s]) => [null, ...partsFor(w).filter((p) => p.slot === s)]); for (const a of all[0]) for (const b of all[1]) for (const c of all[2]) for (const d of all[3]) { const ids = cleanParts(w, [a, b, c, d].map((p) => p?.id)), n = packParts(ids); expect(n).toBeLessThan(PACKED); expect(cleanParts(w, unpackParts(n))).toEqual(ids); } } for (const x of [null, 'x', -1, 1.5, NaN, 1e9]) expect(Array.isArray(unpackParts(x))).toBe(true); });
+});
+
+describe('the four newer ones', () => {
+  const climb = (g: Weapon, c: Partial<Command>) => { const { m, p } = alone(g); go(m, p, 0.6, c); go(m, p, TICK, { ...c, fire: true }); return { up: p.kickUp }; };
+  it('each is a trade: better at one thing, worse at another', () => {
+    const m = WEAPONS.m4, h = fit('m4', 'holo'), b = fit('m4', 'brake'), q = fit('m4', 'quick'), g = fit('m4', 'grip'); expect(h.aimFov).toBeLessThan(m.aimFov); expect(h.aimTime).toBeGreaterThan(fit('m4', 'dot').aimTime);
+    expect(climb(b, {}).up).toBeLessThan(climb(m, {}).up * 0.85); expect(b.silenced).toBe(false); expect(q.reload / m.reload).toBeCloseTo(0.76); expect(q.reloadEmpty! / m.reloadEmpty!).toBeCloseTo(0.76); expect(q.magazine).toBeLessThan(m.magazine); expect(g.aimTime).toBeLessThan(m.aimTime); expect(g.hipSpread).toBeGreaterThan(m.hipSpread);
+  });
+  it('an angled grip has you ready sooner after a sprint', () => { const wait = (w: Weapon) => { const { m, p } = alone(w); go(m, p, 0.6, { forward: 1, sprint: true }); expect(p.sprinting).toBe(true); let n = 0; do { go(m, p, TICK, {}); n++; } while (p.sprintOut > 0 && n < 90); return n; }; expect(wait(fit('m4', 'grip'))).toBeLessThan(wait(WEAPONS.m4)); });
+  it('what falls keeps every attachment on the way to a friend', () => { const w = WEAPONS.m4, ids = cleanParts(w, ['holo', 'brake', 'grip']), who = packParts(ids); expect(who).toBeGreaterThan(255); expect(unpackParts(who)).toEqual(ids);
+    const item = { id: 7, kind: 'ammo', who, x: 1, y: 0, z: -4, a: 1, b: 2 }, frag = { ...item, id: 8, kind: 'frag', who: 3 }, got = getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, streak: 0, earned: 0, bonus: 0, clock: 1, phase: 1, scores: [0], poses: [], out: { mine: false, own: [0, 0], doubles: [], foams: [] }, moving: [], still: [item, frag], events: [] }, null) as never)!; expect(got.still).toEqual([item, frag]); });
+  it('everyone keeps what they had earned: the older ones come first, at the same kills as before', () => { const old = ['dot', 'lens', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser', 'bipod', 'airburst', 'dual'], was = [5, 12, 20, 32, 48, 70, 100]; for (const w of [...PRIMARIES, ...SECONDARIES]) { const all = partsFor(w), n = all.filter((p) => old.includes(p.id)).length; all.forEach((p, i) => { expect(old.includes(p.id)).toBe(i < n); expect(partAt(w.id, p.id)).toBe(i < n ? was[i] : PART_KILLS[i]); }); expect(all.length).toBeLessThanOrEqual(PART_KILLS.length); } });
 });
 
 describe('bots and attachments', () => {
   it('bring some now and then, never what they can\'t use', () => { for (const S of ['easy', 'normal'] as const) { const r = rng(9); let n = 0; for (let i = 0; i < 600; i++) { const w = PRIMARIES[i % PRIMARIES.length], g = outfit(kitOf([w, PISTOL]), S, r).guns[0]; if (g.parts) n++; for (const p of g.parts ?? []) expect(BOT_PARTS[S].knows).toContain(p); expect(!!g.scope).toBe(!!w.scope); } expect(n).toBeGreaterThan(60); expect(n).toBeLessThan(330); } });
   it('the same match comes out the same every time, down to the attachments', () => {
     const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1)), play = () => { const r = rng(21), m = new Match(DOCKYARD, r, RULES), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, outfit(kitOf([PRIMARIES[i], PISTOL]), 'normal', m.random)), m, nav, NORMAL, r)); for (let i = 0; i < 60 * 15; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); m.events = []; } return JSON.stringify([m.scores, m.players.map((p) => [p.x, p.z, p.ammo, p.spare, p.kills, p.weapon.parts])]); };
-    const a = play(); expect(play()).toBe(a); expect(a).toMatch(/dot|mag|gyro|feed|laser|barrel|silencer|choke/);
+    const a = play(); expect(play()).toBe(a); expect(a).toMatch(/dot|mag|gyro|feed|laser|barrel|silencer|choke|holo|brake|quick|grip/);
   }, 30000);
 });
 
@@ -99,5 +112,5 @@ describe('saved loadouts', () => {
   it('an old save loads untouched, with nothing attached', () => { const p = readProfile(structuredClone(old)); expect(p.loadouts[0]).toMatchObject({ ...old.loadouts[0], parts1: [], parts2: [] }); expect(p.record.kills).toBe(7); expect(gunOf(p.loadouts[0], 'primary')).toBe(withCamo(WEAPONS.m4, 'gold')); });
   it('attachments are saved for each gun and cleaned on the way in', () => { const s: any = structuredClone(old); Object.assign(s.loadouts[0], { parts1: ['mag', 'dot', 'lens', 'choke', 7], parts2: ['laser'] }); const l = readProfile(s).loadouts[0]; expect(l.parts1).toEqual(['dot', 'mag']); const g = gunOf(l, 'primary'); expect(g).toMatchObject({ camo: 'gold', parts: ['dot', 'mag'], magazine: 44 }); expect(kit(l).guns[1].parts).toEqual(['laser']); expect(readProfile(JSON.parse(JSON.stringify({ loadouts: [l] }))).loadouts[0]).toEqual(l); expect(gunOf(l, 'primary')).toBe(g); });
   it('another gun drops what doesn\'t fit it', () => { const l = profile.loadouts[0]; Object.assign(l, { primary: 'm4', parts1: ['dot', 'silencer', 'feed'] }); saveProfile(); expect(l.parts1).toHaveLength(3); l.primary = 'ripper'; expect(gunOf(l, 'primary').parts).toEqual(['dot', 'feed']); saveProfile(); expect(l.parts1).toEqual(['dot', 'feed']); });
-  it('the ready-made ones only carry what fits', () => { for (const l of READY) { expect(l.parts1.length).toBeGreaterThan(1); expect(cleanParts(WEAPONS[l.primary], l.parts1)).toHaveLength(l.parts1.length); expect(cleanParts(WEAPONS[l.secondary], l.parts2)).toHaveLength(l.parts2.length); } expect(PARTS).toHaveLength(12); });
+  it('the ready-made ones only carry what fits', () => { for (const l of READY) { expect(l.parts1.length).toBeGreaterThan(1); expect(cleanParts(WEAPONS[l.primary], l.parts1)).toHaveLength(l.parts1.length); expect(cleanParts(WEAPONS[l.secondary], l.parts2)).toHaveLength(l.parts2.length); } expect(PARTS).toHaveLength(16); });
 });
