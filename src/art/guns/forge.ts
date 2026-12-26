@@ -4,9 +4,10 @@
 import * as T from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO } from '../guns.js';
+import { COATS, stir } from '../camos';
 import { Batch, cloth, gunmetal, poly, rbox } from '../materials.js';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
-import type { Camo } from '../../sim/weapons';
+import { isEarned, type Camo } from '../../sim/weapons';
 import type { PartId } from '../../sim/parts';
 
 export type P2 = [number, number, number?];
@@ -38,7 +39,7 @@ export type Inks = ReturnType<typeof inks>;
 /** does this gun lose its own sights? */
 export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || (!scope && parts.includes('lens'));
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
-export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: shared('camo' + camo, () => CAMO(camo)), c: new T.Color(1, 1, 1), edge: camo === 'walnut' ? 1.25 : 1.5 };
+export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: stir(shared('camo' + camo, () => CAMO(camo)), camo), c: new T.Color(1, 1, 1), edge: isEarned(camo) ? COATS[camo].edge : camo === 'walnut' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });
 
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z), UP = V(0, 1, 0), TAU = Math.PI * 2;

@@ -52,13 +52,21 @@ export interface Weapon {
 
 /** 'issue' is how a gun leaves the factory. Only guns that have a factory finish offer it. */
 export type Pattern = 'soot' | 'rebar' | 'hazard' | 'fracture' | 'takeover';
-export type Camo = 'issue' | 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold' | Pattern | `${Pattern}-dark` | `${Pattern}-lit`;
+export type Mark = 'scrim' | 'primer' | 'splinter' | 'whitewash' | 'wrapped' | 'heat' | 'tagged' | 'verdigris' | 'toolpath' | 'circuit';
+export type Rare = 'capillary' | 'quicksilver' | 'swarm' | 'porcelain' | 'awake';
+export type Earned = Mark | Rare;
+export type Camo = 'issue' | 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold' | Earned | Pattern | `${Pattern}-dark` | `${Pattern}-lit`;
 export const CAMOS: [Camo, string][] = [['silver', 'Silver'], ['red', 'Red'], ['walnut', 'Wood'], ['obsidian', 'Obsidian'], ['gold', 'Gold']];
 /** the five you earn for every gun at once. Prestige adds a blacked-out and then a glowing finish to each */
 export const PATTERNS: [Pattern, string][] = [['soot', 'Soot'], ['rebar', 'Rebar'], ['hazard', 'Hazard'], ['fracture', 'Fracture'], ['takeover', 'Takeover']];
 export const FINISHES: ['' | '-dark' | '-lit', string][] = [['', 'Plain'], ['-dark', 'Blacked out'], ['-lit', 'Glowing']];
-export const camoName = (c: Camo) => { const [id, f] = c.split('-'), n = [...CAMOS, ...PATTERNS].find(([k]) => k === id)?.[1] ?? id; return f === 'dark' ? `${n}, blacked out` : f === 'lit' ? `${n}, glowing` : n; };
-export const isCamo = (c: unknown): c is Camo => typeof c === 'string' && (CAMOS.some(([k]) => k === c) || PATTERNS.some(([k]) => FINISHES.some(([f]) => k + f === c)));
+/** ten to earn on each gun, by kills with that gun */
+export const MARKS: [Mark, string, number][] = [['scrim', 'Scrim', 20], ['primer', 'Primer', 40], ['splinter', 'Splinter', 70], ['whitewash', 'Whitewash', 100], ['wrapped', 'Wrapped', 140], ['heat', 'Heat Tint', 180], ['tagged', 'Tagged', 230], ['verdigris', 'Verdigris', 280], ['toolpath', 'Toolpath', 340], ['circuit', 'Circuit', 400]];
+/** five for every gun at once, by kills with all of them together */
+export const RARES: [Rare, string, number][] = [['capillary', 'Capillary', 250], ['quicksilver', 'Quicksilver', 500], ['swarm', 'Swarm', 1000], ['porcelain', 'Porcelain', 2000], ['awake', 'Awake', 4000]];
+export const isEarned = (c: string): c is Earned => MARKS.some(([k]) => k === c) || RARES.some(([k]) => k === c);
+export const camoName = (c: Camo) => { const [id, f] = c.split('-'), n = [...CAMOS, ...PATTERNS, ...MARKS, ...RARES].find(([k]) => k === id)?.[1] ?? id; return f === 'dark' ? `${n}, blacked out` : f === 'lit' ? `${n}, glowing` : n; };
+export const isCamo = (c: unknown): c is Camo => typeof c === 'string' && (CAMOS.some(([k]) => k === c) || isEarned(c) || PATTERNS.some(([k]) => FINISHES.some(([f]) => k + f === c)));
 
 export const AMX27: Weapon = {
   id: 'amx27',
