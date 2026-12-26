@@ -5,6 +5,7 @@ import * as T from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO } from '../guns.js';
 import { Batch, cloth, gunmetal, poly, rbox } from '../materials.js';
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import type { Camo } from '../../sim/weapons';
 import type { PartId } from '../../sim/parts';
 
@@ -18,6 +19,15 @@ const shared = (key: string, from: () => T.Material, set: Partial<T.MeshStandard
 const steelOf = () => shared('steel', () => gunmetal(BASE, 0.4), { metalness: 0.62, envMapIntensity: 1.7 }), matteOf = () => shared('matte', () => poly(BASE, 0.7)), clothOf = () => shared('cloth', () => cloth(BASE));
 const tone = (hex: string) => new T.Color(hex).multiplyScalar(LIFT);
 const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex), edge }), matte = (hex: string, edge = 1.45): Ink => ({ mat: matteOf(), c: tone(hex), edge });
+/** bare steel drawn out along the gun: fine brush lines and a few long scratches, no blotches */
+let grain: CanvasTexture | null = null;
+function brushLines() {
+  if (grain) return grain; const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d')!; let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647; x.fillStyle = '#d2d2d2'; x.fillRect(0, 0, n, n);
+  for (let i = 0; i < 1500; i++) { const v = r() < 0.5 ? 0 : 255, y = r() * n, l = 60 + r() * 420, a = r() * n; x.fillStyle = `rgba(${v},${v},${v},${0.02 + r() * 0.055})`; for (const o of [0, -n]) x.fillRect(a + o, y, l, 0.6 + r() * 1.3); }
+  x.lineCap = 'round'; for (let i = 0; i < 16; i++) { const a = r() * n, y = r() * n, l = 40 + r() * 150, d = (r() - 0.5) * 34; for (const [k, s, w] of [[1.2, 'rgba(40,42,46,.35)', 1.6], [0, 'rgba(255,255,255,.62)', 1]] as const) { x.strokeStyle = s; x.lineWidth = w; x.beginPath(); x.moveTo(a, y + k); x.lineTo(a + l, y + d + k); x.stroke(); } }
+  grain = new CanvasTexture(c); grain.colorSpace = SRGBColorSpace; grain.wrapS = grain.wrapT = RepeatWrapping; grain.anisotropy = 8; return grain;
+}
+export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => { const m = gunmetal(BASE, 0.36).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; }, { metalness: 0.62, envMapIntensity: 1.7 }), c: tone(hex), edge });
 /** the shades on the rack */
 export const inks = () => ({
   black: steel('#33373b', 2.2), blued: steel('#2b3038', 2.3), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
@@ -42,7 +52,7 @@ function trace<S extends T.Path>(pts: P2[], r: number, s: S): S {
 }
 export const ring = (cx: number, cy: number, r: number, n = 14): P2[] => Array.from({ length: n }, (_, i) => [cx + Math.cos((-i / n) * TAU) * r, cy + Math.sin((-i / n) * TAU) * r, r * 0.3] as P2);
 
-interface Cut { r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number; seg?: number }
+interface Cut { /** lean the piece: how far back it runs for every metre up */ rake?: number; r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number; seg?: number }
 /** one body of the gun. Moving parts each get their own, with the point they turn about. */
 export class Bench {
   private b = new Batch(); readonly group = new T.Group(); private n = 0;
@@ -75,7 +85,7 @@ export class Bench {
   /** the same on both sides, `x` out */
   PP(k: Ink, pts: P2[], w: number, x: number, o: Cut = {}) { this.P(k, pts, w, { ...o, x }); this.P(k, pts, w, { ...o, x: -x }); }
   /** front outline, run along the barrel from u0 to u1 */
-  F(k: Ink, pts: P2[], u0: number, u1: number, o: Cut = {}) { const s = trace(pts, o.r ?? 0.003, new T.Shape()); for (const h of o.holes ?? []) s.holes.push(trace(h, o.hr ?? 0.003, new T.Path())); this.put(k, this.solid(s, Math.abs(u1 - u0), { b: 0.0018, ...o }), o.x ?? 0, 0, -(u0 + u1) / 2, 0, 0, 0, (n) => Math.abs(n.z) > 0.12 && Math.abs(n.z) < 0.94); }
+  F(k: Ink, pts: P2[], u0: number, u1: number, o: Cut = {}) { const s = trace(pts, o.r ?? 0.003, new T.Shape()); for (const h of o.holes ?? []) s.holes.push(trace(h, o.hr ?? 0.003, new T.Path())); const G = this.solid(s, Math.abs(u1 - u0), { b: 0.0018, ...o }); if (o.rake) { G.applyMatrix4(new T.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, o.rake, 1, 0, 0, 0, 0, 1)); G.computeVertexNormals(); } this.put(k, G, o.x ?? 0, 0, -(u0 + u1) / 2, 0, 0, 0, (n) => Math.abs(n.z) > 0.12 && Math.abs(n.z) < 0.94); }
   /** seen from above: [u, x] points, `h` thick */
   T(k: Ink, pts: P2[], h: number, y: number, o: Cut = {}) { const s = trace(pts.map(([u, x, r]) => [x, u, r] as P2), o.r ?? 0.003, new T.Shape()); for (const q of o.holes ?? []) s.holes.push(trace(q.map(([u, x, r]) => [x, u, r] as P2), o.hr ?? 0.003, new T.Path())); this.put(k, this.solid(s, h, { b: 0.0018, ...o }).rotateX(-Math.PI / 2), 0, y, 0, 0, 0, 0, (n) => Math.abs(n.y) > 0.12 && Math.abs(n.y) < 0.94); }
   B(k: Ink, w: number, h: number, l: number, x: number, y: number, u: number, r = 0.002, rx = 0, rz = 0, ry = 0) { this.put(k, this.lite ? new T.BoxGeometry(w, h, l) : rbox(w, h, l, r, 1), x, y, -u, rx, ry, rz, (n) => Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)) < 0.96); }
