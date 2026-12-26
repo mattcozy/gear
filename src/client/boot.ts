@@ -19,7 +19,11 @@ async function ask(rounds = 5, again = false): Promise<WebGL2RenderingContext | 
 /** tell the people building the game, once per visit. No names, nothing about the player */
 const tell = (text: string, info: string) => { void fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, who: 'automatic', info: info.slice(0, 480) }) }).catch(() => {}); };
 let started = false;
-async function start(gl: WebGL2RenderingContext) { lent.gl = gl; await import('./main'); setTimeout(() => put(KEY, null), 6000); addEventListener('pagehide', () => put(KEY, null)); }
+async function start(gl: WebGL2RenderingContext) { lent.gl = gl; step('files'); await import('./main'); step('menu'); setTimeout(() => put(KEY, null), 6000); }
+/** how far this start has got, for the report the next visit sends if this one dies */
+const step = (s: string) => { if (get(KEY)) { put(KEY + '.at', s); } };
+// leaving or switching away while it loads is not a crash
+const left = () => put(KEY, null); addEventListener('pagehide', left); document.addEventListener('visibilitychange', () => { if (document.hidden) left(); });
 // consoles bring back a page exactly as it was left, even days later: an unfinished or failed start is never worth bringing back
 addEventListener('pageshow', (e) => { if (e.persisted && document.getElementById('boot')) location.reload(); });
 function refused() {
@@ -34,6 +38,6 @@ function refused() {
 }
 void (async () => {
   // the last visit never got as far as the menu: whatever this device was asked to do was too much, so start with the plainest graphics
-  const fell = Number(get(KEY)) || 0; lent.plain = fell > 0; put(KEY, String(fell + 1)); if (fell) tell('The last visit stopped while starting', `${fell} in a row | ${innerWidth}x${innerHeight} | ${navigator.userAgent}`);
+  const fell = Number(get(KEY)) || 0, at = get(KEY + '.at') ?? 'graphics'; put(KEY + '.at', 'graphics'); lent.plain = fell > 0; put(KEY, String(fell + 1)); if (fell) tell('The last visit stopped while starting', `${fell} in a row, at: ${at} | ${innerWidth}x${innerHeight} | ${navigator.userAgent}`);
   const gl = await ask(); lent.why = why; if (!gl) { put(KEY, null); return refused(); } void start(gl);
 })();
