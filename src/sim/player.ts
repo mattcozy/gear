@@ -228,8 +228,10 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     if (mag < 0.1) { wx = -sin; wz = -cos; } const turn = Math.min(1, S.steer * dt), sx = p.slideX + wx * turn, sz = p.slideZ + wz * turn, sl = Math.hypot(sx, sz); if (sl > 0.2) { p.slideX = sx / sl; p.slideZ = sz / sl; }
     tx = p.slideX * v; tz = p.slideZ * v; grip = 30; if (p.slide <= 0) p.crouching = !canStand(p, space);
   } else if (p.slide > 0) {
-    p.slide -= dt; const k = clamp(p.slide / slideTime(p), 0, 1), v = MOVE.slideEndSpeed + (p.slidePace - MOVE.slideEndSpeed) * k;
-    tx = p.slideX * v; tz = p.slideZ * v; grip = 30;
+    p.slide -= dt; const k = clamp(p.slide / slideTime(p), 0, 1), out = c.sprint && fwd > 0.35 && !p.winded ? MOVE.slideInto : MOVE.slideEndSpeed, v = out + (p.slidePace - out) * k ** MOVE.slideEase;
+    // it leans towards where you push, or where you look with your hands off the stick
+    const wx = mag < 0.1 ? -sin : side * cos - fwd * sin, wz = mag < 0.1 ? -cos : -side * sin - fwd * cos, turn = Math.min(1, MOVE.slideSteer * dt), sx = p.slideX + wx * turn, sz = p.slideZ + wz * turn, sl = Math.hypot(sx, sz); if (sl > 0.2) { p.slideX = sx / sl; p.slideZ = sz / sl; }
+    tx = p.slideX * v; tz = p.slideZ * v; grip = MOVE.slideGrip;
     if (p.slide <= 0) p.crouching = !canStand(p, space);
   } else {
     const top = p.sprinting || (p.hop && wantsSprint) ? MOVE.sprint : p.crouching && p.grounded ? MOVE.crouch : MOVE.walk;
@@ -291,7 +293,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
 /** where your eyes are heading. Jump Boots and Stim Slide have you reach down to your feet. */
 function settleEye(p: Player, dt: number) {
   if (p.reel || p.cling) p.height = MOVE.height;
-  const down = p.rig >= 0 && (p.kit.gear === 'boots' || p.kit.gear === 'stim'); p.eye += ((p.slide > 0 || p.roll > 0 ? MOVE.slideEye : p.crouching ? MOVE.crouchEye : down ? 1.18 : MOVE.eye) - p.eye) * ease(p.roll > 0 ? 22 : 14, dt);
+  const down = p.rig >= 0 && (p.kit.gear === 'boots' || p.kit.gear === 'stim'); p.eye += ((p.slide > 0 || p.roll > 0 ? MOVE.slideEye : p.crouching ? MOVE.crouchEye : down ? 1.18 : MOVE.eye) - p.eye) * ease(p.roll > 0 ? 22 : p.slide > 0 ? 12 : 14, dt);
 }
 const handsOnGear = (p: Player) => p.rig >= 0 || !!p.reel;
 

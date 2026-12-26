@@ -30,16 +30,23 @@ export const MOVE = {
   sprintOut: 0.1,
 
   slideTime: 0.62,
-  slideSpeed: 10.05,
-  slideEndSpeed: 4.9,
+  slideSpeed: 11.05,
+  slideEndSpeed: 5.4,
+  /** still holding sprint: a slide settles into the run instead of dropping below it and picking up again */
+  slideInto: 6.5,
+  /** how the speed goes: 1 is a straight line, more spends it early and glides out */
+  slideEase: 1.5,
+  /** how hard a slide leans towards where you look or push, and how fast it gets going */
+  slideSteer: 1.5,
+  slideGrip: 20,
   /** wait after a slide ends, however it ends, before the next one */
   slideCooldown: 0.2,
   /** pressing slide again this close to the end of one asks for the next. Earlier than that stands you up. */
   slideBuffer: 0.2,
   /** full push only comes back this long after a slide. Straight away you only get `slideTired`: the one number for how much chaining pays.
-      6.2 is no faster than sprinting, 7.2 about 3% (6% in a short dash), 8.4 about 6% (9%). */
+      Chaining nonstop is worth about 5% over sprinting at 7.5. */
   slideRest: 1.1,
-  slideTired: 7.8,
+  slideTired: 7.55,
   /** firing or aiming in a slide: 'ends' it once `slideGun` seconds have gone, 'waits' until it is over, or is 'free' for everyone. Evasion is always free. */
   slideFire: 'ends' as 'ends' | 'waits' | 'free',
   slideGun: 0.3,
