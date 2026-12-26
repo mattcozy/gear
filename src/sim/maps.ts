@@ -6,6 +6,7 @@ import { STACK } from './map_stack';
 import { HX as STORE_X, HZ as STORE_Z, ROOFS as STORE_ROOFS, STORE_GAPS, STORE_SKY, STORE_SOLIDS, STORE_SPAWNS, STORE_TARGETS } from './map_store';
 import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } from './map_office';
 import { RISE_MAP, ROOM, SUITE, SUITE_GAPS, WARD, WARD_GAPS } from './map_rise';
+import { MORE } from './spawn_more';
 import { MUJIN_RAW } from './map_mujin';
 import { BATH_GAPS, BATHS_SOLIDS, BATHS_SPAWNS, BATHS_TARGETS, ROOFS, ground as bathGround, inPool } from './map_baths';
 
@@ -40,5 +41,7 @@ export const RISE: GameMap = { ...RISE_MAP, solids: [...RISE_MAP.solids, ...roof
 export const MUJIN: GameMap = MUJIN_RAW;
 export { STACK };
 export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN];
+// the places set by hand come first: `home` counts from the start of the list
+for (const m of MAPS) if (m.spawns.length < 40) m.spawns.push(...MORE[m.id].map(([x, y, z, yaw]) => ({ x, y, z, yaw })));
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;
 export type { GameMap };

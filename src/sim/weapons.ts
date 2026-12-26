@@ -64,16 +64,16 @@ export const AMX27: Weapon = {
   category: 'Assault rifle',
   auto: true,
   silenced: false,
-  damage: 32,
+  damage: 33,
   headMultiplier: 1.4,
-  range: 24,
-  falloff: 0.025,
+  range: 28,
+  falloff: 0.022,
   minDamage: 0.6,
   magazine: 30,
   reserve: 90,
-  interval: 0.095,
+  interval: 0.086,
   reload: 2.2,
-  aimTime: 0.2,
+  aimTime: 0.185,
   aimFov: 52,
   moveScale: 1,
   hipSpread: 0.022,
@@ -125,8 +125,8 @@ export const RIPPER: Weapon = {
 };
 /** Two shells and a huge shove. One shot kills in a doorway. */
 export const S769: Weapon = {
-  id: '769', name: '769', category: 'Shotgun', auto: false, silenced: false, damage: 18, headMultiplier: 1.2, range: 7, falloff: 0.075, minDamage: 0.15, pellets: 10,
-  magazine: 2, reserve: 24, interval: 0.2, reload: 1.5, aimTime: 0.22, aimFov: 60, moveScale: 1.03, hipSpread: 0.062, hipSpreadMoving: 0.004, hipSpreadMax: 0.075, aimSpread: 0.042,
+  id: '769', name: '769', category: 'Shotgun', auto: false, silenced: false, damage: 17, headMultiplier: 1.2, range: 6.5, falloff: 0.08, minDamage: 0.15, pellets: 10,
+  magazine: 2, reserve: 24, interval: 0.24, reload: 1.55, aimTime: 0.22, aimFov: 60, moveScale: 1.03, hipSpread: 0.062, hipSpreadMoving: 0.004, hipSpreadMax: 0.075, aimSpread: 0.042,
   recoil: [[0.05, 0.004], [0.055, -0.006]], recoilLoop: 2, camo: 'walnut',
 };
 /** One round, one kill to the body or head. Slow, heavy, useless from the hip. */

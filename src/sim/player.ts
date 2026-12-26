@@ -363,7 +363,8 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   stepParts(p, aiming, dt); feed(p, dt);
   p.fireWait -= dt; p.sinceShot += dt;
   if (p.sinceShot > 0.2) p.shots = 0;
-  p.bloom = Math.max(0, p.bloom - dt * 3.4);
+  // it holds while you keep firing, and closes up fast once you stop
+  if (p.sinceShot > w.interval + 0.05) p.bloom = Math.max(0, p.bloom - dt * BLOOM.settle);
   const settle = ease(p.sinceShot > w.interval * 1.6 ? 7 : 0.9, dt); p.kickUp -= p.kickUp * settle; p.kickRight -= p.kickRight * settle;
   const push = ease(34, dt); p.punchUp += (p.kickUp - p.punchUp) * push; p.punchRight += (p.kickRight - p.punchRight) * push;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; const n = Math.min(w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; on('reloaded'); } }
@@ -406,16 +407,18 @@ export function tryFire(p: Player, c: Command): boolean {
   if (held && !w.auto) return false;
   p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; p.calm = 0; p.rested[p.slot] = 0; return true;
 }
+/** hip fire opens up with every shot: `by` is how many times wider than the first shot it gets, for each kind of gun. Aiming down sights has none */
+export const BLOOM = { shot: 0.14, settle: 3.2, by: { 'Assault rifle': 1.35, SMG: 1, LMG: 1.1, Pistol: 1.5 } as Partial<Record<Weapon['category'], number>> } as const;
 /** how hard every gun kicks, over the pattern it was given */
 const KICK = 1.25;
 export function kick(p: Player) {
   const [u, r] = recoilAt(p.weapon, p.shots), s = KICK * (1 - p.aim * 0.15) * (p.bipod >= 1 ? PX.bipod.kick : 1);
-  p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + 0.17);
+  p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + BLOOM.shot * (1 - p.aim));
 }
 export function spreadOf(p: Player): number {
   const w = p.weapon, moving = Math.min(1, Math.hypot(p.vx, p.vz) / MOVE.walk);
-  const hip = Math.min(w.hipSpreadMax, (w.hipSpread + w.hipSpreadMoving * moving + (p.grounded || p.cling || wearing(p, 'kickback') ? 0 : 0.014) + p.bloom * 0.02) * (p.crouching && !w.pellets ? 0.75 : 1));
-  return hip + (w.aimSpread - hip) * p.aim * p.aim;
+  const hip = Math.min(w.hipSpreadMax, (w.hipSpread + w.hipSpreadMoving * moving + (p.grounded || p.cling || wearing(p, 'kickback') ? 0 : 0.014) ) * (p.crouching && !w.pellets ? 0.75 : 1));
+  const wide = hip + w.hipSpread * (BLOOM.by[w.category] ?? 0) * p.bloom * (p.bipod >= 1 ? 0.5 : 1); return wide + (w.aimSpread - wide) * p.aim * p.aim;
 }
 export const eyeOf = (p: Player): Vec3 => ({ x: p.x, y: p.y + p.eye, z: p.z });
 /** where shots go: your view, plus recoil */

@@ -6,7 +6,7 @@ export type EquipId = 'frag' | 'tknife' | 'thermite' | 'flash' | 'mine' | 'glass
 export interface Equipment { id: EquipId; name: string; short: string; about: string; /** metres per second, and extra lift */ throw: number; lift: number; gravity: number }
 export const EQUIPMENT: Equipment[] = [
   { id: 'frag', name: 'Frag', short: 'FRAG', about: 'Hold to cook it. Goes off 2.6 seconds after you pull the pin, in your hand if you wait.', throw: 17, lift: 3, gravity: 13 },
-  { id: 'tknife', name: 'Throwing knife', short: 'KNIFE', about: 'One hit kills. Walk over it to pick it back up.', throw: 31, lift: 0.9, gravity: 6 },
+  { id: 'tknife', name: 'Throwing knife', short: 'KNIFE', about: 'One hit kills. Your knives are marked where they land: walk over one to get it back.', throw: 31, lift: 0.9, gravity: 6 },
   { id: 'thermite', name: 'Thermite', short: 'THERM', about: 'Sticks where it lands and burns for 4.5 seconds.', throw: 17, lift: 2.4, gravity: 13 },
   { id: 'flash', name: 'Flashbang', short: 'FLASH', about: 'Blinds anyone looking its way, you included.', throw: 18, lift: 3, gravity: 13 },
   { id: 'mine', name: 'Landmine', short: 'MINE', about: 'Arms after a second, then waits for a foot.', throw: 7, lift: 1, gravity: 13 },
@@ -16,7 +16,7 @@ export const equipOf = (id: string) => EQUIPMENT.find((e) => e.id === id) ?? EQU
 
 export const FX = {
   frag: { fuse: 2.6, damage: 150, radius: 5.2 }, flash: { fuse: 1.5, radius: 18 }, thermite: { time: 4.5, radius: 2.3, perSecond: 36 },
-  mine: { arm: 1.2, trigger: 1.4, damage: 130, radius: 4, life: 90 }, glass: { time: 14, radius: 2, cut: 4, every: 0.5, slow: 0.55 }, tknife: { life: 20 },
+  mine: { arm: 1.2, trigger: 1.4, damage: 130, radius: 4, life: 90 }, glass: { time: 14, radius: 2, cut: 4, every: 0.5, slow: 0.55 }, tknife: { life: 60, /** seconds stuck before it can be taken, and before one out of reach drops */ rest: 0.15, loose: 0.7, near: 1.5, reach: 2 },
 } as const;
 
 /* Augments: one implant in the body, one in the hands, one in the head. They work all match and never need a button. Each is strong in one situation and does nothing in the rest: that is the balance. Numbers are here, what each does is where it happens (look for `has(p,`). */

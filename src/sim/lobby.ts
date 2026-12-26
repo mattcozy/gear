@@ -5,7 +5,11 @@ export type Mode = 'tdm' | 'ffa';
 export interface Setup { map: string; mode: Mode; mates: number; foes: number; rivals: number; skill: 'easy' | 'normal'; limit: Record<Mode, number>; minutes: number }
 
 export const LOBBY = { seats: 8 } as const;
-export const SETUP: Setup = { map: 'dockyard', mode: 'tdm', mates: 3, foes: 4, rivals: 7, skill: 'normal', limit: { tdm: 50, ffa: 25 }, minutes: 10 };
+/** kills to win: what the lobby offers */
+export const LIMITS: Record<Mode, number[]> = { tdm: [50, 75, 100, 150], ffa: [20, 30, 40, 60] };
+/** what each offer was before they all went up, so a saved lobby moves up with them */
+export const WERE: Record<Mode, number[]> = { tdm: [25, 50, 75, 100], ffa: [10, 15, 25, 40] };
+export const SETUP: Setup = { map: 'dockyard', mode: 'tdm', mates: 3, foes: 4, rivals: 7, skill: 'normal', limit: { tdm: 75, ffa: 30 }, minutes: 10 };
 export const BOT_NAMES = ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brandt', 'Achebe', 'Kowalski', 'Moreau', 'Haddad', 'Varga'];
 
 export class Lobby {

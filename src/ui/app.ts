@@ -9,7 +9,7 @@ import { setQuality, MAXL } from '../art/materials.js';
 import { view } from '../art/renderer';
 import { OPERATORS, operatorOf } from '../art/operators';
 import { MAPS, mapOf } from '../sim/maps';
-import { LOBBY, Lobby, type Member, type Mode, type Setup } from '../sim/lobby';
+import { LIMITS, LOBBY, Lobby, type Member, type Mode, type Setup } from '../sim/lobby';
 import { FFA, TDM, type Match, type Rules } from '../sim/match';
 import type { Player } from '../sim/player';
 import type { Summary } from '../sim/levels';
@@ -153,7 +153,7 @@ function matchSheet() {
   let side: 'map' | 'rules' = 'map'; const box = h('div', { class: 'setup' }), num = <K extends 'mates' | 'foes' | 'rivals' | 'minutes'>(label: string, k: K, opts: [number, string][], note = '') => seg(label, () => S[k], (v) => { S[k] = v; keepSetup(); }, opts, note), plain = (...n: number[]): [number, string][] => n.map((x) => [x, String(x)]);
   const paint = () => { box.dataset.side = side; repaint(box, tabs<'map' | 'rules'>([['map', 'Map'], ['rules', 'Rules']], side, (v) => { side = v; paint(); }), mapPick(() => S.map, (id) => { S.map = id; keepSetup(); }), h('div', { class: 'rules' },
     seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all']], S.mode === 'ffa' ? 'Everyone for themselves.' : 'Your side against theirs.'),
-    seg('Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, S.mode === 'ffa' ? plain(10, 15, 25, 40) : plain(25, 50, 75, 100)),
+    seg('Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
     ...(room.hosting ? [seg('Fill with bots', () => (S.mode === 'ffa' ? S.rivals : S.foes && Math.max(S.mates + 1, S.foes)), (v) => { if (S.mode === 'ffa') S.rivals = v; else { S.foes = v; S.mates = Math.max(0, v - 1); } keepSetup(); }, S.mode === 'ffa' ? [[0, 'None'], [3, 'To 4'], [5, 'To 6'], [7, 'To 8']] : [[0, 'None'], [2, '2v2'], [3, '3v3'], [4, '4v4']], 'Bots take the places your friends don’t.')] : S.mode === 'ffa' ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Bots with you', 'mates', plain(0, 1, 2, 3)), num('Bots against you', 'foes', plain(0, 1, 2, 3, 4))]),
     seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy'], ['normal', 'Normal']], 'Easy bots earn 75% of the points.'), num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']]))); };
   paint(); modal('Match setup', [box], draw, { cls: 'wide setting-up' });

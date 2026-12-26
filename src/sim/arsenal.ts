@@ -3,14 +3,14 @@ import type { Weapon } from './weapons';
 
 /** The all-rounder: quick, tame, a little less bite than the AMX 27. */
 export const M4: Weapon = {
-  id: 'm4', name: 'M4', category: 'Assault rifle', auto: true, silenced: false, damage: 28, headMultiplier: 1.4, range: 26, falloff: 0.024, minDamage: 0.6,
-  magazine: 30, reserve: 90, interval: 0.08, reload: 2.05, reloadEmpty: 2.45, aimTime: 0.19, aimFov: 52, moveScale: 1.01, hipSpread: 0.022, hipSpreadMoving: 0.012, hipSpreadMax: 0.055, aimSpread: 0.0011,
+  id: 'm4', name: 'M4', category: 'Assault rifle', auto: true, silenced: false, damage: 28, headMultiplier: 1.4, range: 30, falloff: 0.021, minDamage: 0.6,
+  magazine: 30, reserve: 90, interval: 0.072, reload: 2.05, reloadEmpty: 2.45, aimTime: 0.175, aimFov: 52, moveScale: 1.01, hipSpread: 0.022, hipSpreadMoving: 0.012, hipSpreadMax: 0.055, aimSpread: 0.0011,
   recoil: [[0.0078, 0.0004], [0.0072, -0.001], [0.0068, -0.0016], [0.0062, -0.001], [0.0056, 0.0008], [0.0052, 0.002], [0.0048, 0.0024], [0.0044, 0.0014], [0.0042, -0.0008], [0.0042, -0.0022], [0.0042, -0.0024], [0.0042, -0.001], [0.0042, 0.001], [0.0042, 0.0022]], recoilLoop: 8, camo: 'issue',
 };
 /** Slow, hard hits that climb straight up. The screen on its side counts for you. */
 export const WARMONGER: Weapon = {
-  id: 'warmonger', name: 'Warmonger', category: 'Assault rifle', auto: true, silenced: false, damage: 37, headMultiplier: 1.4, range: 28, falloff: 0.022, minDamage: 0.62,
-  magazine: 30, reserve: 90, interval: 0.115, reload: 2.35, reloadEmpty: 2.8, aimTime: 0.23, aimFov: 50, moveScale: 0.97, hipSpread: 0.025, hipSpreadMoving: 0.015, hipSpreadMax: 0.06, aimSpread: 0.0011,
+  id: 'warmonger', name: 'Warmonger', category: 'Assault rifle', auto: true, silenced: false, damage: 37, headMultiplier: 1.4, range: 31, falloff: 0.02, minDamage: 0.62,
+  magazine: 30, reserve: 90, interval: 0.114, reload: 2.35, reloadEmpty: 2.8, aimTime: 0.21, aimFov: 50, moveScale: 0.97, hipSpread: 0.025, hipSpreadMoving: 0.015, hipSpreadMax: 0.06, aimSpread: 0.0011,
   recoil: [[0.0125, 0.0008], [0.0115, 0.0014], [0.011, 0.0006], [0.0102, -0.0012], [0.0095, -0.0022], [0.009, -0.0014], [0.0085, 0.0008], [0.0082, 0.0024], [0.008, 0.002], [0.008, -0.0004], [0.008, -0.0022], [0.008, -0.0014]], recoilLoop: 6, camo: 'issue',
 };
 /** One round at a time, bolt worked by hand. Lighter and quicker to the eye than the SN-PR67, with less zoom. */
@@ -33,8 +33,8 @@ export const MP60: Weapon = {
 };
 /** Four barrels, four shells, one very short conversation. */
 export const QUAD: Weapon = {
-  id: 'quad', name: 'Quad Ranger', category: 'Shotgun', auto: false, silenced: false, damage: 15, headMultiplier: 1.2, range: 6, falloff: 0.085, minDamage: 0.12, pellets: 10,
-  magazine: 4, reserve: 16, interval: 0.24, reload: 2.7, aimTime: 0.2, aimFov: 60, moveScale: 1.04, hipSpread: 0.07, hipSpreadMoving: 0.004, hipSpreadMax: 0.085, aimSpread: 0.05,
+  id: 'quad', name: 'Quad Ranger', category: 'Shotgun', auto: false, silenced: false, damage: 14.5, headMultiplier: 1.2, range: 5.6, falloff: 0.09, minDamage: 0.12, pellets: 10,
+  magazine: 4, reserve: 16, interval: 0.27, reload: 2.7, aimTime: 0.2, aimFov: 60, moveScale: 1.04, hipSpread: 0.07, hipSpreadMoving: 0.004, hipSpreadMax: 0.085, aimSpread: 0.05,
   recoil: [[0.046, -0.005], [0.05, 0.007], [0.054, -0.008], [0.058, 0.006]], recoilLoop: 4, camo: 'issue',
 };
 /** Short, fast and light. Racks from the front. */

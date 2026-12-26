@@ -11,7 +11,7 @@ import { AUG, FX, GX, PX, equipOf, gearOf, kitOf, type EquipId, type Kit } from 
 import { KNIFE_OFFER, award, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
 import { Gear2, shieldHit, type Can, type Double, type Foam, type Gear2Event } from './gear2';
 import { Implants, gearMost, passThrough, soaked } from './augments';
-import type { GameMap } from './dockyard';
+import type { GameMap, Spawn } from './dockyard';
 
 export type GameEvent = Gear2Event
   | { type: 'move'; who: number; what: MoveEvent; speed: number }
@@ -50,9 +50,9 @@ export const DROP_LIFE = 20;
 
 export type Phase = 'warmup' | 'live' | 'over';
 export interface Rules { mode: 'tdm' | 'ffa' | 'practice'; limit: number; seconds: number; warmup: number }
-export const TDM: Rules = { mode: 'tdm', limit: 50, seconds: 600, warmup: 3 };
+export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 3 };
 /** everyone for themselves: each player is a team of one */
-export const FFA: Rules = { mode: 'ffa', limit: 25, seconds: 600, warmup: 3 };
+export const FFA: Rules = { mode: 'ffa', limit: 30, seconds: 600, warmup: 3 };
 export const PRACTICE: Rules = { mode: 'practice', limit: Infinity, seconds: Infinity, warmup: 0 };
 
 /** one player's numbers, for the scoreboard and records */
@@ -63,6 +63,9 @@ export interface Target { x: number; y: number; z: number; yaw: number; health: 
 const ROUND_FALL = 13;
 /** an airburst round is asleep until it is far enough from the gun */
 const ready = (r: Round) => !!r.air && Math.hypot(r.x - r.air.x, r.y - r.air.y, r.z - r.air.z) >= PX.airburst.safe;
+
+/** choosing where people come back: metres and seconds */
+const SPAWN = { /** nobody wants an enemy this near */ close: 16, /** and past this it makes no difference */ far: 30, fell: 6, came: 5, /** how far ahead of a running enemy to look */ ahead: 1 } as const;
 
 export class Match {
   readonly space: Space;
@@ -107,23 +110,37 @@ export class Match {
 
   respawn(p: Player) { const s = this.pickSpawn(p); spawn(p, s.x, s.y, s.z, s.yaw); this.events.push({ type: 'spawn', who: p.id }); }
 
-  /** Away from enemies and out of their sight, close to teammates, with a little chance. First spawns use your team's side. */
+  /** who died where, and who came back where, in the last few seconds. Both make a bad place to put somebody */
+  private graves: { x: number; y: number; z: number; team: number; who: number; t: number }[] = []; private came: { s: Spawn; team: number; t: number }[] = [];
+  /** Out of every enemy's sight and way, near teammates who aren't in a fight, away from where people just died. The first spawn of a match is your own end of the map.
+      Lines of sight cost the most to work out and can only lower a place's score, so places are tried from the best down until nothing left can win. */
   pickSpawn(p: Player) {
-    const foes = this.players.filter((q) => q !== p && q.alive && q.team !== p.team), friends = this.players.filter((q) => q !== p && q.alive && q.team === p.team);
-    let best = this.map.spawns[0], score = -Infinity;
-    for (const s of this.map.spawns) {
-      let v = this.random() * 5; const eye = { x: s.x, y: s.y + MOVE.eye, z: s.z };
-      if (this.time < 1 && this.rules.mode !== 'ffa') v += (p.team === 0 ? -s[this.map.side] : s[this.map.side]) * 2;
-      for (const f of foes) {
-        const d = Math.hypot(f.x - s.x, f.z - s.z);
-        if (d < 12) v -= (12 - d) * 5;
-        v += Math.min(d, 30) * 0.35;
-        if (d < 40 && this.space.clear(eye, eyeOf(f))) v -= 30;
+    const now = this.time, S = SPAWN, first = now < 1 && this.rules.mode !== 'ffa', foes = this.players.filter((q) => q !== p && q.alive && q.team !== p.team), friends = this.players.filter((q) => q !== p && q.alive && q.team === p.team); this.graves = this.graves.filter((f) => now - f.t < S.fell); this.came = this.came.filter((c) => now - c.t < S.came);
+    const flat = (a: { x: number; z: number }, s: Spawn) => Math.hypot(a.x - s.x, a.z - s.z), danger = [...this.things.filter((t) => t.kind !== 'tknife' && t.kind !== 'flash' && this.get(t.who)?.team !== p.team), ...this.rounds.filter((t) => this.get(t.who)?.team !== p.team)];
+    const all = (first ? this.map.spawns.slice(0, this.map.home * 2) : this.map.spawns).map((s) => {
+      let v = this.random() * 4, near = 99; if (first) v += (p.team === 0 ? -s[this.map.side] : s[this.map.side]) * 2;
+      for (const f of foes) { const d = flat(f, s) + Math.abs(f.y - s.y) * 2; near = Math.min(near, d); if (d < S.close) v -= (S.close - d) ** 2 * 0.22; }
+      v += Math.min(near, S.far) * 0.9;
+      // a teammate who was just shot at has company
+      let mate = 99; for (const f of friends) { const d = flat(f, s); if (d < 1.5) v -= 60; if (f.sinceHurt > 3) mate = Math.min(mate, d); } if (mate < 99) v -= Math.min(mate, 30) * 0.45;
+      for (const f of this.graves) { const d = Math.hypot(f.x - s.x, f.z - s.z), k = 1 - (now - f.t) / S.fell; if (d < 12 && (f.team === p.team || this.rules.mode === 'ffa')) v -= (12 - d) * (f.who === p.id ? 1.6 : 0.9) * k; }
+      for (const c of this.came) if (flat(c.s, s) < 5) v -= (c.team === p.team ? 5 : 14) * (1 - (now - c.t) / S.came);
+      for (const t of danger) if (flat(t, s) < 5 && Math.abs(t.y - s.y) < 3) v -= 40;
+      if (this.space.extra.length && this.space.blocked(s.x, s.y, s.z, MOVE.height)) v -= 1000;
+      return { s, v };
+    }).sort((a, b) => b.v - a.v);
+    let best = all[0].s, score = -Infinity;
+    for (const { s, v } of all) {
+      if (v <= score) break; const eye = { x: s.x, y: s.y + MOVE.eye, z: s.z }, belt = { x: s.x, y: s.y + 0.8, z: s.z }; let w = v;
+      if (!first) for (const f of foes) {
+        const d = flat(f, s) || 1, e = eyeOf(f), facing = (-Math.sin(f.yaw) * (s.x - f.x) - Math.cos(f.yaw) * (s.z - f.z)) / d;
+        if (this.space.clear(eye, e) || this.space.clear(belt, e)) w -= facing > 0.5 ? 45 : 32;
+        // and nobody about to come round the corner
+        else if (d < 32) { const to = { x: e.x + f.vx * S.ahead, y: e.y, z: e.z + f.vz * S.ahead }; if (f.vx * f.vx + f.vz * f.vz > 4 && this.space.clear(e, to) && this.space.clear(eye, to)) w -= 13; }
       }
-      for (const f of friends) { const d = Math.hypot(f.x - s.x, f.z - s.z); v -= Math.min(d, 30) * 0.3; if (d < 1.5) v -= 60; }
-      if (v > score) { score = v; best = s; }
+      if (w > score) { score = w; best = s; }
     }
-    return best;
+    this.came.push({ s: best, team: p.team, t: now }); return best;
   }
 
   /** online: where the shooter saw someone at the moment they fired. Unset offline, when everyone sees the present. */
@@ -292,14 +309,20 @@ export class Match {
         });
         const low = this.space.ground(t.x, t.z) + 0.05; if (t.y < low) { t.y = low; if (sticks) t.stuck = Math.max(0, t.stuck); else t.vy = Math.abs(t.vy) * 0.3; }
         if (t.kind === 'tknife') {
-          const q = this.players.find((q) => foe(q) && Math.hypot(q.x - t.x, q.z - t.z) < 0.46 && t.y > q.y && t.y < q.y + q.height + 0.05), sp = Math.hypot(t.vx, t.vz) || 1; if (q && t.stuck < 0) { this.damage(q, by, 1000, false, { x: t.vx / sp, y: 0.2, z: t.vz / sp }, at, Math.hypot(by.x - q.x, by.z - q.z), 'Throwing knife'); if (q.protection <= 0) { t.vx = t.vz = 0; } }
+          const q = this.players.find((q) => foe(q) && Math.hypot(q.x - t.x, q.z - t.z) < 0.46 && t.y > q.y && t.y < q.y + q.height + 0.05), sp = Math.hypot(t.vx, t.vz) || 1; if (q && t.stuck < 0 && sp > 4) { this.damage(q, by, 1000, false, { x: t.vx / sp, y: 0.2, z: t.vz / sp }, at, Math.hypot(by.x - q.x, by.z - q.z), 'Throwing knife'); if (q.protection <= 0) { t.vx = t.vz = 0; } }
           const i = this.targets.findIndex((g) => g.down <= 0 && Math.hypot(g.x - t.x, g.z - t.z) < 0.4 && t.y > g.y && t.y < g.y + 1.8); if (i >= 0 && t.stuck < 0) { this.dent(i, by, 1000, false, 0); t.vx *= -0.1; t.vz *= -0.1; }
         }
       } else t.stuck += TICK;
       switch (t.kind) {
         case 'frag': if (t.age < FX.frag.fuse) return true; this.explode({ ...at, y: t.y + 0.12 }, by, { ...FX.frag, self: 1, name: 'Frag' }); return false;
         case 'flash': if (t.age < FX.flash.fuse) return true; this.dazzle({ ...at, y: t.y + 0.1 }, by); return false;
-        case 'tknife': if (t.stuck >= 0 && by.alive && near(by, 1) && t.stuck > 0.3 && by.gear < gearMost(by) && by.kit.equipment === 'tknife') { by.gear++; this.events.push({ type: 'pickup', who: by.id, what: 'knife' }); return false; } return t.stuck < FX.tknife.life;
+        case 'tknife': {
+          if (t.stuck < 0) return true; const K = FX.tknife;
+          // stuck where nobody can reach: it works itself loose and drops
+          if (t.stuck > K.loose && t.y - this.space.floor(t.x, t.y, t.z, 0.05, 0) > K.reach) { t.stuck = -1; t.vx = t.vz = 0; t.vy = -0.5; return true; }
+          // anyone who carries them can take it, whoever threw it
+          const q = t.stuck < K.rest ? undefined : this.players.find((q) => q.alive && q.kit.equipment === 'tknife' && q.gear < gearMost(q) && Math.hypot(q.x - t.x, q.z - t.z) < K.near && t.y > q.y - 0.7 && t.y < q.y + K.reach + 0.3); if (!q) return t.stuck < K.life; q.gear++; this.events.push({ type: 'pickup', who: q.id, what: 'knife' }); return false;
+        }
         case 'thermite': {
           if (t.stuck < 0) return true; const F = FX.thermite; for (const q of [...this.players]) if (q.alive && (q === by || q.team !== by.team) && near(q, F.radius) && this.space.clear({ ...at, y: t.y + 0.25 }, { x: q.x, y: q.y + 0.5, z: q.z })) this.burn(q, by, F.perSecond * TICK, 'Thermite', at, t);
           this.targets.forEach((g, i) => { if (g.down <= 0 && Math.hypot(g.x - t.x, g.z - t.z) < F.radius && Math.abs(g.y - t.y) < 1 && (g.health -= F.perSecond * TICK) <= 0) this.dent(i, by, 1, false, 0); }); return t.stuck < F.time;
@@ -365,7 +388,7 @@ export class Match {
     if (!kill) return;
     // read what medals ask about now: death clears it
     const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }); if (!self) this.tally(q).killedBy = by.id;
-    this.implants.died(q, by); this.launched.delete(q.id); q.health = 0; q.alive = false; q.active = 0; q.guard = 0; q.armFoe = -1; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
+    this.graves.push({ x: q.x, y: q.y, z: q.z, team: q.team, who: q.id, t: this.time }); this.implants.died(q, by); this.launched.delete(q.id); q.health = 0; q.alive = false; q.active = 0; q.guard = 0; q.armFoe = -1; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
     if (!self) { by.kills++; if (this.rules.mode !== 'practice') this.strikes.scored(by, weapon); if (head) by.headshots++; }
     // blowing yourself up gives the other side the point. On your own, it just costs you one
     if (this.phase === 'live') { if (this.rules.mode !== 'ffa') this.scores[self ? 1 - by.team : by.team]++; else this.scores[by.team] = Math.max(0, this.scores[by.team] + (self ? -1 : 1)); }
