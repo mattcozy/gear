@@ -4,7 +4,7 @@ import { clamp, type Space, type Vec3 } from './solid';
 import { AUG, GX, PX, equipOf, type AugmentId, type Kit } from './kit';
 import { rushing, stepBody } from './augments';
 import { gearHands, startRoll, stepGear, stepReel, wearing } from './gear';
-import { has as fitted } from './parts';
+import { PAIR, has as fitted } from './parts';
 import { KNIFE, SWAP_TIME, recoilAt, type Weapon } from './weapons';
 
 /** What a player is asking for this tick. `forward` and `right` run from -1 to 1. */
@@ -400,25 +400,28 @@ export const shootsSliding = (p: Player) => MOVE.slideFire === 'free' || has(p, 
 export const handsFree = (p: Player) => p.ready < 0 && p.tossed <= 0 && !gearHands(p) && (p.slide <= 0 || shootsSliding(p));
 export const throwOf = (p: Player) => equipOf(p.kit.equipment);
 
+/** Dual wield: a gun in each hand. With a shield on the left arm only the right one fires, at its own pace */
+export const paired = (p: Player) => fitted(p.weapon, 'dual') && p.guard <= 0;
+export const gapOf = (p: Player) => p.weapon.interval * (fitted(p.weapon, 'dual') && p.guard > 0 ? PAIR : 1);
 /** Should a shot leave the gun this tick? If so, spend the round and apply recoil. */
 export function tryFire(p: Player, c: Command): boolean {
   const w = p.weapon, held = p.triggerHeld, fire = c.fire || p.fireTap > 0; if (!c.fire) p.triggerHeld = false;
   if (!fire || !p.alive || (p.mantle && !(has(p, 'draw') && p.mantle.t > AUG.draw)) || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.fireWait > 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) return false;
   if (held && !w.auto) return false;
-  p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + w.interval; p.protection = 0; p.shotsFired++; p.calm = 0; p.rested[p.slot] = 0; return true;
+  p.triggerHeld = true; p.fireTap = 0; p.ammo--; p.fireWait = Math.max(-TICK, p.fireWait) + gapOf(p); p.protection = 0; p.shotsFired++; p.calm = 0; p.rested[p.slot] = 0; return true;
 }
-/** hip fire opens up with every shot: `by` is how many times wider than the first shot it gets, for each kind of gun. Aiming down sights has none */
-export const BLOOM = { shot: 0.14, settle: 3.2, by: { 'Assault rifle': 1.35, SMG: 1, LMG: 1.1, Pistol: 1.5 } as Partial<Record<Weapon['category'], number>> } as const;
+/** hip fire opens up with every shot: `by` is how many times wider than the first shot it gets, for each kind of gun. Aiming down sights has none. Two guns never get to aim: `pair` is how much of their width is left while they try */
+export const BLOOM = { shot: 0.14, settle: 3.2, pair: 0.76, by: { 'Assault rifle': 1.35, SMG: 1, LMG: 1.1, Pistol: 1.5 } as Partial<Record<Weapon['category'], number>> } as const;
 /** how hard every gun kicks, over the pattern it was given */
 const KICK = 1.25;
 export function kick(p: Player) {
   const [u, r] = recoilAt(p.weapon, p.shots), s = KICK * (1 - p.aim * 0.15) * (p.bipod >= 1 ? PX.bipod.kick : 1);
-  p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + BLOOM.shot * (1 - p.aim));
+  p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + BLOOM.shot * (fitted(p.weapon, 'dual') ? 1 / PAIR : 1 - p.aim));
 }
 export function spreadOf(p: Player): number {
   const w = p.weapon, moving = Math.min(1, Math.hypot(p.vx, p.vz) / MOVE.walk);
   const hip = Math.min(w.hipSpreadMax, (w.hipSpread + w.hipSpreadMoving * moving + (p.grounded || p.cling || wearing(p, 'kickback') ? 0 : 0.014) ) * (p.crouching && !w.pellets ? 0.75 : 1));
-  const wide = hip + w.hipSpread * (BLOOM.by[w.category] ?? 0) * p.bloom * (p.bipod >= 1 ? 0.5 : 1); return wide + (w.aimSpread - wide) * p.aim * p.aim;
+  const wide = hip + w.hipSpread * (BLOOM.by[w.category] ?? 0) * p.bloom * (p.bipod >= 1 ? 0.5 : 1); if (fitted(w, 'dual')) return wide * (1 - (1 - BLOOM.pair) * p.aim * p.aim); return wide + (w.aimSpread - wide) * p.aim * p.aim;
 }
 export const eyeOf = (p: Player): Vec3 => ({ x: p.x, y: p.y + p.eye, z: p.z });
 /** where shots go: your view, plus recoil */

@@ -1,5 +1,5 @@
 // The one place weapon numbers live. Client, bots and (later) the server all read this table.
-import { ARSENAL } from './arsenal';
+import { ARSENAL, STRGR } from './arsenal';
 import type { PartId } from './parts';
 
 export type Category = 'Assault rifle' | 'SMG' | 'LMG' | 'Shotgun' | 'Sniper' | 'Launcher' | 'Pistol';
@@ -143,7 +143,7 @@ export const BUCKER: Weapon = {
 };
 
 export const PRIMARIES = [AMX27, RIPPER, S769, SNPR67, BUCKER, ...ARSENAL];
-export const SECONDARIES = [PISTOL];
+export const SECONDARIES = [PISTOL, STRGR];
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));
 /** seconds to put one gun away and bring the other up */
 export const SWAP_TIME = 0.42;

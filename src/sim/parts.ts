@@ -1,13 +1,15 @@
 // Attachments. One table, read by the game, the menus, the bots and the gun models. A gun has four places to put one and room for three.
 import type { Camo, Category, Weapon } from './weapons';
 
-export type PartId = 'dot' | 'lens' | 'silencer' | 'barrel' | 'choke' | 'mag' | 'gyro' | 'feed' | 'laser' | 'bipod' | 'airburst';
+export type PartId = 'dot' | 'lens' | 'silencer' | 'barrel' | 'choke' | 'mag' | 'gyro' | 'feed' | 'laser' | 'bipod' | 'airburst' | 'dual';
 export type Slot = 'sight' | 'muzzle' | 'magazine' | 'tech';
 export const SLOTS: [Slot, string][] = [['sight', 'Sight'], ['muzzle', 'Barrel'], ['magazine', 'Magazine'], ['tech', 'Tech']];
 export const MOST = 3;
 export interface Part { id: PartId; name: string; slot: Slot; /** what it does for you */ about: string; /** what it costs you */ cost: string; /** changes to the gun's own numbers. What can't be a number is done where it happens: look for `has(` */ fit(w: Weapon): Partial<Weapon> }
 
 const kick = (w: Weapon, k: number): Weapon['recoil'] => w.recoil.map(([u, r]) => [u * k, r * k]);
+/** Dual wield: how much faster two guns taking turns fire than one of them */
+export const PAIR = 1.75;
 export const PARTS: Part[] = [
   { id: 'dot', name: 'Red dot', slot: 'sight', about: 'A clear window with one dot. Nothing in the way of your target.', cost: '', fit: (w) => (w.scope ? { scope: false, aimFov: 44, aimTime: w.aimTime * 0.72, aimSpread: 0.001 } : { aimTime: w.aimTime * 0.95 }) },
   { id: 'lens', name: 'Liquid Lens', slot: 'sight', about: 'A soft lens that bends to zoom in the longer you hold your aim.', cost: 'Slower to raise.', fit: (w) => ({ aimTime: w.aimTime * 1.08 }) },
@@ -20,6 +22,7 @@ export const PARTS: Part[] = [
   { id: 'laser', name: 'Laser', slot: 'tech', about: 'Shots from the hip land much closer together.', cost: 'Others can see the beam.', fit: (w) => ({ hipSpread: w.hipSpread * 0.62, hipSpreadMoving: w.hipSpreadMoving * 0.7, hipSpreadMax: w.hipSpreadMax * 0.7 }) },
   { id: 'bipod', name: 'Servo Bipod', slot: 'tech', about: 'Crouch and stay still: the legs lock and the gun barely moves.', cost: 'Does nothing standing up.', fit: () => ({}) },
   { id: 'airburst', name: 'Airburst Fuse', slot: 'tech', about: 'Reads the distance to what you aim at and goes off right there, in the air.', cost: 'No more bouncing.', fit: () => ({}) },
+  { id: 'dual', name: 'Dual wield', slot: 'tech', about: 'One in each hand, firing in turns. Twice the rounds, and almost twice as fast.', cost: 'No aiming down sights: aiming only pulls the shots in a little. No sight fits. Each hit is softer and the reload is slower.', fit: (w) => ({ damage: w.damage * 0.78, interval: w.interval / PAIR, magazine: w.magazine * 2, reserve: Math.max(w.reserve, w.magazine * 2), reload: w.reload * 1.6, reloadEmpty: w.reloadEmpty && w.reloadEmpty * 1.6, hipSpread: w.hipSpread * 1.65, hipSpreadMoving: w.hipSpreadMoving * 1.4, hipSpreadMax: w.hipSpreadMax * 1.5, aimFov: 72, moveScale: w.moveScale * 0.97 }) },
 ];
 export const partOf = (id: string) => PARTS.find((p) => p.id === id);
 
@@ -31,14 +34,16 @@ const SETS: Record<Category, PartId[]> = {
   Shotgun: ['dot', 'silencer', 'choke', 'mag', 'feed', 'laser'],
   Sniper: ['dot', 'lens', 'silencer', 'barrel', 'mag', 'feed'],
   Launcher: ['dot', 'mag', 'airburst'],
-  Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser'],
+  Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser', 'dual'],
 };
 /** and what single guns can't: guns loaded barrel by barrel have no magazine, and one gun is quiet already */
-const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer'] };
+const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer'], pistol: ['dual'] };
+/** what an attachment leaves no room for: with a gun in each hand there is no eye behind a sight */
+export const SHUTS: Partial<Record<PartId, Slot>> = { dual: 'sight' };
 export const partsFor = (w: Weapon): Part[] => PARTS.filter((p) => SETS[w.category].includes(p.id) && !NOT[w.id]?.includes(p.id));
 /** only what fits this gun, one to a place, three at most, always in the same order */
 export function cleanParts(w: Weapon, ids: unknown): PartId[] {
-  if (!Array.isArray(ids)) return []; const used = new Set<Slot>(), ok: PartId[] = [];
+  if (!Array.isArray(ids)) return []; const used = new Set<Slot>(), ok: PartId[] = []; for (const p of partsFor(w)) if (ids.includes(p.id) && SHUTS[p.id]) used.add(SHUTS[p.id]!);
   for (const p of partsFor(w)) if (ids.includes(p.id) && !used.has(p.slot) && ok.length < MOST) { used.add(p.slot); ok.push(p.id); }
   return ok;
 }

@@ -21,6 +21,7 @@ const kick = (secs: number, back: number, kind: 'brass' | 'long' = 'brass') => j
 
 const WL: P3 = [0, -0.002, -0.255], WH: P3 = [-0.05, 0.02, -0.118], RL: P3 = [0, -0.001, -0.27], RH: P3 = [-0.054, 0.008, -0.124], FL: P3 = [0, 0.007, -0.19], FH: P3 = [-0.05, 0.022, -0.216];
 const KL: P3 = [0, 0.022, -0.26], KR: P3 = [0, -0.02, 0.222], K1: P3 = [0.04, -0.012, 0.13], K2: P3 = [0.034, 0.046, 0.125], BACK = 0.085, ML: P3 = [0, -0.007, -0.3], QL: P3 = [0, -0.005, -0.215];
+const SL: P3 = [0, -0.002, -0.132], SH: P3 = [-0.045, 0.0, -0.05];
 const LIFT = 1.05, HR = [-0.1, 0.1, -0.25] as const;
 const m4L: Key = [0, 0, 0.014, -0.232];
 export const MOVES: Record<string, Moves> = {
@@ -49,6 +50,7 @@ export const MOVES: Record<string, Moves> = {
   warmonger: { shot: kick(0.1, 0.003), draw: ready(WL, WH, 0.06), reload: swap(WL, [0, -0.15, -0.062], 1), empty: swap(WL, [0, -0.15, -0.062], 1, { at: WH, pull: 0.065 }) },
   ruin: { shot: kick(0.08, 0.003), draw: ready(RL, RH, 0.07, 0.9), reload: swap(RL, [0, -0.135, -0.106], 0.9), empty: swap(RL, [0, -0.135, -0.106], 0.9, { at: RH, pull: 0.075 }) },
   fpsmc: { shot: kick(0.065, 0.004), draw: ready(FL, FH, 0.075, 0.62), reload: swap(FL, [0, -0.13, -0.1], 1.05), empty: swap(FL, [0, -0.13, -0.1], 1.05, { at: FH, pull: 0.078 }) },
+  strgr: { shot: kick(0.06, 0.012), draw: ready(SL, SH, 0.03, 0.5), reload: swap(SL, [0, -0.09, -0.067], 1), empty: swap(SL, [0, -0.09, -0.067], 1, { at: SH, pull: 0.034 }) },
   // the bolt is worked by hand after every shot: up, back, forward, down
   kar98: {
     byHand: true, spare: ['clip'],

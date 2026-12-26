@@ -132,6 +132,8 @@ const F: Record<PartId, string> = {
   gyro: '<path d="M13 4h22l-2 10v22c0 4-4 8-9 8s-9-4-9-8V14z"/><g class="whirl"><circle cx="24" cy="25" r="7" class="w"/><path d="M24 18v14M17 25h14" class="w"/></g>',
   // rounds pulled up between two poles
   feed: '<path d="M11 44V12c0-4 3-7 7-7h12c4 0 7 3 7 7v32"/><path d="M11 36h6M31 36h6" class="t"/><g class="rise"><path d="M20 21l4-5 4 5v5h-8z" class="w"/><path d="M20 35l4-5 4 5v5h-8z" class="w"/></g>',
+  // two of the same gun, back to back
+  dual: '<path d="M22 9H5v8h7l2 12h7l-1-12h2zM26 9h17v8h-7l-2 12h-7l1-12h-2z"/><path d="M24 5v28" class="t"/><path d="M14 40h-9l4-4M5 40l4 4M34 40h9l-4-4M43 40l-4 4" class="w"/>',
   laser: '<path d="M22 16h22v14H22zM28 30v7M38 30v7"/><path d="M34 16v14" class="t"/><path d="M18 23H3" class="w"/><circle cx="4" cy="23" r="2" class="d"/>',
   bipod: '<path d="M6 10h36v7H6z"/><path d="M22 17L9 43M26 17l13 26M4 43h10M34 43h10"/><circle cx="24" cy="17" r="4" class="w"/>',
   airburst: '<path d="M4 40h9"/><path d="M8 34c4-12 11-18 20-19" stroke-dasharray="4 5"/><circle cx="32" cy="16" r="4.5"/><path d="M32 3v5M32 24v6M19 16h-1M45 16h-5M41 7l-3 3M41 25l-3-3M23 7l3 3" class="w"/>',

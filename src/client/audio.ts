@@ -70,7 +70,7 @@ function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander
 /** at a place in the world, or in your own ears */
 const near = (at: Vec3 | undefined, reach: number, wet: number) => place(at, reach, wet);
 const GUNS: Record<string, [name: string, reach: number, wet: number, gain: number]> = { amx27: ['rifle', 110, 0.3, 0.8], pistol: ['pistol', 90, 0.25, 0.8], ripper: ['ripper', 32, 0.04, 0.85], '769': ['shotgun', 115, 0.45, 1], snpr67: ['sniper', 150, 0.7, 1], bucker: ['thump', 70, 0.25, 0.95],
-  m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78] };
+  m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78], strgr: ['fpsmc', 85, 0.2, 0.72] };
 const RIG_LOUD = 0.75;
 
 /** the six newer GEAR: how far each sound carries, how much of the place answers, how loud, and how much it varies */

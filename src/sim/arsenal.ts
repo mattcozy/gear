@@ -43,4 +43,10 @@ export const FPSMC: Weapon = {
   magazine: 30, reserve: 120, interval: 0.07, reload: 1.85, reloadEmpty: 2.3, aimTime: 0.16, aimFov: 57, moveScale: 1.08, hipSpread: 0.021, hipSpreadMoving: 0.008, hipSpreadMax: 0.052, aimSpread: 0.003,
   recoil: [[0.0072, -0.0008], [0.0066, 0.0016], [0.006, 0.0028], [0.0055, 0.0022], [0.005, -0.0006], [0.0046, -0.003], [0.0044, -0.0036], [0.0042, -0.0016], [0.0042, 0.0016], [0.0042, 0.0036], [0.0042, 0.003], [0.0042, -0.0004], [0.0042, -0.003]], recoilLoop: 8, camo: 'issue',
 };
+/** Carried in place of the Sidearm: a square little box that empties itself before you have finished asking. */
+export const STRGR: Weapon = {
+  id: 'strgr', name: 'STRGR', category: 'Pistol', auto: true, silenced: false, damage: 21, headMultiplier: 1.35, range: 8, falloff: 0.055, minDamage: 0.38,
+  magazine: 24, reserve: 72, interval: 0.068, reload: 1.5, reloadEmpty: 1.8, aimTime: 0.15, aimFov: 60, moveScale: 1.08, hipSpread: 0.026, hipSpreadMoving: 0.01, hipSpreadMax: 0.06, aimSpread: 0.006,
+  recoil: [[0.0085, 0.001], [0.0078, -0.0018], [0.007, -0.003], [0.0064, -0.0014], [0.0058, 0.0022], [0.0054, 0.004], [0.005, 0.0032], [0.0048, -0.0008], [0.0048, -0.004], [0.0048, -0.0044], [0.0048, -0.0014], [0.0048, 0.0026], [0.0048, 0.0044]], recoilLoop: 8, camo: 'issue',
+};
 export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC];
