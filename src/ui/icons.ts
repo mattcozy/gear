@@ -1,7 +1,7 @@
 // Every small picture in the game, drawn as plain strokes so they stay clear at thumb size: GEAR, equipment, thumb buttons and medals.
 import type { AugmentId, EquipId, GearId } from '../sim/kit';
 import type { PartId } from '../sim/parts';
-import type { Category } from '../sim/weapons';
+
 import type { StreakId } from '../sim/streaks';
 import { medalOf, type MedalId } from '../sim/medals';
 
@@ -147,13 +147,6 @@ const F: Record<PartId, string> = {
   airburst: '<path d="M4 40h9"/><path d="M8 34c4-12 11-18 20-19" stroke-dasharray="4 5"/><circle cx="32" cy="16" r="4.5"/><path d="M32 3v5M32 24v6M19 16h-1M45 16h-5M41 7l-3 3M41 25l-3-3M23 7l3 3" class="w"/>',
 };
 export const partIcon = (id: PartId) => svg(F[id]);
-/** each kind of gun as a solid shape */
-const K: Record<Category, string> = {
-  'Assault rifle': 'M2 9h14l2-3h16l2 3h6l10-2h8v9H52l-8-2-4 1 2 8h-5l-3-8h-4l-3 8h-6l2-9h-8l-1-2H2z', SMG: 'M12 9h8l2-3h18l1 3h4v7h-7l2 7h-5l-3-6h-4v7h-6v-8h-6l-1-3h-3zM47 9h11v3H50v7h-3z',
-  LMG: 'M1 8h17l2-3h20l2 3h8l12-1v9H52l-9-1 2 8h-5l-3-7h-2v8H22v-8h-6l-1-4H1zM8 14l-5 9h3l5-9z', Shotgun: 'M1 8h40l8 1 13 6v6l-14-5h-6l-3 5h-4l1-6H20v-1H1z',
-  Sniper: 'M1 11h22V8h-3V4h20v4h-3v3l12-1 13 3v7l-14-4h-5l-3 5h-4l1-6H22l-1-3H1z', Launcher: 'M2 7h18l2-3h18l2 4h12l8 2v7l-11-2h-7l2 8h-5l-4-7a8 8 0 0 1-15 1l-1-2H2z', Pistol: 'M18 6h28v7l2 10h-8l-3-8h-8l-1-2H18z',
-};
-export const kindIcon = (k: Category) => `<svg viewBox="0 0 64 26" aria-hidden="true"><path d="${K[k]}" fill="currentColor"/></svg>`;
 
 /* Augments. What each one does, as one plain thing */
 const I: Record<AugmentId, string> = {

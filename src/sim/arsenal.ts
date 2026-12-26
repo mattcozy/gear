@@ -61,10 +61,10 @@ export const INTERMISSION: Weapon = {
   magazine: 5, reserve: 15, interval: 0.95, reload: 4, reloadEmpty: 4.4, aimTime: 0.24, aimFov: 22, moveScale: 0.97, hipSpread: 0.14, hipSpreadMoving: 0.04, hipSpreadMax: 0.19, aimSpread: 0,
   recoil: [[0.115, 0.012]], recoilLoop: 1, camo: 'issue',
 };
-/** Carried in place of the Sidearm: a square little box that empties itself before you have finished asking. */
+/** An SMG in a square little box, empty before you have finished asking. The only gun light enough to carry two of. */
 export const STRGR: Weapon = {
-  id: 'strgr', name: 'STRGR', category: 'Pistol', auto: true, silenced: false, damage: 21, headMultiplier: 1.35, range: 8, falloff: 0.055, minDamage: 0.38,
-  magazine: 24, reserve: 72, interval: 0.068, reload: 1.5, reloadEmpty: 1.8, aimTime: 0.15, aimFov: 60, moveScale: 1.08, hipSpread: 0.026, hipSpreadMoving: 0.01, hipSpreadMax: 0.06, aimSpread: 0.006,
+  id: 'strgr', name: 'STRGR', category: 'SMG', auto: true, silenced: false, damage: 24, headMultiplier: 1.35, range: 10, falloff: 0.05, minDamage: 0.42,
+  magazine: 30, reserve: 120, interval: 0.068, reload: 1.5, reloadEmpty: 1.8, aimTime: 0.15, aimFov: 60, moveScale: 1.08, hipSpread: 0.026, hipSpreadMoving: 0.01, hipSpreadMax: 0.06, aimSpread: 0.006,
   recoil: [[0.0085, 0.001], [0.0078, -0.0018], [0.007, -0.003], [0.0064, -0.0014], [0.0058, 0.0022], [0.0054, 0.004], [0.005, 0.0032], [0.0048, -0.0008], [0.0048, -0.004], [0.0048, -0.0044], [0.0048, -0.0014], [0.0048, 0.0026], [0.0048, 0.0044]], recoilLoop: 8, camo: 'issue',
 };
-export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION];
+export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION, STRGR];

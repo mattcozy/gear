@@ -13,7 +13,7 @@ import { PISTOL, PRIMARIES, SNPR67, WEAPONS, damageAt, type Weapon } from '../sr
 
 const rng = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 describe('the second set of guns', () => {
-  it('all sit in the picker, in their factory look, each with its own name', () => { expect(PRIMARIES.length).toBe(15); expect(new Set(PRIMARIES.map((w) => w.id)).size).toBe(15); for (const w of ARSENAL) { expect(WEAPONS[w.id]).toBe(w); expect(w.camo).toBe('issue'); } });
+  it('all sit in the picker, in their factory look, each with its own name', () => { expect(PRIMARIES.length).toBe(16); expect(new Set(PRIMARIES.map((w) => w.id)).size).toBe(16); for (const w of ARSENAL) { expect(WEAPONS[w.id]).toBe(w); expect(w.camo).toBe('issue'); } });
   it('bots kill with every one of them', () => {
     const nav = new Nav(new Space(DOCKYARD.solids), DOCKYARD.spawns.slice(0, 1)), r = rng(5), m = new Match(DOCKYARD, r), bots = [...ARSENAL, ARSENAL[0]].map((w, i) => new Bot(m.add('b' + i, i % 2, true, kitOf([w, PISTOL])), m, nav, NORMAL, r)), shots = new Map<string, number>();
     for (let i = 0; i < 60 * 240; i++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'shot') { const id = m.get(e.who)!.weapon.id; shots.set(id, (shots.get(id) ?? 0) + 1); } m.events = []; }

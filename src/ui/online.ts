@@ -7,11 +7,11 @@ import { arrange } from '../net/people';
 import { kit, profile } from '../client/profile';
 import { operatorOf } from '../art/operators';
 import { TOUCH } from '../client/input';
-import { Lobby, type Mode, type Setup } from '../sim/lobby';
+import { Lobby, SETUP, type Mode, type Setup } from '../sim/lobby';
 import { mapOf } from '../sim/maps';
 import type { Match } from '../sim/match';
 
-interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void, look?: SheetLook): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; tap(f: () => void): () => void; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
+interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void, look?: SheetLook): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; /** offer a match against bots instead */ alone(title: string, why: string): void; tap(f: () => void): () => void; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
 let app: App; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const card = () => ({ name: profile.name, op: profile.operator, kit: kit() });
 /** in somebody else's lobby */
@@ -23,10 +23,13 @@ export const crowd = () => (room.status === 'off' || !room.list.length ? '' : `$
 export const swap = () => { const me = room.list.find((g) => g.seat === room.seat || (room.hosting && g.host)); if (me) room.side(1 - me.team); };
 
 let count: HTMLElement | null = null; const said = () => (room.count ? `${room.count.online} playing now` : '');
-/** public matches: shown only while they are switched on. When their share of the free relay is used up, the button says so */
-export const publicItem = () => { const p = room.count?.pub; return !p ? null : app.item('Find a match', p === 1 ? findSheet : null, p === 1 ? 'Play against other people.' : 'Full for now. It opens again soon.'); };
+/** public matches. When there is no way to reach other people, or their share of the free relay is used up, the button says so and offers bots */
+const open = () => room.count?.pub === 1;
+export const publicNote = () => (open() || (!room.count && performance.now() < 12000) ? 'Other players, with bots in any empty places.' : room.count?.pub ? 'Full for now. It opens again soon.' : 'Can\u2019t reach other players right now.');
+/** pressed before the line is up: give it a moment before saying nobody can be reached */
+export const goPublic = (tries = 12): void => { if (!open() && !room.count && tries > 0) { const at = app.screen(); return void setTimeout(() => { if (app.screen() === at && !document.querySelector('.modal')) goPublic(tries - 1); }, 250); } if (!open()) room.connect(); if (open()) findSheet(); else app.alone(room.count?.pub ? 'Public matches are full' : 'Can\u2019t reach other players', room.count?.pub ? 'They open again soon. You can play against bots until then.' : 'Check your connection and try again. You can play against bots until then.'); };
 const found = (mode: Mode, done: () => void) => () => { done(); room.find(mode, card()); };
-function findSheet() { const done: () => void = app.modal('Find a match', [h('div', { class: 'menu-list' }, app.item('Teams', found('tdm', () => done()), 'Four against four. First to 50.'), app.item('Free-for-all', found('ffa', () => done()), 'Eight players, no teams. First to 25.')), h('p', { class: 'help' }, 'Bots fill any empty places.')], () => app.draw(), { done: 'Back', plain: true }); }
+function findSheet() { const done: () => void = app.modal('Public match', [h('div', { class: 'menu-list' }, app.item('Teams', found('tdm', () => done()), `Four against four. First to ${SETUP.limit.tdm}.`), app.item('Free-for-all', found('ffa', () => done()), `Eight players, no teams. First to ${SETUP.limit.ffa}.`)), h('p', { class: 'help' }, 'Bots fill any empty places.')], () => app.draw(), { done: 'Back', plain: true }); }
 /** what stands in the lobby's left column during public play: the search, or the vote for the next map */
 export function between(pic: (map: string) => string): HTMLElement[] {
   const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : room.finding || room.status === 'joining' ? 'Finding a match' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : room.finding || room.status === 'joining' ? `${room.mode === 'ffa' ? 'Free-for-all' : 'Teams'}. This takes a few seconds.` : 'It starts by itself.'))];
@@ -47,7 +50,7 @@ const SHARE = TOUCH && 'share' in navigator ? 'Share link' : 'Copy link';
 /** the top of the lobby: the code once there is one, or the way to get one */
 export function party(S: Setup) {
   const note = line(), p = note ? h('p', { class: room.note ? 'bad' : '', role: 'status' }, note) : null;
-  if (room.status === 'off') return h('div', { class: 'party' }, p, h('button', { class: 'plain', 'data-k': 'invite', onclick: app.tap(() => host(S)) }, room.note ? 'Try again' : 'Get a code for friends'));
+  if (room.status === 'off') return h('div', { class: 'party' }, p, h('span', {}, 'Playing with friends?'), h('div', { class: 'pals' }, h('button', { class: 'plain', 'data-k': 'invite', onclick: app.tap(() => host(S)) }, room.note ? 'Try again' : 'Invite friends'), h('button', { class: 'plain', 'data-k': 'join', onclick: app.tap(joinSheet) }, 'Join with a code')));
   if (!room.code || room.status === 'joining') return h('div', { class: 'party' }, p);
   const b: HTMLElement = h('button', { class: 'plain', 'data-k': 'share', 'aria-live': 'polite', onclick: app.tap(() => void share(b)) }, SHARE);
   return h('div', { class: 'party' }, h('span', {}, 'Friends join with this code'), h('div', { class: 'code-row' }, h('b', { 'aria-label': 'Code ' + room.code.split('').join(' ') }, room.code), b), p);
@@ -57,7 +60,7 @@ export const host = (S: Setup) => room.host(card(), S);
 export function joinSheet() {
   const read = (v: string) => v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE), set = (v: string) => { i.value = read(v); if (i.value.length === CODE) { done(); room.join(i.value, card()); } };
   const i = h('input', { type: 'text', class: 'code-in', placeholder: '• • • •', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, inputMode: TOUCH ? 'none' : 'text', 'aria-label': 'Code', oninput: () => set(i.value) });
-  const done = app.modal('Join a friend', [h('p', {}, 'Type the four letters on your friend’s screen. You join after the last one.'), i, h('div', { class: 'letters' }, ...[...LETTERS].map((l) => h('button', { onclick: app.tap(() => set(i.value + l)) }, l)), h('button', { class: 'del', onclick: app.tap(() => { i.value = i.value.slice(0, -1); }) }, 'Delete'))], () => { removeEventListener('keydown', typed, true); app.draw(); }, { done: 'Back', plain: true, cls: 'joining' }), typed = (e: KeyboardEvent) => { if (document.activeElement === i || e.ctrlKey || e.metaKey) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); set(i.value + e.key); } else if (e.key === 'Backspace') set(i.value.slice(0, -1)); }; addEventListener('keydown', typed, true); if (!TOUCH) setTimeout(() => i.focus(), 30);
+  const done = app.modal('Join with a code', [h('p', {}, 'Type the four letters on your friend’s screen. You join after the last one.'), i, h('div', { class: 'letters' }, ...[...LETTERS].map((l) => h('button', { onclick: app.tap(() => set(i.value + l)) }, l)), h('button', { class: 'del', onclick: app.tap(() => { i.value = i.value.slice(0, -1); }) }, 'Delete'))], () => { removeEventListener('keydown', typed, true); app.draw(); }, { done: 'Back', plain: true, cls: 'joining' }), typed = (e: KeyboardEvent) => { if (document.activeElement === i || e.ctrlKey || e.metaKey) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); set(i.value + e.key); } else if (e.key === 'Backspace') set(i.value.slice(0, -1)); }; addEventListener('keydown', typed, true); if (!TOUCH) setTimeout(() => i.focus(), 30);
 }
 /** the player list, from who is really here plus the bots the host asked for */
 function sync() {

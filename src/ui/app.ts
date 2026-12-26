@@ -83,13 +83,16 @@ function spin(e: Event) { const s = e as PointerEvent, n = s.currentTarget as HT
 const newsSheet = () => { modal('What’s New?', newsBody(), () => { if (screen === 'menu') draw(); }, { cls: 'tall' }); };
 const reportSheet = () => { const { match: m } = game.state(), at = screen === 'paused' ? `${m.map.id}, ${Math.round(m.time)}s in` : `menu, last map ${S.map}`; modal('Report a bug', reportBody(tap, profile.name, `${at} | ${view.w}x${view.h} | graphics ${settings.graphics} | ${TOUCH ? 'touch' : 'keys'} | ${room.state()} | ${navigator.userAgent}`), () => {}, { done: 'Close', plain: true }); };
 const extras = () => h('div', { class: 'extras' }, h('button', { class: unread() ? 'fresh' : '', onclick: tap(newsSheet) }, 'What’s New?'), h('button', { onclick: tap(reportSheet) }, 'Report a bug'));
-/** straight into a match against bots, on the map and rules last chosen */
+/** the same private match again */
 const playNow = () => { lobby = new Lobby(profile.name); lobby.arrange(S); last = null; startMatch(); };
-const playFoot = () => [main('Play now', playNow, `${mapOf(S.map).name}, against bots`)];
+/** two ways to play, called the same thing everywhere */
+const openPublic = () => online.goPublic(), openPrivate = () => { last = null; openLobby(); };
+const playFoot = () => [h('button', { class: 'plain', 'data-k': 'private', onclick: tap(openPrivate) }, 'Private match'), main('Public match', openPublic)];
 const join = (code: string) => { last = null; room.join(code, online.card()); };
 function playTab() {
   back = () => go('title');
-  return frame({ cls: 'home', left: [mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'menu-list' }, online.publicItem(), item('Play with friends', () => { last = null; openLobby(); online.host(S); }, 'You host. They join with a code or link.'), item('Join a friend', () => online.joinSheet(), 'Type their four-letter code.')), extras(), online.countEl()], foot: playFoot() });
+  const way = (k: string, label: string, note: string, f: () => void, first = false) => h('button', { class: 'way ' + k, 'data-k': k, 'data-first': first, onclick: tap(f) }, h('b', {}, label), h('span', {}, note));
+  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate))], right: [extras(), online.countEl()] });
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '0%'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -133,12 +136,12 @@ const carrying = (b: HTMLElement) => { const m = mini(active(), 'primary'); if (
 /** public play: the search, then the pause between matches. Leaving is one press, and the next match starts by itself */
 function publicScreen() {
   back = leaveLobby; listKey = ''; listEl = room.finding || !room.list.length ? null : h('div', { class: 'teams' }); const away = room.finding || room.status === 'joining';
-  return frame({ cls: away ? 'home' : 'in-lobby in-public', title: away ? 'Find a match' : 'Public match', out: away ? 'Cancel' : 'Leave', left: [last && !away ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, ...online.between((id) => PICS[id]), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)))], right: listEl ? [listEl] : [] });
+  return frame({ cls: away ? 'home' : 'in-lobby in-public', title: 'Public match', out: away ? 'Cancel' : 'Leave', left: [last && !away ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, ...online.between((id) => PICS[id]), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)))], right: listEl ? [listEl] : [] });
 }
 function lobbyScreen() {
   if (room.pub) return publicScreen(); back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
-  return frame({ cls: 'in-lobby', title: 'Lobby', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode === 'tdm' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
-    right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch)] });
+  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode === 'tdm' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
+    right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch, room.list.length > 1 ? 'Everyone here goes in together.' : 'Bots fill the empty places.')] });
 }
 /** who is on each side. People stand out from bots, and empty places say so */
 function sides(L: Lobby, scores = false) {
@@ -228,7 +231,7 @@ addEventListener('keydown', (e) => {
 addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
-online.setup({ modal, item, tap, lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; last = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)], () => {}, { done: 'OK', cls: 'ask' }); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !topSheet()) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
+online.setup({ modal, item, tap, alone: (title, why) => ask(title, why, 'Play bots', 'Back', playNow), lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; last = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)], () => {}, { done: 'OK', cls: 'ask' }); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !topSheet()) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
 addEventListener('pagehide', () => { if (screen === 'match' || screen === 'paused') bank(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'match' || screen === 'paused')) bank(); });
 whenChanged(() => { listKey = ''; if (screen === 'menu' && tab === 'stats' && !topSheet()) draw(); });
 const wearing = () => profile.loadouts.flatMap((l) => [[l.primary, l.camo1], [l.secondary, l.camo2]] as const).filter(([id, c]) => c && c !== WEAPONS[id].camo).map(([id, c]) => `${id}:${c}`);

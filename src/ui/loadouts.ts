@@ -3,11 +3,11 @@ import { h } from './dom';
 import { TOUCH } from '../client/input';
 import { narrow, svg, tabs, tap } from './parts';
 import * as career from './career';
-import { augIcon, equipIcon, gearIcon, kindIcon, partIcon, streakIcon } from './icons';
+import { augIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { MOST, SHUTS, SLOTS, cleanParts, partOf, partsFor, withParts, type Part, type PartId, type Slot as Place } from '../sim/parts';
 import { gunSlot } from '../art/gunpic';
 import { AUGMENTS, EQUIPMENT, GEARS, PLACES, STREAKS, augOf, cleanAugs, equipOf, gearOf, streakOf, threeOf, type AugmentId, type Gear, type GearId, type Place as Site, type StreakId } from '../sim/kit';
-import { KINDS, PRIMARIES, SECONDARIES, withCamo, type Category, type Weapon } from '../sim/weapons';
+import { KINDS, PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Category, type Weapon } from '../sim/weapons';
 import { gunKills, ownsPart, partAt } from '../sim/levels';
 import { progress } from '../client/progress';
 import { CUSTOM, READY, active, cleanName, gunOf, profile, saveProfile, worn, type Loadout } from '../client/profile';
@@ -23,10 +23,12 @@ export const stepOut = () => { if (at.extra) { at.extra = null; return true; } i
 /** the three being picked, oldest first. Only a full three is ever saved */
 let picks: { of: Loadout; ids: StreakId[]; last: StreakId } | null = null, /** where the focus belongs once an implant is in or out */ seen = '';
 
+/** the gun whose outline stands for its kind */
+const FACE: Record<Category, string> = { 'Assault rifle': 'm4', SMG: 'fpsmc', LMG: 'mp60', Shotgun: 'quad', Sniper: 'kar98', Launcher: 'bucker', Pistol: 'pistol' };
 /** one plain sentence for each gun */
 const SAYS: Record<string, string> = {
   amx27: 'Steady and simple. A good first gun.', m4: 'Fires fast and kicks little.', warmonger: 'Hits and kicks harder than the others.', ripper: 'The fastest gun here, and silenced.', fpsmc: 'More reach and punch than the Sonic Ripper.', famas: 'Half rifle, half SMG. Very fast.', an94: 'The first two rounds land as one.', intermission: 'One hit kills. Fast, and it kicks.', ruin: 'Sixty rounds, and light enough to move with.', mp60: 'A hundred rounds. Slow to raise and slow to reload.',
-  '769': 'Two huge shots, then a reload.', quad: 'Four barrels, weaker each, for a second try.', snpr67: 'Reaches right across the map.', kar98: 'Quicker to aim, for closer shots.', bucker: 'Bouncing explosives, six at a time.', pistol: 'Quick to draw when your main gun runs dry.', strgr: 'Empties fast. Deadly across a room, weak past it.',
+  '769': 'Two barrels. Devastating up close.', quad: 'Four shots before you have to reload.', snpr67: 'Reaches right across the map.', kar98: 'Quicker to aim, for closer shots.', bucker: 'Bouncing explosives, six at a time.', pistol: 'Quick to draw when your main gun runs dry.', strgr: 'Tiny and very fast. Best up close.',
 };
 type Bar = [string, (w: Weapon) => number]; const hit = (w: Weapon) => (w.blast ? w.blast.damage : w.damage * (w.pellets ?? 1)), few = (v: number) => Math.max(0.04, Math.min(1, v));
 const RANGE: Bar = ['Range', (w) => (w.blast ? 0.4 : w.range / 60)], CONTROL: Bar = ['Control', (w) => 1 - Math.sqrt(w.recoil[0][0] / 0.075)], MOBILITY: Bar = ['Mobility', (w) => (w.moveScale - 0.8) / 0.32];
@@ -97,7 +99,7 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
     if (show === 'camo') return made(...career.camos(w.id, w.camo, custom, (x) => { L[c] = x; keep(); }, changed, tap));
     if (show === 'gun') {
       const kind = at.kind ?? w.category, at2 = KINDS.find(([k]) => k === kind)!, guns = one ? all.filter((g) => g.category === kind) : all;
-      return made(...(!one ? [says('Your second gun.', 'It comes out when you swap.')] : [h('div', { class: 'turns kinds', role: 'group', 'aria-label': 'Kind of gun' }, ...KINDS.map(([k, name]) => h('button', { class: 'opt' + (k === kind ? ' on' : ''), 'data-k': 'kind ' + k, 'aria-pressed': String(k === kind), onclick: tap(() => { at.kind = k; changed(); }) }, svg(kindIcon(k), 'kind'), h('span', {}, name)))),
+      return made(...(!one ? [says('Your second gun.', 'It comes out when you swap.')] : [h('div', { class: 'turns kinds', role: 'group', 'aria-label': 'Kind of gun' }, ...KINDS.map(([k, name]) => h('button', { class: 'opt' + (k === kind ? ' on' : ''), 'data-k': 'kind ' + k, 'aria-pressed': String(k === kind), onclick: tap(() => { at.kind = k; changed(); }) }, h('i', { class: 'kind' }, gunSlot(FACE[k], WEAPONS[FACE[k]].camo)), h('span', {}, name)))),
         h('p', { class: 'kindly' }, h('b', {}, at2[2] + '.'), TOUCH ? null : h('small', {}, 'Q and E, or LB and RB'))]),
         h('div', { class: 'guns n' + guns.length }, ...guns.map((g, i) => { const mine = g.id === w.id, b = opt('gun ' + g.id, g.name, mine, () => { if (mine) return; L[slot] = g.id; L[c] = undefined; L[one ? 'parts1' : 'parts2'] = cleanParts(g, on); keep(); }, gunSlot(g.id, mine ? w.camo : g.camo, mine ? w.parts : [], true), SAYS[g.id] ?? ''); if (one && !i && kind !== w.category) b.setAttribute('data-first', ''); return looking(b, () => { if (!mine) bars.show(w, withParts(g, cleanParts(g, on))); }, rest); })));
     }

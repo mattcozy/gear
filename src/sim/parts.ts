@@ -34,18 +34,20 @@ export const partOf = (id: string) => PARTS.find((p) => p.id === id);
 /** what each kind of gun takes */
 const SETS: Record<Category, PartId[]> = {
   'Assault rifle': ['dot', 'lens', 'silencer', 'barrel', 'mag', 'gyro', 'feed', 'holo', 'brake', 'quick', 'grip'],
-  SMG: ['dot', 'silencer', 'barrel', 'mag', 'gyro', 'feed', 'laser', 'holo', 'brake', 'quick', 'grip'],
+  SMG: ['dot', 'silencer', 'barrel', 'mag', 'gyro', 'feed', 'laser', 'dual', 'holo', 'brake', 'quick', 'grip'],
   LMG: ['dot', 'lens', 'barrel', 'mag', 'gyro', 'bipod', 'holo', 'brake', 'quick', 'grip'],
   Shotgun: ['dot', 'silencer', 'choke', 'mag', 'feed', 'laser', 'holo'],
   Sniper: ['dot', 'lens', 'silencer', 'barrel', 'mag', 'feed', 'quick'],
   Launcher: ['dot', 'mag', 'airburst', 'holo'],
-  Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser', 'dual', 'brake', 'quick'],
+  Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser', 'brake', 'quick'],
 };
 /** and what single guns can't: guns loaded barrel by barrel have no magazine, and one gun is quiet already */
-const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer', /* nothing it fires shows on the radar */ 'brake'], /* loaded by clip, or by belt */ kar98: ['quick'], mp60: ['quick'], /* it already kills at any distance, so these would cost it nothing or give it nothing */ intermission: ['silencer', 'barrel'], pistol: ['dual'] };
+const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer', /* nothing it fires shows on the radar */ 'brake'], /* loaded by clip, or by belt */ kar98: ['quick'], mp60: ['quick'], /* it already kills at any distance, so these would cost it nothing or give it nothing */ intermission: ['silencer', 'barrel'], /* so small that a dozen things won't fit, in the order it has always earned the rest */ strgr: ['gyro', 'feed', 'holo'] };
+/** guns light enough to carry two of */
+const PAIRS = ['strgr'];
 /** what an attachment leaves no room for: with a gun in each hand there is no eye behind a sight */
 export const SHUTS: Partial<Record<PartId, Slot>> = { dual: 'sight' };
-export const partsFor = (w: Weapon): Part[] => PARTS.filter((p) => SETS[w.category].includes(p.id) && !NOT[w.id]?.includes(p.id));
+export const partsFor = (w: Weapon): Part[] => PARTS.filter((p) => SETS[w.category].includes(p.id) && (p.id !== 'dual' || PAIRS.includes(w.id)) && !NOT[w.id]?.includes(p.id));
 /** only what fits this gun, one to a place, three at most, always in the same order */
 export function cleanParts(w: Weapon, ids: unknown): PartId[] {
   if (!Array.isArray(ids)) return []; const used = new Set<Slot>(), ok: PartId[] = []; for (const p of partsFor(w)) if (ids.includes(p.id) && SHUTS[p.id]) used.add(SHUTS[p.id]!);

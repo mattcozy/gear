@@ -3,7 +3,7 @@ import * as T from 'three';
 import { Q, envMap, cine, warm as compile } from './materials.js';
 import { view } from './renderer';
 import { Crowd, Figure } from './figures';
-import { buildGun, pairOf, worldGun } from './armory';
+import { buildGun, pairOf } from './armory';
 import { kitOf } from '../sim/kit';
 import { makePlayer, type Player } from '../sim/player';
 import type { OperatorId } from './operators';
@@ -30,7 +30,7 @@ export class Studio {
   private gun: Weapon = WEAPONS.amx27;
 /** after the graphics card has been taken away and given back */
   relight() { this.scene.environment = envMap(); this.roof.relight(); }
-  carry(w: Weapon) { const key = w.id + w.camo + (w.parts ?? ''); if (this.heldId === key) return; this.heldId = key; if (this.held) this.scene.remove(this.held); this.held = worldGun(w.id, w.camo, w.parts); this.held.traverse((o) => { o.castShadow = true; o.layers.enable(WET); }); this.scene.add(this.held); if (this.held2) this.scene.remove(this.held2); this.held2 = w.parts?.includes('dual') ? this.held.clone() : null; if (this.held2) this.scene.add(this.held2); this.man.weapon = w; }
+  carry(w: Weapon) { const key = w.id + w.camo + (w.parts ?? ''); if (this.heldId === key) return; this.heldId = key; if (this.held) { this.scene.remove(this.held); this.held.traverse((o) => { (o as T.Mesh).geometry?.dispose(); }); } /* he stands close, so he carries the real thing and not the plain copy */ this.held = buildGun(w.id, w.camo, false, w.parts); /* the roof light is hard: bare steel goes white under it unless it starts darker */ this.held.traverse((o) => { const m = o as T.Mesh, k = m.material as T.MeshStandardMaterial, c = m.geometry?.attributes.color; if (c && k.metalness === 0.62) for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * 0.5, c.getY(i) * 0.5, c.getZ(i) * 0.5); }); this.held.traverse((o) => { o.castShadow = true; o.layers.enable(WET); }); this.scene.add(this.held); if (this.held2) this.scene.remove(this.held2); this.held2 = w.parts?.includes('dual') ? this.held.clone() : null; if (this.held2) this.scene.add(this.held2); this.man.weapon = w; }
   show(w: Weapon | null) { const next = w ? w.id + w.camo + (w.parts ?? '') : 'operator'; if (w) this.gun = w; if (this.focus === next) return; if (!w || !this.focus.startsWith(w.id)) { this.zoom = 0; this.spin = 0; this.spinV = 0; } this.focus = next; }
   drag(px: number) { this.spinV = px * 0.6; this.spin += px * 0.009; }
   render(dt: number) {

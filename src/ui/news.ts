@@ -2,6 +2,14 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 26', title: 'Public match, Private match', lines: [
+    'Two ways to play. Public match: other players, with bots in any empty places. Private match: your map and rules, against bots or with friends you invite.',
+    'Every gun is held the way it should be: low on the right, pointing at your crosshair.',
+    'Sights sit in the middle on every gun, and nothing blocks your view when you aim a shotgun.',
+    'STRGR is an SMG now, with 30 rounds and more punch. Dual wield still works.',
+    'Real pictures of every gun in Loadouts.',
+    'Fixed: the AN-94 could cause an error in the middle of a burst. Steel guns no longer look white in other people\u2019s hands.',
+  ] },
   { date: 'December 26', title: 'Every gun rebuilt, fifteen new camos', lines: [
     'All thirteen older guns rebuilt to match the newest ones: brushed steel, worn edges, real screws and seams, chipped paint. You hold them closer and see more of them.',
     'Fifteen new camos. Ten to earn on each gun with that gun, and five for every gun from all your kills together. Press a locked one to see it on your gun and how many kills are left.',
@@ -18,7 +26,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Fixed: a friend could be left behind in the lobby when the host started, or stuck in a match that had ended. Leaving and coming straight back works too.',
     'FAMAS: full auto, half rifle and half submachine gun. AN-94: the first two rounds of every burst leave together.',
     'Intermission: a fast sniper that hits hard. One hit kills, and it kicks like it.',
-    'STRGR: a tiny full-auto for your second slot. Earn Dual wield and carry one in each hand.',
+    'STRGR: a tiny full-auto. Earn Dual wield and carry one in each hand.',
     'New gloves and sleeves on every gun.',
     'Slides are 10% faster, bend where you look, and run straight into a sprint.',
     'Xbox: the game tries much harder to start in the Edge browser, and tells you what to do if it can\u2019t.',

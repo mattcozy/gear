@@ -422,7 +422,7 @@ export const BLOOM = { shot: 0.14, settle: 3.2, pair: 0.76, by: { 'Assault rifle
 const KICK = 1.25;
 export function kick(p: Player) {
   // the opening pair is gone before you feel it: the last of them brings the kick of both
-  const O = p.weapon.opener, open = !!O && p.pull > 0 && p.pull <= O.rounds; let [u, r] = open && p.owed ? [0, 0] : recoilAt(p.weapon, p.shots); if (open && !p.owed) for (let i = 1; i < p.pull; i++) { const k = recoilAt(p.weapon, p.shots - i); u += k[0]; r += k[1]; }
+  const O = p.weapon.opener, open = !!O && p.pull > 0 && p.pull <= O.rounds; let [u, r] = open && p.owed ? [0, 0] : recoilAt(p.weapon, p.shots); if (open && !p.owed) for (let i = 1; i < p.pull; i++) { const k = recoilAt(p.weapon, Math.max(0, p.shots - i)); u += k[0]; r += k[1]; }
   const s = KICK * (1 - p.aim * 0.15) * (p.bipod >= 1 ? PX.bipod.kick : 1);
   p.kickUp += u * s; p.kickRight += r * s; p.shots++; p.sinceShot = 0; p.bloom = Math.min(1, p.bloom + BLOOM.shot * (fitted(p.weapon, 'dual') ? 1 / PAIR : 1 - p.aim));
 }

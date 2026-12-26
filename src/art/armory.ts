@@ -3,7 +3,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO, sketchGun, stillCamo } from './guns.js';
 import { pistol } from './pistol';
-import { FORGED, FORGED_HOLDS } from './guns/index';
+import { FORGED, FORGED_HOLDS, POINT } from './guns/index';
 import { bared, type Made } from './guns/forge';
 import { irons } from './guns/irons';
 import { fit, muzzleOf, laserOf, type Fitted } from './guns/fittings';
@@ -30,11 +30,11 @@ export interface Hold {
 }
 const MODEL: Record<string, number> = { amx27: 0, ripper: 1, '769': 2, snpr67: 3, bucker: 4 };
 export const HOLDS: Record<string, Hold> = {
-  amx27: { hip: [0.142, -0.112, -0.42], tilt: [0.1, 0.09, 0], aimZ: -0.37, rh: [0, -0.086, 0.098], lh: [0, -0.092, -0.262], muzzle: [0, 0.012, -0.62], ahead: 0.26, reload: 'mag', kick: 1, settle: 13, twist: 1 },
-  ripper: { hip: [0.138, -0.115, -0.4], tilt: [0.11, 0.12, 0], aimZ: -0.36, rh: [0, -0.09, 0.072], lh: [0, -0.074, -0.104], muzzle: [0, 0.022, -0.29], ahead: 0.33, reload: 'mag', kick: 0.55, settle: 17, twist: 1.5 },
-  '769': { hip: [0.138, -0.142, -0.46], tilt: [0.065, 0.08, 0], aimZ: -0.4, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
-  snpr67: { hip: [0.132, -0.18, -0.48], tilt: [0.07, 0.095, -0.03], aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
-  bucker: { hip: [0.14, -0.185, -0.5], tilt: [0.07, 0.08, 0], aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
+  amx27: { hip: [0.12, -0.15, -0.3], tilt: POINT, aimZ: -0.37, rh: [0, -0.086, 0.098], lh: [0, -0.092, -0.262], muzzle: [0, 0.012, -0.62], ahead: 0.26, reload: 'mag', kick: 1, settle: 13, twist: 1 },
+  ripper: { hip: [0.12, -0.155, -0.3], tilt: POINT, aimZ: -0.36, rh: [0, -0.09, 0.072], lh: [0, -0.074, -0.104], muzzle: [0, 0.022, -0.29], ahead: 0.33, reload: 'mag', kick: 0.55, settle: 17, twist: 1.5 },
+  '769': { hip: [0.115, -0.145, -0.3], tilt: POINT, aimZ: -0.24, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
+  snpr67: { hip: [0.13, -0.2, -0.42], tilt: POINT, aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
+  bucker: { hip: [0.125, -0.2, -0.38], tilt: POINT, aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
   pistol: { hip: [0.092, -0.135, -0.4], aimZ: -0.42, rh: [0.004, -0.055, 0.034], lh: [-0.016, -0.06, 0.028], muzzle: [0, 0.032, -0.17], ahead: 0.46, reload: 'pistol', kick: 1.25, settle: 12, twist: 1.2 },
   ...FORGED_HOLDS,
 };
@@ -66,6 +66,13 @@ export const muzzleAt = (w: { id: string; parts?: Parts }) => muzzleOf(w.id, w.p
 
 /** the forged guns share pale textures and keep their real shade in the corners */
 const SHADE = new T.Color('#c8c8c8');
+/** carried copies have no texture on bare metal and wood, so they take on its average shade instead. Without it, steel looks like white plastic */
+const shades = new WeakMap<object, T.Color>();
+function tone(mat: T.MeshStandardMaterial): T.Color {
+  const pic = mat.map?.image as CanvasImageSource | undefined, out = mat.color.clone(); if (!pic) return out; let s = shades.get(pic as object);
+  if (!s) { s = new T.Color(1, 1, 1); try { const k = document.createElement('canvas'), g = k.getContext('2d', { willReadFrequently: true })!; k.width = k.height = 8; g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, v = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; v += d[i + 1]; b += d[i + 2]; } s.setRGB(r / 16320, v / 16320, b / 16320, T.SRGBColorSpace); } catch { /* keep it plain */ } shades.set(pic as object, s); }
+  return out.multiply(s);
+}
 const cache = new Map<string, T.Group>(), WOOD = '#5f3b22', BARE = -99, worn = new Map<Camo, T.MeshStandardMaterial>();
 /** one material a camo: its real pattern on the painted parts, plain colour on the rest, all in one draw */
 const wornOf = (camo: Camo) => {
@@ -84,7 +91,7 @@ export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
     const src = buildGun(id, camo, true, parts), pieces: T.BufferGeometry[] = [], c = new T.Color(); src.updateMatrixWorld(true);
     src.traverse((o) => {
       const m = o as T.Mesh; if (!m.isMesh) return; const mat = m.material as T.MeshStandardMaterial, g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld), n = g.attributes.position.count, a = new Float32Array(n * 3);
-      const own = g.attributes.color, plain = !own && id === 'pistol', coated = !!mat.userData.camo && camo !== 'issue' && mat.map === CAMO(camo).map, uv = g.attributes.uv; c.copy(coated ? new T.Color(1, 1, 1) : plain ? new T.Color('#33383b') : own ? SHADE : mat.color); if (own && !coated && mat.userData.camo) c.set(WOOD); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);
+      const own = g.attributes.color, plain = !own && id === 'pistol', coated = !!mat.userData.camo && camo !== 'issue' && mat.map === CAMO(camo).map, uv = g.attributes.uv; c.copy(coated ? new T.Color(1, 1, 1) : plain ? new T.Color('#33383b') : own ? tone(mat).multiply(SHADE) : mat.color); if (own && !coated && mat.userData.camo) c.set(WOOD); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);
       for (let i = 0; i < n; i++) a.set(own ? [c.r * own.getX(i), c.g * own.getY(i), c.b * own.getZ(i)] : [c.r, c.g, c.b], i * 3);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (camo !== 'issue') g.setAttribute('uv', coated && uv ? uv : new T.BufferAttribute(new Float32Array(n * 2).fill(BARE), 2)); g.setAttribute('color', new T.BufferAttribute(a, 3)); pieces.push(g);
     });

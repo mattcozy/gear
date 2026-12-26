@@ -5,7 +5,7 @@ import { assemble, bared, Bench, coat, inks, brushed, type Ink, type Maker, type
 export const strgr: Maker = (camo, lite, parts = []) => {
   const R = inks(), { black, blued, grey, ash, pale, hole, rubber, polymer, bright } = R, bare = brushed('#686d71', 2.1), body = coat(camo, bare), lower = coat(camo, brushed('#54595e', 2.1)), g = new Bench(lite);
   /** the flat top, the back face, and the middle of the barrel */
-  const T = 0.05, B = -0.17, ax = T + 0.003, at = (u: number) => B + u, sx = 0.0118, sy = T + 0.0325, long = parts.includes('mag');
+  const T = 0.05, B = -0.17, ax = T + 0.003, at = (u: number) => B + u, sx = 0, sy = T + 0.0325, long = parts.includes('mag');
   // the box: rounded shoulders, a long scooped panel down each side
   const sec: P2[] = ([[0.0205, -0.036, 0.002], [0.021, -0.0215, 0.0008], [0.0168, -0.0196, 0.0008], [0.0168, -0.0062, 0.0008], [0.0208, -0.0038, 0.001], [0.019, 0, 0.005]] as P2[]).map(([x, y, r]) => [x, T + y, r]), box: P2[] = [...sec, ...[...sec].reverse().map(([x, y, r]) => [-x, y, r] as P2)];
   const full = (k: number, d = 0): P2[] => ([[-k, T - 0.036, 0.004], [k, T - 0.036, 0.004], [k, T - d, 0.012], [-k, T - d, 0.012]] as P2[]);
@@ -31,7 +31,7 @@ export const strgr: Maker = (camo, lite, parts = []) => {
   const tx = 0.0182, ty = T + 0.0086, tr = 0.0098; g.C(body, [[at(0.19), 0], [at(0.19), tr - 0.0026], [at(0.1735), tr - 0.0026], [at(0.1735), tr], [at(0.236), tr], [at(0.238), tr + 0.0014], [at(0.25), tr + 0.0014], [at(0.252), tr - 0.001], [at(0.268), tr - 0.002], [at(0.268), 0]].reverse() as [number, number][], ty, tx, 28); g.R(hole, tr - 0.0027, at(0.186), at(0.188), ty, tx, 20); if (!lite) g.C(bright, [[at(0.1732), tr - 0.0022], [at(0.1732), tr - 0.0004], [at(0.1742), tr - 0.0002], [at(0.1742), tr - 0.0022]], ty, tx, 28);
   for (const u of [0.186, 0.226]) g.P(black, [[at(u + 0.006), T - 0.012], [at(u + 0.005), ty], [at(u - 0.005), ty], [at(u - 0.006), T - 0.012]], 0.011, { x: tx - 0.001, r: 0.002, b: 0.0015 });
   // a long low ramp climbing back from the prongs, over the tube's front end
-  g.P(body, [[at(0.334), T + 0.0165], [at(0.332), T + 0.0195], [at(0.232), T + 0.0265], [at(0.226), T + 0.0245], [at(0.228), T + 0.019], [at(0.262), T + 0.0135], [at(0.33), T + 0.0105]], 0.0125, { x: sx + 0.0015, r: 0.0015, b: 0.0016 }); if (!lite) g.B(pale, 0.0014, 0.0012, 0.088, sx + 0.0002, T + 0.0236, at(0.279), 0.0003, 0.07); g.P(black, [[at(0.318), T + 0.013], [at(0.329), T + 0.013], [at(0.329), T - 0.004], [at(0.318), T - 0.004]], 0.009, { x: sx, b: 0.0012 });
+  g.P(body, [[at(0.334), T + 0.0165], [at(0.332), T + 0.0195], [at(0.232), T + 0.0265], [at(0.226), T + 0.0245], [at(0.228), T + 0.019], [at(0.262), T + 0.0135], [at(0.33), T + 0.0105]], 0.0125, { x: sx, r: 0.0015, b: 0.0016 }); if (!lite) g.B(pale, 0.0014, 0.0012, 0.088, sx + 0.0002, T + 0.0236, at(0.279), 0.0003, 0.07); g.P(black, [[at(0.318), T + 0.013], [at(0.329), T + 0.013], [at(0.329), T - 0.004], [at(0.318), T - 0.004]], 0.009, { x: sx, b: 0.0012 });
   const irons = !bared(parts), leafs: Record<string, Bench> = {};
   if (irons) {
     const f = at(0.322), v = T + 0.0185, top = sy + 0.0036; for (const q of [-1, 1]) g.F(black, ([[q * 0.0036, v], [q * 0.0066, v], [q * 0.0068, top - 0.0025], [q * 0.0058, top], [q * 0.0044, top], [q * 0.0036, top - 0.003]] as P2[]).map(([x, y]) => [x + sx, y, 0.0005] as P2), f + 0.0024, f - 0.0024, { b: 0.0004 }); g.U(bright, 0.00075, sy - v, sx, (sy + v) / 2, f, 0.0013, 10);

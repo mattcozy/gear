@@ -14,12 +14,12 @@ export function irons(id: string, lite: boolean): Irons | null {
     return { group, sx: 0, sy, aimZ: -0.275, live: mark(group, [disc(0.001, c), dash(0.0075, 0.0008, -0.0085, 0, c), dash(0.0075, 0.0008, 0.0085, 0, c), disc(0.0024, c, 0.18)], [0, sy, -u - 0.0075], [w - 0.0015, h - 0.0005]) };
   }
   if (id === 'bucker') {
-    // a tall frame hung out to the left, clear of the drum, with a rung for every distance. A bead stands on its own arm up front
-    const sx = -0.058, sy = 0.176, u = -0.02, y = 0.1365, a = 0.019, top = sy + 0.026, foot = y - 0.002;
-    g.P(black, [[u + 0.03, y - 0.004], [u + 0.026, y + 0.007], [u - 0.026, y + 0.007], [u - 0.03, y - 0.004]], 0.036, { r: 0.002, b: 0.002 }); g.B(black, 0.062, 0.008, 0.02, -0.036, y + 0.003, u, 0.002); g.X(grey, 0.0075, 0.012, -0.0245, y + 0.004, u, 18); g.X(hole, 0.0028, 0.0126, -0.0245, y + 0.004, u, 6);
+    // a tall frame over the middle of the drum, with a rung for every distance. A bead stands on its own post up front
+    const sx = 0, sy = 0.176, u = -0.02, y = 0.1365, a = 0.019, top = sy + 0.026, foot = y - 0.002;
+    g.P(black, [[u + 0.03, y - 0.004], [u + 0.026, y + 0.007], [u - 0.026, y + 0.007], [u - 0.03, y - 0.004]], 0.036, { r: 0.002, b: 0.002 }); g.B(black, 0.05, 0.008, 0.02, 0, y + 0.003, u, 0.002); g.X(grey, 0.0075, 0.012, -0.0245, y + 0.004, u, 18); g.X(hole, 0.0028, 0.0126, -0.0245, y + 0.004, u, 6);
     g.F(black, [[sx - a - 0.0036, foot, 0.003], [sx + a + 0.0036, foot, 0.003], [sx + a + 0.0036, top, 0.002], [sx + a, top, 0.001], [sx + a, foot + 0.007], [sx - a, foot + 0.007], [sx - a, top, 0.001], [sx - a - 0.0036, top, 0.002]], u + 0.0045, u - 0.0045, { r: 0.001, b: 0.001 });
     for (let i = 0; i < 5; i++) { const v = sy + 0.016 - i * 0.008, l = i === 2 ? 0.0105 : 0.0055; for (const q of [-1, 1]) g.B(i === 2 ? brass : grey, l, 0.0014, 0.003, sx + q * (a - l / 2 + 0.0004), v, u - 0.002, 0.0003); }
-    g.B(black, 0.066, 0.007, 0.016, -0.034, 0.104, 0.328, 0.002); g.U(black, 0.0024, sy - 0.112, sx, (sy + 0.1) / 2, 0.328, 0.0034, 12); g.L(brass, 0.0028, [sx, sy, -0.328], [sx, sy, -0.3281], 14); for (const q of [-1, 1]) g.L(black, 0.0017, [sx + q * 0.012, 0.106, -0.328], [sx + q * 0.0165, sy - 0.022, -0.328]);
+    g.B(black, 0.036, 0.007, 0.016, 0, 0.104, 0.328, 0.002); g.U(black, 0.0024, sy - 0.112, sx, (sy + 0.1) / 2, 0.328, 0.0034, 12); g.L(brass, 0.0028, [sx, sy, -0.328], [sx, sy, -0.3281], 14); for (const q of [-1, 1]) g.L(black, 0.0017, [sx + q * 0.012, 0.106, -0.328], [sx + q * 0.0165, sy - 0.022, -0.328]);
     return { group: g.build(), sx, sy, aimZ: -0.33 };
   }
   if (id === 'pistol') {
