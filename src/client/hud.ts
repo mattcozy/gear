@@ -195,8 +195,8 @@ export class Hud {
   update(match: Match, me: Player, x: number, z: number, yaw: number, dt: number, device: Device, charge: number, fovScale: number, cheapHurt: number) {
     this.root.classList.toggle('touching', device === 'touch'); this.device = device;
     const gap = Math.round(3 + spreadOf(me) * fovScale); if (gap !== this.gap) { this.gap = gap; this.cross.style.setProperty('--g', gap + 'px'); }
-    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && me.aim < 0.45 && !me.sprinting && !me.mantle ? '1' : '0';
-    const spare = me.spare[me.slot], low = me.ammo <= me.weapon.magazine * 0.27, text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && spare === 0 ? 'Out of ammo' : me.weapon.name, s = [me.ammo, spare, text, me.gear, me.kit.equipment].join('/'), B = this.btn;
+    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && (me.aim < 0.45 || !!me.weapon.parts?.includes('dual')) && !me.sprinting && !me.mantle ? '1' : '0';
+    const spare = me.spare[me.slot], low = me.ammo <= me.weapon.magazine * 0.27, text = me.reload > 0 ? 'Reloading' : me.ammo === 0 && spare === 0 ? 'Out of ammo' : me.weapon.name + (me.weapon.parts?.includes('dual') ? ' ×2' : ''), s = [me.ammo, spare, text, me.gear, me.kit.equipment].join('/'), B = this.btn;
     if (s !== this.shown) {
       this.shown = s; const rounds = (b: Element, i: Element) => { b.textContent = String(me.ammo); b.className = low ? 'low' : ''; i.textContent = spare === Infinity ? '' : String(spare); i.className = spare === 0 ? 'low' : ''; }, e = equipOf(me.kit.equipment), many = me.gear > 1 && me.gear < 9 ? `×${me.gear}` : '', slot = this.slots.children[0];
       rounds(this.ammo.children[0], this.ammo.children[1]); this.ammo.children[2].textContent = text; slot.children[0].innerHTML = equipIcon(e.id); slot.children[1].textContent = many;

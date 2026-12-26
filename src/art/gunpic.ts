@@ -1,7 +1,7 @@
 // A side-on picture of a gun in its camo, for the death screen. Drawn once behind the loading picture and kept.
 import * as T from 'three';
 import { R } from './renderer';
-import { worldGun } from './armory';
+import { pairOf, worldGun } from './armory';
 import type { Camo } from '../sim/weapons';
 import type { PartId } from '../sim/parts';
 
@@ -15,7 +15,7 @@ const studio = () => {
 };
 export function gunPicture(id: string, camo: Camo, parts: readonly PartId[] = []): HTMLCanvasElement {
   const key = id + camo + parts.join('+'), had = kept.get(key); if (had) return had;
-  const c = document.createElement('canvas'), { scene, cam, to } = (set ??= studio()), gun = worldGun(id, camo, parts); c.width = W; c.height = H; scene.add(gun); gun.traverse((o) => { o.frustumCulled = false; }); scene.updateMatrixWorld(true);
+  const c = document.createElement('canvas'), { scene, cam, to } = (set ??= studio()), one = worldGun(id, camo, parts), gun = parts.includes('dual') ? pairOf(one, worldGun(id, camo, parts)) : one; c.width = W; c.height = H; scene.add(gun); gun.traverse((o) => { o.frustumCulled = false; }); scene.updateMatrixWorld(true);
   const box = new T.Box3().setFromObject(gun), mid = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3()), h = Math.max(size.y, (size.z * H) / W) * 0.51, w = (h * W) / H;
   Object.assign(cam, { left: -w, right: w, top: h, bottom: -h }); cam.position.set(mid.x - 5, mid.y, mid.z); cam.lookAt(mid); cam.updateProjectionMatrix();
   const was = R.getRenderTarget(), tint = R.getClearColor(new T.Color()), alpha = R.getClearAlpha(), px = new Uint8Array(W * H * 4);

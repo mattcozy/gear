@@ -32,7 +32,8 @@ export class Rig {
     hand(this.left, { lh: O, rh: O, lm: M.lm, rm: M.rm }, -1, M.lh); hand(this.grab, { lh: O, rh: O, lm: 'grip' }, -1, M.lh); hand(this.right, { lh: O, rh: O, lm: M.lm, rm: M.rm ?? 'grip' }, 1, M.rh); this.grab.visible = false; if (M.span) this.left.scale.x = M.span;
     for (const [k, g] of Object.entries(M.parts)) this.rest.set(k, g.position.toArray()); this.rest.set('left', M.lh); this.rest.set('right', M.rh); this.rest.set('gun', O); for (const k of this.rest.keys()) { this.at.set(k, [0, 0, 0, 0, 0, 0]); this.want.set(k, [0, 0, 0, 0, 0, 0]); }
   }
-  private t = 0; private dt = 0;
+  /** which hands are drawn: both, or only the left (-1) or right (1) one */
+  solo: -1 | 0 | 1 = 0; private t = 0; private dt = 0;
   /** screens, belts and dots, once the gun is where it will be drawn */
   settle(p: Player, cam: T.Camera) { this.made.live?.({ ammo: p.ammo, most: p.weapon.magazine, reload: this.t, dt: this.dt, aim: p.aim, cam, since: p.sinceShot, drawn: this.drawn }); }
   draw() { this.drawn = 0; }
@@ -40,14 +41,14 @@ export class Rig {
     for (const [k, keys] of Object.entries(c.parts)) { const w = this.want.get(k)!; if (!w) continue; const s = sample(keys, t), r = k === 'left' || k === 'right' ? this.rest.get(k)! : [0, 0, 0]; for (let j = 0; j < 6; j++) w[j] += s[j] - (j < 3 ? r[j] : 0); }
     if (this.last.clip !== c || t < this.last.t) this.last = { clip: c, t: -1 }; for (const [at, kind, n] of c.eject ?? []) if (this.last.t < at && t >= at) this.eject(kind, n); this.last.t = t;
   }
-  pose(p: Player, dt: number) {
+  pose(p: Pick<Player, 'ammo' | 'reload' | 'reloadAll' | 'sinceShot' | 'shotsFired'>, dt: number) {
     const M = this.moves, empty = p.ammo === 0; this.drawn += dt; for (const w of this.want.values()) w.fill(0); let grabbing = false, clip: Clip | null = null, t = 0;
     if (p.reload > 0) { clip = (empty && M.empty) || M.reload; t = 1 - p.reload / p.reloadAll; }
     else if (p.sinceShot < M.shot.secs! && p.shotsFired > 0 && p.sinceShot < this.drawn && (!M.byHand || !empty)) { clip = M.shot; t = p.sinceShot / M.shot.secs!; }
     else if (this.drawn < M.draw.secs!) { clip = M.draw; t = this.drawn / M.draw.secs!; }
     if (clip) { this.add(clip, t); grabbing = within(clip.grab, t); } else this.last.clip = null;
     const f = this.n++ ? 1 - Math.exp(-dt * 48) : 1; for (const [k, w] of this.want) { const a = this.at.get(k)!, r = this.rest.get(k)!; for (let j = 0; j < 6; j++) a[j] += (w[j] - a[j]) * f; if (k === 'gun') { for (let j = 0; j < 6; j++) this.gun[j] = a[j]; continue; } const g = k === 'left' ? this.left : k === 'right' ? this.right : this.made.parts[k]; g.position.set(r[0] + a[0], r[1] + a[1], r[2] + a[2]); g.rotation.set(a[3], a[4], a[5]); if (k !== 'left' && k !== 'right') g.visible = M.spare?.includes(k) ? within(clip?.only?.[k], t) : !clip || !within(clip.hide?.[k], t); }
-    this.grab.position.copy(this.left.position); this.grab.rotation.copy(this.left.rotation); this.grab.visible = grabbing; this.left.visible = !grabbing;
+    this.grab.position.copy(this.left.position); this.grab.rotation.copy(this.left.rotation); this.grab.visible = grabbing && this.solo === 0; this.left.visible = !grabbing && this.solo < 1; this.right.visible = this.solo > -1;
     this.t = p.reload > 0 ? t : 0; this.dt = dt;
   }
 }

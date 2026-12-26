@@ -59,7 +59,7 @@ export class Worn {
   /** made before the match, for whatever this kit carries */
   ready(id: GearId, p?: Player | null) {
     if (id === 'sleeve' && !this.shield) { this.shield = new Shield(); this.held = this.spare(); this.root.add(this.shield.root, this.held); this.shield.root.traverse((o) => { o.castShadow = false; }); this.shield.root.visible = this.held.visible = false; }
-    if (id === 'arm') { const w = p?.kit.guns.find((g) => g.id === 'pistol') ?? p?.kit.guns[1], key = w ? w.camo + (w.parts?.join() ?? '') : 'obsidian'; if (!this.arm || this.armKey !== key) { this.arm?.root.removeFromParent(); this.arm = new ThirdArm(w?.camo ?? 'obsidian', w?.id === 'pistol' ? w.parts ?? [] : []); this.armKey = key; this.arm.root.traverse((o) => { o.castShadow = false; }); this.arm.root.visible = false; this.root.add(this.arm.root); } }
+    if (id === 'arm') { const w = p?.kit.guns.find((g) => g.id === 'pistol') ?? p?.kit.guns[1], key = w ? w.camo + (w.parts?.join() ?? '') : 'obsidian'; if (!this.arm || this.armKey !== key) { this.arm?.root.removeFromParent(); this.arm = new ThirdArm(w?.id === 'pistol' ? w.camo : 'obsidian', w?.id === 'pistol' ? w.parts ?? [] : []); this.armKey = key; this.arm.root.traverse((o) => { o.castShadow = false; }); this.arm.root.visible = false; this.root.add(this.arm.root); } }
     if (id === 'hood' && !this.rim) { this.rim = new T.Mesh(brim(), this.cloth.mat); this.rim.visible = false; this.root.add(this.rim); }
   }
   parade(on: boolean) { for (const o of [this.shield?.root, this.held, this.arm?.root, this.rim]) if (o) { o.visible = on; if (on) o.position.set(0, 0, -0.4); } if (on) this.shield?.hit(0, 0); else this.shield?.fresh(); if (this.shield) this.shield.set(on ? 1 : 0, on ? 1 : 0, 0.01); }

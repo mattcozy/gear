@@ -3,7 +3,7 @@ import * as T from 'three';
 import { Q, envMap, cine, warm as compile } from './materials.js';
 import { view } from './renderer';
 import { Crowd, Figure } from './figures';
-import { buildGun, worldGun } from './armory';
+import { buildGun, pairOf, worldGun } from './armory';
 import { kitOf } from '../sim/kit';
 import { makePlayer, type Player } from '../sim/player';
 import type { OperatorId } from './operators';
@@ -11,7 +11,7 @@ import { Rooftop, WET } from './rooftop';
 import { WEAPONS, type Weapon } from '../sim/weapons';
 
 export class Studio {
-  readonly scene = new T.Scene(); private cam = new T.PerspectiveCamera(30, 1, 0.1, 4000); private crowd: Crowd; private fig = new Figure(); private man: Player; private held: T.Group | null = null; private heldId = ''; /** who is on screen: stays put until the next one has arrived */ private wore: OperatorId = 'vesper'; private shown = new Map<string, T.Group>(); private focus: 'operator' | string = 'operator'; private spin = 0; private spinV = 0; private t = 0; private zoom = 0;
+  readonly scene = new T.Scene(); private cam = new T.PerspectiveCamera(30, 1, 0.1, 4000); private crowd: Crowd; private fig = new Figure(); private man: Player; private held: T.Group | null = null; private held2: T.Group | null = null; private heldId = ''; /** who is on screen: stays put until the next one has arrived */ private wore: OperatorId = 'vesper'; private shown = new Map<string, T.Group>(); private focus: 'operator' | string = 'operator'; private spin = 0; private spinV = 0; private t = 0; private zoom = 0;
   /** where the subject sits on screen: -1 left to 1 right, and how far up */
   offsetX = 0; offsetY = 0;
   /** share of the screen's width that is free for the subject */
@@ -30,16 +30,16 @@ export class Studio {
   private gun: Weapon = WEAPONS.amx27;
 /** after the graphics card has been taken away and given back */
   relight() { this.scene.environment = envMap(); this.roof.relight(); }
-  carry(w: Weapon) { const key = w.id + w.camo + (w.parts ?? ''); if (this.heldId === key) return; this.heldId = key; if (this.held) this.scene.remove(this.held); this.held = worldGun(w.id, w.camo, w.parts); this.held.traverse((o) => { o.castShadow = true; o.layers.enable(WET); }); this.scene.add(this.held); this.man.weapon = w; }
+  carry(w: Weapon) { const key = w.id + w.camo + (w.parts ?? ''); if (this.heldId === key) return; this.heldId = key; if (this.held) this.scene.remove(this.held); this.held = worldGun(w.id, w.camo, w.parts); this.held.traverse((o) => { o.castShadow = true; o.layers.enable(WET); }); this.scene.add(this.held); if (this.held2) this.scene.remove(this.held2); this.held2 = w.parts?.includes('dual') ? this.held.clone() : null; if (this.held2) this.scene.add(this.held2); this.man.weapon = w; }
   show(w: Weapon | null) { const next = w ? w.id + w.camo + (w.parts ?? '') : 'operator'; if (w) this.gun = w; if (this.focus === next) return; if (!w || !this.focus.startsWith(w.id)) { this.zoom = 0; this.spin = 0; this.spinV = 0; } this.focus = next; }
   drag(px: number) { this.spinV = px * 0.6; this.spin += px * 0.009; }
   render(dt: number) {
     this.t += dt; this.zoom += (1 - this.zoom) * (1 - Math.exp(-dt * 5)); this.spinV *= Math.exp(-dt * 4); this.spin += this.spinV * dt * 0.5; const k = 1 - Math.exp(-dt * 7); this.ox += (this.offsetX - this.ox) * k; this.oy += (this.offsetY - this.oy) * k;
     const man = this.focus === 'operator'; if ((Q.level > 0) !== this.roof.fine) { for (const o of this.roof.parts) this.scene.remove(o); this.roof.dispose(); this.roof = new Rooftop(); this.scene.add(...this.roof.parts); } this.hemi.intensity = 1.25 + this.roof.update(dt, !man) * 1.1; this.shade.visible = man; this.crowd.begin();
-    if (man) { if (this.crowd.ready(this.op).loaded) this.wore = this.op; const yaw = Math.PI + 0.32 + this.spin, breathe = Math.sin(this.t * 1.5) * 0.006; this.man.height = 1.78; this.man.grounded = true; this.fig.pose(this.man, 0, breathe, 0, yaw, 0, dt); this.crowd.draw(this.fig.joints, 0x4fb4c4, this.wore, new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), undefined, this.t); if (this.held) { this.held.position.copy(this.fig.gunPos); this.held.quaternion.copy(this.fig.gunQuat); } }
-    this.crowd.end(); if (this.held) this.held.visible = man && this.crowd.ready(this.wore).loaded;
+    if (man) { if (this.crowd.ready(this.op).loaded) this.wore = this.op; const yaw = Math.PI + 0.32 + this.spin, breathe = Math.sin(this.t * 1.5) * 0.006; this.man.height = 1.78; this.man.grounded = true; this.fig.pose(this.man, 0, breathe, 0, yaw, 0, dt); this.crowd.draw(this.fig.joints, 0x4fb4c4, this.wore, new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), undefined, this.t); if (this.held) { this.held.position.copy(this.fig.gunPos); this.held.quaternion.copy(this.fig.gunQuat); } if (this.held2) { this.held2.position.copy(this.fig.gun2Pos); this.held2.quaternion.copy(this.fig.gun2Quat); } }
+    this.crowd.end(); if (this.held) this.held.visible = man && this.crowd.ready(this.wore).loaded; if (this.held2) this.held2.visible = this.held!.visible;
     if (!man && !this.shown.has(this.focus)) { for (const [id, o] of this.shown) if (this.shown.size > 3) { this.scene.remove(o); this.shown.delete(id); o.traverse((m) => (m as T.Mesh).geometry?.dispose()); }
-      const g = buildGun(this.gun.id, this.gun.camo, false, this.gun.parts), box = new T.Box3().setFromObject(g), mid = box.getCenter(new T.Vector3()), turn = new T.Group(); g.position.sub(mid); turn.add(g); turn.userData.len = box.max.z - box.min.z; this.scene.add(turn); this.shown.set(this.focus, turn); }
+      const one = buildGun(this.gun.id, this.gun.camo, false, this.gun.parts), g = this.gun.parts?.includes('dual') ? pairOf(one, buildGun(this.gun.id, this.gun.camo, false, this.gun.parts)) : one, box = new T.Box3().setFromObject(g), mid = box.getCenter(new T.Vector3()), turn = new T.Group(); g.position.sub(mid); turn.add(g); turn.userData.len = box.max.z - box.min.z; this.scene.add(turn); this.shown.set(this.focus, turn); }
     for (const [id, g] of this.shown) { g.visible = id === this.focus; if (g.visible) { g.position.set(0, 1.25, 0); g.rotation.set(0.12, Math.PI / 2 + 0.25 + Math.sin(this.t * 0.35) * 0.22 + this.spin, 0); } }
     const cam = this.cam; cam.fov = 30; const len = man ? 0 : (this.shown.get(this.focus)?.userData.len ?? 0.9), dist = man ? 2.04 / (0.536 * this.fit) - this.zoom * 0.2 : Math.max(0.8, (len * 0.98) / (0.536 * Math.max(0.2, this.room) * (view.w / view.h))) - this.zoom * 0.06; const sway = man && !this.calm.matches ? dist * 0.012 : 0; cam.position.set(Math.sin(this.t * 0.13) * sway, (man ? 1.12 : 1.3) + Math.sin(this.t * 0.17) * sway * 0.35, dist); this.fog.near = dist + 4; this.fog.far = dist + 46; cam.lookAt(0, man ? 0.93 : 1.25, 0); cam.setViewOffset(view.w, view.h, -this.ox * view.w * 0.5, this.oy * view.h * 0.5, view.w, view.h); cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     if (man) { this.crowd.ready(this.wore).mesh.traverse(wet); this.roof.reflect(this.scene, cam, Math.abs(this.spinV) > 0.02 || this.zoom < 0.99); } else this.roof.blur(this.scene, this.ox, this.oy);

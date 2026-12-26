@@ -28,6 +28,8 @@ function bend(a: T.Vector3, target: T.Vector3, l1: number, l2: number, pole: T.V
 export class Figure {
   joints = newJoints();
   gunPos = new V(); gunQuat = new T.Quaternion();
+  /** Dual wield: the gun in the left hand. It hangs at the hip while that hand is busy */
+  twin = false; gun2Pos = new V(); gun2Quat = new T.Quaternion(); private stow = 0;
   private phase = 0; private crouch = 0; private slide = 0; private run = 0; private air = 0; private speed = 0; private mx = 0; private mz = 0; private hurt = 0;
   /** 1 = rifle held across the chest, standing easy (the menu) */
   ready = 0;
@@ -59,12 +61,19 @@ export class Figure {
     }
 
     // the rifle: shouldered, or carried across the chest while sprinting
-    const rn = Math.max(this.run, this.ready), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * 0.75;
+    const rn = Math.max(this.run, this.ready), two = !!p.weapon.parts?.includes('dual'), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * (two ? 0.2 : 0.75);
     this.gunQuat.setFromEuler(EUL.set(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
-    const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
+    const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = two ? 0.19 : 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => vec(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = vec(0, -1, 0);
     bend(j[J.shR], grip(hold.rh), UPPER_ARM, FOREARM, dup(down).addScaledVector(right, 0.42), j[J.elR], j[J.haR]);
-    const hand = grip(hold.lh); hand.y -= rl * 0.12; 
+    const hand = grip(hold.lh); hand.y -= rl * 0.12; this.twin = two;
+    if (two) {
+      // the second gun mirrors the first, and drops to the hip whenever the left hand has something else to do
+      const busy = p.rig >= 0 || p.guard > 0 || p.ready >= 0 || p.tossed > 0 || p.knife > 0 || !!p.mantle || !!p.reel || (p.active > 0 && p.kit.gear === 'magnet'); this.stow += ((busy ? 1 : 0) - this.stow) * k(18); const w = this.stow;
+      this.gun2Quat.setFromEuler(EUL.set(gp, yaw - rn * 0.2, -(rn * 0.25 - rl * 0.35), 'YXZ')); this.gun2Pos.set(x - gX * cos + gZ * sin, y + gY, z + gX * sin + gZ * cos);
+      if (w > 0.001) { this.gun2Quat.slerp(TURN.setFromEuler(EUL.set(-1.45, yaw, 0, 'YXZ')), w); this.gun2Pos.lerp(vec(x - 0.21 * cos + 0.02 * sin, y + pelvisY + 0.02, z + 0.21 * sin + 0.02 * cos), w); }
+      const h2 = vec(-hold.rh[0], hold.rh[1], hold.rh[2]).applyQuaternion(this.gun2Quat).add(this.gun2Pos), free = vec(x - 0.2 * cos - 0.34 * sin, y + hy - 0.42, z + 0.2 * sin - 0.34 * cos); hand.copy(h2).lerp(free, w);
+    }
     // the off hand works the GEAR: down to a foot, up in a fist, or across to the other wrist
     if (p.rig >= 0 || (p.active > 0 && (p.kit.gear === 'magnet' || (p.kit.gear === 'sleeve' && p.guard > 0)))) {
       const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : id === 'sleeve' ? [-0.03, hy - 0.36, -0.5] : id === 'double' ? [-0.07, hy - 0.2, -0.2] : id === 'hood' ? [-0.12, hy + 0.13, -0.08] : id === 'ear' ? [-0.12, 0.06, -0.5] : id === 'foam' ? [-0.34, hy + 0.02, -0.12] : id === 'arm' ? [0.14, hy - 0.16, -0.12] : [-0.12, pelvisY - 0.35, -0.3];
@@ -72,7 +81,7 @@ export class Figure {
     }
     bend(j[J.shL], hand, UPPER_ARM, FOREARM, dup(down).addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
     // whole-body turns: head over heels in a roll, leaning back when thrown or stuck to a wall
-    const tip = (ax: number, az: number, angle: number, cy: number) => { const q = TURN.setFromAxisAngle(vec(ax, 0, az).normalize(), angle), c0 = vec(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); };
+    const tip = (ax: number, az: number, angle: number, cy: number) => { const q = TURN.setFromAxisAngle(vec(ax, 0, az).normalize(), angle), c0 = vec(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); this.gun2Pos.sub(c0).applyQuaternion(q).add(c0); this.gun2Quat.premultiply(q); };
     if (p.roll > 0) tip(p.slideZ, -p.slideX, (1 - p.roll / p.rollAll) * Math.PI * 2, 0.55); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
   }
 }

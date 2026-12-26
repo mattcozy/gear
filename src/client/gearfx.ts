@@ -13,7 +13,7 @@ import type { Player } from '../sim/player';
 import { wrap } from '../sim/solid';
 import { sound } from './audio';
 
-export interface Body { fig: Figure; gun: T.Group; op: OperatorId }
+export interface Body { fig: Figure; gun: T.Group; gun2: T.Group | null; op: OperatorId }
 interface Scene { match: Match; me: Player; body: (id: number) => Body | undefined; op: (id: number) => OperatorId; colour: (p: Player) => number; cam: T.PerspectiveCamera; hands: ViewModel; clock: number; calm: number; shake: (n: number) => void }
 interface Kept { shield?: Shield; open: number; arm?: ThirdArm; armKey?: string; up: number; hood?: Veiled; cowl?: T.Mesh; seen: number; was: number; servo: number }
 const v = new T.Vector3(), w = new T.Vector3(), local = (o: { x: number; z: number; yaw: number }, p: { x: number; z: number }) => { const dx = p.x - o.x, dz = p.z - o.z, c = Math.cos(o.yaw), s = Math.sin(o.yaw); return { x: dx * c - dz * s, z: dx * s + dz * c }; };
@@ -69,7 +69,7 @@ export class GearFx {
       const live = p.active > 0 || u > 0.36; k.up += Math.max(-dt * 2.6, Math.min(dt * 1.9, (live ? 1 : 0) - k.up)); const A = this.armOf(p, k); A.root.visible = k.up > 0.02; if (A.root.visible) { const j = b.fig.joints, sx = Math.sin(yaw), cx = Math.cos(yaw); v.copy(j[4]).lerp(j[1], 0.4); A.root.position.set(v.x + sx * 0.17, v.y + 0.03, v.z + cx * 0.17); A.root.rotation.set(0, yaw, 0); const turn = p.active > 0 ? wrap(p.armYaw - yaw) : 0; A.set(k.up, w.set(0.14, 0.3, -0.26), Math.max(-1, Math.min(1, turn)), p.active > 0 ? p.armPitch : 0, dt, s.clock); this.whirr(p, k, dt, p); }
     } else if (k.arm) k.arm.root.visible = false;
     if (g === 'hood' && (p.active > 0 || k.seen < 0.98 || u > 0.4)) {
-      const H = this.hoodOf(k), to = p.active > 0 ? p.veil : 1; k.seen += (to - k.seen) * Math.min(1, dt * 7); H.mat.seen.value = k.seen; H.mat.drift.value = s.calm < 1 ? 0 : s.clock * (2 + Math.hypot(p.vx, p.vz) * 3); const c = k.cowl!, j = b.fig.joints; c.visible = p.active > 0 || u > 0.4; c.position.copy(j[0]); c.rotation.set(p.pitch * 0.4 - (u >= 0 ? (1 - Math.min(1, (u - 0.4) / 0.3)) * 1.1 : 0), yaw, 0, 'YXZ'); if (p.active > 0) H.on(b.gun); else H.off();
+      const H = this.hoodOf(k), to = p.active > 0 ? p.veil : 1; k.seen += (to - k.seen) * Math.min(1, dt * 7); H.mat.seen.value = k.seen; H.mat.drift.value = s.calm < 1 ? 0 : s.clock * (2 + Math.hypot(p.vx, p.vz) * 3); const c = k.cowl!, j = b.fig.joints; c.visible = p.active > 0 || u > 0.4; c.position.copy(j[0]); c.rotation.set(p.pitch * 0.4 - (u >= 0 ? (1 - Math.min(1, (u - 0.4) / 0.3)) * 1.1 : 0), yaw, 0, 'YXZ'); if (p.active > 0) { H.on(b.gun); if (b.gun2) H.on(b.gun2); } else H.off();
     } else if (k.hood) { if (k.hood.worn) k.hood.off(); k.cowl!.visible = false; k.seen = 1; }
   }
   private whirr(p: Player, k: { servo: number }, dt: number, at_?: Player) { k.servo -= dt; if (p.active > 0 && p.armFoe >= 0 && k.servo <= 0 && Math.abs(wrap(p.armYaw - (this.last.get(p.id) ?? p.armYaw))) > 0.12) { k.servo = 0.3; sound.device('arm_servo', at_); this.last.set(p.id, p.armYaw); } else if (!this.last.has(p.id)) this.last.set(p.id, p.armYaw); }

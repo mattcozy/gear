@@ -1,8 +1,8 @@
 // STRGR: a square-backed box with a fat barrel stuck in the front of it. A second small tube rides on top, between a flip-up window and a three-pronged front sight on a ramp.
-import { assemble, bared, Bench, coat, inks, ring, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, coat, inks, type Maker, type P2 } from './forge';
 
 export const strgr: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.0875, long = parts.includes('mag'), body = coat(camo, R.grey), lower = coat(camo, R.blued), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
+  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.0905, long = parts.includes('mag'), body = coat(camo, R.grey), lower = coat(camo, R.blued), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
   // the box: flat sides, soft shoulders, cut off square at the back
   const sec = (w: number, a: number, b: number): P2[] => [[-w, y + a, 0.004], [w, y + a, 0.004], [w, y + b - 0.004, 0.01], [w - 0.006, y + b, 0.008], [-w + 0.006, y + b, 0.008], [-w, y + b - 0.004, 0.01]];
   g.F(body, sec(0.0205, -0.012, 0.03), 0.112, -0.128, { b: 0.0022 }); g.F(black, sec(0.0194, -0.0265, 0.0288), -0.126, -0.1385, { b: 0.003 }); if (!lite) { g.F(hole, sec(0.0208, -0.012, 0.0303), -0.1245, -0.1262, { b: 0 }); g.B(grey, 0.017, 0.0022, 0.004, 0, y + 0.018, -0.138, 0.0008); g.X(hole, 0.0032, 0.03, 0, y - 0.012, -0.132, 10); }
@@ -36,7 +36,7 @@ export const strgr: Maker = (camo, lite, parts = []) => {
     const top = sy + 0.0056, f = 0.165; g.P(black, [[f + 0.01, y + 0.03], [f + 0.008, y + 0.04], [f - 0.008, y + 0.042], [f - 0.012, y + 0.03]], 0.02, { r: 0.0015, b: 0.0014 });
     for (const q of [-1, 1]) g.F(black, [[q * 0.0046, y + 0.039], [q * 0.0088, y + 0.039], [q * 0.0098, top - 0.004], [q * 0.0088, top], [q * 0.0066, top], [q * 0.0052, y + 0.05]].map(([a, c]) => [a, c, 0.0006] as P2).reverse(), f + 0.0035, f - 0.0035, { b: 0.0005 });
     g.B(black, 0.0042, 0.012, 0.005, 0, y + 0.045, f, 0.0006); g.U(bright, 0.00135, sy - y - 0.046, 0, (sy + y + 0.046) / 2, f, 0.002, 10);
-    const u = -0.012, w = 0.0125, h = 0.0098, e = 0.003, o: P2[] = [[-w - e, y + 0.034, 0.001], [w + e, y + 0.034, 0.001], [w + e, sy + h + e, 0.0022], [-w - e, sy + h + e, 0.0022]], i: P2[] = [[-w, sy - h, 0.0012], [w, sy - h, 0.0012], [w, sy + h, 0.0012], [-w, sy + h, 0.0012]];
+    const u = -0.012, w = 0.0152, h = 0.0122, e = 0.003, o: P2[] = [[-w - e, y + 0.034, 0.001], [w + e, y + 0.034, 0.001], [w + e, sy + h + e, 0.0022], [-w - e, sy + h + e, 0.0022]], i: P2[] = [[-w, sy - h, 0.0012], [w, sy - h, 0.0012], [w, sy + h, 0.0012], [-w, sy + h, 0.0012]];
     g.F(black, o, u + 0.0025, u - 0.002, { b: 0.0007, holes: [i], hr: 0.0012 }); g.P(black, [[u + 0.013, y + 0.027], [u + 0.01, y + 0.0355], [u - 0.012, y + 0.0355], [u - 0.017, y + 0.027]], 0.034, { r: 0.0015, b: 0.0016 }); g.X(grey, 0.0032, 0.0385, 0, y + 0.0385, u, 14);
     if (!lite) for (const q of [-1, 1]) { g.B(bright, 0.0042, 0.0011, 0.0008, q * (w - 0.0021), sy, u - 0.0024, 0.0002); g.X(hole, 0.0014, 0.0392, 0, y + 0.0385, u, 6); }
   }

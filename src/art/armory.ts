@@ -8,6 +8,7 @@ import { bared, type Made } from './guns/forge';
 import { irons } from './guns/irons';
 import { fit, muzzleOf, laserOf, type Fitted } from './guns/fittings';
 import type { PartId } from '../sim/parts';
+import { PAIR_CUES } from './guns/index';
 export { LaserLine } from './guns/fittings';
 import type { Camo } from '../sim/weapons';
 
@@ -37,6 +38,11 @@ export const HOLDS: Record<string, Hold> = {
   ...FORGED_HOLDS,
 };
 export const holdOf = (id: string) => HOLDS[id] ?? HOLDS.amx27;
+/** a gun in each hand is held a little wider, and has its own way to reload */
+export const heldOf = (w: { id: string; parts?: readonly PartId[] }): Hold => { const H = holdOf(w.id); if (!w.parts?.includes('dual')) return H; let t = twins.get(w.id); if (!t) twins.set(w.id, (t = { ...H, hip: [0.128, -0.158, -0.37], cues: PAIR_CUES, cuesEmpty: PAIR_CUES })); return t; };
+/** Dual wield, laid out to be looked at: one gun, and the other behind and above it */
+export function pairOf(a: T.Group, b: T.Group): T.Group { const g = new T.Group(); b.position.set(0.07, 0.075, -0.075); b.rotation.set(0.13, 0, 0); g.add(a, b); return g; }
+const twins = new Map<string, Hold>();
 /** guns made in guns/. `lite` is the plainer copy other people carry. */
 type Parts = readonly PartId[];
 /** a gun with everything on it, and where its parts ended up */
