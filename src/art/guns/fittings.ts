@@ -26,8 +26,8 @@ const MOUNTS: Record<string, Mount> = {
   snpr67: { sight: { y: 0.0815, u: -0.075, w: 0.034, eye: 0.37 }, muzzle: { y: 0.042, u: 0.6, r: 0.0192, can: 0.0285, long: 0.27, look: 'slab', bar: 0.16, style: 'chambers' }, feed: { at: [0.047, -0.06, 0], w: 0.05, l: 0.112 }, scope: { y: 0.13, u: 0.24, r: 0.0395 } },
   kar98: { sight: { y: 0.0655, u: -0.055, w: 0.024, eye: 0.4 }, muzzle: { y: 0.042, u: 0.642, r: 0.0098, can: 0.0185, long: 0.21, look: 'plain', bar: 0.14, style: 'chambers' }, feed: { at: [0.004, -0.0095, 0], w: 0.047, l: 0.12 }, scope: { y: 0.122, u: 0.222, r: 0.0238 } },
   bucker: { sight: { y: 0.1365, u: -0.03, w: 0.034 }, fuse: [0.052, 0.137, 0] },
-  famas: { sight: { y: 0.121, u: 0.02, w: 0.03, eye: 0.29 }, muzzle: { y: 0.02, u: 0.388, r: 0.0138, can: 0.0215, long: 0.17, look: 'ribbed', bar: 0.11, style: 'shroud' }, gyro: [0.215, -0.012, 0], feed: { at: [-0.159, -0.0415, 0], w: 0.052, l: 0.098 } },
-  an94: { sight: { y: 0.0837, u: 0.03, w: 0.032 }, muzzle: { y: 0.02, u: 0.45, r: 0.0152, can: 0.0235, long: 0.2, look: 'round', bar: 0.12, style: 'heavy' }, gyro: [0.226, -0.016, 0], feed: { at: [0.069, -0.034, 0], w: 0.056, l: 0.088 } },
+  famas: { sight: { y: 0.1215, u: 0.07, w: 0.03, eye: 0.29 }, muzzle: { y: 0.02, u: 0.436, r: 0.0138, can: 0.0215, long: 0.17, look: 'ribbed', bar: 0.11, style: 'shroud' }, gyro: [0.27, -0.012, 0], feed: { at: [-0.159, -0.0415, 0], w: 0.052, l: 0.098 } },
+  an94: { sight: { y: 0.0887, u: 0.03, w: 0.032 }, muzzle: { y: 0.02, u: 0.45, r: 0.0152, can: 0.0235, long: 0.2, look: 'round', bar: 0.12, style: 'heavy' }, gyro: [0.226, -0.016, 0], feed: { at: [0.069, -0.034, 0], w: 0.056, l: 0.088 } },
   intermission: { sight: { y: 0.0842, u: -0.03, w: 0.034, eye: 0.36 }, feed: { at: [0.042, -0.024, 0], w: 0.058, l: 0.104 }, scope: { y: 0.152, u: 0.246, r: 0.039 } },
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
 };

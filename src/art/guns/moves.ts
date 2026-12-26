@@ -23,7 +23,7 @@ const WL: P3 = [0, -0.002, -0.255], WH: P3 = [-0.05, 0.02, -0.118], RL: P3 = [0,
 const KL: P3 = [0, 0.022, -0.26], KR: P3 = [0, -0.02, 0.222], K1: P3 = [0.04, -0.012, 0.13], K2: P3 = [0.034, 0.046, 0.125], BACK = 0.085, ML: P3 = [0, -0.007, -0.3], QL: P3 = [0, -0.005, -0.215];
 const LIFT = 1.05, HR = [-0.1, 0.1, -0.25] as const;
 const m4L: Key = [0, 0, 0.014, -0.232];
-const FA: P3 = [0, 0.003, -0.165], FAH: P3 = [0, 0.104, -0.108], AL: P3 = [0, 0.002, -0.19], IL: P3 = [0, 0.018, -0.27], IR: P3 = [0, -0.046, 0.162], I1: P3 = [0.056, -0.022, 0.15], I2: P3 = [0.056, 0.058, 0.143], IB = 0.1, HI = [-0.1, 0.1, -0.25] as const;
+const FA: P3 = [-0.006, 0, -0.25], FAH: P3 = [0, 0.14, -0.15], AL: P3 = [0, 0.002, -0.19], IL: P3 = [0, 0.018, -0.27], IR: P3 = [0, -0.046, 0.162], I1: P3 = [0.08, -0.01, 0.16], I2: P3 = [0.05, 0.09, 0.155], IB = 0.1, HI = [-0.1, 0.1, -0.25] as const;
 /** a handle on the right, worked by the right hand while the left keeps hold */
 const right = (R: P3, h: P3, pull: number, a: number, b: number): Clip['parts'] => { const m = (a + b) / 2, r = [-0.1, -0.2, -0.45] as const; return { right: [go(0, R), go(a - 0.09, R), go(a, h, 0.02, 0, 0, ...r), go(a + 0.02, h, 0, 0, 0, ...r), go(m, h, 0, 0, pull, ...r), go(b - 0.05, h, 0.02, 0, pull, ...r), go(Math.min(1, b + 0.05), R), [1, ...R]], ch: [[0, 0, 0, 0], [a + 0.02, 0, 0, 0], [m, 0, 0, pull], [b - 0.055, 0, 0, pull], [b - 0.02, 0, 0, 0], [1, 0, 0, 0]] }; };
 const lean = (c: Clip, parts: Clip['parts'], tail: Key[]): Clip => ({ ...c, parts: { ...c.parts, ...parts, gun: [...c.parts.gun.filter((k) => k[0] < 0.7), ...tail] } });

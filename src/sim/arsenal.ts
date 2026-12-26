@@ -45,7 +45,7 @@ export const FPSMC: Weapon = {
 };
 /** Half rifle, half SMG: the rate and the legs of one, most of the reach of the other. */
 export const FAMAS: Weapon = {
-  id: 'famas', name: 'FAMAS', category: 'Assault rifle', auto: true, silenced: false, damage: 26, headMultiplier: 1.4, range: 21, falloff: 0.028, minDamage: 0.55,
+  id: 'famas', name: 'FAMAS', category: 'Assault rifle', auto: true, silenced: false, damage: 25, headMultiplier: 1.4, range: 20, falloff: 0.028, minDamage: 0.55,
   magazine: 30, reserve: 120, interval: 0.062, reload: 2.05, reloadEmpty: 2.5, aimTime: 0.155, aimFov: 54, moveScale: 1.06, hipSpread: 0.0195, hipSpreadMoving: 0.009, hipSpreadMax: 0.05, aimSpread: 0.0018,
   recoil: [[0.0078, 0.0006], [0.0074, -0.0012], [0.007, -0.0024], [0.0064, -0.0022], [0.0058, 0.0004], [0.0054, 0.0028], [0.005, 0.0036], [0.0048, 0.002], [0.0046, -0.001], [0.0046, -0.0032], [0.0046, -0.0034], [0.0046, -0.001], [0.0046, 0.0018], [0.0046, 0.0034]], recoilLoop: 8, camo: 'issue',
 };
