@@ -25,13 +25,13 @@ let picks: { of: Loadout; ids: StreakId[]; last: StreakId } | null = null, /** w
 
 /** one plain sentence for each gun */
 const SAYS: Record<string, string> = {
-  amx27: 'Steady and simple. A good first gun.', m4: 'Fires fast and kicks little.', warmonger: 'Hits and kicks harder than the others.', ripper: 'The fastest gun here, and silenced.', fpsmc: 'More reach and punch than the Sonic Ripper.', famas: 'Three rounds a pull. Land them all.', an94: 'The first two rounds land as one.', intermission: 'One hit kills, anywhere. Very slow.', ruin: 'Sixty rounds, and light enough to move with.', mp60: 'A hundred rounds. Slow to raise and slow to reload.',
+  amx27: 'Steady and simple. A good first gun.', m4: 'Fires fast and kicks little.', warmonger: 'Hits and kicks harder than the others.', ripper: 'The fastest gun here, and silenced.', fpsmc: 'More reach and punch than the Sonic Ripper.', famas: 'Half rifle, half SMG. Very fast.', an94: 'The first two rounds land as one.', intermission: 'One hit kills. Fast, and it kicks.', ruin: 'Sixty rounds, and light enough to move with.', mp60: 'A hundred rounds. Slow to raise and slow to reload.',
   '769': 'Two huge shots, then a reload.', quad: 'Four barrels, weaker each, for a second try.', snpr67: 'Reaches right across the map.', kar98: 'Quicker to aim, for closer shots.', bucker: 'Bouncing explosives, six at a time.', pistol: 'Quick to draw when your main gun runs dry.',
 };
 type Bar = [string, (w: Weapon) => number]; const hit = (w: Weapon) => (w.blast ? w.blast.damage : w.damage * (w.pellets ?? 1)), few = (v: number) => Math.max(0.04, Math.min(1, v));
 const RANGE: Bar = ['Range', (w) => (w.blast ? 0.4 : w.range / 60)], CONTROL: Bar = ['Control', (w) => 1 - Math.sqrt(w.recoil[0][0] / 0.075)], MOBILITY: Bar = ['Mobility', (w) => (w.moveScale - 0.8) / 0.32];
 /** what tells guns apart, and what attachments change. Longer is always better */
-const GUN: Bar[] = [['Damage', (w) => Math.sqrt(hit(w) / 190)], ['Fire rate', (w) => Math.sqrt(0.058 / (w.burst ? w.interval + (w.burst.rest - w.interval) / w.burst.rounds : w.interval))], RANGE, CONTROL, MOBILITY];
+const GUN: Bar[] = [['Damage', (w) => Math.sqrt(hit(w) / 190)], ['Fire rate', (w) => Math.sqrt(0.058 / w.interval)], RANGE, CONTROL, MOBILITY];
 const FITTED: Bar[] = [RANGE, CONTROL, ['Aim speed', (w) => 1.12 - w.aimTime / 0.45], ['Hip fire', (w) => 1 - Math.sqrt(w.hipSpread / 0.13)], ['Rounds', (w) => Math.sqrt(w.magazine / 145)], ['Reload', (w) => 1.1 - w.reload / 5.9], MOBILITY];
 /** bars that can show a change: a striped green end and an up arrow for a gain, a hollow red end and a down arrow for a loss */
 function facts(bars: Bar[]) {
