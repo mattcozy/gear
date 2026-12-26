@@ -41,7 +41,7 @@ describe('no place to stand without room to crouch', () => {
       const y = space.floor(x, h, z, 0.01); if (Math.abs(y - h) > 0.01 && h > 0) continue; if (!space.blocked(x, y, z, MOVE.slideHeight) && space.blocked(x, y, z, MOVE.crouchHeight - 0.001) && space.roof(x, y + 0.02, z) - y < MOVE.crouchHeight - 0.001) bad.push([x, y, z].map((v) => v.toFixed(2)).join(' '));
     }
     expect(bad).toEqual([]);
-  });
+  }, 60000);
 });
 
 

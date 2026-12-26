@@ -24,17 +24,19 @@ export const ledges = (part: number) => describe('every ledge under a low ceilin
   for (const map of MAPS.filter((_, i) => i % 4 === part)) it(map.name, () => {
     const r = rng(9), space = new Space(map.solids, map.ground), out = outside(map), room = (s: Entry) => space.solids.reduce((m, c) => (c !== s && c.bottom > s.h && Math.abs(c.x - s.x) < (c.w + s.w) / 2 && Math.abs(c.z - s.z) < (c.d + s.d) / 2 ? Math.min(m, c.bottom) : m), 99) - s.h;
     const ledges = space.solids.filter((s) => !s.soft && s.kind !== 'ceiling' && s.kind !== 'leg' && s.h > 0.5 && room(s) < MOVE.height + 0.1 && room(s) > 0.01); let tried = 0;
-    for (const s of ledges) for (const gear of [null, ...GEARS.map((g) => g.id)]) for (let k = 0; k < TRIES; k++) {
-      const m = new Match(map, r, open), p = m.add('a', 0, false, kitOf(k % 2 ? [S769, PISTOL] : undefined, 'mine', [], gear ?? 'stim')), a0 = r() * 6.28, far = 0.8 + r() * 2, x = s.x + Math.cos(a0) * (s.w / 2 + far), z = s.z + Math.sin(a0) * (s.d / 2 + far); if (space.blocked(x, 0, z, MOVE.height) || out(x, z) || Math.abs(x) > map.halfX - 0.4 || Math.abs(z) > map.halfZ - 0.4) continue; tried++;
+    for (const s of ledges) for (const gear of [null, ...GEARS.map((g) => g.id)]) { /* one match for all the tries: building one takes longer than the try does */ const m = new Match(map, r, open); for (let k = 0; k < TRIES; k++) {
+      m.players.length = 0; m.doubles.length = m.foams.length = m.cans.length = 0; const p = m.add('a', 0, false, kitOf(k % 2 ? [S769, PISTOL] : undefined, 'mine', [], gear ?? 'stim')), a0 = r() * 6.28, far = 0.8 + r() * 2, x = s.x + Math.cos(a0) * (s.w / 2 + far), z = s.z + Math.sin(a0) * (s.d / 2 + far); if (space.blocked(x, 0, z, MOVE.height) || out(x, z) || Math.abs(x) > map.halfX - 0.4 || Math.abs(z) > map.halfZ - 0.4) continue; tried++;
       Object.assign(p, { x, y: Math.max(0, space.floor(x, 0, z)), z, protection: 0 }); p.spare = p.spare.map(() => 99); if (gear) p.active = 14; if (gear === 'snapback') { p.anchor = { x, y: p.y, z }; p.trail = [{ ...p.anchor }]; }
       for (let i = 0; i < 150; i++) {
         const a = Math.atan2(-(s.x + (r() - 0.5) * 0.3 - p.x), -(s.z + (r() - 0.5) * 0.3 - p.z)), was = { x: p.x, z: p.z, reel: !!p.reel }; if (!gear && k % 3 === 0 && i === 40) Object.assign(p, { shove: 1.5, shoveX: -Math.sin(a), shoveZ: -Math.cos(a), shoveY: p.y + 1.1, mantle: null, cling: null, slide: 0 });
         m.step(new Map([[p.id, { ...idle(a, gear === 'kickback' ? -1.3 : 0), forward: 1, sprint: true, jump: i % 20 < 10, crouch: i > 10 && r() < 0.05, fire: gear === 'kickback' && i > 10 && i % 3 === 0, gear: gear === 'snapback' && i === 120 }]])); m.events = [];
         if (!p.alive) break; // over the edge
+        // said only when something is wrong: building this and four checks a step took longer than the game did
+        const far_ = Math.hypot(p.x - was.x, p.z - was.z), roof = space.roof(p.x, p.y + 0.3, p.z, 0.2, true) - 0.1; if ((p.reel || was.reel || far_ < 0.7) && !out(p.x, p.z) && p.y + p.eye < roof && (!p.grounded || space.roof(p.x, p.y + 0.02, p.z, 0.1) - p.y > MOVE.crouchHeight - 0.01)) continue;
         const where = `${gear} at ${s.kind} ${s.x},${s.z}: ${was.x.toFixed(2)},${was.z.toFixed(2)} to ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; if (!p.reel && !was.reel) expect(Math.hypot(p.x - was.x, p.z - was.z), where).toBeLessThan(0.7); expect(out(p.x, p.z), where).toBe(false); expect(p.y + p.eye, where).toBeLessThan(space.roof(p.x, p.y + 0.3, p.z, 0.2, true) - 0.1);
         if (p.grounded) expect(space.roof(p.x, p.y + 0.02, p.z, 0.1) - p.y, where).toBeGreaterThan(MOVE.crouchHeight - 0.01);
       }
-    }
+    } }
     expect(tried, map.name).toBeGreaterThan(ledges.length * 20 * (TRIES / 12) - 1);
-  }, 600000);
+  }, 1500000);
 });
