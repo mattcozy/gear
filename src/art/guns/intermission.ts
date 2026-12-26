@@ -3,7 +3,7 @@ import { PlaneGeometry } from 'three';
 import { assemble, bared, Bench, coat, inks, ring, type Maker } from './forge';
 
 export const intermission: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), y = 0.042, sy = 0.152, bare = bared(parts, true), body = coat(camo, R.olive), { black, blued, grey, pale, hole, rubber, bright, ash } = R, glass = (c: string) => ({ ...hole, c: hole.c.clone().set(c) });
+  const R = inks(), g = new Bench(lite), y = 0.042, sy = 0.152, bare = bared(parts, true), body = coat(camo, R.olive), { black, blued, grey, pale, hole, rubber, bright, ash } = R, glass = (c: string) => ({ ...blued, c: hole.c.clone().set(c), edge: 1 });
   // barrel: heavy, fluted, ending in a clamped brake with three pairs of windows
   g.C(blued, [[0.12, 0], [0.12, 0.021], [0.2, 0.021], [0.215, 0.017], [0.69, 0.0145], [0.69, 0]], y, 0, 26); if (!lite) for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39; g.put(hole, new PlaneGeometry(0.0042, 0.24).rotateX(-Math.PI / 2), Math.cos(a) * 0.0161, y + Math.sin(a) * 0.0161, -0.5, 0, 0, a - Math.PI / 2); }
   g.C(grey, [[0.682, 0], [0.682, 0.0175], [0.698, 0.0175], [0.698, 0]], y, 0, 12); g.F(black, [[-0.03, y - 0.011], [-0.022, y - 0.018], [0.022, y - 0.018], [0.03, y - 0.011], [0.03, y + 0.011], [0.022, y + 0.018], [-0.022, y + 0.018], [-0.03, y + 0.011]], 0.696, 0.784, { r: 0.004, b: 0.0025, holes: lite ? [] : [ring(0, y, 0.0088, 16)] }); if (!lite) { g.R(hole, 0.0087, 0.765, 0.767, y, 0, 14); for (let i = 0; i < 3; i++) for (const q of [-1, 1]) g.B(hole, 0.013, 0.021, 0.013, q * 0.0252, y, 0.768 - i * 0.0235, 0.002, 0, 0, q * 0.34); g.pins(pale, [[0.703, y - 0.012]], 0.0265, 0.003, hole); }
@@ -15,7 +15,7 @@ export const intermission: Maker = (camo, lite, parts = []) => {
   // legs: left as they last fell, one either side, a saucer for a foot
   g.F(black, [[-0.034, y - 0.03], [0.034, y - 0.03], [0.034, y - 0.008], [0.026, y + 0.002], [-0.026, y + 0.002], [-0.034, y - 0.008]], 0.402, 0.372, { r: 0.005, b: 0.003 });
   for (const q of [-1, 1]) {
-    const P = (t: number): [number, number, number] => [q * (0.038 + t * 0.1), y - 0.018 - t * 0.215, -0.387 + t * 0.085]; g.X(grey, 0.0135, 0.014, q * 0.037, y - 0.016, 0.387, 20); g.X(black, 0.0075, 0.0155, q * 0.0375, y - 0.016, 0.387, 14); g.L(grey, 0.0058, P(0.02), P(0.34), 12); g.L(black, 0.0098, P(0.22), P(0.47), 14); g.L(blued, 0.0066, P(0.45), P(0.78), 12); g.L(grey, 0.0098, P(0.75), P(0.79), 14); g.L(pale, 0.0038, P(0.78), P(0.98), 10);
+    const P = (t: number): [number, number, number] => q < 0 ? [-0.038 - t * 0.17, y - 0.018 - t * 0.16, -0.387 + t * 0.05] : [0.038 + t * 0.075, y - 0.018 - t * 0.22, -0.387 + t * 0.085]; g.X(grey, 0.0135, 0.014, q * 0.037, y - 0.016, 0.387, 20); g.X(black, 0.0075, 0.0155, q * 0.0375, y - 0.016, 0.387, 14); g.L(grey, 0.0058, P(0.02), P(0.34), 12); g.L(black, 0.0098, P(0.22), P(0.47), 14); g.L(blued, 0.0066, P(0.45), P(0.78), 12); g.L(grey, 0.0098, P(0.75), P(0.79), 14); g.L(pale, 0.0038, P(0.78), P(0.98), 10);
     const e = P(0.79), f = P(1); if (!lite) { g.X(pale, 0.0032, 0.024, e[0] + q * 0.006, e[1], -e[2], 10); const k = P(0.46); g.X(black, 0.0055, 0.006, k[0] - q * 0.012, k[1] - 0.004, -k[2], 12); } g.U(rubber, 0.0065, 0.008, f[0], f[1] + 0.002, -f[2], 0.0195, 22); g.U(grey, 0.019, 0.003, f[0], f[1] - 0.0035, -f[2], 0.0185, 22);
   }
   // receiver: a steel tube with a flat bed under it, lugs and catches down the left

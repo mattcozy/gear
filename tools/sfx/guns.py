@@ -1,4 +1,4 @@
-"""The seven guns Matt drew: their shots, and the hands working them. Same workshop as sfx.py, on a strip of its own. Run it in this folder, then
+"""The guns Matt drew: their shots, and the hands working them. Same workshop as sfx.py, on a strip of its own. Run it in this folder, then
 ffmpeg -i guns.wav -c:a aac -b:a 80k -movflags +faststart guns.m4a, and put guns.m4a and guns.json in src/audio."""
 exec(open('sfx.py').read().split('# ---- guns')[0]); R=np.random.default_rng(27)
 click=lambda b,dec=.016,g=1.:metal(.14,b,10,dec)*g+punch(.14,260,120,.01,.012)*.35*g
@@ -28,6 +28,20 @@ put('belt',[add(.46,*[(i*.034+R.random()*.01,click(1700+R.random()*1400,.009,.45
 put('quad_open',[drive(add(.4,(0,click(1150,.018,.8)),(.05,scrape(.12,500,3000,220,1)*.5),(.17,slam(420,1.2)),(.2,metal(.18,1400,8,.02)*.25)),2)],.7)
 put('quad_load',[add(.24,(0,scrape(.07,1200,5200,340,1)*.5),(.05,click(980,.018,.9)),(.075,click(1180,.018,.8)),(.05,punch(.12,170,85,.014,.024)*.9))],.58)
 put('quad_shut',[drive(add(.36,(0,slam(470,1.6)),(.003,metal(.3,260,11,.045)*.5),(.02,click(1700,.012,.6))),2.8)],.88)
+# the second drawing pad: kept after everything else, so the takes above come out the same
+put('famas',rep(3,lambda:gun(.7,.72,58,.019,.022,.005,4.4,[(.022,2050,.30,.012),(.041,1500,.22,.014)],.95,.40,2500,11200)),.92)
+put('an94',rep(3,lambda:gun(.86,.92,47,.028,.030,.006,4.7,[(.020,1250,.24,.012),(.048,900,.30,.022),(.066,620,.2,.026)],1.05,.44,2050,9200)),.98)
+put('intermission',rep(2,lambda:gun(2.3,2.1,31,.07,.055,.016,6.0,None,2.9,.86,1500,10500)),1.0)
+put('fam_out',[add(.34,(0,click(1450,.014,.8)),(.02,scrape(.16,800,4400,300,1)*np.exp(-T(.16)/.06)*.6),(.16,click(620,.024,.5)))],.54)
+put('fam_in',[drive(add(.3,(0,scrape(.06,900,4800,360,1)*.45),(.05,slam(720,1.15)),(.066,click(2000,.012,.6))),2.3)],.7)
+put('fam_rack',[drive(add(.36,(0,click(1250,.016,.9)),(.012,scrape(.1,900,5200,460,1)*.5),(.13,slam(860,1.2)),(.14,metal(.18,1250,9,.022)*.5)),2.2)],.74)
+put('an_out',[add(.38,(0,slam(980,.6)),(.03,scrape(.17,650,4000,240,1)*np.exp(-T(.17)/.07)*.6),(.19,click(820,.024,.5)))],.57)
+put('an_in',[drive(add(.36,(0,scrape(.05,800,4400,300,1)*.4),(.03,click(1350,.014,.6)),(.075,slam(600,1.35))),2.4)],.75)
+put('an_rack',[drive(add(.44,(0,click(880,.022,.9)),(.014,scrape(.15,620,4200,260,1)*.55),(.19,slam(560,1.35)),(.2,metal(.2,700,10,.03)*.5)),2.3)],.78)
+put('int_out',[add(.5,(0,slam(520,.8)),(.05,scrape(.24,400,2800,180,1)*.5),(.3,punch(.16,110,55,.02,.04)*.9),(.3,click(420,.04,.6)))],.66)
+put('int_in',[drive(add(.46,(0,scrape(.08,500,3200,220,1)*.5),(.08,slam(360,1.6)),(.12,metal(.26,240,12,.05)*.5),(.15,click(1100,.018,.6))),2.6)],.88)
+put('int_open',[add(.46,(0,metal(.22,620,12,.036)*1.),(0,punch(.14,130,60,.018,.03)*.7),(.08,scrape(.2,500,3400,170)*.42),(.27,slam(480,1.1)),(.28,metal(.18,1900,8,.03)*.2))],.74)
+put('int_close',[drive(add(.48,(0,scrape(.16,560,3600,190)*.42),(.15,slam(430,1.4)),(.26,click(520,.034,1.2)),(.262,punch(.14,120,55,.02,.034)*.8)),2.1)],.82)
 gap=int(.03*SR); strip=[np.zeros(int(.1*SR)),np.r_[np.full(6,.98),np.zeros(int(.3*SR)-6)]]; at=sum(map(len,strip)); idx={}
 for n,v in S.items():
     idx[n]=[]

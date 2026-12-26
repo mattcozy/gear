@@ -27,6 +27,8 @@ const FA: P3 = [0, 0.003, -0.165], FAH: P3 = [0, 0.104, -0.108], AL: P3 = [0, 0.
 /** a handle on the right, worked by the right hand while the left keeps hold */
 const right = (R: P3, h: P3, pull: number, a: number, b: number): Clip['parts'] => { const m = (a + b) / 2, r = [-0.1, -0.2, -0.45] as const; return { right: [go(0, R), go(a - 0.09, R), go(a, h, 0.02, 0, 0, ...r), go(a + 0.02, h, 0, 0, 0, ...r), go(m, h, 0, 0, pull, ...r), go(b - 0.05, h, 0.02, 0, pull, ...r), go(Math.min(1, b + 0.05), R), [1, ...R]], ch: [[0, 0, 0, 0], [a + 0.02, 0, 0, 0], [m, 0, 0, pull], [b - 0.055, 0, 0, pull], [b - 0.02, 0, 0, 0], [1, 0, 0, 0]] }; };
 const lean = (c: Clip, parts: Clip['parts'], tail: Key[]): Clip => ({ ...c, parts: { ...c.parts, ...parts, gun: [...c.parts.gun.filter((k) => k[0] < 0.7), ...tail] } });
+/** the gun held further out and higher while its magazine is being changed */
+const reach = (c: Clip, x: number, y: number, z: number): Clip => ({ ...c, parts: { ...c.parts, gun: c.parts.gun.map(([t, a, b, d, ...q]) => (t > 0.1 && t < 0.7 ? [t, a + x, b + y, d + z, ...q] : t >= 0.7 && t < 1 ? [t, a + x * 0.4, b + y * 0.4, d + z * 0.4, ...q] : [t, a, b, d, ...q]) as Key) } });
 const heave = (o: number, x: number, b: number, s: number): Clip['parts'] => ({ bolt: [[0, 0, 0, 0], [o, 0, 0, 0], [o + 0.07 * s, 0, 0, 0, 0, 0, LIFT], [o + 0.2 * s, 0, 0, IB, 0, 0, LIFT], [x, 0, 0, IB, 0, 0, LIFT], [x + 0.16 * s, 0, 0, 0, 0, 0, LIFT], [b, 0, 0, 0], [1, 0, 0, 0]], right: [go(0, IR), go(o - 0.1 * s, IR), go(o, I1, 0, 0, 0, ...HI), go(o + 0.07 * s, I2, 0, 0, 0, ...HI), go(o + 0.2 * s, I2, 0, 0, IB, ...HI), go(x, I2, 0, 0, IB, ...HI), go(x + 0.16 * s, I2, 0, 0, 0, ...HI), go(b, I1, 0, 0, 0, ...HI), go(Math.min(1, b + 0.13 * s), IR), [1, ...IR]] });
 export const MOVES: Record<string, Moves> = {
   m4: {
@@ -105,13 +107,13 @@ export const MOVES: Record<string, Moves> = {
     },
   },
   // the magazine is behind the trigger hand, so the gun comes up and across to meet it
-  famas: { shot: kick(0.05, 0.004), draw: ready(FA, FAH, 0.055, 0.6), reload: swap(FA, [0, -0.125, 0.158], 0.8), empty: swap(FA, [0, -0.125, 0.158], 0.8, { at: FAH, pull: 0.055 }) },
+  famas: { shot: kick(0.05, 0.004), draw: ready(FA, FAH, 0.055, 0.6), reload: reach(swap(FA, [0, -0.125, 0.158], 0.95), -0.06, 0.075, -0.2), empty: reach(swap(FA, [0, -0.125, 0.158], 0.95, { at: FAH, pull: 0.055 }), -0.06, 0.075, -0.2) },
   an94: { shot: { ...kick(0.08, 0.004), parts: { ch: [[0, 0, 0, 0.012], [1, 0, 0, 0]] } }, draw: { secs: 0.7, parts: { gun: [[0, 0.02, -0.03, 0.02, 0.1, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.14, 0.06, 0.2], [1, 0, 0, 0]], ...right([0, -0.06, 0.086], [0.046, 0.042, -0.02], 0.06, 0.2, 0.62) } }, reload: swap(AL, [0.004, -0.13, -0.074], 1), empty: lean(swap(AL, [0.004, -0.13, -0.074], 1), right([0, -0.06, 0.086], [0.046, 0.042, -0.02], 0.065, 0.76, 0.9), [[0.76, -0.01, 0.03, 0, 0.14, 0.1, 0.2], [0.83, -0.01, 0.028, 0.02, 0.2, 0.1, 0.24], [0.88, -0.008, 0.026, -0.006, 0.12, 0.08, 0.18], [1, 0, 0, 0]]) },
   // everything about it is heavy: the bolt takes a whole arm
   intermission: {
     byHand: true,
-    shot: { secs: 1.6, eject: [[0.5, 'long', 1]], parts: { gun: [[0, 0, 0, 0], [0.25, 0, 0, 0], [0.35, -0.014, 0.014, 0, 0.05, 0.03, 0.1], [0.5, -0.014, 0.002, 0.032, 0.12, 0.05, 0.14], [0.6, -0.014, 0.006, 0.022, 0.09, 0.05, 0.13], [0.76, -0.012, 0.01, -0.018, 0.02, 0.03, 0.11], [0.84, -0.004, -0.006, 0, -0.01, 0.01, 0.04], [1, 0, 0, 0]], ...heave(0.28, 0.58, 0.82, 1) } },
+    shot: { secs: 1.6, eject: [[0.5, 'long', 1]], parts: { gun: [[0, 0, 0, 0], [0.25, 0, 0, 0], [0.35, -0.05, 0.05, -0.05, 0.1, 0.07, 0.34], [0.5, -0.05, 0.036, -0.012, 0.17, 0.09, 0.4], [0.6, -0.05, 0.042, -0.024, 0.14, 0.09, 0.38], [0.76, -0.046, 0.046, -0.07, 0.06, 0.07, 0.35], [0.84, -0.02, 0.01, -0.02, 0.01, 0.03, 0.14], [1, 0, 0, 0]], ...heave(0.28, 0.58, 0.82, 1) } },
     draw: { secs: 0.9, parts: { gun: [[0, 0.03, -0.09, 0.04, -0.25, 0.12, -0.2], [0.6, 0, 0.008, 0, 0.03], [1, 0, 0, 0]] } },
-    reload: swap(IL, [0, -0.085, -0.042], 0.62), empty: lean(swap(IL, [0, -0.085, -0.042], 0.62), heave(0.75, 0.835, 0.915, 0.35), [[0.75, -0.014, 0.02, 0, 0.08, 0.05, 0.12], [0.82, -0.014, 0.01, 0.03, 0.13, 0.06, 0.16], [0.89, -0.012, 0.014, -0.014, 0.03, 0.03, 0.12], [1, 0, 0, 0]]),
+    reload: swap(IL, [0, -0.085, -0.042], 0.62), empty: lean(swap(IL, [0, -0.085, -0.042], 0.62), heave(0.75, 0.835, 0.915, 0.35), [[0.75, -0.05, 0.05, -0.05, 0.1, 0.07, 0.34], [0.82, -0.05, 0.038, -0.012, 0.17, 0.09, 0.4], [0.89, -0.046, 0.046, -0.07, 0.06, 0.07, 0.35], [1, 0, 0, 0]]),
   },
 };
