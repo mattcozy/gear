@@ -23,6 +23,7 @@ import { aimFovOf, aimOf, forwardOf, has, idle, type Command, type Player } from
 import { wrap } from '../sim/solid';
 import { Input } from './input';
 import { Assist } from './assist';
+import { OneButton } from './onebutton';
 import { Hud } from './hud';
 import { Senses } from './senses';
 import { cold, machines, traceOf } from '../sim/augments';
@@ -53,7 +54,7 @@ const crowd = new Crowd(stage, Q.level > 1), fx = new Effects(stage), hands = ne
 const settle_ = () => { scene.environment = envMap(); scene.environmentIntensity = world.env; scene.add(stage); }; settle_();
 
 const navFor = (m: GameMap): Nav => navOf(m, new Match(m).space, m.spawns.slice(0, 1));
-export const input = new Input(canvas); const assist = new Assist(); export const hud = new Hud(gm, input.pad); hud.btn = input.btn; const senses = new Senses(stage, hud.root);
+export const input = new Input(canvas); const assist = new Assist(), thumbs = new OneButton(); export const hud = new Hud(gm, input.pad); hud.btn = input.btn; const senses = new Senses(stage, hud.root);
 /** set while the match is online: `match` is then this device's copy of the host's */
 let net: NetClient | null = null;
 let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] = [];
@@ -186,7 +187,7 @@ function handle(e: GameEvent) {
     if (who === me) { killer = by; deathT = 0; sound.died(); input.stopAiming(); hud.say('', 0); hud.died(by, me, e.weapon); }
     else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head) }); g.gun.visible = false; if (g.gun2) g.gun2.visible = false; while (corpses.length > 6) corpses.shift(); } }
   } else if (e.type === 'spawn') {
-    const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; lift = 0; killer = null; input.stopAiming(); assist.reset(); hands.draw(); Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: me.eye }); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; if (g.gun2) g.gun2.visible = true; g.fig = new Figure(); Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
+    const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; lift = 0; killer = null; input.stopAiming(); assist.reset(); thumbs.reset(); hands.draw(); Object.assign(prev, { x: me.x, y: me.y, z: me.z, eye: me.eye }); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; if (g.gun2) g.gun2.visible = true; g.fig = new Figure(); Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
   } else if (e.type === 'streak') {
     const by = match.get(e.who), S = STREAKS.find((s) => s.id === e.kind); if (!by || !S) return; const mine = by === me, ours = by.team === me.team;
     if (e.what === 'ready') { if (mine) { sound.ready(); if (input.device === 'touch') navigator.vibrate?.([40, 60, 90]); const i = me.kit.streaks.indexOf(S.id); hud.offer(i >= 0 && me.earned[i] > 0 ? i : 3); } }
@@ -228,6 +229,8 @@ export function advance(dt: number) {
   if (spot4 && (input.take('melee') || (wish.aim && !wasAim && input.device !== 'touch'))) { spot4 = null; dropAim = true; } if (!wish.aim) dropAim = false; if (spot4 || dropAim) wish.aim = false;
   if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('melee')) meleePress = true; if (input.take('gear')) { if (me.alive && match.phase === 'live' && me.power <= 0 && me.active <= 0 && me.rig < 0 && !me.reel) { hud.empty(); sound.nope(); } else gearPress = true; }
   for (const [k, i] of [['s1', 0], ['s2', 1], ['s3', 2], ['s4', 3], ['cheap', me.earned.findIndex((n) => n > 0) < 0 && me.bonus ? 3 : me.earned.findIndex((n) => n > 0)], ['best', me.bonus && !me.earned.some((n) => n > 0) ? 3 : me.earned.reduce((a, n, i) => (n > 0 ? i : a), -1)]] as const) if (input.take(k)) callIn(i);
+  // the one-button set steps aside while you are placing, calling in or flying something: there, fire is just fire
+  const one = settings.thumbs === 'one' && input.device === 'touch'; input.pad.classList.toggle('one', one); if (one && !paused && !me.steer && !spot4 && !calling) { const t = input.thumbs; thumbs.apply(wish, t.fire, t.act, match, me, dt, (p) => { if (p === 'melee') meleePress = true; else if (p === 'crouch') crouchPress = true; }); hud.act(thumbs.act); }
   auto = assist.apply(wish, input.device, match, me, dt, settings.autoFire); if (me.steer || spot4 || calling) auto = false;
   if (me.alive) { yaw = wrap(yaw - wish.lookX); pitch = Math.max(-1.45, Math.min(1.45, pitch - wish.lookY)); }
   if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) { yaw = me.yaw; pitch = 0; }

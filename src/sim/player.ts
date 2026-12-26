@@ -315,6 +315,17 @@ function endSlide(p: Player) { p.slide = 0; p.slideCooldown = Math.min(p.slideCo
 
 function canStand(p: Player, space: Space, h: number = MOVE.height) { return !space.blocked(p.x, p.y, p.z, h, MOVE.step, MOVE.radius - 0.03); }
 
+/** is there something in front, up to `ahead` metres off, that a jump would take you onto? Lets a control say "climb" before you press it */
+export function climbs(p: Player, space: Space, ahead = 0.8): boolean {
+  const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
+  for (let a = 0; a <= ahead + 1e-6; a += 0.2) {
+    const x = p.x + dx * a, z = p.z + dz * a; if (!space.blocked(x + dx * 0.24, p.y, z + dz * 0.24, p.height, MOVE.step)) continue;
+    // a jump gets your hands about 70 cm higher than they are now
+    const reach = MOVE.radius + MOVE.mantleReach * 0.5, tx = x + dx * (MOVE.radius * 2 + 0.12), tz = z + dz * (MOVE.radius * 2 + 0.12), top = space.floor(x + dx * reach, p.y + MOVE.mantleMax + 0.7 - MOVE.step, z + dz * reach, MOVE.step, 0.1), rise = top - p.y;
+    return rise > MOVE.step && rise <= MOVE.mantleMax + 0.7 && !space.blocked(tx, top, tz, MOVE.crouchHeight, 0.16) && space.roof(x, p.y + 1, z) >= top + MOVE.crouchHeight && space.floor(tx, top, tz, 0.05) >= top - 0.05;
+  }
+  return false;
+}
 function tryMantle(p: Player, space: Space): boolean {
   const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), ax = p.x + dx * (MOVE.radius + MOVE.mantleReach * 0.5), az = p.z + dz * (MOVE.radius + MOVE.mantleReach * 0.5);
   const top = space.floor(ax, p.y + MOVE.mantleMax - MOVE.step, az, MOVE.step, 0.1), rise = top - p.y;

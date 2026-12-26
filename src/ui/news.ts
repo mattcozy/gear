@@ -2,6 +2,11 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 26', title: 'Phones: a simpler set of buttons', lines: [
+    'New and optional, in Settings under Controls: One action button. It climbs, slides, knifes or jumps depending on the moment, and shows you which before you press it.',
+    'With it on, hold fire to aim and keep shooting, or tap to shoot from the hip. With a scope, hold to look and let go to shoot. A normal push of the stick runs, and a quick swipe turns you further.',
+    'Fixed on every phone: the left stick shrank to a small square whenever you sprinted.',
+  ] },
   { date: 'December 26', title: 'Public match, Private match', lines: [
     'Two ways to play. Public match: other players, with bots in any empty places. Private match: your map and rules, against bots or with friends you invite.',
     'Every gun is held the way it should be: low on the right, pointing at your crosshair.',

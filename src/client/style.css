@@ -70,7 +70,7 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 
 .touch { position: absolute; inset: 0; display: none; } #hud.on .touch.live { display: block; pointer-events: auto; }
 .zone { position: absolute; inset: 0; touch-action: none; }
-.stick { position: absolute; left: calc(max(88px, 88px * var(--z)) + var(--l)); top: calc(100% - 95px - var(--bb)); width: 108px; height: 108px; margin: -54px; border: 2px solid #e9e6dc99; background: #14181a40; border-radius: 50%; pointer-events: none; opacity: .8; } .stick.held { opacity: 1; } .stick.run { border-color: var(--hazard); }
+.stick { position: absolute; left: calc(max(88px, 88px * var(--z)) + var(--l)); top: calc(100% - 95px - var(--bb)); width: 108px; height: 108px; margin: -54px; border: 2px solid #e9e6dc99; background: #14181a40; border-radius: 50%; pointer-events: none; opacity: .8; } .stick.held { opacity: 1; } /* not 'run': that is what the killstreak slots are called, and their size would come with it */ .stick.sprint { border-color: var(--hazard); }
 .stick i { position: absolute; inset: 27px; border-radius: 50%; background: #e9e6dcb8; }
 
 /* Thumb buttons: one fan round FIRE. --x and --y are the distance from the bottom right safe corner to the middle of the button, --s its size, --k shrinks the lot on the smallest screens. */
@@ -78,6 +78,10 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 .tb { position: absolute; display: grid; place-items: center; box-sizing: border-box; padding: 0; border: 2px solid #e9e6dcb0; border-radius: 50%; background: #14181ab3; color: var(--paper); font: 700 14px/1 'Saira Condensed'; touch-action: none; width: calc(var(--s) * var(--z)); height: calc(var(--s) * var(--z)); right: calc((var(--x) - var(--s) / 2) * var(--z) + var(--r)); bottom: calc((var(--y) - var(--s) / 2) * var(--z) + var(--bb)); }
 .tb > .gi { width: 62%; height: 62%; margin: 0; } .tb.down { background: #e9e6dc55; } .tb.on { border-color: var(--hazard); color: var(--hazard); }
 .tb.fire { --s: 90px; --x: 126px; --y: 84px; border: 3px solid var(--foe); } .tb.jump { --s: 62px; --x: 40px; --y: 62px; } .tb.gear { --s: 72px; --x: 55px; --y: 151px; } .tb.equip { --s: 58px; --x: 136px; --y: 178px; } .tb.aim { --s: 64px; --x: 216px; --y: 110px; } .tb.crouch { --s: 60px; --x: 206px; --y: 36px; } .tb.knife { --s: 58px; --x: 202px; --y: 186px; }
+/* the one-button set: fire, action, GEAR and equipment. Aim, jump, slide and the knife are all in the first two */
+.touch:not(.one) > .act, .touch.one > :is(.aim, .jump, .crouch, .knife) { display: none; }
+.tb.act { --s: 78px; --x: 214px; --y: 62px; align-content: center; gap: 0; border-width: 3px; } .tb.act > .gi { width: 34px; height: 34px; margin: 0 auto; } .tb.act em { font: 700 16px/1 'Saira Condensed'; } .tb.act:is([data-act='climb'], [data-act='slide']) { border-color: var(--hazard); } .tb.act[data-act='knife'] { background: var(--paper); color: var(--ink); border-color: var(--hazard); } .tb.act[data-act='knife'] .w { stroke: #a86f00; }
+.touch.one > .tb.fire { --s: 98px; } .touch.one > .tb.gear { --y: 146px; } .touch.one > .tb.equip { --x: 146px; --y: 184px; } .touch.one > .plate { right: calc(264px * var(--z) + var(--r)); }
 .tb.drop { border-color: var(--hazard); color: var(--hazard); }
 .tb.knife { background: var(--paper); border: 0; color: var(--ink); box-shadow: 0 0 0 3px #14181a80; visibility: hidden; scale: .6; } .tb.knife.near { visibility: visible; scale: 1; transition: scale .09s ease-out; } .tb.knife .w { stroke: #a86f00; } .tb.knife.down { background: var(--hazard); }
 .tb.equip em { position: absolute; right: 6px; bottom: 4px; text-shadow: 0 0 3px #14181a, 0 0 3px #14181a; } .tb.equip.spent { border-style: dashed; border-color: #e9e6dc66; background: #14181a66; color: #e9e6dc80; } .tb.equip.spent .w { stroke: currentColor; }
@@ -96,6 +100,7 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 @media (orientation: portrait) {
   .touch { --z: 1; } .stick { left: calc(82px + var(--l)); top: calc(100% - 118px - var(--bb)); }
   .tb.fire { --x: 122px; --y: 138px; } .tb.jump { --x: 36px; --y: 116px; } .tb.gear { --x: 51px; --y: 205px; } .tb.equip { --x: 132px; --y: 232px; } .tb.aim { --x: 212px; --y: 186px; } .tb.crouch { --x: 202px; --y: 94px; } .tb.knife { --x: 200px; --y: 260px; } .plate { right: calc(10px + var(--r)); bottom: calc(2px + var(--bb)); }
+  .tb.act { --x: 209px; --y: 116px; } .touch.one > .tb.fire { --s: 90px; } .touch.one > .tb.gear { --y: 198px; } .touch.one > .tb.equip { --x: 140px; --y: 238px; } .touch.one > .plate { right: calc(10px + var(--r)); }
   .note { bottom: 40%; } #hud.touching .score { left: calc(136px + var(--l)); transform: none; } .table { grid-template-columns: 1fr; gap: 6px; } .table header, .table section div { padding: 3px 12px 4px; }
 }
 /* the smallest screens, with the browser's own bars showing */

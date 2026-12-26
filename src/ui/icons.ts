@@ -48,7 +48,7 @@ const E: Record<EquipId, string> = {
 };
 export const equipIcon = (id: EquipId) => svg(E[id]);
 
-export type ActionId = 'fire' | 'aim' | 'jump' | 'drop' | 'slide' | 'knife';
+export type ActionId = 'fire' | 'aim' | 'jump' | 'drop' | 'slide' | 'knife' | 'climb';
 const head = 'style="fill:currentColor"', A: Record<ActionId, string> = {
   fire: `<g transform="rotate(42 24 24)"><path d="M18 20c0-7 2-12 6-17 4 5 6 10 6 17z" ${head}/><path d="M18 20l-3 5v14h18V25l-3-5"/><path d="M14 45h20" class="w"/></g>`,
   aim: '<circle cx="24" cy="24" r="14"/><path d="M24 4v11M24 33v11M4 24h11M33 24h11"/><circle cx="24" cy="24" r="3" class="d"/>',
@@ -57,6 +57,7 @@ const head = 'style="fill:currentColor"', A: Record<ActionId, string> = {
   drop: `<path d="M42 3v42"/><circle cx="24" cy="9" r="4.4" ${head}/><path d="M23 18l1 11" style="stroke-width:6.5"/><path d="M22 18l-7-7M25 18l7-6" style="stroke-width:3.6"/><path d="M23 30l-3 12M25 30l5 11" style="stroke-width:4.6"/><path d="M8 20v18M3 33l5 5 5-5" class="w"/>`,
   slide: `<circle cx="35" cy="13" r="4.4" ${head}/><path d="M31 20l-8 11" style="stroke-width:6.5"/><path d="M31 20l9 6 1 8M29 20l-9 1-5-4" style="stroke-width:3.6"/><path d="M23 32l-8-6-5 9M23 33L5 38" style="stroke-width:4.6"/><path d="M5 45h22M33 45h10" class="w"/>`,
   knife: blade,
+  climb: `<path d="M28 45V22h17" class="w"/><circle cx="17" cy="15" r="4.4" ${head}/><path d="M16 23l-2 11" style="stroke-width:6.5"/><path d="M17 22l10-4M17 24l10-3" style="stroke-width:3.6"/><path d="M14 34l9 1 1 8M14 34l-5 10" style="stroke-width:4.6"/><path d="M37 16V4M32 9l5-5 5 5" class="w"/>`,
 };
 export const actionIcon = (id: ActionId) => svg(A[id]);
 

@@ -10,6 +10,7 @@ import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { STREAKS, streakOf, type StreakId } from '../sim/streaks';
 import { HEALTH } from '../sim/tuning';
 import { Q } from '../art/materials.js';
+import type { Act } from './onebutton';
 import { gunPicture, gunThumb } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge, streakIcon } from '../ui/icons';
@@ -168,6 +169,8 @@ export class Hud {
     if (art || icon) { w.className = 'how'; w.textContent = ''; w.setAttribute('role', 'img'); w.setAttribute('aria-label', weapon + (head ? ', headshot' : '')); if (art) w.append(art); else w.innerHTML = icon; if (head) w.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" class="hs"><circle cx="12" cy="12" r="7"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7"/></svg>'); }
     if (by === who) w.textContent = weapon === FELL.name ? 'fell' : 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
+  /** the action button's picture and name */
+  private acting = ''; act(a: Act) { if (a === this.acting || !this.btn) return; this.acting = a; const b = this.btn.act, say = { jump: 'Jump', climb: 'Climb', slide: 'Slide', knife: 'Knife', drop: 'Drop', stand: 'Stand', crouch: 'Crouch' }[a]; b.innerHTML = actionIcon(a === 'stand' || a === 'crouch' ? 'jump' : a) + `<em>${say}</em>`; b.setAttribute('aria-label', say); b.dataset.act = a; }
   empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number, far = false) { this.blips.set(p.id, { x: p.x, z: p.z, t: now, far }); }

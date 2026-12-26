@@ -20,7 +20,7 @@ export class Input {
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
   private padBoard = false; tapBoard = false;
   private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; private mouseAim = false; private fresh = false;
-  private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
+  private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private touchAct = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
   private padSprint = false; private padWas: boolean[] = []; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
   onLockLost: () => void = () => {};
 
@@ -46,11 +46,13 @@ export class Input {
   unlock() { if (this.locked) document.exitPointerLock(); }
 
   /** let go of everything: used on death, on pause and when the window loses focus */
-  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
+  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAct = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
   /** a new life starts from the hip. A held aim button has to be let go first. */
   stopAiming() { this.touchAim = false; this.aimBtn?.classList.remove('on'); this.blockAim = true; }
   /** tests only */
   stickNow() { return { ...this.stick }; }
+  /** the two buttons of the one-button set, as they are held */
+  get thumbs() { return { fire: this.touchFire, act: this.touchAct }; }
   press(p: Press) { this.pressed.add(p); }
   take(p: Press) { return this.pressed.delete(p); }
 
@@ -101,8 +103,11 @@ export class Input {
       const s = this.stick, R = 46; let dx = x - s.x, dy = y - s.y; const l = Math.hypot(dx, dy), slack = R * 1.35;
       // the stick trails a thumb that wanders, so turning back always answers at once
       if (l > slack) { s.x = x - (dx / l) * slack; s.y = y - (dy / l) * slack; dx = x - s.x; dy = y - s.y; this.base.style.left = s.x + 'px'; this.base.style.top = s.y + 'px'; }
-      let u = dx / R, v = dy / R; const m = Math.hypot(u, v); if (m > 1) { u /= m; v /= m; } s.sx = Math.abs(u) < 0.12 ? 0 : u; s.sy = Math.abs(v) < 0.12 ? 0 : v; this.nub.style.transform = `translate(${u * 40}px,${v * 40}px)`; this.base.classList.toggle('run', v < -0.93 && Math.abs(u) < 0.5);
-    } else if (f.kind !== 'idle') { this.mx += (x - f.x) * 0.0058; this.my += (y - f.y) * 0.0048; } // every action button also turns the view if you drag off it
+      let u = dx / R, v = dy / R; const m = Math.hypot(u, v); if (m > 1) { u /= m; v /= m; } s.sx = Math.abs(u) < 0.12 ? 0 : u; s.sy = Math.abs(v) < 0.12 ? 0 : v; this.nub.style.transform = `translate(${u * 40}px,${v * 40}px)`; this.base.classList.toggle('sprint', settings.thumbs === 'one' ? -v > 0.55 && Math.abs(u) < -v : v < -0.93 && Math.abs(u) < 0.5);
+    } else if (f.kind !== 'idle') {
+      // with the one-button set, slow drags stay exact and a flick turns further, so looking behind you takes one swipe
+      const now = performance.now(), dx = x - f.x, dy = y - f.y, v = Math.hypot(dx, dy) / Math.max(4, now - (f.t ?? now - 16)), k = settings.thumbs === 'one' ? 1 + Math.min(1.5, Math.max(0, v - 0.3) * 1.2) : 1; f.t = now; this.mx += dx * 0.0058 * k; this.my += dy * 0.0048 * Math.min(k, 1.4);
+    } // every action button also turns the view if you drag off it
     f.x = x; f.y = y;
   }
   private up(id: number | string) {
@@ -110,7 +115,7 @@ export class Input {
     if (f.kind === 'stick') this.dropStick();
     if (f.b && ![...this.fingers.values()].some((q) => q.b === f.b)) { f.b.node.classList.remove('down'); f.b.lift(); }
   }
-  private dropStick() { this.stick.on = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'run'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
+  private dropStick() { this.stick.on = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'sprint'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
   private lift() { for (const id of [...this.fingers.keys()]) this.up(id); }
 
   private buildTouch() {
@@ -140,12 +145,13 @@ export class Input {
     this.aimBtn = button('aim', 'Aim', actionIcon('aim'), () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
     const jump = button('jump', 'Jump', actionIcon('jump'), () => { this.touchJump = true; }, () => { this.touchJump = false; }); button('crouch', 'Slide or crouch', actionIcon('slide'), tap('crouch'));
     const gear = button('gear', 'GEAR', '', tap('gear')), equip = button('equip', 'Equipment', '', () => { this.touchEquip = true; }, () => { this.touchEquip = false; }), knife = button('knife', 'Knife', actionIcon('knife'), tap('melee'));
+    const act = button('act', 'Action', '', () => { this.touchAct = true; }, () => { this.touchAct = false; });
     // one plate, two buttons: the gun's name swaps, its rounds reload
     const plate = document.createElement('div'); plate.className = 'plate'; P.append(plate);
     const swap = button('swap', 'Swap guns', '', tap('swap'), undefined, plate), reload = button('reload', 'Reload', '<b></b><i></i>', tap('reload'), undefined, plate);
-    button('pause', 'Pause', '<span></span><span></span>', tap('pause')); this.btn = { jump, gear, equip, knife, swap, reload };
+    button('pause', 'Pause', '<span></span><span></span>', tap('pause')); this.btn = { act, jump, gear, equip, knife, swap, reload };
   }
 }
-export type TouchButtons = Record<'jump' | 'gear' | 'equip' | 'knife' | 'swap' | 'reload', HTMLElement>;
+export type TouchButtons = Record<'act' | 'jump' | 'gear' | 'equip' | 'knife' | 'swap' | 'reload', HTMLElement>;
 interface Btn { node: HTMLElement; press: () => void; lift: () => void }
-interface Finger { kind: 'stick' | 'look' | 'button' | 'idle'; x: number; y: number; b?: Btn }
+interface Finger { kind: 'stick' | 'look' | 'button' | 'idle'; x: number; y: number; b?: Btn; /** when it last moved */ t?: number }
