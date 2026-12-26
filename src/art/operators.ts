@@ -77,7 +77,8 @@ export class Squad {
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); depth.customProgramCacheKey = () => 'operator2-depth'; depth.onBeforeCompile = (s) => { s.uniforms.bones = bones; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}`).replace('#include <begin_vertex>', `vec3 transformed=(rigAt()*vec4(${SCALE},1.)).xyz;`); };
     const empty = new T.BufferGeometry(); empty.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0], 3)); empty.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0], 3));
     const M = (this.mesh = new T.InstancedMesh(empty, m, max)), I = new T.Matrix4(); for (let i = 0; i < max; i++) M.setMatrixAt(i, I); M.customDepthMaterial = depth; M.count = 0; M.visible = false; M.frustumCulled = false; M.castShadow = M.receiveShadow = true;
-    fetchOperator(id, fine).then((b) => { M.geometry = b.geo; this.rest = b.rest; empty.dispose(); }, () => {});
+    // a download that failed is tried again for as long as the page is open, or whoever wears this one would stay invisible
+    const load = () => { fetchOperator(id, fine).then((b) => { M.geometry = b.geo; this.rest = b.rest; empty.dispose(); }, () => { setTimeout(load, 5000); }); }; load();
   }
   get loaded() { return !!this.rest; }
   begin() { this.n = 0; }
