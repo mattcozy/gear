@@ -45,7 +45,7 @@ export const FPSMC: Weapon = {
 };
 /** Three rounds to a pull, gone before you can blink. Put all three in and one more finishes it. */
 export const FAMAS: Weapon = {
-  id: 'famas', name: 'FAMAS', category: 'Assault rifle', auto: false, silenced: false, damage: 31, headMultiplier: 1.4, range: 30, falloff: 0.02, minDamage: 0.62,
+  id: 'famas', name: 'FAMAS', category: 'Assault rifle', auto: false, silenced: false, damage: 30, headMultiplier: 1.4, range: 30, falloff: 0.02, minDamage: 0.62,
   magazine: 30, reserve: 90, interval: 0.055, burst: { rounds: 3, rest: 0.2 }, reload: 2.3, reloadEmpty: 2.75, aimTime: 0.165, aimFov: 51, moveScale: 1.01, hipSpread: 0.024, hipSpreadMoving: 0.013, hipSpreadMax: 0.056, aimSpread: 0.001,
   recoil: [[0.0062, 0.0006], [0.0066, -0.0008], [0.0072, 0.0012]], recoilLoop: 3, camo: 'issue',
 };
