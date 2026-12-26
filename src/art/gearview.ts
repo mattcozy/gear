@@ -4,6 +4,7 @@ import { flatMetal, poly, puff, rbox } from './materials.js';
 import { arm } from './guns.js';
 import { gearOf, type GearId } from '../sim/kit';
 import type { Player } from '../sim/player';
+import { gesture, isNew, Worn } from './gearview2';
 
 const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
@@ -31,12 +32,15 @@ export class GearView {
     const hand = (s: number) => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group; this.left.add(hand(-1)); this.right.add(hand(1)); this.root.add(this.left, this.right); this.root.visible = false;
     this.halo = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color(COLD).multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.root.add(this.halo);
   }
+  /** what the newer ones leave on you while they run. It hangs beside the hands, not in them */
+  readonly worn = new Worn(() => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group);
   /** the charged fist lets go */
   release() { this.punch = 1; }
 
   private build(id: GearId) {
     const had = this.sets.get(id); if (had) return had; const g = new T.Group(), M = mats(), L = this.left, R = this.right; let tick: (u: number, inn: number, p: Player, t: number) => void = () => {};
-    if (id === 'boots') {
+    if (isNew(id)) tick = gesture(id, g, L, R);
+    else if (id === 'boots') {
       const f = leg(), lit = glow('#5a3a12'), hot = new T.Color(HOT).multiplyScalar(2.6), cool = new T.Color('#4a3216'), button = mesh(cyl(0.019, 0.019, 0.014), lit, -0.056, 0.028, 0.02, 0, 0, Math.PI / 2), strip = mesh(box(0.006, 0.008, 0.18, 0.002), lit, -0.0545, -0.026, -0.03), springs: T.Mesh[] = [];
       for (const z of [-0.12, -0.03, 0.06]) for (const x of [-0.03, 0.03]) { const s = mesh(cyl(0.013, 0.013, 0.05), M.steel, x, -0.07, z); springs.push(s); f.add(s); } const sole = mesh(box(0.105, 0.014, 0.28, 0.005), M.paint, 0, -0.06, -0.03); f.add(button, strip, sole, mesh(cyl(0.026, 0.026, 0.006), M.dark, -0.052, 0.028, 0.02, 0, 0, Math.PI / 2)); g.add(f);
       tick = (u, inn) => {
@@ -87,9 +91,9 @@ export class GearView {
     const s = { g, tick }; g.traverse((o) => { o.castShadow = false; }); this.root.add(g); this.sets.set(id, s); return s;
   }
   /** build it before the match, so nothing stalls when you press the button */
-  ready(id: GearId) { this.build(id); }
+  ready(id: GearId, p?: Player | null) { this.build(id); this.worn.ready(id, p); }
   /** put everything on screen for one hidden frame, so the graphics card has met it before you need it */
-  parade(on: boolean) { this.root.visible = on; this.left.visible = this.right.visible = on; this.halo.visible = on; for (const s of this.sets.values()) s.g.visible = on; this.root.position.set(0, 0, 0); if (on) { this.halo.position.set(0, 0.1, -0.5); this.halo.scale.setScalar(0.3); this.left.position.set(-0.1, 0, -0.5); this.right.position.set(0.1, 0, -0.5); } }
+  parade(on: boolean) { this.worn.parade(on); this.root.visible = on; this.left.visible = this.right.visible = on; this.halo.visible = on; for (const s of this.sets.values()) s.g.visible = on; this.root.position.set(0, 0, 0); if (on) { this.halo.position.set(0, 0.1, -0.5); this.halo.scale.setScalar(0.3); this.left.position.set(-0.1, 0, -0.5); this.right.position.set(0.1, 0, -0.5); } }
 
   /** returns how far the gun should be out of the way, 0 to 1 */
   update(p: Player, dt: number, narrow: boolean): number {

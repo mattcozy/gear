@@ -2,7 +2,7 @@
 // The look blends Matt's two sketches: operator in the middle and tabs on top, a plain list menu, and the player list with its countdown.
 import { h, move, PadNav } from './dom';
 import { ask, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
-import { at, editor, landing, mini, shut, stepOut } from './loadouts';
+import { at, editor, landing, mini, pins, shut, stepOut } from './loadouts';
 import * as game from '../client/game';
 import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
@@ -97,7 +97,7 @@ function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
   return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.'))], foot: playFoot() });
 }
-function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'play'); }; const e = editor(draw); return frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); }
+function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'play'); }; const e = editor(draw), f = frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); if (at.slot === 'augments' && !narrow()) f.querySelector('.stage')!.append(pins(draw)); return f; }
 
 /* ---------- levels ---------- */
 /** what this match is worth so far, read off the match's own sheet */
@@ -205,12 +205,13 @@ function place() {
   studio.room = st.width / view.w; studio.offsetX = ((st.left + st.right) / 2 / view.w) * 2 - 1;
   if (view.w < view.h && view.w <= 820) { studio.room = 0.92; studio.offsetY = 1 - (st.top + st.bottom) / view.h; studio.fit = Math.max(0.14, st.height / view.h); }
   else { studio.offsetY = -0.03; studio.fit = Math.min(0.81, (st.width / view.h) * 1.1); }
+  const p = root.querySelector<HTMLElement>('.pins'); if (p) { const tall = studio.fit * view.h; p.style.cssText = `width:${tall}px;height:${tall}px;top:${view.h * 0.515 - tall / 2 - st.top}px`; }
 }
 
 /* ---------- running it ---------- */
 const goBack = () => { const m = topSheet(); if (m) m.dispatchEvent(new Event('close')); else back(); };
 /** LB and RB: the tabs of whatever is on top */
-const turn = (box: ParentNode, d: number) => { const of = (q: string) => [...box.querySelectorAll<HTMLElement>(q)].filter((b) => b.offsetParent), near = of('.turns button'), all = near.length ? near : of('.tabs button'); all[(all.findIndex((b) => b.classList.contains('on')) + d + all.length) % all.length]?.click(); };
+const turn = (box: ParentNode, d: number) => { const of = (q: string) => [...box.querySelectorAll<HTMLElement>(q)].filter((b) => b.offsetParent), near = of('.turns button'), all = near.length ? near : of('.tabs button'); const to = all[(all.findIndex((b) => b.classList.contains('on')) + d + all.length) % all.length]; to?.focus({ preventScroll: true }); to?.click(); };
 const nav = new PadNav({ back: goBack, tab: (d) => { const m = topSheet(); if (m) return turn(m, d); if (screen !== 'menu') return; if (at.slot && root.querySelector('.turns')) return turn(root, d); const i = TABS.findIndex(([t]) => t === tab); go('menu', TABS[(i + d + TABS.length) % TABS.length][0]); }, any: () => { if (screen !== 'title') return false; root.querySelector<HTMLElement>('.title')?.click(); return true; } });
 addEventListener('keydown', (e) => {
   if (screen === 'match' || screen === 'loading' || (e.target as HTMLElement).matches?.('input[type=text],textarea') && !(e.key === 'Escape' || (/^Arrow(Up|Down)$/.test(e.key) && (e.target as HTMLElement).tagName === 'INPUT'))) return;

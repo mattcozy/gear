@@ -57,7 +57,7 @@ export class NetHost {
       s.claim = null; if (run.length) { const last = run[run.length - 1]; s.ran = last.seq; s.claim = last.claim; }
     }
     const m = this.match; m.step(all); this.tick++; this.events = m.events; m.events = [];
-    for (const e of this.events) { if (e.type === 'spawn') this.lives.set(e.who, (this.lives.get(e.who) ?? 0) + 1); const n = this.count++; for (const s of this.seats.values()) if (concerns(e, s.p.id)) s.events.push({ n, e, at: this.tick, tick: this.tick }); }
+    for (const e of this.events) { if (e.type === 'spawn') this.lives.set(e.who, (this.lives.get(e.who) ?? 0) + 1); const n = this.count++; for (const s of this.seats.values()) if (concerns(e, s.p.id) && !(e.type === 'decoy' && m.get(e.who)?.team === s.p.team)) s.events.push({ n, e, at: this.tick, tick: this.tick }); }
     const now = new Map<number, Pose>(); for (const p of m.players) now.set(p.id, { id: p.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, height: p.height, flags: look(p), gear: gearOut(p), kit: this.kitOf(p), life: this.lives.get(p.id) ?? 0 }); this.past[this.tick % 64] = now;
     for (const s of this.seats.values()) {
       const p = s.p, c = s.claim;

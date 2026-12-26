@@ -1,12 +1,11 @@
 // Every small picture in the game, drawn as plain strokes so they stay clear at thumb size: GEAR, equipment, thumb buttons and medals.
-import type { EquipId, GearId } from '../sim/kit';
+import type { AugmentId, EquipId, GearId } from '../sim/kit';
 import type { PartId } from '../sim/parts';
 import type { Category } from '../sim/weapons';
 import type { StreakId } from '../sim/streaks';
 import { medalOf, type MedalId } from '../sim/medals';
 
 const P: Record<GearId, string> = {
-  sleeve: '', double: '', hood: '', ear: '', foam: '', arm: '',
   // a boot leaving the ground on two chevrons
   boots: '<path d="M17 4v11c0 3 2 4 5 5l9 3c3 1 4 2 4 5H12V4z"/><path d="M13 37l10-6 10 6M13 45l10-6 10 6" class="w"/>',
   // a boot side-on with jets behind the ankle
@@ -21,6 +20,18 @@ const P: Record<GearId, string> = {
   kickback: '<path d="M22 14h16a6 6 0 0 1 6 6v9a9 9 0 0 1-9 9H25l-3-4z"/><path d="M29 14v9M36 14v9M22 23h13a3 3 0 0 1 0 6h-6"/><path d="M15 26H4M9 20l-6 6 6 6" class="w"/>',
   // a cable curling back to its anchor
   snapback: '<circle cx="11" cy="38" r="5.5"/><path d="M38 42V20a13.5 13.5 0 0 0-27 0v7"/><path d="M5 21l6 7 6-7" class="w"/><path d="M31 42h14" class="t"/>',
+  // a forearm behind five panels, fanned open
+  sleeve: '<path d="M14 36L5 21 15 9 28 5l12 7 4 15z"/><path d="M14 36l1-27M14 36L28 5M14 36l26-24" class="t"/><path d="M4 45l12-11" class="w" style="stroke-width:7"/>',
+  // someone, and a sheet of screen beside them hanging from a drone
+  double: '<circle cx="12" cy="15" r="5.5" style="fill:currentColor"/><path d="M4 43V31c0-5 3-8 8-8s8 3 8 8v12"/><path d="M27 10h17M35.5 10V5M26 5h6M39 5h6" class="w"/><path d="M27 15h17v28H27z" stroke-dasharray="4 4.5"/><circle cx="35.5" cy="23" r="3.5"/><path d="M30 39c0-6 2-9 5.5-9s5.5 3 5.5 9" class="t"/>',
+  // a hood breaking up into the wall behind it
+  hood: '<path d="M27 4C14 6 8 16 8 28L5 44h22"/><path d="M27 14c-7 1-10 6-10 12 0 5 4 9 10 10"/><path d="M33 7h5v5h-5zM40 16h4v4h-4zM33 20h5v5h-5zM40 29h4v4h-4zM33 34h5v5h-5z" class="w" style="stroke-width:2.6"/>',
+  // a flat hand on the floor, and the floor answering
+  ear: '<path d="M7 5l3 12c1 4 3 7 7 7h25c2 0 2-5-1-5l-14-1-7-13"/><path d="M27 18l-4-6" class="t"/><path d="M4 30h40"/><path d="M14 36c5 4 15 4 20 0M9 40c8 7 22 7 30 0" class="w"/>',
+  // a small can under a lumpy wall
+  foam: '<path d="M7 31c-5-3-4-10 2-11 0-7 6-10 11-7 3-7 13-7 16 0 7 0 10 7 6 11 4 4 1 9-3 9"/><path d="M4 44h40M41 33v11"/><path d="M17 23h.1M27 18h.1M35 25h.1" style="stroke-width:4"/><path d="M12 30h13v14H12zM16 30v-4h5v4" class="w"/>',
+  // an arm bolted behind the shoulder, holding a pistol
+  arm: '<path d="M4 44c0-9 4-14 12-14 7 0 11 4 12 14"/><path d="M12 30L7 14 22 7"/><circle cx="7" cy="14" r="3.5" style="fill:currentColor"/><circle cx="23" cy="7" r="3" style="fill:currentColor"/><path d="M23 8l3 9M23 17h21v6H31v8h-6v-8h-2z" class="w"/>',
 };
 const svg = (d: string) => `<svg class="gi" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 export const gearIcon = (id: GearId) => svg(P[id]);
@@ -133,3 +144,44 @@ const K: Record<Category, string> = {
   Sniper: 'M1 11h22V8h-3V4h20v4h-3v3l12-1 13 3v7l-14-4h-5l-3 5h-4l1-6H22l-1-3H1z', Launcher: 'M2 7h18l2-3h18l2 4h12l8 2v7l-11-2h-7l2 8h-5l-4-7a8 8 0 0 1-15 1l-1-2H2z', Pistol: 'M18 6h28v7l2 10h-8l-3-8h-8l-1-2H18z',
 };
 export const kindIcon = (k: Category) => `<svg viewBox="0 0 64 26" aria-hidden="true"><path d="${K[k]}" fill="currentColor"/></svg>`;
+
+/* Augments. What each one does, as one plain thing */
+const I: Record<AugmentId, string> = {
+  // a runner's blade
+  carbon: '<path d="M16 3h15l-2 9H18z"/><path d="M24 12c0 9-13 10-13 20 0 8 10 11 26 11" style="stroke-width:5"/><path d="M36 14h8M33 22h11M30 30h14" class="w"/>',
+  // sliding under a shot
+  evasion: '<path d="M3 9h22M33 9h3" class="w"/><circle cx="32" cy="20" r="4.5" style="fill:currentColor"/><path d="M29 26l-9 9" style="stroke-width:7"/><path d="M20 36L4 39M21 35l-9-6-6 5" style="stroke-width:4.5"/><path d="M14 45h30" class="t"/>',
+  // a cat's paw
+  tendons: '<path d="M24 23c7 0 12 7 12 13 0 5-5 7-8 5-3-1-5-1-8 0-3 2-8 0-8-5 0-6 5-13 12-13z"/><ellipse cx="7.5" cy="22" rx="3.5" ry="5" class="w"/><ellipse cx="18" cy="11" rx="4" ry="6" class="w"/><ellipse cx="30" cy="11" rx="4" ry="6" class="w"/><ellipse cx="40.5" cy="22" rx="3.5" ry="5" class="w"/>',
+  // a heart kicked into life
+  adrenal: '<path d="M24 43C12 34 5 27 5 17 5 5 20 3 24 13 28 3 43 5 43 17c0 10-7 17-19 26z"/><path d="M27 12l-8 12h10l-7 11" class="w"/>',
+  // a vest of net
+  mesh: '<path d="M14 4c0 6-3 9-8 10v28h36V14c-5-1-8-4-8-10h-5c0 9-10 9-10 0z"/><path d="M7 26l16 16M7 37l5 5M14 17l25 25M26 14l16 16M41 20L20 42M41 33l-9 9M32 14L7 39M18 16L7 27" class="w" style="stroke-width:2.2"/>',
+  // a crescent moon over a flat line of heat
+  hibernate: '<path d="M27 3a16 16 0 1 0 14 22A14 14 0 0 1 27 3z"/><path d="M4 42h11l3-4 4 7 3-3h19" class="w"/>',
+  // balls running in a ring
+  bearings: '<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="7"/><circle cx="24" cy="10.5" r="4.2" class="d"/><circle cx="35.7" cy="17.2" r="4.2" class="d"/><circle cx="35.7" cy="30.7" r="4.2" class="d"/><circle cx="24" cy="37.5" r="4.2" class="d"/><circle cx="12.3" cy="30.7" r="4.2" class="d"/><circle cx="12.3" cy="17.2" r="4.2" class="d"/>',
+  // crossed straps, two pouches
+  harness: '<path d="M8 3l27 27M40 3L13 30" style="stroke-width:5"/><path d="M5 29h15v15H5zM28 29h15v15H28z" class="w"/><path d="M5 35h15M28 35h15" class="t"/>',
+  // a pistol snapping up
+  draw: '<path d="M4 9h33v9H22l-1 5h-6l-3 14H4l3-19H4z"/><path d="M36 44V26M29 32l7-7 7 7" class="w"/>',
+  // a round coming out of the far side of a wall
+  loads: '<path d="M16 3h11v12M27 33v12H16V33M16 3v12"/><path d="M3 24h23" stroke-dasharray="5 5"/><path d="M29 18h6c5 1 8 3 10 6-2 3-5 5-10 6h-6z" class="w"/>',
+  // a grenade slapped back
+  reflex: '<path d="M8 44V34c-3-4-5-8-5-12 0-3 4-3 5 0l2 4V9c0-3.5 5-3.5 5 0V6c0-3.5 5-3.5 5 0v3c0-3.5 5-3.5 5 0v18c0 5-2 7-4 9v8"/><path d="M15 9v12M20 9v12" class="t"/><circle cx="38" cy="34" r="6" style="fill:currentColor"/><path d="M38 23V6M31 13l7-7 7 7" class="w"/>',
+  // rounds in an open hand
+  salvage: '<path d="M4 30h7l6 4h10c4 0 4 5 0 5h-8M29 36l10-7c4-2 6 2 3 5L31 44H17l-6-3H4"/><path d="M12 24V11c0-3 1-5 3-7 2 2 3 4 3 7v13zM25 24V11c0-3 1-5 3-7 2 2 3 4 3 7v13z" class="w"/>',
+  // two boot prints
+  tracking: '<path d="M9 25c-3-8-2-15 4-15s7 7 5 15zM10 30h7c1 9-7 9-7 0z"/><path d="M30 18c-3-8-2-15 4-15s7 7 5 15zM31 23h7c1 9-7 9-7 0z" class="w"/>',
+  // the line of a shot, back to where it began
+  trace: '<circle cx="35" cy="13" r="9"/><path d="M35 1v6M35 19v6M23 13h6M41 13h6" class="t"/><path d="M4 44l24-24" class="w" stroke-dasharray="6 6"/><path d="M4 34v10h10" class="w"/>',
+  // you, and a false blip somewhere else
+  echo: '<path d="M8 20h15v24H8zM12 20V5"/><path d="M12 27h7M12 33h7" class="t"/><circle cx="37" cy="12" r="3" class="d"/><path d="M29 12a8 8 0 0 1 16 0 8 8 0 0 1-16 0" class="w" stroke-dasharray="4 4.4"/><path d="M29 32l8 8M37 32l-8 8"/>',
+  // the back of a head, and the eye in its neck
+  nape: '<path d="M14 25C9 20 9 4 24 4s15 16 10 21v6c0 4 5 5 10 7v6H4v-6c5-2 10-3 10-7z"/><circle cx="24" cy="29" r="6.5" class="w"/><circle cx="24" cy="29" r="1.8" class="w"/>',
+  // a recorder with a voice on it
+  blackbox: '<path d="M5 13h38v28H5zM15 13V6h18v7"/><path d="M11 27h4l3-7 5 14 5-12 3 5h6" class="w"/>',
+  // a chip that looks back
+  machine: '<path d="M11 11h26v26H11z"/><path d="M18 11V4M30 11V4M18 44v-7M30 44v-7M11 18H4M11 30H4M44 18h-7M44 30h-7"/><path d="M15 24c5-7 13-7 18 0-5 7-13 7-18 0z" class="w" style="stroke-width:2.8"/><circle cx="24" cy="24" r="2" class="d"/>',
+};
+export const augIcon = (id: AugmentId) => svg(I[id]);

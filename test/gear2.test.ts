@@ -28,11 +28,11 @@ const wall = (x: number, z: number, w: number, d: number, h = 4): Solid => ({ x,
 
 describe('Riot Sleeve', () => {
   it('takes bullets from the front, not from behind, at the legs or in the head', () => {
-    const s = make('sleeve'), b = foe(s, 0, -8); wear(s); go(s, 0.5); go(s, 0.3, {}, () => ({ fire: true, pitch: Math.atan2(-0.6, 8) })); expect(s.a.health).toBe(100); expect(s.a.guard).toBeLessThan(260); expect(of(s, 'shield').length).toBeGreaterThan(1); expect(of(s, 'hit')).toHaveLength(0);
+    const s = make('sleeve'), b = foe(s, 0, -8); wear(s); go(s, 0.5); go(s, 0.3, {}, () => ({ fire: true, pitch: Math.atan2(-0.6, 8) })); expect(s.a.health).toBe(100); expect(s.a.guard).toBeLessThan(GX.sleeve.health); expect(of(s, 'shield').length).toBeGreaterThan(1); expect(of(s, 'hit')).toHaveLength(0);
     expect(of(s, 'shot').some((e) => e.impacts[0].hit === 'shield')).toBe(true);
     const g = s.a.guard; Object.assign(b, { kickUp: 0, punchUp: 0, kickRight: 0, punchRight: 0 }); go(s, 0.2, {}, () => ({ fire: true, pitch: Math.atan2(-1.35, 8) })); expect(s.a.health).toBeLessThan(100); expect(s.a.guard).toBeGreaterThan(g - 60);
-    const k = make('sleeve'); foe(k, 0, 8, 0); wear(k); go(k, 0.5); k.a.health = 1000; go(k, 0.3, {}, () => ({ fire: true, pitch: Math.atan2(-0.6, 8) })); expect(k.a.guard).toBe(260); expect(k.a.health).toBeLessThan(1000);
-    const c = make('sleeve'); foe(c, 0, -8); wear(c); go(c, 0.5, { crouch: false }); c.a.crouching = true; c.a.height = MOVE.crouchHeight; go(c, 0.2, {}, () => ({ fire: true, pitch: Math.atan2(-1.35, 8) })); expect(c.a.health).toBe(100); expect(c.a.guard).toBeLessThan(260);
+    const k = make('sleeve'); foe(k, 0, 8, 0); wear(k); go(k, 0.5); k.a.health = 1000; go(k, 0.3, {}, () => ({ fire: true, pitch: Math.atan2(-0.6, 8) })); expect(k.a.guard).toBe(GX.sleeve.health); expect(k.a.health).toBeLessThan(1000);
+    const c = make('sleeve'); foe(c, 0, -8); wear(c); go(c, 0.5, { crouch: false }); c.a.crouching = true; c.a.height = MOVE.crouchHeight; go(c, 0.2, {}, () => ({ fire: true, pitch: Math.atan2(-1.35, 8) })); expect(c.a.health).toBe(100); expect(c.a.guard).toBeLessThan(GX.sleeve.health);
   });
   it('breaks, folds away for good, and gives you your gun back', () => {
     const s = make('sleeve'); foe(s, 0, -6); wear(s); expect(s.a.weapon.id).toBe('pistol'); s.a.guard = 20; go(s, 0.4, {}, () => ({ fire: true, pitch: Math.atan2(-0.6, 6) })); expect(s.a.guard).toBe(0); expect(s.a.active).toBe(0); expect(moved(s)).toContain('smashed');
@@ -40,7 +40,7 @@ describe('Riot Sleeve', () => {
     go(f, 0.1, { gear: true }); expect(f.a.guard).toBe(0); expect(f.a.slot).toBe(0); expect(moved(f)).toContain('folded'); go(f, 1, { gear: true }); expect(f.a.active).toBe(0); expect(f.a.rig).toBe(-1);
   });
   it('fires the sidearm, turns a knife, bounces what is thrown, and takes most of a blast', () => {
-    const s = make('sleeve'), b = foe(s, 0, -1.4); wear(s); go(s, 0.5); go(s, 0.1, { fire: true }); expect(s.a.ammo).toBe(PISTOL.magazine - 1); b.health = 100; go(s, 0.5, {}, () => ({ melee: true })); expect(s.a.alive).toBe(true); expect(s.a.guard).toBe(170);
+    const s = make('sleeve'), b = foe(s, 0, -1.4); wear(s); go(s, 0.5); go(s, 0.1, { fire: true }); expect(s.a.ammo).toBe(PISTOL.magazine - 1); b.health = 100; go(s, 0.5, {}, () => ({ melee: true })); expect(s.a.alive).toBe(true); expect(s.a.guard).toBe(GX.sleeve.health - GX.sleeve.blow);
     const t = make('sleeve'), k = foe(t, 0, -9); k.kit = kitOf([AMX27, PISTOL], 'tknife'); wear(t); let back = false; go(t, 1.2, {}, () => ({ equip: t.m.time < 0.95, pitch: -0.05 }), () => { back ||= t.m.things.some((q) => q.vz < 0 && q.z < 0); }); expect(t.a.alive).toBe(true); expect(back).toBe(true);
     const hurt = (on: boolean) => { const e = make('sleeve'), q = foe(e, 9, -9); if (on) wear(e); e.m.explode({ x: 0, y: 0.8, z: -1.6 }, q); return 100 - Math.max(0, e.a.health); }; expect(hurt(false)).toBe(100); expect(hurt(true)).toBeLessThan(35);
   });
@@ -91,7 +91,9 @@ describe('Hard Foam', () => {
   it('can be climbed, stands 20 seconds, breaks sooner to a blast than to bullets, and leaves nothing behind', () => {
     const s = make('foam'), n = s.m.space.solids.length, f = place(s); let top = 0; go(s, 2, { forward: 1, pitch: 0 }); go(s, 0.8, { forward: 1, jump: true, pitch: 0 }, undefined, () => { top = Math.max(top, s.a.y); }); expect(top).toBeGreaterThan(1.9); go(s, 18); expect(s.m.foams).toHaveLength(0); expect(s.m.space.solids).toHaveLength(n); expect(s.m.space.extra).toHaveLength(0); expect(s.a.y).toBe(0);
     const e = make('foam'), g = place(e), q = foe(e, 20, 20); e.m.explode({ x: g.x, y: 1, z: g.z - 1.2 }, q); const once = g.health; expect(once).toBeLessThan(0.2); e.m.explode({ x: g.x, y: 1, z: g.z - 1.2 }, q); expect(e.m.foams).toHaveLength(0); expect(e.m.space.extra).toHaveLength(0); expect(e.a.active).toBe(0); void f;
-    const d = make('foam'); place(d); d.m.damage(d.a, foe(d, 20, 20), 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); go(d, 0.05); expect(d.m.space.extra).toHaveLength(0);
+    const d = make('foam'); place(d); d.m.damage(d.a, foe(d, 20, 20), 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); go(d, 3); expect(d.a.alive).toBe(true); expect(d.m.foams).toHaveLength(1); expect(d.m.space.extra.length).toBeGreaterThan(0);
+    // still one each: the next life's wall takes the place of the last one's
+    const old = d.m.foams[0].id; d.a.protection = 0; Object.assign(d.a, { x: 8, z: 8, yaw: 0, pitch: -0.35 }); wear(d); go(d, 2); expect(d.m.foams).toHaveLength(1); expect(d.m.foams[0].id).not.toBe(old); expect(d.m.space.extra).toHaveLength(d.m.foams[0].up.length); d.m.damage(d.a, d.m.players[1], 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); go(d, 21); expect(d.m.foams).toHaveLength(0); expect(d.m.space.extra).toHaveLength(0);
   });
   it('never moves or shuts in someone standing where it grows, and closes once they leave', () => {
     const t = make('foam'), at = place(t); for (let k = 0; k < 9; k++) {
@@ -118,7 +120,7 @@ describe('Third Arm', () => {
 
 describe('all six', () => {
   const NEW: GearId[] = ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm'];
-  it('once a life, gone at death, back next life', () => { for (const g of NEW) { const s = make(g); wear(s); go(s, 0.8); s.m.damage(s.a, foe(s, 30, 30), 5000, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1.6, z: 0 }, 1, 'x', true); go(s, 0.1); expect(s.a.alive, g).toBe(false); expect([s.a.active, s.a.guard, s.m.doubles.length, s.m.cans.length, s.m.foams.length], g).toEqual([0, 0, 0, 0, 0]); go(s, HEAL); expect(s.a.alive).toBe(true); expect(s.a.power).toBe(1); expect(s.a.veil).toBe(1); } });
+  it('once a life, gone at death, back next life', () => { for (const g of NEW) { const s = make(g); wear(s); go(s, 0.8); const walls = s.m.foams.length; s.m.damage(s.a, foe(s, 30, 30), 5000, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1.6, z: 0 }, 1, 'x', true); go(s, 0.1); expect(s.a.alive, g).toBe(false); expect([s.a.active, s.a.guard, s.m.doubles.length, s.m.cans.length, s.m.foams.length], g).toEqual([0, 0, 0, 0, walls]); go(s, HEAL); expect(s.a.alive).toBe(true); expect(s.a.power).toBe(1); expect(s.a.veil).toBe(1); } });
   it('the edge of every map', () => {
     for (const map of MAPS) for (const g of ['double', 'foam'] as GearId[]) for (const side of [0, 1, 2, 3]) {
       const s = make(g, [], map), far = [...map.spawns].sort((a, b) => (side < 2 ? b.x - a.x : b.z - a.z) * (side % 2 ? 1 : -1))[0], yaw = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][side]; Object.assign(s.a, { x: far.x, y: far.y, z: far.z, yaw, pitch: 0.1, protection: 0 }); wear(s);
@@ -135,7 +137,7 @@ describe('all six', () => {
       const R = rng(4), map = MAPS[0], m = new Match(map, R, { ...TDM, warmup: 0, limit: 1e6, seconds: 1e6 }), host = new NetHost(m), people = [0, 1].map((id) => ({ id, name: 'p' + id, team: id, bot: false, kit: kitOf([AMX27, PISTOL], 'frag', [], g) })); for (const q of people) m.add(q.name, q.team, false, q.kit);
       let t = 0; const ends = people.map(({ id }) => { const p = m.get(id)!, up: [number, Uint8Array][] = [], down: [number, Uint8Array][] = [], c = new NetClient(map, m.rules, people, id, (a) => up.push([t + 5, a])); host.join(p, (a) => down.push([t + 5, a])); return { p, c, up, down }; }), seen = new Set<string>(); let kinds = new Set<string>();
       const step = (press: (i: number) => Partial<Command>) => { t++; for (const e of ends) while (e.up[0]?.[0] <= t) host.receive(e.p, e.up.shift()![1]); host.step(new Map()); ends.forEach((e, i) => { while (e.down[0]?.[0] <= t) e.c.receive(e.down.shift()![1]); for (const v of e.c.frame()) if (i === 1) kinds.add(v.type); e.c.press({ ...idle(e.c.me.yaw, -0.3), ...press(i) }); }); };
-      for (let i = 0; i < 60; i++) step(() => ({})); for (let i = 0; i < 200; i++) { step((w) => (w === 0 ? { gear: i === 0, forward: i > 120 ? 1 : 0 } : {})); const o = ends[1].c.match, q = o.get(0)!; if (q.guard > 200) seen.add('sleeve'); if (q.veil < 0.3) seen.add('hood'); if (o.doubles[0]?.body.alive) seen.add('double'); if (o.cans.length) seen.add('can'); if (o.foams[0]?.up.every(Boolean) && o.space.extra.length === m.space.extra.length) seen.add('foam'); }
+      for (let i = 0; i < 60; i++) step(() => ({})); for (let i = 0; i < 200; i++) { step((w) => (w === 0 ? { gear: i === 0, forward: i > 120 ? 1 : 0 } : {})); const o = ends[1].c.match, q = o.get(0)!; if (q.guard > 100) seen.add('sleeve'); if (q.veil < 0.3) seen.add('hood'); if (o.doubles[0]?.body.alive) seen.add('double'); if (o.cans.length) seen.add('can'); if (o.foams[0]?.up.every(Boolean) && o.space.extra.length === m.space.extra.length) seen.add('foam'); }
       if (g === 'ear' || g === 'arm') expect(ends[1].c.match.get(0)!.active, g).toBeGreaterThan(0); else expect([...seen], g).toContain(g); if (g === 'foam') expect([...seen]).toContain('can'); const e = ends[0]; expect(Math.hypot(e.p.x - e.c.me.x, e.p.z - e.c.me.z), g).toBeLessThan(1.2); expect(e.c.me.active > 0, g).toBe(true); expect(e.c.me.slot, g).toBe(e.p.slot);
     }
   });

@@ -22,4 +22,4 @@ addEventListener('resize', refit); addEventListener('orientationchange', () => s
 document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
 
 // ?debug opens a door for the automated tests: stop the clock and step it by hand
-if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, watch, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, soldiersHere: game.soldiersHere, hearing, taped, weapons: WEAPONS, appMatch: app.asMatch, room, forceDesk, stop: () => { running = false; } }) });
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, watch, input: game.input, state: game.state, app: app.peek, step: app.step, begin: game.begin, kitNext: game.kitNext, soldiersHere: game.soldiersHere, hearing, taped, weapons: WEAPONS, appMatch: app.asMatch, room, forceDesk, stop: () => { running = false; } }) });

@@ -27,7 +27,7 @@ export interface Augment { id: AugmentId; name: string; group: Place; about: str
 export const AUGMENTS: Augment[] = [
   { id: 'carbon', name: 'Carbon Fiber', group: 'Body', about: 'Sprint never runs out.' },
   { id: 'evasion', name: 'Evasion', group: 'Body', about: 'Slide further and faster, and shoot while you do it.' },
-  { id: 'tendons', name: 'Cat Tendons', group: 'Body', about: 'Land without a sound, never get hurt or slowed by a fall, and climb twice as fast.' },
+  { id: 'tendons', name: 'Cat Tendons', group: 'Body', about: 'Land without a sound from any height, and climb twice as fast.' },
   { id: 'adrenal', name: 'Adrenal Pump', group: 'Body', about: 'A small pump under the skin. The first time you are badly hurt, run a fifth faster for 4 seconds and start healing sooner. Once a life.' },
   { id: 'mesh', name: 'Shock Mesh', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
   { id: 'hibernate', name: 'Hibernate', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
@@ -48,10 +48,10 @@ export const augOf = (id: string) => AUGMENTS.find((a) => a.id === id);
 /** one to a place, in the order body, hands, head. The first one given for a place wins */
 export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) => (Array.isArray(v) ? (v.find((x) => typeof x === 'string' && augOf(x)?.group === g) as AugmentId | undefined) : null) ?? null);
 export const AUG = {
-  reload: 0.72, swap: 0.65, slideTime: 0.8, slideSpeed: 10.4, print: 2,
-  tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, noise: 0.4 },
-  draw: 0.4, loads: { thick: 0.5, keep: 0.5 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6 }, salvage: { mags: 1, third: 3 },
-  trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15 }, nape: { cone: 0.06, range: 45, hold: 0.25 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
+  reload: 0.8, swap: 0.69, slideTime: 0.8, slideSpeed: 10.4, print: 2,
+  tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, wait: 0.5 },
+  draw: 0.4, loads: { thick: 0.4, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { mags: 1, third: 3 },
+  trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15, /** seconds without firing before it moves */ again: 1.2 }, nape: { cone: 0.06, range: 45, hold: 0.25, /** further round than this is outside your view, and seconds between warnings */ view: 0.9, again: 1.1 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
 } as const;
 
 /* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
@@ -82,12 +82,12 @@ export const GX = {
   magnet: { range: 45, cone: 0.075, speed: 27, time: 2.2, lift: 1.1, damage: 75, /** for hitting something solid after flying at least this far */ wall: 15, far: 3 },
   kickback: { force: 52, most: 15, ground: 0.6, up: 7.5, side: 16, /** above this it only holds you up, so nobody fights from the clouds */ ceiling: 4, /** aim lower than this in the air and it is flight, not fighting */ down: -0.6 },
   snapback: { speed: 30, longest: 1.1, gap: 0.35 },
-  sleeve: { health: 260, /** half the angle it covers, in radians */ half: 0.95, move: 0.88, /** how far from your middle it stands, and from where to where it covers you standing up */ out: 0.5, low: 0.45, top: 1.42, /** the share of a blast it takes, and the most one blow (a knife) can do to it */ blast: 0.8, blow: 90, /** what a thrown piece bouncing off does to it */ knock: 12 },
-  double: { speed: 6.4, health: 60, /** its pace as it sets off, and how fast it picks up */ start: 2.6, gain: 3, turn: 8, /** seconds sideways along something before that becomes its way */ lost: 1.6, /** seconds between its harmless shots */ every: [1.1, 2.6], /** a bot this near sees through it after this long */ near: 12, doubt: 1.5 },
+  sleeve: { health: 140, /** half the angle it covers, in radians */ half: 0.95, move: 0.88, /** how far from your middle it stands, and from where to where it covers you standing up */ out: 0.5, low: 0.45, top: 1.42, /** the share of a blast it takes, and the most one blow (a knife) can do to it */ blast: 0.8, blow: 90, /** what a thrown piece bouncing off does to it */ knock: 12 },
+  double: { speed: 6.4, health: 40, /** its pace as it sets off, and how fast it picks up */ start: 2.6, gain: 3, turn: 8, /** seconds sideways along something before that becomes its way */ lost: 1.6, /** seconds between its harmless shots */ every: [1.1, 2.6], /** a bot this near sees through it after this long */ near: 12, doubt: 1.5 },
   hood: { still: 0.06, moving: 0.38, shown: 0.9, /** seconds a shot or a hit gives you away */ time: 0.8, /** how fast the picture settles, and is lost */ settle: 5, lose: 16, /** how far off a bot could notice someone in plain view */ sight: 45 },
   ear: { range: 28, /** metres to a step */ stride: 1.7, run: 2.3, /** slower than this is no step */ least: 1.2, walk: 0.45, sprint: 0.8, land: 1 },
   foam: { throw: 11, lift: 2, gravity: 13, grow: 0.5, wide: 3.4, high: 2.1, thick: 0.6, health: 420, life: 20, /** how wide a panel is, more or less */ panel: 0.68, /** blasts count this many times over */ blast: 3 },
-  arm: { range: 24, half: 0.7, every: 0.34, damage: 15, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
+  arm: { range: 24, half: 0.7, every: 0.34, damage: 12, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
 } as const;
 
 /** what bots bring */
@@ -107,6 +107,9 @@ export const PX = {
 
 /** attachments bots know what to do with, and how often they bring one: a first, then a second */
 export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: number[] }> = { easy: { knows: ['dot', 'mag', 'gyro'], chance: [0.2] }, normal: { knows: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser'], chance: [0.4, 0.4] } };
+
+/** Augments bots carry: one of each kind, from those that do something for the way they play. Nobody who can't sit still gets Hibernate, and footprints and outlines are for eyes */
+export const BOT_AUGS: Record<'easy' | 'normal', AugmentId[]> = { easy: ['carbon', 'tendons', 'mesh', 'bearings', 'harness', 'salvage', 'echo', 'blackbox'], normal: ['carbon', 'evasion', 'tendons', 'adrenal', 'mesh', 'bearings', 'harness', 'draw', 'reflex', 'salvage', 'trace', 'echo', 'nape', 'blackbox'] };
 
 /* Killstreaks: pick three. What each one does is in streaks.ts. */
 export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';
