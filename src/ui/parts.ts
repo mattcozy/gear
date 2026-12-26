@@ -39,7 +39,9 @@ export function modal(title: string, body: Kids, close: () => void = () => {}, l
   const from = document.activeElement as HTMLElement | null, was = focused();
   const done = () => { if (!m.isConnected) return; m.remove(); close(); if (from?.isConnected && !TOUCH) from.focus({ preventScroll: true }); else refocus(topSheet() ?? root, was); };
   const m = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sheet ' + (look.cls ?? '') }, h('h2', {}, title), h('div', { class: 'sheet-body' }, ...body), h('div', { class: 'sheet-foot' }, look.also, h('button', { class: look.plain ? 'plain' : 'go', 'data-k': 'done', onclick: tap(done) }, look.done ?? 'Done'))));
-  m.addEventListener('close', () => { if (!look.step?.()) done(); }); root.append(m); if (!TOUCH) (m.querySelector<HTMLElement>('[data-first]') ?? m.querySelector<HTMLElement>('.sheet-body :is(button:not(:disabled), input, textarea)') ?? m.querySelector<HTMLElement>('.sheet-foot button:last-child'))?.focus(); return done;
+  m.addEventListener('close', () => { if (!look.step?.()) done(); }); m.addEventListener('shut', done); root.append(m); if (!TOUCH) (m.querySelector<HTMLElement>('[data-first]') ?? m.querySelector<HTMLElement>('.sheet-body :is(button:not(:disabled), input, textarea)') ?? m.querySelector<HTMLElement>('.sheet-foot button:last-child'))?.focus(); return done;
 }
+/** put sheets away because the game has moved on under them. Each still saves what it holds */
+export const closeSheets = (which = '.modal') => { for (const m of [...root.querySelectorAll<HTMLElement>('.modal')].reverse()) if (m.matches(which) || m.querySelector('.sheet' + (which === '.modal' ? '' : which))) m.dispatchEvent(new Event('shut')); };
 /** are you sure? The safe answer is the yellow one */
 export function ask(title: string, say: string, yes: string, no: string, f: () => void) { const b = h('button', { class: 'plain', onclick: tap(() => { done(); f(); }) }, yes), done: () => void = modal(title, [h('p', {}, say)], () => {}, { done: no, also: b, cls: 'ask' }); }

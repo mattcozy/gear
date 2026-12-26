@@ -1,7 +1,7 @@
 // Every screen outside the match: title, menu tabs, lobby, settings and pause.
 // The look blends Matt's two sketches: operator in the middle and tabs on top, a plain list menu, and the player list with its countdown.
 import { h, move, PadNav } from './dom';
-import { ask, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
+import { ask, closeSheets, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
 import { at, editor, landing, mini, pins, shut, stepOut } from './loadouts';
 import * as game from '../client/game';
 import { Studio } from '../art/studio';
@@ -26,6 +26,7 @@ import { setVolume } from '../client/audio';
 import { cue, music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
 import { room } from '../net/room';
+import { plain } from '../net/people';
 import * as online from './online';
 import { newsBody, reportBody, unread } from './news';
 
@@ -112,7 +113,7 @@ let gain: Gain | null = null, bankT = 0, risen = false;
 let last: { word: string; score: string; kills: number; deaths: number; points: number; parts: string[] } | null = null;
 const rest = (): Screen => (last && room.status === 'off' ? 'results' : 'lobby');
 /** after a match: a new level is shown first */
-const home = () => { const up = risen; risen = false; if (up) void cue('level'); go(up ? 'rank' : rest()); };
+const home = () => { /* "leave this match?" means nothing once it is over */ closeSheets('.ask'); const up = risen; risen = false; if (up) void cue('level'); go(up ? 'rank' : rest()); };
 const wear = (key: string) => { const [id, c] = key.split(':'); for (const l of profile.loadouts) { if (l.primary === id) l.camo1 = c as Camo; if (l.secondary === id) l.camo2 = c as Camo; } saveProfile(); };
 const host: career.Host = { tap, modal, redraw: () => draw(), gun: wear, picks: () => { gain = null; career.begin(active().primary); go('rank'); } };
 function rankPage() { const done = () => (lobby ? go(rest()) : go('menu', 'stats')); back = done; const [a, b] = career.page(host, gain, done); return frame({ cls: 'ranking', title: gain ? 'New level' : 'Pick a camo', left: a, right: b }); }
@@ -149,7 +150,7 @@ function sides(L: Lobby, scores = false) {
 }
 function paintPlayers() { if (!listEl || !lobby) return; const key = JSON.stringify(lobby.members) + JSON.stringify(room.list) + profile.name + S.mode; if (key === listKey) return; listKey = key; listEl.replaceChildren(...sides(lobby)); }
 const loadoutSheet = () => {
-  shut(); if (!narrow()) at.slot = 'primary'; const box = h('div', { class: 'two' }), paint = () => { const was = box.contains(document.activeElement) ? landing(focused()) : null, e = editor(paint); box.replaceChildren(e.list, ...(e.pane ? [e.pane] : [])); box.classList.toggle('editing', !!at.slot); if (was !== null) refocus(e.pane && was === 'slot ' + at.slot ? e.pane : box, was); if (screen === 'lobby') subject(); }; paint();
+  let worn = ''; shut(); if (!narrow()) at.slot = 'primary'; const box = h('div', { class: 'two' }), paint = () => { const was = box.contains(document.activeElement) ? landing(focused()) : null, e = editor(paint); box.replaceChildren(e.list, ...(e.pane ? [e.pane] : [])); box.classList.toggle('editing', !!at.slot); /* friends may start the match with this still open, so the host hears about every change as it is made */ if (room.status !== 'off') { const k = JSON.stringify(plain(kit())); if (k !== worn) { if (worn) room.update(online.card()); worn = k; } } if (was !== null) refocus(e.pane && was === 'slot ' + at.slot ? e.pane : box, was); if (screen === 'lobby') subject(); }; paint();
   modal('Loadout', [box], () => { shut(); if (screen === 'paused') game.kitNext(kit()); room.update(online.card()); draw(); }, { cls: 'wide', step: () => { if (!at.extra && !narrow()) return false; if (!stepOut()) return false; paint(); return true; } });
 };
 /** map, mode and every rule on one sheet. A phone shows the maps and the rules one at a time */
@@ -164,7 +165,9 @@ function matchSheet() {
 }
 
 /* ---------- into and out of a match ---------- */
-const showLoading = (map: string) => { root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, rulesLine(room.setup && room.status !== 'off' ? room.setup : S)), h('em', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {}; };
+/** counts loading screens. A second start while the first is still loading takes its place */
+let loads = 0;
+const showLoading = (map: string) => { closeSheets(); root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, rulesLine(room.setup && room.status !== 'off' ? room.setup : S)), h('em', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {}; };
 function startMatch() {
   if (room.hosting) return room.go();
   const L = lobby!, map = S.map, rules: Rules = { ...(S.mode === 'ffa' ? FFA : TDM), limit: S.limit[S.mode], seconds: S.minutes ? S.minutes * 60 : Infinity }; L.arrange(S); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; });
@@ -172,7 +175,7 @@ function startMatch() {
   // building a map takes a moment, so put its picture up first and let the screen draw it
   screen = 'loading'; showLoading(map);
   // nobody goes in until every soldier has arrived: one that hadn't would be invisible
-  setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') begin(); }); }, 120);
+  const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) begin(); }); }, 120);
 }
 game.whenOver((m, me) => {
   const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
@@ -225,7 +228,7 @@ addEventListener('keydown', (e) => {
 addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
-online.setup({ modal, item, tap, lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; last = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)], () => {}, { done: 'OK', cls: 'ask' }); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !topSheet()) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading') { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
+online.setup({ modal, item, tap, lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; last = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)], () => {}, { done: 'OK', cls: 'ask' }); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !topSheet()) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
 addEventListener('pagehide', () => { if (screen === 'match' || screen === 'paused') bank(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'match' || screen === 'paused')) bank(); });
 whenChanged(() => { listKey = ''; if (screen === 'menu' && tab === 'stats' && !topSheet()) draw(); });
 const wearing = () => profile.loadouts.flatMap((l) => [[l.primary, l.camo1], [l.secondary, l.camo2]] as const).filter(([id, c]) => c && c !== WEAPONS[id].camo).map(([id, c]) => `${id}:${c}`);
