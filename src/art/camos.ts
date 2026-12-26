@@ -35,14 +35,17 @@ const grit = (u: number, v: number, k = 1) => 1 + k * ((noise(u, v, 18, 150, 71)
 const scratch = (u: number, v: number, s = 3) => { const w = v + 0.01 * sin(TAU * (u + s)), r = floor(w * 34), on = dice(mod(r, 34), 1, s) > 0.45 && noise(u, r / 34, 5, 34, s) > 0.6; return on ? 1 - step(0.02, 0.07, abs(frac(w * 34) - 0.5)) : 0; };
 
 const C = (...l: string[]) => l.map(hex);
-const [OLIVE, BARK, SAND, DEEP] = C('#565a38', '#3a2c1f', '#948360', '#1f231b'), [ZINC, OCHRE, BARE, DIRT] = C('#868a72', '#696c55', '#8d9294', '#43291b'), SLATE = C('#1a2026', '#3d4a55', '#77858f', '#b4bbbc', '#2a343c'), [WASH, FIELD, FIELD2] = C('#d6d5cb', '#3d4633', '#272d23'), [CLOTH, CLOTH2, STAIN] = C('#a4906a', '#86744f', '#3c3022');
-const HEAT = C('#7f8487', '#a58d58', '#855337', '#54374f', '#33465f', '#5c7280', '#7f8487'), [RUSTY, CHALK, INK] = C('#80472a', '#d9d2c0', '#17130f'), [COPPER, ROT, ROT2, CRUST] = C('#5c3220', '#497568', '#2b4f4a', '#9ab5a4'), [CUT0, CUT1] = C('#373b3f', '#a3a8ab'), [BOARD, BOARD2, TRACK] = C('#101416', '#1c2422', '#c07b3f');
-const [HIDE, HIDE2, VEIN] = C('#191314', '#2b2021', '#5e1a14'), [TAR, CHROME] = C('#0d0e10', '#bcc6cd'), [ASH, GRAIN] = C('#17191b', '#7f8a90'), [BONE, BONE2, VOID] = C('#dcd6c8', '#b9b09d', '#0b0b0c'), [SCALE, TIP] = C('#1b1d21', '#8a8272');
+const [OLIVE, BARK, SAND, DEEP] = C('#565a38', '#3a2c1f', '#948360', '#1f231b'), [ZINC, OCHRE, BARE, DIRT] = C('#868a72', '#696c55', '#8d9294', '#43291b'), SLATE = C('#2b3640', '#5d6d7a', '#8d9ba4', '#c6cbc9', '#74838d'), [WASH, FIELD, FIELD2] = C('#d6d5cb', '#3d4633', '#272d23'), [CLOTH, CLOTH2, STAIN] = C('#a4906a', '#86744f', '#3c3022');
+const HEAT = C('#7f8487', '#a58d58', '#855337', '#54374f', '#33465f', '#5c7280', '#7f8487'), [RUSTY, CHALK, INK] = C('#6e4431', '#d9d2c0', '#17130f'), [COPPER, ROT, ROT2, CRUST] = C('#4d2d20', '#47675d', '#2c4642', '#93a899'), [CUT0, CUT1] = C('#373b3f', '#a3a8ab'), [BOARD, BOARD2, TRACK] = C('#101416', '#1c2422', '#c07b3f');
+const [HIDE, HIDE2, VEIN] = C('#191314', '#2b2021', '#5e1a14'), [TAR, CHROME] = C('#0d0e10', '#bcc6cd'), [ASH, GRAIN] = C('#1a1816', '#6b6150'), [BONE, BONE2, VOID] = C('#dcd6c8', '#b9b09d', '#0b0b0c'), [SCALE, TIP] = C('#1b1d21', '#8a8272');
 
-/* a track that runs along, steps aside at 45 degrees, and runs on. Worked out from which lane and which stretch you are in */
-const circuit = (u: number, v: number) => {
-  const L = 48, big = floor(v * 6), run = mod(floor(u * 4 + dice(mod(big, 6), 2, 40)), 4), x = frac(u * 4 + dice(mod(big, 6), 2, 40)), jog = floor(dice(run, mod(big, 6), 41) * 4), y = v * L, slide = min(1, max(0, (x - 0.35) / (jog / L * 4 + 1e-6))) * jog * (x > 0.35 ? 1 : 0), back = x > 0.7 ? min(jog, (x - 0.7) * L / 4) : 0, w = y - slide + back, lane = mod(floor(w), L), on = dice(lane, run, 42) > 0.38, q = abs(frac(w) - 0.5);
-  const px = floor(u * 32), py = floor(v * 32), pad = dice(mod(px, 32), mod(py, 32), 43) > 0.955 ? hypot(frac(u * 32) - 0.5, frac(v * 32) - 0.5) : 1; return { track: on ? 1 - step(0.16, 0.24, q) : 0, pad: 1 - step(0.36, 0.42, pad), hole: 1 - step(0.13, 0.18, pad) };
+/* a board laid in squares: pairs of tracks that run on, turn a corner at 45 degrees, stop in pads, or go into a chip. Each side of a square is met at the same two places, so they always join */
+const BN = 12, circuit = (u: number, v: number) => {
+  const x = frac(u * BN), y = frac(v * BN), i = mod(floor(u * BN), BN), j = mod(floor(v * BN), BN), t = dice(i, j, 40), W = 0.055; let d = 1, pad = 1, chip = 0; const tr = (q: number) => { d = min(d, abs(q)); };
+  const ends = (a: number, b: number, len: number) => { for (const e of [0.33, 0.67]) for (const q of [b, 1 - b]) { if (q < len) tr(a - e); pad = min(pad, hypot(a - e, q - len)); } };
+  if (t < 0.24) { const q = x + y; for (const e of [0.33, 0.67, 1.33, 1.67]) tr((q - e) * 0.707); } else if (t < 0.48) { const q = 1 - x + y; for (const e of [0.33, 0.67, 1.33, 1.67]) tr((q - e) * 0.707); }
+  else if (t < 0.68) { tr(y - 0.33); tr(y - 0.67); ends(x, y, 0.12); } else if (t < 0.82) { tr(x - 0.33); tr(x - 0.67); ends(y, x, 0.12); } else { ends(x, y, 0.22); ends(y, x, 0.22); if (abs(x - 0.5) < 0.27 && abs(y - 0.5) < 0.27) { chip = 1; d = pad = 1; } }
+  return { track: 1 - step(W, W + 0.03, d), pad: 1 - step(0.09, 0.115, pad), hole: 1 - step(0.03, 0.05, pad), chip };
 };
 /** scales laid like roof tiles, tips toward the muzzle */
 const NX = 10, NY = 14, scales = (u: number, v: number) => {
@@ -61,12 +64,15 @@ export const COATS: Record<Earned, Coat> = {
   primer: { rough: 0.7, metal: 0.15, edge: 2.3, at: (u, v) => {
     const k = cloud(u, v, 6, 9, 31), s = max(scratch(u, v, 5), 0), d = k + (noise(u, v, 40, 60, 33) - 0.5) * 0.12; let q = mix(ZINC, OCHRE, step(0.35, 0.65, cloud(u, v, 3, 5, 35))); q = mix(q, DIRT, step(0.55, 0.605, d) * 0.85); if (d > 0.61) q = lit(BARE, 0.8 + noise(u, v, 8, 120, 36) * 0.35); return lit(mix(q, BARE, s * 0.8), grit(u, v));
   } },
-  splinter: { rough: 0.68, metal: 0.12, edge: 2.1, at: (u, v) => { const p = plates(u + v, v * 2 - u, 5, 6, 50), r = plates(u - v, v * 2 + u, 4, 5, 60), k = p.id * 7 + (r.id % 2) * 3; return lit(SLATE[k % 5], (0.93 + 0.1 * p.mx) * grit(u, v, 1.2) + scratch(u, v, 8) * 0.35); } },
+  splinter: { rough: 0.68, metal: 0.12, edge: 2.1, at: (u, v) => { const p = plates(u + v, v * 2 - u, 3, 4, 50), r = plates(u - v, v * 2 + u, 3, 3, 60), k = p.id * 7 + (r.id % 2) * 3; return lit(SLATE[k % 5], (0.93 + 0.1 * p.mx) * grit(u, v, 1.2) + scratch(u, v, 8) * 0.35); } },
   whitewash: { rough: 0.86, metal: 0.04, edge: 1.7, at: (u, v) => {
     const k = cloud(u, v, 5, 6, 70) * 0.8 + noise(u + v * 0.0, v, 74, 7, 73) * 0.36, q = mix(FIELD, FIELD2, step(0.4, 0.6, cloud(u, v, 5, 7, 75))); return lit(mix(q, lit(WASH, 0.86 + noise(u, v, 90, 9, 74) * 0.18), step(0.5, 0.57, k) * (1 - scratch(u, v, 6) * 0.8)), grit(u, v));
   } },
   wrapped: { rough: 0.95, metal: 0, edge: 1.5, at: (u, v) => {
-    const w = u * 9 + v * 3 + (noise(u, v, 9, 14, 80) - 0.5) * 0.18, b = mod(floor(w), 9), q = frac(w), weave = 0.86 + 0.14 * sin(TAU * 78 * u) * sin(TAU * 78 * v) + (noise(u, v, 14, 128, 82) - 0.5) * 0.2, fray = noise(u, v, 100, 60, 83) * 0.07; let c = mix(CLOTH, CLOTH2, dice(b, 1, 84)); c = mix(c, STAIN, step(0.52, 0.75, cloud(u, v, 4, 6, 85)) * 0.75); return lit(c, weave * (0.3 + 0.7 * step(0.0, 0.17, q + fray - 0.03)) * (1.08 - 0.22 * step(0.75, 1, q)));
+    const wob = (noise(u, v, 9, 14, 80) - 0.5) * 0.12, fray = (noise(u, v, 110, 70, 83) - 0.5) * 0.07, a = u * 6 + v * 4 + wob, b = u * 5 - v * 6 - wob, A = mod(floor(a), 2), B = mod(floor(b), 5), p = frac(a) + fray, q = frac(b) + fray, over = B !== 1 && B !== 3;
+    const top = over && q > 0.06 && q < 0.94, id = top ? B + 7 : A, edge = top ? min(q - 0.06, 0.94 - q) : p, weave = 0.88 + 0.12 * sin(TAU * 78 * u) * sin(TAU * 78 * v) + (noise(u, v, 14, 128, 82) - 0.5) * 0.2; let c = mix(CLOTH, CLOTH2, id > 6 ? dice(id, 1, 84) * 0.5 : 0.7 + id * 0.6); c = mix(c, STAIN, step(0.52, 0.75, cloud(u, v, 4, 6, 85)) * 0.7);
+    // the lip of each turn catches the light and throws a shadow on the one below
+    return lit(c, weave * (top ? 1 + 0.35 * (1 - step(0.02, 0.07, edge)) : (0.35 + 0.65 * step(0, 0.2, p)) * (over ? 0.32 : 1) * (1 + 0.3 * step(0.9, 0.97, p))));
   } },
   heat: { rough: 0.34, metal: 0.72, edge: 1.9, at: (u, v) => {
     const h = abs(frac(u * 3 + 0.12 * sin(TAU * v) + (cloud(u, v, 5, 5, 90) - 0.5) * 0.7) * 2 - 1), t = h * 6.2 - 0.1, i = max(0, min(5, floor(t))); return lit(mix(HEAT[i], HEAT[i + 1], max(0, min(1, t - i))), grit(u, v, 1.6) * (h > 0.965 ? 0.55 + 0.5 * noise(u, v, 4, 110, 92) : 1) + scratch(u, v, 9) * 0.45);
@@ -82,18 +88,18 @@ export const COATS: Record<Earned, Coat> = {
   toolpath: { rough: 0.36, metal: 0.65, edge: 1.8, at: (u, v) => {
     const h = pocket(u, v), l = floor(h), q = h - l, lay = 0.9 + 0.12 * sin((l % 2 ? u * 52 : v * 90) * TAU); return lit(mix(CUT1, CUT0, h <= 0 ? 0 : min(1, 0.42 + l * 0.24)), lay * (h > 0 && q < 0.09 ? 1.75 : h > 0 && q < 0.2 ? 0.5 : 1) * grit(u, v, 1.1) + scratch(u, v, 7) * 0.3);
   } },
-  circuit: { rough: 0.46, metal: 0.45, edge: 2, at: (u, v) => { const c = circuit(u, v), wear = step(0.6, 0.7, cloud(u, v, 5, 8, 130)); let q = mix(BOARD, BOARD2, cloud(u, v, 4, 6, 131)); q = mix(q, lit(TRACK, 0.85 + noise(u, v, 12, 90, 132) * 0.35), max(c.track * (1 - wear * 0.72), c.pad)); return lit(mix(q, BOARD, c.hole), grit(u, v)); } },
+  circuit: { rough: 0.46, metal: 0.45, edge: 2, at: (u, v) => { const c = circuit(u, v), wear = step(0.6, 0.7, cloud(u, v, 5, 8, 130)); let q = mix(BOARD, BOARD2, cloud(u, v, 4, 6, 131)); q = mix(q, lit(TRACK, 0.85 + noise(u, v, 12, 90, 132) * 0.35), max(c.track * (1 - wear * 0.72), c.pad)); if (c.chip) q = CUT0; return lit(mix(q, BOARD, c.hole), grit(u, v)); } },
   capillary: { rough: 0.5, metal: 0.1, edge: 2, at: (u, v) => { const k = vein(u, v); return lit(mix(mix(HIDE, HIDE2, cloud(u, v, 14, 20, 140)), VEIN, k), grit(u, v, 1.2)); }, glow: { hue: '#d11f10', k: 0.85, wave: [2, 0.32, 3, 0.12], at: (u, v) => [vein(u, v), noise(u, v, 2, 3, 141) * 0.6 + noise(u, v, 4, 6, 142) * 0.4, 0] } },
   quicksilver: { rough: 0.2, metal: 0.8, edge: 1.5, at: (u, v) => { const h = pool(u, v); return lit(CHROME, 0.4 + 0.62 * step(0.5, 0.95, h) + (noise(u, v, 4, 30, 151) - 0.5) * 0.25); }, glow: { hue: '#000000', k: 0, wave: [2, 0.09, 1, 0], at: (u, v) => [0, noise(u, v, 2, 3, 152), pool(u, v)], liquid: true } },
-  swarm: { rough: 0.42, metal: 0.5, edge: 2, at: (u, v) => mix(ASH, GRAIN, grains(u, v) * 0.9), glow: { hue: '#a9cbd9', k: 0.75, wave: [3, 0.22, 5, 0.03], at: (u, v) => [grains(u, v), frac01(flow(u, v) * 1 + u), 0] } },
+  swarm: { rough: 0.42, metal: 0.5, edge: 2, at: (u, v) => mix(ASH, GRAIN, grains(u, v) * 0.9), glow: { hue: '#c8ae80', k: 0.55, wave: [3, 0.22, 5, 0.03], at: (u, v) => [grains(u, v), frac01(flow(u, v) * 1 + u), 0] } },
   porcelain: { rough: 0.24, metal: 0.02, edge: 1.25, at: (u, v) => {
     const p = shell(u, v); if (p.out) return lit(VOID, 1 + 2.2 * noise(u, v, 60, 84, 162)); return lit(mix(BONE2, BONE, step(0, 0.35, p.gap)), (p.gap < 0.05 ? 0.12 : 0.97 + p.mx * 0.09) * grit(u, v, 0.5) * (1 - 0.25 * step(0.6, 0.78, cloud(u, v, 5, 7, 163))));
   }, glow: { hue: '#f0541c', k: 0.9, wave: [2, 0.16, 2, 0.1], at: (u, v) => { const p = shell(u, v), ember = p.out ? step(0.52, 0.8, noise(u, v, 60, 84, 162)) * 0.8 : 0; return [max(ember, p.gap < 0.045 ? 0.4 : 0), noise(u, v, 2, 3, 164) * 0.6 + noise(u, v, 5, 7, 165) * 0.4, 0]; } } },
   awake: { rough: 0.3, metal: 0.4, edge: 1.9, at: (u, v) => { const s = scales(u, v), rim = step(0.72, 0.92, s.d) * step(0.4, 0.6, s.X); return lit(mix(SCALE, TIP, rim * 0.9), (0.35 + 1.1 * s.X + dice(s.i, s.j, 170) * 0.35) * (s.d > 0.96 ? 0.25 : 1) * grit(u, v, 0.8)); }, glow: { hue: '#efe0c0', k: 0.4, wave: [2, 0.2, 6, 0], at: (u, v) => { const s = scales(u, v), a = s.i / NX, b = s.j / NY; return [step(0.35, 1, s.X) * (s.d > 0.96 ? 0 : 1) * (0.35 + 0.65 * dice(s.i, s.j, 171)), noise(a, b, 2, 2, 172) * 0.75 + dice(s.i, s.j, 173) * 0.12, 0]; } } },
 };
 function vein(u: number, v: number) { const a = u + (noise(u, v, 9, 12, 143) - 0.5) * 0.07, b = v + (noise(u, v, 9, 12, 144) - 0.5) * 0.07, r = abs(cloud(a, b, 5, 8, 145) - 0.5), f = abs(noise(a, b, 16, 24, 147) - 0.5); return max(1 - step(0.008, 0.026, r), (1 - step(0.02, 0.07, f)) * 0.5 * step(0.14, 0.02, r)); }
-function pool(u: number, v: number) { const a = noise(u, v, 6, 10, 153) * 0.8 + noise(u, v, 13, 21, 154) * 0.2, bead = noise(u, v, 19, 31, 155); return max(0, 1 - abs(a - 0.52) * 5.2, bead * 0.95 - 0.2);  }
-function grains(u: number, v: number) { const f = flow(u, v), n = noise(u, f, 26, 110, 160), band = step(0.3, 0.62, noise(u, f, 3, 12, 161)); return step(0.6, 0.74, n) * (0.18 + 0.82 * band); }
+function pool(u: number, v: number) { const a = noise(u, v, 4, 7, 153) * 0.8 + noise(u, v, 13, 21, 154) * 0.2, bead = noise(u, v, 19, 31, 155); return max(0, 1 - abs(a - 0.52) * 4, bead * 0.95 - 0.2);  }
+function grains(u: number, v: number) { const f = flow(u, v), n = noise(u, f, 34, 150, 160), band = step(0.3, 0.62, noise(u, f, 3, 12, 161)); return step(0.6, 0.74, n) * (0.18 + 0.82 * band); }
 function shell(u: number, v: number) { const p = plates(u, v, 9, 15, 166); return { ...p, out: dice(p.id, 1, 167) > 0.84 && p.gap > 0.03 }; }
 /** a value that has to wrap round the tile, folded so that its two ends meet */
 function frac01(x: number) { return abs(frac(x) * 2 - 1); }
