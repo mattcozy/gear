@@ -10,7 +10,7 @@ interface Mount {
   sight: { y: number; u: number; w: number; eye?: number; on?: string; k?: number };
   /** the bore, where attachments start, the thickness there, and the fat of a silencer. `x` for guns with more than one barrel */
   muzzle?: { y: number; u: number; r: number; can: number; long: number; look: 'round' | 'slab' | 'ribbed' | 'square' | 'plain'; bar: number; style: 'ports' | 'shroud' | 'heavy' | 'chambers' | 'comp'; on?: string };
-  gyro?: V3; feed?: { at: V3; w: number; l: number }; laser?: V3; laserOn?: string; bipod?: V3; fuse?: V3; scope?: { y: number; u: number; r: number };
+  gyro?: V3; feed?: { at: V3; w: number; l: number }; laser?: V3; laserOn?: string; bipod?: V3; fuse?: V3; scope?: { y: number; u: number; r: number; x?: number };
 }
 // along the gun, up, out to the right
 const MOUNTS: Record<string, Mount> = {
@@ -28,7 +28,7 @@ const MOUNTS: Record<string, Mount> = {
   bucker: { sight: { y: 0.1365, u: -0.03, w: 0.034 }, fuse: [0.052, 0.137, 0] },
   famas: { sight: { y: 0.1215, u: 0.07, w: 0.03, eye: 0.29 }, muzzle: { y: 0.02, u: 0.436, r: 0.0138, can: 0.0215, long: 0.17, look: 'ribbed', bar: 0.11, style: 'shroud' }, gyro: [0.27, -0.012, 0], feed: { at: [-0.159, -0.0415, 0], w: 0.052, l: 0.098 } },
   an94: { sight: { y: 0.0887, u: 0.03, w: 0.032 }, muzzle: { y: 0.02, u: 0.45, r: 0.0152, can: 0.0235, long: 0.2, look: 'round', bar: 0.12, style: 'heavy' }, gyro: [0.226, -0.016, 0], feed: { at: [0.069, -0.034, 0], w: 0.056, l: 0.088 } },
-  intermission: { sight: { y: 0.0842, u: -0.03, w: 0.034, eye: 0.36 }, feed: { at: [0.042, -0.024, 0], w: 0.058, l: 0.104 }, scope: { y: 0.152, u: 0.246, r: 0.039 } },
+  intermission: { sight: { y: 0.0842, u: -0.03, w: 0.034, eye: 0.36 }, feed: { at: [0.042, -0.024, 0], w: 0.058, l: 0.104 }, scope: { y: 0.152, u: 0.202, r: 0.038 } },
   strgr: { sight: { y: 0.0495, u: -0.05, w: 0.028, eye: 0.29 }, muzzle: { y: 0.053, u: 0.229, r: 0.0162, can: 0.0225, long: 0.13, look: 'square', bar: 0.045, style: 'heavy' }, laser: [0.11, 0.016, 0.0275] },
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
 };
@@ -101,8 +101,8 @@ export function fit(id: string, parts: readonly PartId[], lite: boolean, mz: V3)
   }
   if (parts.includes('lens') && M.scope) {
     // on a sniper it goes over the front of the scope: a collar of fingers round the glass
-    const { y, u, r } = M.scope, g = on(), a = r + 0.0012; g.C(black, [[u - 0.022, 0.002], [u - 0.022, a + 0.0025], [u - 0.017, a + 0.0045], [u + 0.012, a + 0.0045], [u + 0.018, a + 0.002], [u + 0.018, a - 0.004], [u + 0.004, a - 0.006], [u + 0.004, 0.002]], y, 0, 30); g.C(copper, [[u - 0.006, 0.004], [u - 0.006, a + 0.0052], [u - 0.003, a + 0.0052], [u - 0.003, 0.004]], y, 0, 30); g.B(black, 0.014, 0.014, 0.024, a + 0.006, y, u - 0.004, 0.003);
-    if (!lite) { g.R({ ...hole, c: hole.c.clone().set('#2f5660') }, a - 0.005, u + 0.004, u + 0.0052, y, 0, 28); for (let i = 0; i < 6; i++) { const q = (i / 6) * Math.PI * 2; g.B(rubber, r * 0.62, 0.005, 0.01, Math.sin(q) * (a - 0.003), y + Math.cos(q) * (a - 0.003), u + 0.013, 0.0015, 0, -q); } }
+    const { y, u, r, x = 0 } = M.scope, g = on(), a = r + 0.0012; g.C(black, [[u - 0.022, 0.002], [u - 0.022, a + 0.0025], [u - 0.017, a + 0.0045], [u + 0.012, a + 0.0045], [u + 0.018, a + 0.002], [u + 0.018, a - 0.004], [u + 0.004, a - 0.006], [u + 0.004, 0.002]], y, x, 30); g.C(copper, [[u - 0.006, 0.004], [u - 0.006, a + 0.0052], [u - 0.003, a + 0.0052], [u - 0.003, 0.004]], y, x, 30); g.B(black, 0.014, 0.014, 0.024, x + a + 0.006, y, u - 0.004, 0.003);
+    if (!lite) { g.R({ ...hole, c: hole.c.clone().set('#2f5660') }, a - 0.005, u + 0.004, u + 0.0052, y, x, 28); for (let i = 0; i < 6; i++) { const q = (i / 6) * Math.PI * 2; g.B(rubber, r * 0.62, 0.005, 0.01, x + Math.sin(q) * (a - 0.003), y + Math.cos(q) * (a - 0.003), u + 0.013, 0.0015, 0, -q); } }
   }
 
   /* ---------- the end of the barrel ---------- */

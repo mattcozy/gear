@@ -114,7 +114,7 @@ export class ViewModel {
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;
 if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
 
-    const tall = this.cam.aspect < 1 ? 0.62 : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1, tl = H.tilt ?? LEVEL, hip = (1 - a) * (1 - tip) * (1 - this.run * 0.6);
+    const tall = this.cam.aspect < 1 ? (H.tilt && !W ? 0.76 : 0.62) : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1, tl = H.tilt ?? LEVEL, hip = (1 - a) * (1 - tip) * (1 - this.run * 0.6);
     // with a gun in each hand, whatever the left hand is busy with sends that gun down out of sight
     if (W) { const busy = Math.min(1, Math.max(busyHand, low - this.slung > 0.01 ? low : 0, cut, this.lone ? 1 : 0)); this.stow += (busy - this.stow) * k(busy > this.stow ? 24 : 14); }
     const stand = (g: T.Group, q: number, kick: number, twist: number, G: readonly number[] | undefined, stow: number, near: number) => {

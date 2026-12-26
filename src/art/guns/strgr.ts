@@ -1,9 +1,9 @@
 // STRGR, built to Matt's sketch by overlay: a long flat-topped box with a square back, a round shroud and fat barrel ahead of it, a second small tube lying along the right of the top,
 // a low ramp with a tiny pair of prongs, and a small leaf sight that lies tilted until you aim.
-import { assemble, bared, Bench, coat, inks, type Ink, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, coat, inks, brushed, type Ink, type Maker, type P2 } from './forge';
 
 export const strgr: Maker = (camo, lite, parts = []) => {
-  const R = inks(), { black, blued, grey, ash, pale, hole, rubber, polymer, bright } = R, bare: Ink = { ...grey, c: grey.c.clone().lerp(ash.c, 0.45), edge: 2.1 }, body = coat(camo, bare), lower = coat(camo, { ...grey, edge: 2 }), g = new Bench(lite);
+  const R = inks(), { black, blued, grey, ash, pale, hole, rubber, polymer, bright } = R, bare = brushed('#686d71', 2.1), body = coat(camo, bare), lower = coat(camo, brushed('#54595e', 2.1)), g = new Bench(lite);
   /** the flat top, the back face, and the middle of the barrel */
   const T = 0.05, B = -0.17, ax = T + 0.003, at = (u: number) => B + u, sx = 0.0118, sy = T + 0.0325, long = parts.includes('mag');
   // the box: rounded shoulders, a long scooped panel down each side
