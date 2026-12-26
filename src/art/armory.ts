@@ -20,6 +20,7 @@ export interface Hold {
   hip: [number, number, number]; /** how the gun is turned at the hip: muzzle up, to the left, over */ tilt?: [number, number, number]; aimZ: number; rh: number[]; lh: number[]; muzzle: number[];
   /** how far in front of the chest other people hold it */
   ahead: number; reload: ReloadStyle;
+  /** how far it sinks during a reload, to keep clear of the crosshair */ duck?: number;
   /** how hard it shoves your hands, how fast it settles, and how much it twists */
   kick: number; settle: number; twist: number;
   /** muzzle flash size, when it isn't simply down to the kick */
@@ -37,6 +38,7 @@ export const HOLDS: Record<string, Hold> = {
   pistol: { hip: [0.092, -0.135, -0.4], aimZ: -0.42, rh: [0.004, -0.055, 0.034], lh: [-0.016, -0.06, 0.028], muzzle: [0, 0.032, -0.17], ahead: 0.46, reload: 'pistol', kick: 1.25, settle: 12, twist: 1.2 },
   ...FORGED_HOLDS,
 };
+for (const [id, duck] of Object.entries({ amx27: 0.115, m4: 0.04, warmonger: 0.06, fpsmc: 0.05, ruin: 0.075, mp60: 0.1, '769': 0.09, quad: 0.07, snpr67: 0.08, kar98: 0.045, bucker: 0.1, famas: 0.12, an94: 0.1, intermission: 0.105 })) HOLDS[id].duck = duck;
 export const holdOf = (id: string) => HOLDS[id] ?? HOLDS.amx27;
 /** a gun in each hand is held a little wider, and has its own way to reload */
 export const heldOf = (w: { id: string; parts?: readonly PartId[] }): Hold => { const H = holdOf(w.id); if (!w.parts?.includes('dual')) return H; let t = twins.get(w.id); if (!t) twins.set(w.id, (t = { ...H, hip: [H.hip[0] + 0.02, H.hip[1], H.hip[2]], cues: PAIR_CUES, cuesEmpty: PAIR_CUES })); return t; };
