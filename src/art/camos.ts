@@ -35,8 +35,8 @@ const grit = (u: number, v: number, k = 1) => 1 + k * ((noise(u, v, 18, 150, 71)
 const scratch = (u: number, v: number, s = 3) => { const w = v + 0.01 * sin(TAU * (u + s)), r = floor(w * 34), on = dice(mod(r, 34), 1, s) > 0.45 && noise(u, r / 34, 5, 34, s) > 0.6; return on ? 1 - step(0.02, 0.07, abs(frac(w * 34) - 0.5)) : 0; };
 
 const C = (...l: string[]) => l.map(hex);
-const [OLIVE, BARK, SAND, DEEP] = C('#565a38', '#3a2c1f', '#948360', '#1f231b'), [ZINC, OCHRE, BARE, DIRT] = C('#7d8348', '#5e6338', '#969b9d', '#29271d'), SLATE = C('#1a2026', '#3d4a55', '#77858f', '#b4bbbc', '#2a343c'), [WASH, FIELD, FIELD2] = C('#d6d5cb', '#3d4633', '#272d23'), [CLOTH, CLOTH2, STAIN] = C('#a4906a', '#86744f', '#3c3022');
-const HEAT = C('#7f8487', '#a58d58', '#855337', '#54374f', '#33465f', '#5c7280', '#7f8487'), [RUSTY, CHALK, INK] = C('#94512c', '#d9d2c0', '#17130f'), [COPPER, ROT, ROT2, CRUST] = C('#5c3220', '#4f8a78', '#2f5f58', '#a9c7b2'), [CUT0, CUT1] = C('#2b2e31', '#a6abae'), [BOARD, BOARD2, TRACK] = C('#101416', '#1c2422', '#c07b3f');
+const [OLIVE, BARK, SAND, DEEP] = C('#565a38', '#3a2c1f', '#948360', '#1f231b'), [ZINC, OCHRE, BARE, DIRT] = C('#868a72', '#696c55', '#8d9294', '#43291b'), SLATE = C('#1a2026', '#3d4a55', '#77858f', '#b4bbbc', '#2a343c'), [WASH, FIELD, FIELD2] = C('#d6d5cb', '#3d4633', '#272d23'), [CLOTH, CLOTH2, STAIN] = C('#a4906a', '#86744f', '#3c3022');
+const HEAT = C('#7f8487', '#a58d58', '#855337', '#54374f', '#33465f', '#5c7280', '#7f8487'), [RUSTY, CHALK, INK] = C('#80472a', '#d9d2c0', '#17130f'), [COPPER, ROT, ROT2, CRUST] = C('#5c3220', '#497568', '#2b4f4a', '#9ab5a4'), [CUT0, CUT1] = C('#1d2023', '#b4b9bb'), [BOARD, BOARD2, TRACK] = C('#101416', '#1c2422', '#c07b3f');
 const [HIDE, HIDE2, VEIN] = C('#191314', '#2b2021', '#5e1a14'), [TAR, CHROME] = C('#0d0e10', '#d3d8dc'), [ASH, GRAIN] = C('#17191b', '#7f8a90'), [BONE, BONE2, VOID] = C('#dcd6c8', '#b9b09d', '#0b0b0c'), [SCALE, TIP] = C('#1b1d21', '#8a8272');
 
 /* a track that runs along, steps aside at 45 degrees, and runs on. Worked out from which lane and which stretch you are in */
@@ -80,11 +80,11 @@ export const COATS: Record<Earned, Coat> = {
     const k = cloud(u, v, 6, 9, 110) + (noise(u, v, 34, 48, 113) - 0.5) * 0.18, pit = noise(u, v, 60, 80, 114) > 0.83 ? 0.55 : 1; let q = mix(COPPER, lit(COPPER, 1.75), noise(u, v, 9, 12, 115)); q = mix(q, mix(ROT2, ROT, noise(u, v, 14, 20, 116)), step(0.44, 0.5, k)); q = mix(q, CRUST, step(0.45, 0.48, k) * (1 - step(0.49, 0.53, k)) * 0.75); return lit(q, pit * grit(u, v, 1.4));
   } },
   toolpath: { rough: 0.36, metal: 0.65, edge: 1.8, at: (u, v) => {
-    const h = pocket(u, v), l = floor(h), q = h - l, lay = 0.9 + 0.12 * sin((l % 2 ? u * 52 : v * 90) * TAU); return lit(mix(CUT1, CUT0, h <= 0 ? 0.12 : min(1, 0.3 + l * 0.24)), lay * (h > 0 && q < 0.09 ? 1.75 : h > 0 && q < 0.2 ? 0.5 : 1) * grit(u, v, 1.1) + scratch(u, v, 7) * 0.3);
+    const h = pocket(u, v), l = floor(h), q = h - l, lay = 0.9 + 0.12 * sin((l % 2 ? u * 52 : v * 90) * TAU); return lit(mix(CUT1, CUT0, h <= 0 ? 0 : min(1, 0.42 + l * 0.24)), lay * (h > 0 && q < 0.09 ? 1.75 : h > 0 && q < 0.2 ? 0.5 : 1) * grit(u, v, 1.1) + scratch(u, v, 7) * 0.3);
   } },
   circuit: { rough: 0.46, metal: 0.45, edge: 2, at: (u, v) => { const c = circuit(u, v), wear = step(0.6, 0.7, cloud(u, v, 5, 8, 130)); let q = mix(BOARD, BOARD2, cloud(u, v, 4, 6, 131)); q = mix(q, lit(TRACK, 0.85 + noise(u, v, 12, 90, 132) * 0.35), max(c.track * (1 - wear * 0.72), c.pad)); return lit(mix(q, BOARD, c.hole), grit(u, v)); } },
   capillary: { rough: 0.5, metal: 0.1, edge: 2, at: (u, v) => { const k = vein(u, v); return lit(mix(mix(HIDE, HIDE2, cloud(u, v, 14, 20, 140)), VEIN, k), grit(u, v, 1.2)); }, glow: { hue: '#d11f10', k: 0.85, wave: [2, 0.32, 3, 0.12], at: (u, v) => [vein(u, v), noise(u, v, 2, 3, 141) * 0.6 + noise(u, v, 4, 6, 142) * 0.4, 0] } },
-  quicksilver: { rough: 0.2, metal: 0.8, edge: 1.5, at: (u, v) => { const h = pool(u, v); return lit(CHROME, 0.42 + 0.5 * step(0.46, 0.8, h) + (noise(u, v, 4, 30, 151) - 0.5) * 0.25); }, glow: { hue: '#000000', k: 0, wave: [2, 0.09, 1, 0], at: (u, v) => [0, noise(u, v, 2, 3, 152), pool(u, v)], liquid: true } },
+  quicksilver: { rough: 0.2, metal: 0.8, edge: 1.5, at: (u, v) => { const h = pool(u, v); return lit(CHROME, 0.4 + 0.62 * step(0.47, 0.72, h) + (noise(u, v, 4, 30, 151) - 0.5) * 0.25); }, glow: { hue: '#000000', k: 0, wave: [2, 0.09, 1, 0], at: (u, v) => [0, noise(u, v, 2, 3, 152), pool(u, v)], liquid: true } },
   swarm: { rough: 0.42, metal: 0.5, edge: 2, at: (u, v) => mix(ASH, GRAIN, grains(u, v) * 0.9), glow: { hue: '#a9cbd9', k: 0.75, wave: [3, 0.22, 5, 0.03], at: (u, v) => [grains(u, v), frac01(flow(u, v) * 1 + u), 0] } },
   porcelain: { rough: 0.24, metal: 0.02, edge: 1.25, at: (u, v) => {
     const p = shell(u, v); if (p.out) return lit(VOID, 1 + 2.2 * noise(u, v, 60, 84, 162)); return lit(mix(BONE2, BONE, step(0, 0.35, p.gap)), (p.gap < 0.05 ? 0.12 : 0.97 + p.mx * 0.09) * grit(u, v, 0.5) * (1 - 0.25 * step(0.6, 0.78, cloud(u, v, 5, 7, 163))));
@@ -92,7 +92,7 @@ export const COATS: Record<Earned, Coat> = {
   awake: { rough: 0.3, metal: 0.4, edge: 1.9, at: (u, v) => { const s = scales(u, v), rim = step(0.72, 0.92, s.d) * step(0.4, 0.6, s.X); return lit(mix(SCALE, TIP, rim * 0.9), (0.35 + 1.1 * s.X + dice(s.i, s.j, 170) * 0.35) * (s.d > 0.96 ? 0.25 : 1) * grit(u, v, 0.8)); }, glow: { hue: '#efe0c0', k: 0.4, wave: [2, 0.2, 6, 0], at: (u, v) => { const s = scales(u, v), a = s.i / NX, b = s.j / NY; return [step(0.35, 1, s.X) * (s.d > 0.96 ? 0 : 1) * (0.35 + 0.65 * dice(s.i, s.j, 171)), noise(a, b, 2, 2, 172) * 0.75 + dice(s.i, s.j, 173) * 0.12, 0]; } } },
 };
 function vein(u: number, v: number) { const a = u + (noise(u, v, 9, 12, 143) - 0.5) * 0.07, b = v + (noise(u, v, 9, 12, 144) - 0.5) * 0.07, r = abs(cloud(a, b, 5, 8, 145) - 0.5), f = abs(noise(a, b, 16, 24, 147) - 0.5); return max(1 - step(0.008, 0.026, r), (1 - step(0.02, 0.07, f)) * 0.5 * step(0.14, 0.02, r)); }
-function pool(u: number, v: number) { return noise(u, v, 5, 9, 153) * 0.72 + noise(u, v, 11, 19, 154) * 0.28; }
+function pool(u: number, v: number) { return 0.05 + noise(u, v, 8, 15, 153) * 0.75 + noise(u, v, 17, 31, 154) * 0.25; }
 function grains(u: number, v: number) { const f = flow(u, v), n = noise(u, f, 26, 110, 160), band = step(0.3, 0.62, noise(u, f, 3, 12, 161)); return step(0.6, 0.74, n) * (0.18 + 0.82 * band); }
 function shell(u: number, v: number) { const p = plates(u, v, 9, 15, 166); return { ...p, out: dice(p.id, 1, 167) > 0.84 && p.gap > 0.03 }; }
 /** a value that has to wrap round the tile, folded so that its two ends meet */
