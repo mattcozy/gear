@@ -2,7 +2,7 @@
 import { assemble, bared, Bench, brushed, coat, inks, ring, type Ink, type Maker, type P2 } from './forge';
 
 export const famas: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.163, ashy = brushed('#838a8e', 1.8), dark: Ink = { ...R.polymer, edge: 3 }, wall = coat(camo, brushed('#7d8488', 1.9)), shell = coat(camo, brushed('#565c61', 2.3)), { black, blued, grey, pale, hole, rubber, bright } = R; g.grime = !lite;
+  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.163, ashy = brushed('#838a8e', 1.8), dark: Ink = { ...R.polymer, edge: 3 }, wall = coat(camo, brushed('#7d8488', 1.9)), shell = coat(camo, brushed('#565c61', 2.3)), { black, blued, grey, pale, hole, rubber, bright } = R;
   // barrel, a collar for the legs, flash hider
   g.C(blued, [[0.2, 0], [0.2, 0.0105], [0.336, 0.0105], [0.34, 0.0092], [0.44, 0.0092], [0.44, 0]], y); g.birdcage(black, hole, 0.438, 0.488, y, 0.0135, 6); if (!lite) for (let i = 0; i < 5; i++) g.C(blued, [[0.362 + i * 0.013, 0.009], [0.362 + i * 0.013, 0.0112], [0.3665 + i * 0.013, 0.0112], [0.3665 + i * 0.013, 0.009]], y, 0, 20);
   g.F(black, [[-0.03, y - 0.004], [-0.03, y + 0.012], [-0.012, y + 0.0165], [0.012, y + 0.0165], [0.03, y + 0.012], [0.03, y - 0.004], [0.012, y - 0.014], [-0.012, y - 0.014]], 0.318, 0.342, { r: 0.004, b: 0.002 }); g.pins(pale, [[0.33, y + 0.004]], 0.0302, 0.0052, hole);

@@ -156,7 +156,7 @@ function handle(e: GameEvent) {
     const p = match.get(e.who); if (!p) return; const mine = p === me, w = p.weapon, H = holdOf(w.id); sound.shoot(w.id, mine ? undefined : p, fitted(w, 'silencer')); let whiz = false;
     if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.3 * H.kick); if (H.reload !== 'break' && H.reload !== 'rig') { const c = Math.cos(yaw), s = Math.sin(yaw); fx.shell({ x: me.x + c * 0.16 - s * 0.32, y: me.y + me.eye - 0.1, z: me.z - s * 0.16 - c * 0.32 }, yaw, me.y); } }
     const g = ghosts.get(p.id); if (g) g.side = g.gun2 && p.guard <= 0 ? 1 - g.side : 0; const m = mine ? hands.muzzle.clone() : g ? new T.Vector3(...(muzzleAt(w) as [number, number, number])).applyQuaternion(g.side ? g.fig.gun2Quat : g.fig.gunQuat).add(g.side ? g.fig.gun2Pos : g.fig.gunPos) : new T.Vector3(e.from.x, e.from.y, e.from.z);
-    if (!mine) { if (!w.silenced) { fx.smoke(m, 0.12, w.pellets ? 0.5 : 0.3, 0.05, '#ffd9a0', 1, 0); if (p.team !== me.team) heardAt(p); } if (p.team !== me.team && me.alive && has(me, 'trace')) { const to = traceOf(me, e.from, e.impacts); if (to) senses.trace({ ...e.from, y: e.from.y - 0.14 }, to, AUG.trace.time); } }
+    if (!mine) { if (!w.silenced) { fx.smoke(m, 0.12, w.pellets ? 0.5 : 0.3, 0.05, '#ffd9a0', 1, 0); if (p.team !== me.team) heardAt(p, match.time, fitted(w, 'brake')); } if (p.team !== me.team && me.alive && has(me, 'trace')) { const to = traceOf(me, e.from, e.impacts); if (to) senses.trace({ ...e.from, y: e.from.y - 0.14 }, to, AUG.trace.time); } }
     e.impacts.forEach((q, i) => {
       // silenced guns leave no tracer to follow back, and a shell only needs a few
       if ((!w.silenced || mine) && (!w.pellets || i % 3 === 0)) fx.tracer({ x: m.x, y: m.y, z: m.z }, q.to);
@@ -346,7 +346,7 @@ function drawStrikes(dt: number, f: number) {
   let n = 0; const seat = wasFlying ? L.find((s) => s.id === wasFlying)?.kind : null; if (seat === 'hellfall' || seat === 'gunner') for (const q of match.players) { if (!q.alive || q.team === me.team || n >= marks.length) continue; const m = marks[n++]; if (!m.parent) stage.add(m); m.visible = true; m.position.set(q.x, q.y + 0.9, q.z); m.quaternion.copy(cam.quaternion); m.scale.setScalar(Math.max(0.9, m.position.distanceTo(cam.position) * (seat === 'gunner' ? 0.024 : 0.036))); } for (; n < marks.length; n++) marks[n].visible = false;
 }
 /** where a shot shows on radar: for False Echo, not where it was */
-const heardAt = (p: Player, now = match.time) => hud.ping(p.decoy ? { ...p, x: p.decoy.x, z: p.decoy.z } : p, now);
+const heardAt = (p: Player, now = match.time, far = false) => hud.ping(p.decoy ? { ...p, x: p.decoy.x, z: p.decoy.z } : p, now, far);
 let beatT = 0, breathT = 0;
 /** what your own implants feel like: a heartbeat while the pump runs, a slow breath when you have gone cold, and what the head ones see */
 function feelings(dt: number) {

@@ -103,10 +103,14 @@ export const PX = {
   bipod: { time: 0.35, still: 0.4, kick: 0.45 },
   /** metres before it can go off, and the fuse when there is nothing to measure */
   airburst: { safe: 4, fuse: 1.5 },
+  /** how much sooner you can shoot after a sprint */
+  grip: 0.7,
+  /** how far off a shot is noticed, and with a muzzle brake */
+  loud: [28, 42],
 } as const;
 
 /** attachments bots know what to do with, and how often they bring one: a first, then a second */
-export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: number[] }> = { easy: { knows: ['dot', 'mag', 'gyro'], chance: [0.2] }, normal: { knows: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser'], chance: [0.4, 0.4] } };
+export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: number[] }> = { easy: { knows: ['dot', 'mag', 'gyro'], chance: [0.2] }, normal: { knows: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser', 'holo', 'brake', 'quick', 'grip'], chance: [0.4, 0.4] } };
 
 /** Augments bots carry: one of each kind, from those that do something for the way they play. Nobody who can't sit still gets Hibernate, and footprints and outlines are for eyes */
 export const BOT_AUGS: Record<'easy' | 'normal', AugmentId[]> = { easy: ['carbon', 'tendons', 'mesh', 'bearings', 'harness', 'salvage', 'echo', 'blackbox'], normal: ['carbon', 'evasion', 'tendons', 'adrenal', 'mesh', 'bearings', 'harness', 'draw', 'reflex', 'salvage', 'trace', 'echo', 'nape', 'blackbox'] };

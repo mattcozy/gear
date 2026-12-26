@@ -13,13 +13,13 @@ import type { PartId } from '../../sim/parts';
 export type P2 = [number, number, number?];
 type V3 = [number, number, number];
 /** what a piece is made of: a shared material, its own shade, and how bright its edges have worn */
-export interface Ink { mat: T.Material; c: T.Color; edge: number }
+export interface Ink { mat: T.Material; c: T.Color; edge: number; /** paint: what shows where the edges have chipped */ chip?: T.Color }
 const BASE = '#c8c8c8', LIFT = 1 / new T.Color(BASE).r;
 const made = new Map<string, T.Material>();
 const shared = (key: string, from: () => T.Material, set: Partial<T.MeshStandardMaterial> = {}) => { let m = made.get(key); if (!m) { m = from().clone(); Object.assign(m, { vertexColors: true }, set); made.set(key, m); } return m; };
-const steelOf = () => shared('steel', () => gunmetal(BASE, 0.4), { metalness: 0.62, envMapIntensity: 1.7 }), matteOf = () => shared('matte', () => poly(BASE, 0.7)), clothOf = () => shared('cloth', () => cloth(BASE));
+const steelOf = () => shared('steel', () => drawn(0.4), { metalness: 0.62, envMapIntensity: 1.6 }), matteOf = () => shared('matte', () => poly(BASE, 0.7)), clothOf = () => shared('cloth', () => cloth(BASE));
 const tone = (hex: string) => new T.Color(hex).multiplyScalar(LIFT);
-const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex), edge }), matte = (hex: string, edge = 1.45): Ink => ({ mat: matteOf(), c: tone(hex), edge });
+const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex).multiplyScalar(0.94), edge: edge * 1.25 }), matte = (hex: string, edge = 1.45): Ink => ({ mat: matteOf(), c: tone(hex), edge });
 /** bare steel drawn out along the gun: fine brush lines and a few long scratches, no blotches */
 let grain: CanvasTexture | null = null;
 function brushLines() {
@@ -28,16 +28,29 @@ function brushLines() {
   x.lineCap = 'round'; for (let i = 0; i < 16; i++) { const a = r() * n, y = r() * n, l = 40 + r() * 150, d = (r() - 0.5) * 34; for (const [k, s, w] of [[1.2, 'rgba(40,42,46,.35)', 1.6], [0, 'rgba(255,255,255,.62)', 1]] as const) { x.strokeStyle = s; x.lineWidth = w; x.beginPath(); x.moveTo(a, y + k); x.lineTo(a + l, y + d + k); x.stroke(); } }
   grain = new CanvasTexture(c); grain.colorSpace = SRGBColorSpace; grain.wrapS = grain.wrapT = RepeatWrapping; grain.anisotropy = 8; return grain;
 }
-export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => { const m = gunmetal(BASE, 0.36).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; }, { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
+const drawn = (rough: number) => { const m = gunmetal(BASE, rough).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; };
+export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => drawn(0.36), { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
+/** real paint over steel: a dull coat, thin where it has been handled, with small chips down to the metal, scratches and oily dirt. Chipped bare along its edges */
+export function painted(hex: string, lite = false): Ink {
+  if (lite) return { ...brushed(hex, 1.2), c: tone(hex) };
+  return { mat: shared('paint' + hex, () => {
+    const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d')!; let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, all = (f: (a: number, b: number) => void, a: number, b: number) => { for (const p of [0, -n, n]) for (const q of [0, -n, n]) if (a + p > -90 && a + p < n + 90 && b + q > -90 && b + q < n + 90) f(a + p, b + q); };
+    x.fillStyle = hex; x.fillRect(0, 0, n, n); for (let i = 0; i < 70; i++) { const w = 26 + r() * 62, dark = r() < 0.78, k = 0.08 + r() * 0.16; all((a, b) => { const g = x.createRadialGradient(a, b, 0, a, b, w); g.addColorStop(0, dark ? `rgba(22,18,14,${k})` : `rgba(190,180,165,${k * 0.6})`); g.addColorStop(1, 'rgba(22,18,14,0)'); x.fillStyle = g; x.fillRect(a - w, b - w, w * 2, w * 2); }, r() * n, r() * n); }
+    for (let i = 0; i < 1500; i++) { x.fillStyle = r() < 0.6 ? 'rgba(10,8,6,.13)' : 'rgba(255,240,220,.07)'; x.fillRect(r() * n, r() * n, 1 + r() * 1.6, 1 + r() * 1.6); }
+    for (let i = 0; i < 26; i++) { const w = 1.4 + r() * r() * 7, P = Array.from({ length: 7 }, (_, j) => [Math.cos(j * 0.9) * w * (0.5 + r() * 0.9) * 1.5, Math.sin(j * 0.9) * w * (0.5 + r() * 0.7)]); all((a, b) => { for (const [d, col] of [[1.1, 'rgba(18,14,12,.75)'], [0, '#8d9296']] as const) { x.fillStyle = col; x.beginPath(); for (const [u, v] of P) x.lineTo(a + u, b + v + d); x.fill(); } }, r() * n, r() * n); }
+    x.lineCap = 'round'; for (let i = 0; i < 12; i++) { const l = 30 + r() * 110, d = (r() - 0.5) * 26; all((a, b) => { x.strokeStyle = 'rgba(150,152,152,.6)'; x.lineWidth = 0.9; x.beginPath(); x.moveTo(a, b); x.lineTo(a + l, b + d); x.stroke(); }, r() * n, r() * n); }
+    const m = drawn(0.62), t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; if (m.map) m.map = t; else m.color.set(hex); m.roughnessMap = null; m.metalnessMap = null; return m;
+  }, { color: new T.Color(1, 1, 1), roughness: 0.66, metalness: 0.18, envMapIntensity: 0.9 }), c: new T.Color(1, 1, 1), edge: 1.1, chip: new T.Color('#6f767b').multiply(new T.Color(1 / new T.Color(hex).r, 1 / new T.Color(hex).g, 1 / new T.Color(hex).b)) };
+}
 /** the shades on the rack */
 export const inks = () => ({
-  black: steel('#33373b', 2.2), blued: steel('#2b3038', 2.3), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
+  black: steel('#3b4045', 2.3), blued: steel('#31373f', 2.4), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
   park: steel('#4c5347', 1.8), hole: matte('#060607', 1), rubber: matte('#1c1d1f', 1.3), polymer: matte('#2a2c2f', 1.5), tan: matte('#7b6a4e', 1.3), olive: matte('#4b5040', 1.35), red: matte('#8e231a', 1.3), white: matte('#cfd0ca', 1),
   canvas: { mat: clothOf(), c: tone('#8a8064'), edge: 1.1 } as Ink, strap: { mat: clothOf(), c: tone('#5c4a33'), edge: 1.2 } as Ink,
 });
 export type Inks = ReturnType<typeof inks>;
 /** does this gun lose its own sights? */
-export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || (!scope && parts.includes('lens'));
+export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || parts.includes('holo') || (!scope && parts.includes('lens'));
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
 export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: stir(shared('camo' + camo, () => CAMO(camo)), camo), c: new T.Color(1, 1, 1), edge: isEarned(camo) ? COATS[camo].edge : camo === 'walnut' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });
@@ -61,12 +74,14 @@ export class Bench {
   /** everything put on while this is above 1 comes out that much broader, side to side */
   wide = 1;
   /** dirt gathers low on each piece, in its cut edges and round its bolts, and leaves the rubbed edges bright */
-  grime = false;
-  constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.group.position.set(...pivot); }
+  grime: boolean;
+  /** burnt powder: darkens from the first point along the gun to the second */
+  soot: [number, number] | null = null;
+  constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.grime = !lite; this.group.position.set(...pivot); }
   /** lay a texture straight on, shade the piece, and brighten the edges hands and slings have rubbed. `edge` tells which faces those are. */
   put(k: Ink, g: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, edge?: (n: T.Vector3) => boolean) {
     g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, count = p.count, col = new Float32Array(count * 3), uv = new Float32Array(count * 2), A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), v = 0.93 + ((this.n++ * 0.618) % 1) * 0.14, worn: boolean[] = [], dirt: number[] = [];
-    for (let t = 0; t < count; t += 3) { A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); const w = !!edge && edge(B.cross(C).normalize()); worn.push(w); if (this.grime) dirt.push(w ? 1 : edge && Math.abs(B.x) < 0.12 && B.y < 0.5 ? 0.6 : 0.92); } let lo = Infinity, hi = -Infinity; if (this.grime) for (let i = 0; i < count; i++) { const Y = p.getY(i); if (Y < lo) lo = Y; if (Y > hi) hi = Y; }
+    for (let t = 0; t < count; t += 3) { A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1).sub(A); C.fromBufferAttribute(p, t + 2).sub(A); const w = !!edge && edge(B.cross(C).normalize()) && !(k.chip && Math.max(Math.abs(B.x), Math.abs(B.y), Math.abs(B.z)) > 0.93); worn.push(w); if (this.grime) dirt.push(w ? 1 : edge && Math.abs(B.x) < 0.12 && B.y < 0.5 ? 0.6 : 0.92); } let lo = Infinity, hi = -Infinity; if (this.grime) for (let i = 0; i < count; i++) { const Y = p.getY(i); if (Y < lo) lo = Y; if (Y > hi) hi = Y; }
     const y0 = this.grime ? Array.from({ length: count }, (_, i) => p.getY(i)) : [];
     g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1))); if (this.wide !== 1) g.applyMatrix4(new T.Matrix4().makeScale(this.wide, 1, 1));
     const s = (k.mat as T.Material).userData.camo ? 3.4 : 5;
@@ -75,13 +90,15 @@ export class Bench {
       for (let j = t; j < t + 3; j++) {
         const X = p.getX(j), Y = p.getY(j), Z = p.getZ(j); uv[j * 2] = (end ? X : Z) * s; uv[j * 2 + 1] = (end ? Y : ny > nx * 1.4 ? X : Y - Math.abs(X)) * s;
         // wear comes and goes along an edge
-        const rub = worn[t / 3] ? 1 + (k.edge - 1) * (0.45 + 0.55 * Math.sin(Z * 61 + Y * 43 + this.n) ** 2) : this.grime ? dirt[t / 3] * (hi - lo > 0.012 ? 0.66 + 0.4 * Math.min(1, (y0[j] - lo) / (hi - lo) / 0.6) : 1) : 1; col[j * 3] = k.c.r * v * rub; col[j * 3 + 1] = k.c.g * v * rub; col[j * 3 + 2] = k.c.b * v * rub;
+        const rub = worn[t / 3] ? 1 + (k.edge - 1) * (0.45 + 0.55 * Math.sin(Z * 61 + Y * 43 + this.n) ** 2) : this.grime ? dirt[t / 3] * (hi - lo > 0.012 ? 0.66 + 0.4 * Math.min(1, (y0[j] - lo) / (hi - lo) / 0.6) : 1) : 1; const burnt = this.soot ? 1 - 0.68 * Math.max(0, Math.min(1, (-Z - this.soot[0]) / (this.soot[1] - this.soot[0]))) : 1, ink = k.chip && worn[t / 3] && Math.sin(Z * 47 + Y * 31 + this.n * 1.7) > 0.15 ? k.chip : k.c, lit = v * rub * burnt; col[j * 3] = ink.r * lit; col[j * 3 + 1] = ink.g * lit; col[j * 3 + 2] = ink.b * lit;
       }
       }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.translate(-this.pivot[0], -this.pivot[1], -this.pivot[2]);
     // Batch keeps only positions, normals and uvs, so go round it
     const m = (this.b as unknown as { m: Map<T.Material, T.BufferGeometry[]> }).m; if (!m.has(k.mat)) m.set(k.mat, []); m.get(k.mat)!.push(g);
   }
+  /** something that keeps its own material and its own shape, such as a lit bead */
+  raw(m: T.Material, g: T.BufferGeometry, x = 0, y = 0, z = 0) { this.b.add(m, g, x, y, z); }
   private solid(sh: T.Shape, d: number, o: Cut) {
     const bv = this.lite ? 0 : Math.min(o.b ?? 0.003, d * 0.45); return toCreasedNormals(new T.ExtrudeGeometry(sh, { depth: d - bv * 2, bevelEnabled: bv > 0, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: bv > 0.007 ? 3 : 1, curveSegments: o.seg ?? (this.lite ? 1 : 3) }).translate(0, 0, -d / 2 + bv), 0.75);
   }

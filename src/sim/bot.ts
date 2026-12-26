@@ -4,7 +4,7 @@ import { clamp, wrap, type Vec3 } from './solid';
 import { eyeOf, idle, slideTime, type Command, type Player } from './player';
 import type { Match } from './match';
 import type { Nav } from './nav';
-import { AUGMENTS, BOT_AUGS, BOT_PARTS, GX, PLACES, equipOf, type Kit } from './kit';
+import { AUGMENTS, BOT_AUGS, BOT_PARTS, PX, GX, PLACES, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
 
@@ -124,7 +124,7 @@ export class Bot {
       const sees = (off < 1.05 || q === this.foe || (d < 5 && off < 1.8)) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
       if (sees && d < bd && (this.match.space.clear(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.space.clear(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
       // gunfire nearby gives away roughly where you are
-      else if (!best && d < 28 && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = q.decoy ? { ...q.decoy } : { x: q.x, y: q.y, z: q.z }; this.path = []; }
+      else if (!best && d < PX.loud[q.weapon.parts?.includes('brake') ? 1 : 0] && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = q.decoy ? { ...q.decoy } : { x: q.x, y: q.y, z: q.z }; this.path = []; }
     }
     // an implant spoke up: turn that way and go and see
     const told = this.match.implants.hints.get(p.id); if (told && !best && this.match.time - told.time < 0.4 && this.random() < 0.6) { this.lastSeen = { x: told.x, y: told.y, z: told.z }; this.path = []; }

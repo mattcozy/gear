@@ -1,10 +1,10 @@
 // The Sidearm: a square slide cut open at the front, a tan grip raked well back, three dots that glow (they are in guns/irons.ts).
 import * as T from 'three';
 import type { Camo } from '../sim/weapons';
-import { Bench, coat, inks, type P2 } from './guns/forge';
+import { Bench, brushed, coat, inks, type P2 } from './guns/forge';
 
 export function pistol(camo: Camo = 'obsidian', parts: readonly string[] = [], lite = false): T.Group {
-  const R = inks(), { black, blued, grey, pale, hole, rubber, polymer, bright } = R, plain = camo === 'obsidian', slide = plain ? blued : coat(camo, blued), hand = plain ? R.tan : coat(camo, R.tan), g = new Bench(lite), m = new Bench(lite), y = 0.032;
+  const R = inks(), { black, blued, grey, pale, hole, rubber, polymer, bright } = R, plain = camo === 'obsidian', steel = brushed('#4d5459', 2.3), slide = plain ? steel : coat(camo, steel), hand = plain ? R.tan : coat(camo, R.tan), g = new Bench(lite), m = new Bench(lite), y = 0.032;
   // slide: flat sides, a chamfered nose, windows down to the barrel
   g.P(slide, [[0.15, 0.0155], [0.151, 0.041], [0.143, 0.0485], [-0.047, 0.0485], [-0.0525, 0.043], [-0.0525, 0.0145]], 0.0315, { r: 0.0015, b: 0.0032 }); g.PP(slide, [[0.148, 0.018], [0.148, 0.025], [-0.02, 0.025], [-0.026, 0.018]], 0.002, 0.0158, { r: 0.002, b: 0.0008 });
   if (!lite) { for (let i = 0; i < 7; i++) g.BB(hole, 0.0016, 0.022, 0.0023, 0.0156, 0.0325, -0.0455 + i * 0.0052, 0.0006, -0.16); for (let i = 0; i < 4; i++) g.BB(hole, 0.0016, 0.016, 0.0023, 0.0156, 0.0355, 0.139 - i * 0.0052, 0.0006, -0.16); for (const s of [-1, 1]) { g.P(hole, [[0.108, 0.03], [0.104, 0.0415], [0.072, 0.0415], [0.076, 0.03]], 0.0016, { x: s * 0.0155, r: 0.002, b: 0.0004 }); g.P(pale, [[0.106, 0.0325], [0.1035, 0.039], [0.0735, 0.039], [0.0765, 0.0325]], 0.0016, { x: s * 0.0152, r: 0.002, b: 0.0004 }); } g.B(pale, 0.0185, 0.0018, 0.038, 0.0055, 0.0482, 0.03, 0.0006); g.B(pale, 0.0018, 0.012, 0.038, 0.0155, 0.0415, 0.03, 0.0006); g.B(hole, 0.003, 0.0022, 0.016, 0.0165, 0.0335, 0.002, 0.0006); }

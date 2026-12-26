@@ -3,7 +3,7 @@ import { readKit } from '../src/net/people';
 import { kitOf } from '../src/sim/kit';
 import { PART_KILLS } from '../src/sim/levels';
 import { Match } from '../src/sim/match';
-import { PAIR, cleanParts, packParts, partsFor, unpackParts, withParts } from '../src/sim/parts';
+import { PACKED, PAIR, cleanParts, packParts, partsFor, unpackParts, withParts } from '../src/sim/parts';
 import { idle, spreadOf, type Command, type Player } from '../src/sim/player';
 import { TICK } from '../src/sim/tuning';
 import { PISTOL, SECONDARIES, WEAPONS } from '../src/sim/weapons';
@@ -19,7 +19,7 @@ describe('STRGR', () => {
 });
 describe('dual wield', () => {
   it('leaves no room for a sight or a laser, and still takes the rest', () => { expect(cleanParts(ONE, ['dot', 'dual'])).toEqual(['dual']); expect(cleanParts(ONE, ['laser', 'dual']).length).toBe(1); expect(cleanParts(ONE, ['dot', 'silencer', 'mag', 'dual'])).toEqual(['silencer', 'mag', 'dual']); });
-  it('fits in the byte that goes online', () => { for (const a of [null, 'silencer', 'barrel']) for (const b of [null, 'mag']) { const g = cleanParts(ONE, [a, b, 'dual']), n = packParts(g); expect(n).toBeLessThan(256); expect(unpackParts(n)).toEqual(g); } expect(withParts(ONE, ['mag', 'dual']).magazine).toBeLessThan(256); });
+  it('fits in the number that goes online', () => { for (const a of [null, 'silencer', 'barrel']) for (const b of [null, 'mag']) { const g = cleanParts(ONE, [a, b, 'dual']), n = packParts(g); expect(n).toBeLessThan(PACKED); expect(unpackParts(n)).toEqual(g); } expect(withParts(ONE, ['mag', 'dual']).magazine).toBeLessThan(256); });
   it('reaches friends as a pair', () => { expect(readKit({ guns: [['m4', 'gold'], ['strgr', 'red', packParts(['dot', 'dual'])]] }).guns[1].parts).toEqual(['dual']); });
   it('fires about 1.75 times as fast as one, from twice the rounds', () => { const a = alone(ONE), b = alone(TWO), n = go(a.m, a.p, 0.9, { fire: true }), k = go(b.m, b.p, 0.9, { fire: true }); expect(k / n).toBeGreaterThan(1.6); expect(k / n).toBeLessThan(1.9); expect(TWO.magazine).toBe(ONE.magazine * 2); expect(b.p.ammo).toBe(TWO.magazine - k); });
   it('reloads both together, and takes longer over it', () => { const { m, p } = alone(); go(m, p, 0.5, { fire: true }); const had = p.ammo; go(m, p, TICK, { reload: true }); expect(p.reloadAll).toBeGreaterThan(ONE.reload * 1.4); go(m, p, p.reloadAll - 0.1); expect(p.ammo).toBe(had); go(m, p, 0.2); expect(p.ammo).toBe(TWO.magazine); });

@@ -29,11 +29,11 @@ export interface Hold {
 }
 const MODEL: Record<string, number> = { amx27: 0, ripper: 1, '769': 2, snpr67: 3, bucker: 4 };
 export const HOLDS: Record<string, Hold> = {
-  amx27: { hip: [0.105, -0.178, -0.335], aimZ: -0.37, rh: [0, -0.086, 0.098], lh: [0, -0.092, -0.262], muzzle: [0, 0.012, -0.62], ahead: 0.26, reload: 'mag', kick: 1, settle: 13, twist: 1 },
-  ripper: { hip: [0.105, -0.175, -0.34], aimZ: -0.36, rh: [0, -0.09, 0.072], lh: [0, -0.074, -0.104], muzzle: [0, 0.022, -0.29], ahead: 0.33, reload: 'mag', kick: 0.55, settle: 17, twist: 1.5 },
-  '769': { hip: [0.11, -0.165, -0.43], aimZ: -0.4, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
-  snpr67: { hip: [0.11, -0.19, -0.45], aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
-  bucker: { hip: [0.12, -0.2, -0.46], aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
+  amx27: { hip: [0.142, -0.112, -0.42], tilt: [0.1, 0.09, 0], aimZ: -0.37, rh: [0, -0.086, 0.098], lh: [0, -0.092, -0.262], muzzle: [0, 0.012, -0.62], ahead: 0.26, reload: 'mag', kick: 1, settle: 13, twist: 1 },
+  ripper: { hip: [0.138, -0.115, -0.4], tilt: [0.11, 0.12, 0], aimZ: -0.36, rh: [0, -0.09, 0.072], lh: [0, -0.074, -0.104], muzzle: [0, 0.022, -0.29], ahead: 0.33, reload: 'mag', kick: 0.55, settle: 17, twist: 1.5 },
+  '769': { hip: [0.138, -0.142, -0.46], tilt: [0.065, 0.08, 0], aimZ: -0.4, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
+  snpr67: { hip: [0.132, -0.18, -0.48], tilt: [0.07, 0.095, -0.03], aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
+  bucker: { hip: [0.14, -0.185, -0.5], tilt: [0.07, 0.08, 0], aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
   pistol: { hip: [0.092, -0.135, -0.4], aimZ: -0.42, rh: [0.004, -0.055, 0.034], lh: [-0.016, -0.06, 0.028], muzzle: [0, 0.032, -0.17], ahead: 0.46, reload: 'pistol', kick: 1.25, settle: 12, twist: 1.2 },
   ...FORGED_HOLDS,
 };
@@ -48,10 +48,15 @@ type Parts = readonly PartId[];
 /** a gun with everything on it, and where its parts ended up */
 export interface Whole { group: T.Group; made: Made | null; fitted: Fitted | null; live: Made['live']; mag: T.Group; bolt: T.Group; /** where your eye goes when you aim: sideways, up, and how far back. The one place that says so */ eye: { x: number; y: number; z: number }; mz: number[] }
 export function wholeGun(id: string, camo: Camo, lite = false, parts: Parts = []): Whole {
-  const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[]) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
+  const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[], lite) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
   const own = made || bared(parts) ? null : irons(id, lite); if (own) group.add(own.group);
-  const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number]); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
+  const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number], parts.includes('quick') ? footOf(made?.parts.mag ?? u.mag) : undefined); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
   const s = fitted?.sight; return { group, made, fitted, live: own?.live, mag: u.mag ?? none, bolt: u.bolt ?? none, eye: s ? { x: s.x, y: s.y, z: s.aimZ } : { x: own?.sx ?? made?.sx ?? 0, y: own?.sy ?? made?.sy ?? u.sy, z: own?.aimZ ?? holdOf(id).aimZ }, mz: fitted?.muzzle ?? mz };
+}
+/** the middle of the lowest end of a magazine, wherever that gun's magazine ends */
+function footOf(g?: T.Group): [number, number, number] | undefined {
+  if (!g) return; const p = new T.Vector3(), all: T.Vector3[] = []; let low = Infinity; g.updateMatrixWorld(true); g.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 2) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); low = Math.min(low, p.y); all.push(p.clone()); } });
+  if (!all.length) return; const lo = new T.Vector3(9, 9, 9), hi = new T.Vector3(-9, -9, -9); for (const q of all) if (q.y < low + 0.009) { lo.min(q); hi.max(q); } return [(lo.x + hi.x) / 2, low, (lo.z + hi.z) / 2];
 }
 export const buildGun = (id: string, camo?: Camo, lite = false, parts: Parts = []): T.Group => wholeGun(id, camo ?? 'issue', lite, parts).group;
 /** where shots leave a gun other people carry, and where its laser starts (null without one) */

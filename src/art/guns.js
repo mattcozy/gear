@@ -1,8 +1,8 @@
 // The five guns, modelled from Matt's sketches. Side outlines are traced as [u, y] points, where u is metres toward the muzzle.
-import { T, glow, rbox, Batch, paint, cloth } from './materials.js';
+import { T, glow, rbox, paint } from './materials.js';
+import { Bench, brushed, coat, inks, painted, ring, timber } from './guns/forge';
 import { earnedCoat, stillOf, stripOf } from './camos';
 import { isEarned } from '../sim/weapons';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ---------- camos: painted once, tile cleanly, shared by every copy ---------- */
 const CAMOS = {},
@@ -361,120 +361,51 @@ export function CAMO(k) {
   return (CAMOS[k] = m);
 }
 
-const FL = {};
-const flat = (c, r, m = 0) => FL[c + r + m] || (FL[c + r + m] = new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: 0.8 }));
-
 /* ---------- modelling kit ---------- */
 const V = (x, y, z) => new T.Vector3(x, y, z),
   Y = V(0, 1, 0);
-// corners get rounded by r (or by a point's own third number)
-function outline(pts, r, S = T.Shape) {
-  const s = new S(),
-    n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const p = pts[i],
-      a = pts[(i + n - 1) % n],
-      c = pts[(i + 1) % n],
-      la = Math.hypot(a[0] - p[0], a[1] - p[1]),
-      lc = Math.hypot(c[0] - p[0], c[1] - p[1]),
-      q = Math.min(p[2] ?? r, la * 0.48, lc * 0.48),
-      A = [p[0] + ((a[0] - p[0]) * q) / la, p[1] + ((a[1] - p[1]) * q) / la],
-      C = [p[0] + ((c[0] - p[0]) * q) / lc, p[1] + ((c[1] - p[1]) * q) / lc];
-    s[i ? 'lineTo' : 'moveTo'](A[0], A[1]);
-    s.quadraticCurveTo(p[0], p[1], C[0], C[1]);
-  }
-  s.closePath();
-  return s;
-}
-export function kit() {
-  const b = new Batch();
-  // wrap textures straight onto the surface so a camo runs evenly over flat, round and curved parts alike
-  const put = (m, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
-    g = g.index ? g.toNonIndexed() : g;
-    g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)));
-    const p = g.attributes.position,
-      n = g.attributes.normal,
-      k = m.userData.camo ? 3.4 : 5,
-      uv = new Float32Array(p.count * 2);
-    for (let t = 0; t < p.count; t += 3) {
-      let nx = 0,
-        ny = 0,
-        nz = 0;
-      for (let j = 0; j < 3; j++) {
-        nx += n.getX(t + j);
-        ny += n.getY(t + j);
-        nz += n.getZ(t + j);
-      }
-      nx = Math.abs(nx);
-      ny = Math.abs(ny);
-      nz = Math.abs(nz);
-      for (let j = t; j < t + 3; j++) {
-        const X = p.getX(j),
-          Yy = p.getY(j),
-          Z = p.getZ(j);
-        uv[j * 2] = (nz > nx && nz > ny ? X : Z) * k;
-        uv[j * 2 + 1] = (nz > nx && nz > ny ? Yy : Yy - Math.abs(X)) * k;
-      }
-    }
-    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    b.add(m, g);
-  };
-  const ex = (sh, d, bv, seg) => {
-    bv = Math.min(bv, d * 0.45);
-    return toCreasedNormals(
-      new T.ExtrudeGeometry(sh, {
-        depth: d - bv * 2,
-        bevelEnabled: bv > 0,
-        bevelThickness: bv,
-        bevelSize: bv,
-        bevelOffset: -bv,
-        bevelSegments: seg,
-        curveSegments: 3,
-      }).translate(0, 0, -d / 2 + bv),
-      0.75,
-    );
-  };
-  const K = {
-    b,
-    put,
-    P: (m, pts, w, o = {}) => {
-      const s = outline(pts, o.r ?? 0.005);
-      for (const h of o.holes || []) s.holes.push(outline(h, o.hr ?? 0.006, T.Path));
-      put(m, ex(s, w, o.b ?? 0.004, o.b > 0.008 ? 3 : 1).rotateY(Math.PI / 2), o.x || 0);
-    }, // side outline, w wide
-    F: (m, pts, u0, u1, o = {}) => {
-      const s = outline(pts, o.r ?? 0.004);
-      for (const h of o.holes || []) s.holes.push(h);
-      put(m, ex(s, Math.abs(u1 - u0), o.b ?? 0.002, 1), 0, 0, -(u0 + u1) / 2);
-    }, // front outline, run along the barrel
-    B: (m, w, h, l, x, y, u, r = 0.003, rx = 0, rz = 0) => put(m, rbox(w, h, l, r, 1), x, y, -u, rx, 0, rz),
-    C: (m, r1, u0, u1, y, r0 = r1, x = 0, n = 20) => put(m, new T.CylinderGeometry(r1, r0, Math.abs(u1 - u0), n), x, y, -(u0 + u1) / 2, -Math.PI / 2), // tube, r1 at the muzzle end
-    X: (m, r, l, x, y, u, n = 14) => put(m, new T.CylinderGeometry(r, r, l, n), x, y, -u, 0, 0, Math.PI / 2), // pin across the gun
-    U: (m, r, l, x, y, u, r0 = r, n = 16) => put(m, new T.CylinderGeometry(r, r0, l, n), x, y, -u), // upright post
+/** the first guns are written with this older set of tools. Underneath it is the same workbench as the rest, so they share steel, wear and dirt */
+export function kit(lite = false) {
+  const g = new Bench(lite),
+    rodded = (r1, r0, u0, u1) => {
+      const a = Math.min(u0, u1),
+        z = Math.max(u0, u1);
+      return [[a, 0], [a, r0], [z, r1], [z, 0]];
+    };
+  g.grime = !lite;
+  return {
+    g,
+    put: (m, q, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => g.put(m, q, x, y, z, rx, ry, rz),
+    P: (m, pts, w, o = {}) => g.P(m, pts, w, { r: 0.005, b: 0.004, hr: 0.006, ...o }), // side outline, w wide
+    F: (m, pts, u0, u1, o = {}) => g.F(m, pts, u0, u1, { r: 0.004, b: 0.002, ...o }), // front outline, run along the barrel
+    B: (m, w, h, l, x, y, u, r = 0.003, rx = 0, rz = 0) => g.B(m, w, h, l, x, y, u, r, rx, rz),
+    C: (m, r1, u0, u1, y, r0 = r1, x = 0, n = 20) => g.C(m, rodded(r1, r0, u0, u1), y, x, n), // tube, r1 at the muzzle end
+    X: (m, r, l, x, y, u, n = 14) => g.X(m, r, l, x, y, u, n), // pin across the gun
+    U: (m, r, l, x, y, u, r0 = r, n = 16) => g.U(m, r, l, x, y, u, r0, n), // upright post
     L: (m, r, a, c, r2 = r, n = 9) => {
+      if (r2 === r) return g.L(m, r, a, c, n);
       const A = V(...a),
-        D = V(...c).sub(A),
-        l = D.length();
-      const g = r2 === r ? new T.CapsuleGeometry(r, l, 3, n) : new T.CylinderGeometry(r2, r, l, n);
-      g.applyQuaternion(new T.Quaternion().setFromUnitVectors(Y, D.clone().normalize()));
-      put(m, g, A.x + D.x / 2, A.y + D.y / 2, A.z + D.z / 2);
+        D = V(...c).sub(A);
+      g.put(m, new T.CylinderGeometry(r2, r, D.length(), lite ? 6 : n).applyQuaternion(new T.Quaternion().setFromUnitVectors(Y, D.clone().normalize())), A.x + D.x / 2, A.y + D.y / 2, A.z + D.z / 2);
     },
   };
-  return K;
 }
 
 /** `camo` swaps the painted parts; each gun has its own by default */
-export function sketchGun(i, camo, parts = []) {
+export function sketchGun(i, camo, parts = [], lite = false) {
   // its own sights come off for a red dot, a longer magazine takes more rounds
-  const bare = parts.includes('dot') || (i !== 3 && parts.includes('lens')), long = parts.includes('mag');
-  const K = kit(),
-    { b, P, F, B, C, X, U, L } = K,
-    gm = flat('#3b3f43', 0.46, 0.45),
-    lt = flat('#8b9095', 0.36, 0.5),
-    bk = flat('#232528', 0.62),
-    an = flat('#2c2f33', 0.4, 0.25),
-    hole = flat('#070708', 0.9),
-    brass = flat('#b8923f', 0.34, 0.55);
+  const bare = parts.includes('dot') || parts.includes('holo') || (i !== 3 && parts.includes('lens')), long = parts.includes('mag');
+  const K = kit(lite),
+    { g: b, P, F, B, C, X, U, L } = K,
+    R = inks(),
+    gm = R.black,
+    lt = R.pale,
+    bk = R.polymer,
+    an = R.blued,
+    hole = R.hole,
+    brass = R.brass,
+    dull = brushed('#6d757a', 1.9),
+    paintOf = (own, factory) => ((camo || own) === own && factory ? factory : coat(camo || own, factory));
   let sy = 0.1,
     mz,
     lh,
@@ -702,10 +633,10 @@ export function sketchGun(i, camo, parts = []) {
   };
 
   /* ---- 0: AMX 27, silver. Rail-covered handguard, stamped receiver plate, left charging handle, ribbed curved mag, skeleton stock. No dot sight. ---- */
-  const mag = kit(),
-    bolt = kit(); // parts that move
+  const mag = kit(lite),
+    bolt = kit(lite); // parts that move
   if (i === 0) {
-    const m = CAMO(camo || 'silver');
+    const m = paintOf('silver', brushed('#a9afb3', 1.45));
     C(gm, 0.0105, 0.36, 0.56, 0.012);
     C(gm, 0.0165, 0.535, 0.605, 0.012, 0.0145);
     C(hole, 0.0085, 0.604, 0.606, 0.012);
@@ -729,7 +660,7 @@ export function sketchGun(i, camo, parts = []) {
     C(gm, 0.009, 0.36, 0.425, 0.036);
     if (!bare) front(0.053, 0.38);
     // a lit bead on the front post, so the sights read against dark steel
-    if (!bare) b.add(glow('#ffb23a', 2.6), new T.SphereGeometry(0.0017, 8, 8), 0, 0.0932, -0.3805);
+    if (!bare) b.raw(glow('#ffb23a', 2.6), new T.SphereGeometry(0.0017, 8, 8), 0, 0.0932, -0.3805);
     F(
       m,
       [
@@ -882,6 +813,23 @@ export function sketchGun(i, camo, parts = []) {
     stock(m, -0.17, 0.008);
     sy = 0.093;
     dot = -0.38;
+    // seams, a stamped rib down the cover, the bolt showing in its window, and the small steel a hand knows by feel
+    b.PP(m, [[0.112, 0.046], [-0.092, 0.046], [-0.104, 0.038], [0.112, 0.038]], 0.0024, 0.0222, { r: 0.002, b: 0.001 });
+    b.P(an, [[0.088, 0.037], [0.012, 0.037], [0.006, 0.022], [0.088, 0.022]], 0.004, { x: 0.0215, r: 0.003, b: 0.001 });
+    b.R(lt, 0.0066, 0.014, 0.08, 0.0295, 0.0185, 14);
+    b.P(m, [[0.004, 0.04], [-0.014, 0.034], [-0.014, 0.018], [0.004, 0.02]], 0.007, { x: 0.024, r: 0.003, b: 0.002 });
+    b.P(lt, [[-0.02, 0.0], [-0.062, -0.003], [-0.066, -0.0105], [-0.024, -0.0095]], 0.004, { x: -0.0285, r: 0.003, b: 0.001 });
+    X(dull, 0.0068, 0.006, -0.0285, -0.005, -0.024, 18);
+    b.pins(lt, [[0.112, 0.0], [-0.03, -0.034], [-0.115, -0.028], [-0.15, -0.01]], 0.0268, 0.0042, hole);
+    b.pins(dull, [[0.062, -0.012], [-0.012, -0.016]], 0.0268, 0.0026);
+    // the back plate: a worn steel frame and a latch you press in
+    P(dull, [[-0.118, 0.047], [-0.126, 0.056, 0.003], [-0.136, 0.054, 0.003], [-0.17, 0.034, 0.004], [-0.17, 0.026], [-0.13, 0.044]], 0.03, { r: 0.002, b: 0.002 });
+    B(hole, 0.016, 0.0014, 0.02, 0, 0.0435, -0.1515, 0.0005, -0.53);
+    C(dull, 0.0095, -0.178, -0.184, 0.008, 0.0088, 0, 24);
+    // handguard: a worn band at each end, a row of screws, a heat sheet showing through the slots
+    for (const u of [0.137, 0.352]) F(dull, [[-0.0205, -0.0365], [0.0205, -0.0365], [0.0316, -0.0205], [0.0316, 0.0343], [0.0214, 0.0505], [-0.0214, 0.0505], [-0.0316, 0.0343], [-0.0316, -0.0205]], u - 0.0045, u + 0.0045, { b: 0.0012 });
+    b.BB(m, 0.004, 0.0065, 0.2, 0.0308, 0.0225, 0.244, 0.0012);
+    b.pins(lt, [[0.318, -0.0235], [0.232, -0.0235], [0.165, -0.0235]], 0.0285, 0.0032, hole);
     mz = [0, 0.012, -0.62];
     lh = [0, -0.092, -0.262];
     rh = [0, -0.086, 0.098];
@@ -890,7 +838,8 @@ export function sketchGun(i, camo, parts = []) {
 
   /* ---- 1: Sonic Ripper, red. Stepped shell, slotted muzzle, side rail, folding grip, mag through the grip, tall ridged butt pulled right in. ---- */
   if (i === 1) {
-    const m = CAMO(camo || 'red');
+    const m = paintOf('red', painted('#66201a', lite));
+    if (!lite) b.soot = [0.03, 0.28];
     C(gm, 0.0105, 0.16, 0.225, 0.022);
     C(gm, 0.015, 0.215, 0.285, 0.022, 0.0135);
     C(hole, 0.008, 0.284, 0.286, 0.022);
@@ -1021,8 +970,10 @@ export function sketchGun(i, camo, parts = []) {
       );
       for (const q of [-1, 1]) for (let k = 0; k < 3; k++) X(lt, 0.003, 0.002, q * 0.0132, -0.175 - k * 0.02, -0.083 - k * 0.0046, 8);
     }
-    B(bk, 0.05, 0.022, 0.02, 0, 0.044, -0.146, 0.003);
-    for (const q of [-1, 1]) B(bk, 0.012, 0.03, 0.018, q * 0.026, 0.042, -0.15, 0.003);
+    b.P(dull, [[-0.124, 0.046], [-0.13, 0.054, 0.003], [-0.152, 0.0535, 0.004], [-0.157, 0.044], [-0.155, 0.033], [-0.124, 0.034]], 0.042, { r: 0.002, b: 0.0035 });
+    if (!lite) for (let k = 0; k < 4; k++) B(hole, 0.028, 0.0012, 0.0022, 0, 0.0538, -0.1335 - k * 0.005, 0.0004);
+    b.PP(an, [[-0.126, 0.05, 0.004], [-0.154, 0.05, 0.006], [-0.162, 0.038, 0.004], [-0.156, 0.026], [-0.128, 0.028]], 0.008, 0.0238, { r: 0.003, b: 0.003 });
+    b.pins(lt, [[-0.142, 0.039]], 0.0282, 0.0048, hole);
     for (const q of [-1, 1]) C(lt, 0.0055, -0.14, -0.18, 0.012, 0.0055, q * 0.016, 8);
     P(
       m,
@@ -1062,6 +1013,16 @@ export function sketchGun(i, camo, parts = []) {
       0.0235,
       0.0035,
     );
+    // cooling ports cut through to dark steel, a seam where the shell splits, screws, and a lever for the thumb
+    for (let k = 0; k < 4; k++) b.PP(an, [[0.134 - k * 0.022, 0.0385], [0.123 - k * 0.022, 0.0385], [0.118 - k * 0.022, 0.0195], [0.129 - k * 0.022, 0.0195]], 0.0022, 0.0249, { r: 0.002, b: 0.0006 });
+    b.BB(hole, 0.0012, 0.0012, 0.15, 0.0303, 0.0085, -0.06, 0.0003);
+    b.PP(m, [[0.138, 0.0545], [-0.086, 0.0545], [-0.092, 0.05], [0.138, 0.05]], 0.003, 0.0195, { r: 0.0015, b: 0.001 });
+    b.P(an, [[0.03, 0.036], [-0.03, 0.036], [-0.036, 0.02], [0.03, 0.02]], 0.004, { x: 0.0292, r: 0.004, b: 0.001 });
+    b.R(lt, 0.006, -0.026, 0.026, 0.028, 0.026, 14);
+    b.pins(lt, [[0.028, 0.004], [-0.064, 0.034], [-0.118, 0.006], [-0.126, -0.044], [-0.05, -0.03]], 0.0303, 0.0042, hole);
+    b.P(lt, [[-0.046, 0.0], [-0.082, -0.002], [-0.086, -0.009], [-0.05, -0.0085]], 0.004, { x: -0.0318, r: 0.003, b: 0.001 });
+    X(dull, 0.0066, 0.006, -0.0318, -0.0045, -0.05, 18);
+    b.F(dull, ring(0, 0.022, 0.0172, 26), 0.186, 0.178, { r: 0.001, b: 0.001, holes: lite ? [] : [ring(0, 0.022, 0.0118, 20)] });
     mz = [0, 0.022, -0.29];
     lh = [0, -0.074, -0.104];
     rh = [0, -0.09, 0.072];
@@ -1070,9 +1031,9 @@ export function sketchGun(i, camo, parts = []) {
 
   /* ---- 2: 769, walnut. Over-under barrels, vented rib with bead, rounded forend, metal receiver with a pin, thumb lever, swept stock with checkering. ---- */
   if (i === 2) {
-    const m = CAMO(camo || 'walnut'),
-      st = flat('#5d636a', 0.32, 0.5),
-      ch = flat('#3a2013', 0.8);
+    const m = paintOf('walnut', timber()),
+      st = brushed('#7d8488', 1.9),
+      ch = { ...m, c: m.c.clone().multiplyScalar(0.5), edge: 1 };
     {
       const { P, C, B, U } = mag; // barrels and forend swing open together
       for (const y of [0.036, 0.001]) {
@@ -1103,7 +1064,7 @@ export function sketchGun(i, camo, parts = []) {
         0.0095,
         { r: 0.001, b: 0.001 },
       );
-      mag.b.add(glow('#ffe0a0', 0.7), new T.SphereGeometry(0.0036, 10, 8), 0, 0.079, -0.614);
+      mag.g.raw(glow('#ffe0a0', 0.7), new T.SphereGeometry(0.0036, 10, 8), 0, 0.079, -0.614);
       U(st, 0.0022, 0.014, 0, 0.071, 0.614, 0.0036);
       U(brass, 0.0015, 0.0025, 0, 0.0655, 0.3);
       P(
@@ -1256,6 +1217,13 @@ export function sketchGun(i, camo, parts = []) {
       { r: 0.008, b: 0.006 },
     );
     guard(-0.034, -0.118, -0.042, -0.094);
+    // a border cut round the action, a plate held by three brass screws, a name plate let into the wood
+    b.PP(st, [[0.044, 0.038, 0.008], [-0.012, 0.046, 0.01], [-0.022, 0.03, 0.01], [-0.004, -0.004, 0.014], [-0.03, -0.034, 0.01], [0.04, -0.036, 0.008]], 0.0024, 0.0252, { r: 0.004, b: 0.0011 });
+    b.PP(hole, [[0.038, 0.031, 0.006], [-0.008, 0.038, 0.006], [-0.014, 0.03, 0.006], [0.004, 0.001, 0.01], [0.034, -0.002, 0.006]], 0.0006, 0.0264, { r: 0.004, b: 0.0002 });
+    b.PP(st, [[0.0365, 0.0295, 0.005], [-0.007, 0.0362, 0.005], [-0.012, 0.0295, 0.005], [0.0048, 0.0025, 0.008], [0.0328, -0.0005, 0.005]], 0.001, 0.0265, { r: 0.004, b: 0.0004 });
+    b.pins(brass, [[0.027, 0.0235], [0.024, 0.007], [0.0, 0.0285]], 0.0272, 0.0026, hole);
+    b.pins(lt, [[0.03, -0.027], [-0.012, -0.03]], 0.0268, 0.0038, hole);
+    if (!lite) for (let k = 0; k < 7; k++) B(hole, 0.018, 0.0012, 0.0014, 0, 0.06 + k * 0.0003, 0.012 - k * 0.0045, 0.0003);
     sy = 0.079;
     dot = -0.6;
     lm = 'under';
@@ -1268,7 +1236,7 @@ export function sketchGun(i, camo, parts = []) {
 
   /* ---- 3: SN-PR67, obsidian. Heavy plain barrel, one-piece stock, round action, raised bolt, box mag, big scope with two turrets. ---- */
   if (i === 3) {
-    const m = CAMO(camo || 'obsidian');
+    const m = paintOf('obsidian');
     C(gm, 0.0165, 0.1, 0.64, 0.042, 0.0205, 0, 24);
     C(gm, 0.0185, 0.62, 0.652, 0.042, 0.0185, 0, 24);
     C(hole, 0.008, 0.651, 0.653, 0.042);
@@ -1326,7 +1294,7 @@ export function sketchGun(i, camo, parts = []) {
       0.026,
       { r: 0.004, b: 0.002 },
     );
-    C(gm, 0.0225, -0.14, 0.1, 0.048, 0.0225, 0, 24);
+    C(dull, 0.0228, -0.14, 0.1, 0.048, 0.0228, 0, 30);
     C(lt, 0.0205, -0.158, -0.14, 0.048, 0.0205, 0, 22);
     C(gm, 0.0175, -0.19, -0.158, 0.048, 0.0165, 0, 22);
     C(lt, 0.0125, -0.194, -0.19, 0.048, 0.0125, 0, 18);
@@ -1336,8 +1304,9 @@ export function sketchGun(i, camo, parts = []) {
         K = { put };
       C(lt, 0.012, -0.034, 0.034, 0.052, 0.012, 0.006, 14);
       L(lt, 0.0062, [0.014, 0.054, 0.15], [0.056, 0.094, 0.176], 0.0052);
-      L(lt, 0.0088, [0.053, 0.091, 0.174], [0.076, 0.113, 0.189], 0.0128, 14);
-      K.put(lt, new T.SphereGeometry(0.0128, 14, 8).scale(1, 0.5, 1), 0.076, 0.113, 0.189, 0.45, 0, -0.8);
+      L(R.rubber, 0.0076, [0.053, 0.091, 0.174], [0.076, 0.113, 0.189], 0.0118, 16);
+      bolt.g.L(dull, 0.0078, [0.05, 0.088, 0.1722], [0.0535, 0.0914, 0.1742], 16);
+      K.put(R.rubber, new T.SphereGeometry(0.0118, 14, 8).scale(1, 0.5, 1), 0.076, 0.113, 0.189, 0.45, 0, -0.8);
     }
     P(
       gm,
@@ -1376,10 +1345,16 @@ export function sketchGun(i, camo, parts = []) {
     C(an, 0.0355, -0.195, -0.16, y, 0.0365, 0, 28);
     C(gm, 0.0372, -0.2, -0.192, y, 0.0372, 0, 28);
     for (let k = 0; k < 3; k++) C(gm, 0.0292, -0.126 - k * 0.009, -0.122 - k * 0.009, y, 0.0296, 0, 28);
-    const gl = flat('#24414c', 0.08);
+    const gl = { ...an, c: hole.c.clone().set('#1c333e'), edge: 1 };
     C(gl, 0.031, 0.2395, 0.2412, y, 0.031, 0, 28);
-    C(hole, 0.031, -0.2012, -0.199, y, 0.031, 0, 28);
-    C(gl, 0.0265, -0.2022, -0.2, y, 0.0265, 0, 28);
+    // the eye end: a soft cup, three machined steps down into the dark, then glass
+    b.C(R.rubber, [[-0.196, 0.0325], [-0.196, 0.0378], [-0.21, 0.0385], [-0.2135, 0.037], [-0.2135, 0.0335], [-0.206, 0.0322], [-0.2, 0.0322]], y, 0, 34);
+    if (!lite) for (const [u, r] of [[-0.2065, 0.0325], [-0.2045, 0.0305], [-0.2025, 0.0285]]) F(dull, ring(0, y, r, 32), u, u - 0.0014, { r: 0.0004, b: 0, holes: [ring(0, y, r - 0.0012, 32)] });
+    C(gl, 0.0275, -0.2035, -0.2015, y, 0.0275, 0, 28);
+    b.C(dull, [[0.226, 0.03], [0.226, 0.0392], [0.2295, 0.0392], [0.2295, 0.03]], y, 0, 34);
+    b.C(dull, [[-0.189, 0.03], [-0.189, 0.0372], [-0.186, 0.0372], [-0.186, 0.03]], y, 0, 34);
+    if (!lite) for (let k = 0; k < 22; k++) { const a = (k / 22) * TAU; b.B(R.rubber, 0.0036, 0.003, 0.02, Math.cos(a) * 0.0366, y + Math.sin(a) * 0.0366, -0.174, 0.0008, 0, a - 1.571); }
+    if (!lite) for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU; b.B(k % 3 ? gm : R.white, 0.0014, 0.012, 0.0014, Math.cos(a) * 0.0166, y + 0.044, 0.021 + Math.sin(a) * -0.0166, 0.0004); }
     U(an, 0.013, 0.018, 0, y + 0.032, 0.021);
     U(gm, 0.0165, 0.018, 0, y + 0.044, 0.021, 0.0165, 22);
     X(an, 0.013, 0.018, -0.032, y, 0.021);
@@ -1438,6 +1413,14 @@ export function sketchGun(i, camo, parts = []) {
         );
     }
     guard(-0.012, -0.1, -0.05, -0.104);
+    // a fluted barrel, a steel bed let into the stock, a catch on the left, a wound-up cheek rest
+    if (!lite) for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.39; b.B(hole, 0.0045, 0.0014, 0.26, Math.cos(a) * 0.0184, 0.042 + Math.sin(a) * 0.0184, 0.42, 0.0005, 0, a - 1.571); }
+    b.PP(dull, [[0.1, 0.028], [-0.12, 0.031], [-0.12, 0.02], [0.02, 0.012, 0.01], [0.1, 0.012]], 0.004, 0.0292, { r: 0.004, b: 0.0015 });
+    b.pins(lt, [[0.085, 0.02], [-0.1, 0.0255], [0.03, -0.034], [-0.13, -0.03]], 0.0312, 0.0048, hole);
+    b.P(lt, [[-0.112, 0.056], [-0.142, 0.054], [-0.146, 0.046], [-0.114, 0.045]], 0.006, { x: -0.0245, r: 0.003, b: 0.0015 });
+    X(gm, 0.006, 0.01, -0.0255, 0.0505, -0.12, 16);
+    b.P(R.rubber, [[-0.27, 0.026, 0.01], [-0.43, 0.03, 0.01], [-0.43, 0.014], [-0.27, 0.01]], 0.05, { r: 0.004, b: 0.011 });
+    for (const u of [-0.31, -0.39]) X(lt, 0.0055, 0.053, 0, 0.012, u, 14);
     sy = y;
     dot = 0.2;
     lm = 'under';
@@ -1450,8 +1433,9 @@ export function sketchGun(i, camo, parts = []) {
 
   /* ---- 4: Virtual Bucker, engraved gold. Railed handguard, six-chamber fluted drum between two plates, top strap with the sight, angular frame, stock hinge. ---- */
   if (i === 4) {
-    const m = CAMO(camo || 'gold'),
+    const m = paintOf('gold', painted('#8a681a', lite)),
       y = 0.048;
+    if (!lite) b.soot = [0.2, 0.5];
     C(m, 0.03, 0.34, 0.5, y, 0.03, 0, 26);
     C(gm, 0.034, 0.455, 0.5, y, 0.034, 0, 26);
     C(gm, 0.0355, 0.49, 0.502, y, 0.0355, 0, 26);
@@ -1530,10 +1514,8 @@ export function sketchGun(i, camo, parts = []) {
     }
     const chm = [];
     for (let k = 0; k < n9; k++) {
-      const a = Math.PI / n9 + (k / n9) * TAU,
-        h = new T.Path();
-      h.absarc(Math.cos(a) * at9, cy + Math.sin(a) * at9, rc, 0, TAU);
-      chm.push(h);
+      const a = Math.PI / n9 + (k / n9) * TAU;
+      chm.push(ring(Math.cos(a) * at9, cy + Math.sin(a) * at9, rc, 20));
     }
     {
       const { F, C } = mag; // the drum turns
@@ -1683,6 +1665,13 @@ export function sketchGun(i, camo, parts = []) {
     for (const yy of [0.018, -0.004, -0.026]) U(lt, 0.0085, 0.018, -0.028, yy, -0.276, 0.0085, 12);
     U(gm, 0.004, 0.072, -0.028, -0.004, -0.276, 0.004, 8);
     stock(m, -0.288, -0.002, 0.028);
+    // steel where hands and drum rub it: a worn hoop round the drum, a hinge strap, seams, big slotted screws
+    b.C(dull, [[0.0545, 0.07], [0.0545, 0.0905], [0.0625, 0.093], [0.066, 0.093], [0.069, 0.088], [0.069, 0.07]], cy, 0, 44);
+    b.PP(dull, [[-0.09, 0.094], [-0.126, 0.097], [-0.166, 0.08, 0.01], [-0.21, 0.047], [-0.205, 0.04], [-0.162, 0.071, 0.01], [-0.126, 0.086], [-0.09, 0.084]], 0.0024, 0.0262, { r: 0.002, b: 0.001 });
+    b.pins(lt, [[-0.15, 0.046], [-0.206, -0.022]], 0.0292, 0.0062, hole);
+    b.pins(lt, [[0.325, 0.008], [0.225, 0.075], [0.135, 0.075]], 0.0395, 0.0042, hole);
+    P(dull, [[-0.128, 0.1185], [-0.133, 0.1235, 0.002], [-0.143, 0.1235, 0.002], [-0.148, 0.1185]], 0.022, { r: 0.0015, b: 0.0012 });
+    for (const u of [0.352, 0.118]) F(dull, [[-0.0225, -0.0006], [0.0225, -0.0006], [0.0386, 0.0157], [0.0386, 0.0683], [0.0243, 0.0926], [-0.0243, 0.0926], [-0.0386, 0.0683], [-0.0386, 0.0157]], u - 0.005, u + 0.005, { b: 0.0012 });
     mz = [0, y, -0.51];
     lh = [0, -0.066, -0.226];
     rh = [0, -0.092, 0.222];
@@ -1692,10 +1681,10 @@ export function sketchGun(i, camo, parts = []) {
 
   const g = new T.Group(),
     m = new T.Group();
-  b.build(g);
-  if (mag.b.m.size) mag.b.build(m);
+  g.add(b.build());
+  m.add(mag.g.build());
   const bo = new T.Group();
-  if (bolt.b.m.size) bolt.b.build(bo);
+  bo.add(bolt.g.build());
   g.add(m, bo);
   Object.assign(g.userData, { sy, mz, lh, rh, lm, hz, az, dot, mag: m, bolt: bo });
   return g;

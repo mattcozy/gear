@@ -2,7 +2,7 @@
 import { assemble, bared, Bench, brushed, coat, inks, type Maker, type P2 } from './forge';
 
 export const an94: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.13, body = coat(camo, brushed('#747b7f', 2)), stock = coat(camo, { ...R.polymer, c: R.polymer.c.clone().multiplyScalar(1.25), edge: 2.2 }), { black, blued, grey, pale, hole, rubber, bright, white } = R; g.grime = !lite;
+  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.13, body = coat(camo, brushed('#747b7f', 2)), stock = coat(camo, { ...R.polymer, c: R.polymer.c.clone().multiplyScalar(1.25), edge: 2.2 }), { black, blued, grey, pale, hole, rubber, bright, white } = R;
   // barrel over a guide rod, and a muzzle that is two chambers side by side
   g.C(blued, [[0.26, 0], [0.26, 0.0112], [0.33, 0.0112], [0.334, 0.0095], [0.45, 0.0095], [0.45, 0]], y); g.R(grey, 0.0062, 0.25, 0.388, y - 0.021, 0, 14); g.C(blued, [[0.37, 0], [0.37, 0.0088], [0.392, 0.0088], [0.392, 0]], y - 0.021, 0, 16);
   g.C(black, [[0.442, 0], [0.442, 0.0125], [0.452, 0.0148], [0.51, 0.0148], [0.516, 0.0122], [0.516, 0.0062], [0.502, 0.0062], [0.502, 0]], y, 0, 24); g.C(black, [[0.456, 0], [0.456, 0.0088], [0.504, 0.0088], [0.508, 0.006], [0.508, 0]], y + 0.004, 0.0125, 18); g.R(hole, 0.0063, 0.5015, 0.503, y, 0, 12); if (!lite) { for (let i = 0; i < 3; i++) g.B(hole, 0.003, 0.0125, 0.0068, 0.0208, y + 0.004, 0.468 + i * 0.012, 0.001); g.B(hole, 0.003, 0.009, 0.03, -0.0142, y + 0.003, 0.482, 0.001); }

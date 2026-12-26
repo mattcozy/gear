@@ -1,6 +1,6 @@
 // Warmonger: slabs of steel, half as wide again as anything else on the rack, a sight like a gutter, and a lit screen on the magazine housing that counts for you.
 import { BoxGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { assemble, bared, Bench, coat, inks, type Live, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, brushed, coat, inks, type Live, type Maker, type P2 } from './forge';
 
 const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
 /** two lit digits, drawn bar by bar */
@@ -14,7 +14,7 @@ function screen() {
   }; draw(30, 30); return { map, draw };
 }
 export const warmonger: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.1, W = 1.42, long = parts.includes('mag'), body = coat(camo, R.ash), { black, blued, grey, pale, hole, rubber, polymer, bright, red } = R, shell = coat(camo, polymer);
+  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.1, W = 1.42, long = parts.includes('mag'), body = coat(camo, brushed('#838b8f', 1.7)), { black, blued, grey, pale, hole, rubber, polymer, bright, red } = R, shell = coat(camo, polymer);
   const oct = (w: number, t: number, b: number): P2[] => [[-w, y], [-w * 0.8, y + t * 0.68], [-w * 0.55, y + t], [w * 0.55, y + t], [w * 0.8, y + t * 0.68], [w, y], [w * 0.74, y - b], [-w * 0.74, y - b]];
   g.C(blued, [[0.34, 0], [0.34, 0.0115], [0.41, 0.0115], [0.414, 0.0098], [0.474, 0.0098], [0.474, 0]], y); g.birdcage(black, hole, 0.47, 0.535, y, 0.0155, 6); g.R(blued, 0.0065, 0.34, 0.4, y - 0.02, 0, 12); g.C(grey, [[0.398, 0], [0.398, 0.0085], [0.408, 0.0085], [0.408, 0]], y - 0.02, 0, 12);
   // fore end: an eight-sided shell, stepped armour on the sides, three clamps
