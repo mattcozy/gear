@@ -46,7 +46,7 @@ export const MOVE = {
   /** full push only comes back this long after a slide. Straight away you only get `slideTired`: the one number for how much chaining pays.
       Chaining nonstop is worth about 5% over sprinting at 7.5. */
   slideRest: 1.1,
-  slideTired: 7.55,
+  slideTired: 7.45,
   /** firing or aiming in a slide: 'ends' it once `slideGun` seconds have gone, 'waits' until it is over, or is 'free' for everyone. Evasion is always free. */
   slideFire: 'ends' as 'ends' | 'waits' | 'free',
   slideGun: 0.3,
