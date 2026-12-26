@@ -118,7 +118,7 @@ export class Double {
       const v = B[i * 4], back = B[i * 4 + 1], u0 = B[n * 4 + i * 2], v0 = B[n * 4 + i * 2 + 1], x = B[i * 4 + 3], s = this.side[i]; this.uv.setXY(i, (fr + clamp(u0 + slip * Math.sin(v * 30), 0.004, 0.996)) / FILM.frames, (back ? 0 : 0.5) + clamp(v0, 0.004, 0.996) * 0.5);
       const wave = (Math.sin(t * 7 - v * 5) * 0.03 * (0.25 + this.sway) + Math.sin(t * 2.2 + x * 3) * 0.012) * v * calm + this.sway * v * v * 0.1, curl = (1 - open) * 0.02, rip = q * (0.5 + v) * 0.5; this.pos.setXYZ(i, x * FILM.w + (off ? s * rip * 0.6 : 0), Math.max(off ? -this.drone.position.y + 0.06 : -9, -v * FILM.h * open - (off ? q * q * 2 * v : 0)), wave + curl + (off ? s * rip * 0.5 * v : 0)); } this.uv.needsUpdate = this.pos.needsUpdate = true; this.mat.opacity = off ? Math.max(0, 1 - q / 1.2) : this.flick > 0 && Math.floor(t * 30) % 2 ? 0.55 : 1;
   }
-  dispose() { this.film.geometry.dispose(); this.mat.dispose(); }
+  dispose() { this.root.traverse((o) => (o as T.Mesh).geometry?.dispose()); this.mat.dispose(); (this.props.material as T.Material).dispose(); }
 }
 
 /* ---------- Chameleon Hood ---------- */
@@ -171,6 +171,7 @@ function plan(): Lump[] {
   for (let i = 0; i < 10; i++) { put((rnd() - 0.5) * 3, 0.35 + rnd() * 1.35, (i % 2 ? 1 : -1) * (0.27 + rnd() * 0.03), 0.05 + rnd() * 0.035); const l = L[L.length - 1]; l.sy = 1.7 + rnd() * 1.6; l.at = Math.min(0.62, l.at + 0.12); } return (lumps = L);
 }
 /** builder's foam: lumps that swell out of a canister, run together and go hard. `mine` colour nothing: both sides' walls look the same */
+let crack: T.PlaneGeometry | null = null;
 export class Foam {
   readonly root = new T.Group(); private body: T.InstancedMesh; private cracks: T.InstancedMesh; private o = new T.Object3D(); private grown = -1; private down = -1; private mat: T.MeshStandardMaterial; private can: T.Group; private scars: { x: number; y: number; z: number; k: number }[] = []; private nc = 0; private wide: number; private high: number; private thick: number;
   constructor(wide = 3.4, high = TALL, thick = 0.6) {
@@ -178,7 +179,7 @@ export class Foam {
     if (!blob) { const g = new T.IcosahedronGeometry(1, Q.level > 1 ? 3 : 2) as G, P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + Math.sin(x * 4.1 + y * 2.3) * 0.06 + Math.sin(y * 3.3 - z * 2.7) * 0.05; P.setXYZ(i, x * n, y * n, z * n); } const q = g as T.IcosahedronGeometry; blob = mergeGeometries([q]); smooth(blob); }
     foamMat ??= new T.MeshStandardMaterial({ color: '#a39a83', roughness: 0.96, map: canvas(128, 128, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { const v = 150 + rnd() * 90; x.fillStyle = `rgba(${v},${v * 0.96},${v * 0.86},.16)`; x.beginPath(); x.arc(rnd() * 128, rnd() * 128, 0.6 + rnd() * 2.1, 0, 7); x.fill(); } }, true) });
     slit ??= new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, map: canvas(256, 128, (x) => { const w = (a: number, b: number, dir: number, len: number, wide: number) => { x.beginPath(); x.moveTo(a, b); for (let i = 0; i < len; i++) { dir += (rnd() - 0.5) * 1.1; a += Math.cos(dir) * 9; b += Math.sin(dir) * 9; x.lineTo(a, b); if (wide > 1.2 && rnd() < 0.3) w2.push([a, b, dir + (rnd() < 0.5 ? 0.9 : -0.9), wide * 0.55]); } x.strokeStyle = 'rgba(38,31,20,.9)'; x.lineWidth = wide; x.stroke(); }, w2: number[][] = []; w(20, 64, 0, 24, 3.4); w(70, 20, 0.8, 9, 2.2); while (w2.length) { const q = w2.pop()!; w(q[0], q[1], q[2], 5, q[3]); } }) });
-    this.mat = foamMat.clone(); this.body = new T.InstancedMesh(blob, this.mat, L.length); this.cracks = new T.InstancedMesh(new T.PlaneGeometry(1.5, 0.75), slit, 24); this.cracks.count = 0; const c = new T.Color(); L.forEach((l, i) => this.body.setColorAt(i, c.setScalar(l.c))); this.body.frustumCulled = this.cracks.frustumCulled = false; this.body.castShadow = Q.level > 1; this.body.receiveShadow = true;
+    this.mat = foamMat.clone(); this.body = new T.InstancedMesh(blob, this.mat, L.length); this.cracks = new T.InstancedMesh((crack ??= new T.PlaneGeometry(1.5, 0.75)), slit, 24); this.cracks.count = 0; const c = new T.Color(); L.forEach((l, i) => this.body.setColorAt(i, c.setScalar(l.c))); this.body.frustumCulled = this.cracks.frustumCulled = false; this.body.castShadow = Q.level > 1; this.body.receiveShadow = true;
     this.can = canister(); this.can.position.set(0.12, 0.2, -0.3 * this.thick); this.can.rotation.set(-0.5, 0.3, 0.5); this.root.add(this.body, this.cracks, this.can); this.grow(1);
   }
   /** a chip out of it where a round went in, in its own space */

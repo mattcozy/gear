@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { nap, numb, outage, shut, working, world, type Net, type Person } from './rooms_help';
+import { nap, numb, outage, stutter, shut, working, world, type Net, type Person } from './rooms_help';
 
 afterEach(shut); const eng = (h: Person) => (h.room as unknown as { engine: { match: { clock: number } } }).engine;
 const SLOW: Partial<Net> = { direct: false, lag: 90, loss: 0.05, load: 5000 };
@@ -11,6 +11,9 @@ describe('friends whose devices are nothing alike', () => {
   });
   it('a direct line that has quietly died when the host presses start', async () => { const { w, h, G, ana } = await three(); numb(ana); await w.run(500); w.go(h); await w.run(30000); expect(await working(w, h, G)).toEqual([]); });
   it('a direct line that has quietly died when the match ends, then the next match', async () => { const { w, h, G, ana } = await three(); w.go(h); await w.run(12000); expect(await working(w, h, G)).toEqual([]); numb(ana); w.as(h, () => h.room.again()); await w.run(25000); expect(ana.room.status).toBe('lobby'); w.go(h); await w.run(15000); expect(await working(w, h, G)).toEqual([]); });
+  it('the host leaves while a line stutters: everyone hears it at once', async () => { const { w, h, G, ana } = await three(); w.go(h); await w.run(12000); stutter(ana, 1500); await w.run(100); w.as(h, () => h.room.refresh()); await w.run(1100); w.as(h, () => h.room.leave()); await w.run(4000); for (const g of G) expect(g.room.status + g.screen).toBe('offmenu'); });
+  it('lines that stutter all match long lose nothing', async () => { const { w, h, G, ana } = await three(); for (let k = 0; k < 3; k++) { w.go(h); for (let i = 0; i < 12; i++) { stutter(ana, 900 + (i % 4) * 300); await w.run(1900); w.as(ana, () => ana.room.update(w.me('Ana'))); } expect(await working(w, h, G)).toEqual([]); eng(h).match.clock = 0.1; await w.run(9000); expect(ana.room.status).toBe('lobby'); } });
+  it('joining while your own page stands still for a quarter of a minute', async () => { const { w, h } = await three(), x = w.person('Xan'); w.as(x, () => x.room.join(h.room.code, w.me('Xan'))); await w.run(100); nap(x, 15000); await w.run(20000); expect(x.room.status + x.room.note).toBe('lobby'); });
   it('two people with one name keep their own scores', async () => { const w = await world(), h = w.person('Matt'), g = w.person('Danny'); (g as { name: string }).name = 'Matt'; await w.lobby(h, [g]); expect(new Set(h.room.list.map((x) => x.name)).size).toBe(2); });
   it('asleep for a while in the lobby, in a match, as host and as guest', async () => {
     for (const ms of [6000, 20000, 45000]) for (const who of ['h', 'ana', 'ben'] as const) for (const when of ['lobby', 'match']) { const t = await three(), { w, h, G } = t; if (when === 'match') { w.go(h); await w.run(12000); } nap(t[who], ms); await w.run(ms + 1000); if (when === 'lobby') { await w.run(9000); w.go(h); } await w.run(20000); expect(await working(w, h, G), `${who} ${when} ${ms}: ${[h, ...G].map((p) => p.notes.at(-1)).join('|')}`).toEqual([]); shut(); }

@@ -27,9 +27,10 @@ export class GearFx {
   private shieldOf(k: Kept) { if (!k.shield) { k.shield = new Shield(); k.shield.root.visible = false; k.shield.root.traverse((o) => { const m = o as T.Mesh; o.castShadow = m.isMesh && !(m.material as T.Material).transparent; }); this.stage.add(k.shield.root); } return k.shield; }
   private hoodOf(k: Kept) { if (!k.hood) { k.hood = new Veiled(); k.cowl = new T.Mesh(hoodShape(), k.hood.mat); k.cowl.visible = false; k.cowl.castShadow = true; this.stage.add(k.cowl); } return k.hood; }
   /** before a match, behind the loading picture: paint the doubles, make a machine for everyone who carries one, and hand back one of everything for the hidden frame */
+  private sample: Double | null = null; private pieces: T.Object3D[] | null = null;
   rehearse(s: Scene, world: T.Scene, gun: (p: Player) => T.Group): T.Object3D[] {
     for (const p of s.match.players) { const g = p.kit.gear, k = g === 'sleeve' || g === 'arm' || g === 'hood' ? this.of(p.id) : null; if (g === 'double') paintDouble(doubleKey(s.op(p.id), s.colour(p), gunOf(p)), this.crowd, s.op(p.id), s.colour(p), gun(p), p, world); if (!k || p === s.me) continue; if (g === 'sleeve') this.shieldOf(k); else if (g === 'arm') this.armOf(p, k); else this.hoodOf(k); }
-    const out = showpieces(); if (s.match.players.some((p) => p.kit.gear === 'double')) { const d = new Double(doublePicture('')); d.set(1, 1, 0.01); out.push(d.root); } return out;
+    const out = [...(this.pieces ??= showpieces())]; if (s.match.players.some((p) => p.kit.gear === 'double')) { if (!this.sample) { this.sample = new Double(doublePicture('')); this.sample.set(1, 1, 0.01); } out.push(this.sample.root); } return out;
   }
   event(e: GameEvent, s: Scene) {
     const { match, me, hands } = s;

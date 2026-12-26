@@ -35,6 +35,8 @@ export class ViewModel {
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
   ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo, w.parts ?? []); }
+  /** between matches: keep the guns you came with and the last few you held, and free the rest. One is as heavy as a soldier */
+  forget(most = 4) { for (const [k, h] of this.guns) { if (this.guns.size <= most) break; if (h === this.now) continue; for (const g of [h.gun, h.twin?.gun]) if (g) { g.removeFromParent(); g.traverse((o) => (o as T.Mesh).geometry?.dispose()); } this.guns.delete(k); } }
   /** bring a weapon into your hands. Each one is built the first time and kept. */
   hold(id: string, camo: Camo, parts?: readonly PartId[]) {
     // without a list of parts, whichever one you already have with that finish
