@@ -17,9 +17,10 @@ import { matchBank, matchBegin, start as startProgress, whenChanged, type Gain }
 import { backUp, catchUp } from '../client/backup';
 import * as career from './career';
 import { gunsAhead } from '../art/gunpic';
-import { actionIcon, equipIcon, gearIcon, streakIcon } from './icons';
+import { actionIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
+import { partOf, type PartId } from '../sim/parts';
 import { PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Camo } from '../sim/weapons';
-import { active, addMatch, cleanName, clearRecord, gunOf, kit, profile, saveProfile } from '../client/profile';
+import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume } from '../client/audio';
 import { cue, music, setMusic } from '../client/music';
@@ -101,11 +102,14 @@ function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'p
 
 /* ---------- levels ---------- */
 /** what this match is worth so far, read off the match's own sheet */
-function summary(m: Match, me: Player): Summary { const t = m.sheet(me); return { points: t.points, minutesWithAHit: Math.min(t.seconds / 60, t.minutes.filter(Boolean).length), won: t.won }; }
-const bank = (over = false): Gain | null => { const { match: m, me } = game.state(); return lobby && m.players.length > 1 && m.rules.mode !== 'practice' ? matchBank(summary(m, me), over, (room.status !== 'off' && room.setup ? room.setup : S).skill === 'easy') : null; };
+function summary(m: Match, me: Player): Summary { const t = m.sheet(me); return { points: t.points, minutesWithAHit: Math.min(t.seconds / 60, t.minutes.filter(Boolean).length), won: t.won, gunKills: game.gunKills }; }
+const bank = (over = false): Gain | null => { const { match: m, me } = game.state(); return lobby && m.players.length > 1 && m.rules.mode !== 'practice' ? tell(matchBank(summary(m, me), over, (room.status !== 'off' && room.setup ? room.setup : S).skill === 'easy')) : null; };
+const partName = (k: string) => { const [g, p] = k.split(':'); return `${partOf(p)!.name} for the ${WEAPONS[g].name}`; };
+/** something new for a gun, said once, while you are still playing */
+const tell = (g: Gain) => { if (g.fresh.length && game.state().match.phase === 'live') game.unlocked(partName(g.fresh[0])); return g; };
 let gain: Gain | null = null, bankT = 0, risen = false;
 /** how the last match went. Shown on its own after bots, and at the top of the lobby with friends */
-let last: { word: string; score: string; kills: number; deaths: number; points: number } | null = null;
+let last: { word: string; score: string; kills: number; deaths: number; points: number; parts: string[] } | null = null;
 const rest = (): Screen => (last && room.status === 'off' ? 'results' : 'lobby');
 /** after a match: a new level is shown first */
 const home = () => { const up = risen; risen = false; if (up) void cue('level'); go(up ? 'rank' : rest()); };
@@ -114,7 +118,7 @@ const host: career.Host = { tap, modal, redraw: () => draw(), gun: wear, picks: 
 function rankPage() { const done = () => (lobby ? go(rest()) : go('menu', 'stats')); back = done; const [a, b] = career.page(host, gain, done); return frame({ cls: 'ranking', title: gain ? 'New level' : 'Pick a camo', left: a, right: b }); }
 function resultsScreen() {
   const R = last!, home = () => { lobby = null; last = null; go('menu', 'play'); }, n = (v: number, l: string) => h('div', { class: 'big' }, h('b', {}, v.toLocaleString('en-US')), h('span', {}, l)); back = home;
-  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
+  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, R.parts.length === 1 ? 'Attachment earned' : `${R.parts.length} attachments earned`), ...R.parts.slice(0, 4).map((k) => h('p', {}, svg(partIcon(k.split(':')[1] as PartId)), h('span', {}, partName(k))))) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
@@ -173,8 +177,8 @@ function startMatch() {
 game.whenOver((m, me) => {
   const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
-  const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points };
-  gain = bank(true); void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
+  const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points, parts: [] };
+  gain = bank(true); last.parts = gain?.parts ?? []; void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
   leaving = setTimeout(() => { if (room.status !== 'off') return room.again(); if (screen !== 'match') return; game.end(); home(); }, 7000);
 });
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
@@ -225,11 +229,11 @@ online.setup({ modal, item, tap, lobby: () => lobby, setLobby: (l) => { lobby = 
 addEventListener('pagehide', () => { if (screen === 'match' || screen === 'paused') bank(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'match' || screen === 'paused')) bank(); });
 whenChanged(() => { listKey = ''; if (screen === 'menu' && tab === 'stats' && !topSheet()) draw(); });
 const wearing = () => profile.loadouts.flatMap((l) => [[l.primary, l.camo1], [l.secondary, l.camo2]] as const).filter(([id, c]) => c && c !== WEAPONS[id].camo).map(([id, c]) => `${id}:${c}`);
-export function open() { void startProgress(profile.record, wearing()).then(catchUp); room.connect(); invite = /^#([A-Za-z]{4})$/.exec(location.hash)?.[1].toUpperCase() ?? ''; if (invite) history.replaceState(null, '', location.pathname + location.search); draw(); for (const src of Object.values(PICS)) new Image().src = src; }
+export function open() { void startProgress(profile.record, wearing(), fittedNow()).then(catchUp); room.connect(); invite = /^#([A-Za-z]{4})$/.exec(location.hash)?.[1].toUpperCase() ?? ''; if (invite) history.replaceState(null, '', location.pathname + location.search); draw(); for (const src of Object.values(PICS)) new Image().src = src; }
 export function resized() { if (standing()) { subject(); place(); } }
 export function step(dt: number) {
   nav.poll(dt, screen !== 'match'); music(screen !== 'match' && screen !== 'paused' && screen !== 'loading'); if (!called && screen !== 'title' && screen !== 'loading' && (menuT += dt) > 1.2) { called = true; game.soldiersHere(); /* start fetching everyone early */ } if (lobby && screen === 'lobby') paintPlayers();
-  if (screen === 'match' && (bankT += dt) > 15) { bankT = 0; if (game.state().match.phase === 'live') bank(); } if (screen === 'match' || screen === 'paused') game.advance(dt); else if (screen === 'title') game.flyover((titleT += dt), dt); else if (screen !== 'loading') studio.render(dt);
+  if (screen === 'match' && (bankT += dt) > 10) { bankT = 0; if (game.state().match.phase === 'live') bank(); } if (screen === 'match' || screen === 'paused') game.advance(dt); else if (screen === 'title') game.flyover((titleT += dt), dt); else if (screen !== 'loading') studio.render(dt);
 }
 /** tests only: show a match that was started directly */
 export const asMatch = () => { screen = 'match'; root.replaceChildren(); root.className = ''; };

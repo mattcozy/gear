@@ -2,6 +2,16 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 26', title: 'Earn it, use it', lines: [
+    'Attachments are earned now. Every gun unlocks its own with kills, starting at 5. Whatever you already had fitted stays yours, and ready-made loadouts come with theirs so you can try them first.',
+    'A killstreak you have earned comes up in the middle of the screen with the button that uses it, and reminds you if you forget. GEAR does the same at the start of each life.',
+    'Safer spawns on every map, and many more places to come back in. You should hardly ever start in front of an enemy.',
+    'Longer matches: Teams goes to 75 and Free-for-all to 30, and the host can set up to 150.',
+    'Firing from the hip spreads out the longer you hold the trigger. Aim down the sights to stay accurate.',
+    'Throwing knives are marked where they land, and anyone who carries knives can pick one up. One stuck out of reach drops to the floor.',
+    'Assault rifles are a little stronger. Shotguns are a little weaker.',
+    'Care crates and Overclock find another opening in the roof when the nearest one is blocked.',
+  ] },
   { date: 'December 25', title: 'Find a match', lines: [
     'Play against people you have never met. Press Find a match, pick Teams or Free-for-all, and you are in. Bots fill any empty places.',
     'If the host leaves, somebody else takes over in a few seconds and the scores carry on. Other players never see your internet address.',

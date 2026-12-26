@@ -8,7 +8,9 @@ import { MOST, SLOTS, cleanParts, partOf, partsFor, withParts, type Part, type P
 import { gunSlot } from '../art/gunpic';
 import { AUGMENTS, EQUIPMENT, GEARS, PLACES, STREAKS, augOf, cleanAugs, equipOf, gearOf, streakOf, threeOf, type AugmentId, type Gear, type GearId, type Place as Site, type StreakId } from '../sim/kit';
 import { KINDS, PRIMARIES, SECONDARIES, withCamo, type Category, type Weapon } from '../sim/weapons';
-import { CUSTOM, READY, active, cleanName, gunOf, profile, saveProfile, type Loadout } from '../client/profile';
+import { gunKills, ownsPart, partAt } from '../sim/levels';
+import { progress } from '../client/progress';
+import { CUSTOM, READY, active, cleanName, gunOf, profile, saveProfile, worn, type Loadout } from '../client/profile';
 
 export type Slot = 'primary' | 'secondary' | 'gear' | 'equipment' | 'augments' | 'streaks' | 'ready';
 /** which slot is open. Null shows the list alone */
@@ -39,7 +41,7 @@ function facts(bars: Bar[]) {
 }
 /** show something while a mouse, or the focus, is on it */
 const looking = (b: HTMLElement, on: () => void, off: () => void) => { if (!TOUCH) for (const e of ['pointerenter', 'focus']) b.addEventListener(e, on); if (!TOUCH) for (const e of ['pointerleave', 'blur']) b.addEventListener(e, off); return b; };
-const partsOf = (L: Loadout, k: 'primary' | 'secondary') => cleanParts(gunOf(L, k), k === 'primary' ? L.parts1 : L.parts2);
+const partsOf = (L: Loadout, k: 'primary' | 'secondary') => cleanParts(gunOf(L, k), worn(L, k));
 /** what is attached to a loadout's guns, as small pictures */
 export const mini = (L: Loadout, k: 'primary' | 'secondary') => { const on = partsOf(L, k); return on.length ? h('div', { class: 'mini', role: 'img', 'aria-label': 'With ' + on.map((id) => partOf(id)!.name).join(', ') }, ...on.map((id) => svg(partIcon(id)))) : null; };
 /** the three a few years ahead of everything else */
@@ -102,12 +104,12 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
     /* attachments: four places on the gun, and what fits the one that is open */
     const fits = partsFor(bare), places = SLOTS.filter(([s]) => fits.some((p) => p.slot === s)), place = places.some(([s]) => s === at.place) ? at.place : places[0][0], here = (s: Place) => on.map((id) => partOf(id)!).find((p) => p.slot === s), full = (p: Part) => on.length >= MOST && !here(p.slot);
     const without = (id: PartId) => on.filter((x) => x !== id), look = (p: Part) => { if (on.includes(p.id)) bars.show(withParts(bare, without(p.id)), w); else if (full(p)) bars.show(bare, withParts(bare, [p.id])); else { const was = here(p.slot); bars.show(w, withParts(bare, [...(was ? without(was.id) : on), p.id])); } };
-    const press = (p: Part) => { at.look = p.id; if (on.includes(p.id)) fit(without(p.id)); else if (full(p)) { at.extra = p.id; changed(); } else { const was = here(p.slot); fit([...(was ? without(was.id) : on), p.id]); } };
-    const steady = () => { const p = at.look && partOf(at.look); if (p && fits.includes(p) && (on.includes(p.id) || at.extra === p.id)) look(p); else rest(); }; steady();
+    const mine = (p: Part) => !custom || ownsPart(progress(), bare.id, p.id), press = (p: Part) => { at.look = p.id; if (!mine(p)) { at.extra = null; changed(); return; } if (on.includes(p.id)) fit(without(p.id)); else if (full(p)) { at.extra = p.id; changed(); } else { const was = here(p.slot); fit([...(was ? without(was.id) : on), p.id]); } };
+    const steady = () => { const p = at.look && partOf(at.look); if (p && fits.includes(p) && (on.includes(p.id) || at.extra === p.id || !mine(p))) look(p); else rest(); }; steady();
     const spots = h('div', { class: 'turns places', role: 'group', 'aria-label': 'Places on the gun' }, ...places.map(([s, name]) => { const p = here(s); return h('button', { class: 'opt' + (s === place ? ' on' : '') + (p ? ' has' : ''), 'data-k': 'place ' + s, 'data-first': s === place && !at.extra, 'aria-pressed': String(s === place), onclick: tap(() => { at.place = s; at.extra = at.look = null; changed(); }) }, p ? svg(partIcon(p.id)) : h('i', { class: 'none' }), h('small', {}, name), h('span', {}, p?.name ?? 'Empty')); }));
     const extra = at.extra && partOf(at.extra);
     if (extra) return made(spots, h('div', { class: 'swap', role: 'alert' }, h('p', {}, h('b', {}, 'Three is the most a gun can carry.'), ` Take one off to make room for the ${extra.name}.`), ...on.map((id, i) => h('button', { class: 'plain', 'data-k': 'off ' + id, 'data-first': !i, onclick: tap(() => { at.look = extra.id; fit([...without(id), extra.id]); }) }, svg(partIcon(id)), h('span', {}, `Take off ${partOf(id)!.name}`))), h('button', { class: 'plain quiet', 'data-k': 'as is', onclick: tap(() => { at.extra = at.look = null; changed(); }) }, 'Leave it as it is')));
-    return made(spots, h('div', { class: 'opts parts' }, ...fits.filter((p) => p.slot === place).map((p) => { const b = opt('part ' + p.id, p.name, on.includes(p.id), () => press(p), svg(partIcon(p.id))); b.removeAttribute('data-first'); b.append(h('div', {}, h('small', {}, p.about), ' ', h('small', { class: p.cost ? 'cost' : '' }, p.cost ? h('b', {}, 'But: ') : null, p.cost || 'No downside.')), h('em', {}, on.includes(p.id) ? 'On' : '')); if (AHEAD.includes(p.id)) b.classList.add('ahead'); return looking(b, () => look(p), steady); })));
+    return made(spots, h('div', { class: 'opts parts' }, ...fits.filter((p) => p.slot === place).map((p) => { const b = opt('part ' + p.id, p.name, on.includes(p.id), () => press(p), svg(partIcon(p.id))); b.removeAttribute('data-first'); b.append(h('div', {}, h('small', {}, p.about), ' ', h('small', { class: p.cost ? 'cost' : '' }, p.cost ? h('b', {}, 'But: ') : null, p.cost || 'No downside.')), h('em', {}, on.includes(p.id) ? 'On' : '')); if (AHEAD.includes(p.id)) b.classList.add('ahead'); if (!mine(p)) { const need = partAt(bare.id, p.id), k = Math.min(need, gunKills(progress(), bare.id)); b.classList.add('locked'); b.setAttribute('aria-label', `${p.name}, locked. ${k} of ${need} kills with the ${bare.name}`); b.style.setProperty('--k', String(k / need)); b.querySelector('em')!.replaceChildren(h('b', {}, `${k} / ${need}`), h('small', {}, 'kills')); } return looking(b, () => look(p), steady); })));
   }
   if (slot === 'gear') {
     // thirteen at once, and one place that says everything about the one being looked at

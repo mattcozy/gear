@@ -58,7 +58,7 @@ describe('online', () => {
   it('attachments travel with a kit, small, and a guest can only claim what fits', () => {
     const g = withParts(withCamo(WEAPONS.m4, 'gold'), ['lens', 'silencer', 'feed']), k = kitOf([g, withParts(PISTOL, ['laser'])]), sent = JSON.parse(JSON.stringify(plain(k))); expect(sent.guns[0]).toHaveLength(3); expect(readKit(sent).guns[0]).toBe(g); expect(readKit(sent).guns[1].parts).toEqual(['laser']);
     expect(readKit({ guns: [['ripper', 'red', sent.guns[0][2]]] }).guns[0].parts).toEqual(['feed']); for (const n of [undefined, 'dot', ['dot', 'mag'], -4, 1e12, NaN, 255]) { const w = readKit({ guns: [['m4', 'red', n]] }).guns[0]; expect((w.parts ?? []).length).toBeLessThanOrEqual(3); expect(w.magazine).toBeLessThan(45); }
-    expect(NET.version).toBe(18);
+    expect(NET.version).toBe(19);
   });
   it('fitted guns stay in step over a bad line: the feed, the legs, the lens and what is dropped', () => {
     const g = pair(6, 0.05, 4, () => kitOf([withParts(WEAPONS.ruin, ['lens', 'mag', 'bipod']), withParts(WEAPONS.pistol, ['mag', 'laser'])])), [e, foe] = g.ends, jumps: number[] = []; for (let t = 0; t < 60; t++) g.step(() => ({})); e.c.onFix = (j) => jumps.push(j); const fixes = g.host.stats(e.p)!.fixes;

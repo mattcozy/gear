@@ -67,14 +67,18 @@ export class Strikes {
   /** where something would go if you called it now, looking this way */
   spot(p: Player, id: StreakId, yaw: number, pitch: number): Spot {
     const S = this.m.space, M = this.m.map, falls = id === 'care' || id === 'overclock', far = id === 'turncoat' ? 5 : id === 'gridlock' ? 16 : 28, r = id === 'overclock' ? 0.95 : id === 'care' ? 0.6 : 0.4, tall = id === 'overclock' ? 2.6 : 1.3;
-    const e = eyeOf(p), d = forwardOf(yaw, pitch), t = Math.max(0, Math.min(S.ray(e, d, far).t, far) - 0.35), at = { x: e.x + d.x * t, y: e.y + d.y * t, z: e.z + d.z * t }; at.x = clamp(at.x, r + 0.4 - M.halfX, M.halfX - r - 0.4), at.z = clamp(at.z, r + 0.4 - M.halfZ, M.halfZ - r - 0.4); const gap = falls && M.gaps ? [...M.gaps].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : null;
-    if (gap) { at.x = clamp(at.x, gap.x - gap.w / 2 + r, gap.x + gap.w / 2 - r); at.z = clamp(at.z, gap.z - gap.d / 2 + r, gap.z + gap.d / 2 - r); at.y = Math.min(at.y, M.solids.some((q) => q.kind === 'ceiling' && q.soft && Math.hypot(q.x - gap.x, q.z - gap.z) < 0.1) ? 2 : Math.max(2, S.ground(at.x, at.z) + 0.1)); }
+    const e = eyeOf(p), d = forwardOf(yaw, pitch), t = Math.max(0, Math.min(S.ray(e, d, far).t, far) - 0.35), at = { x: e.x + d.x * t, y: e.y + d.y * t, z: e.z + d.z * t }; at.x = clamp(at.x, r + 0.4 - M.halfX, M.halfX - r - 0.4), at.z = clamp(at.z, r + 0.4 - M.halfZ, M.halfZ - r - 0.4); const aimed = { ...at }; let missed: Spot | null = null;
+    // indoors it comes through an opening: the nearest one with room under it
+    for (const gap of falls && M.gaps ? [...M.gaps].sort((a, b) => Math.hypot(a.x - aimed.x, a.z - aimed.z) - Math.hypot(b.x - aimed.x, b.z - aimed.z)).slice(0, 4) : [null]) {
+    Object.assign(at, aimed); if (gap) { at.x = clamp(at.x, gap.x - gap.w / 2 + r, gap.x + gap.w / 2 - r); at.z = clamp(at.z, gap.z - gap.d / 2 + r, gap.z + gap.d / 2 - r); at.y = Math.min(at.y, M.solids.some((q) => q.kind === 'ceiling' && q.soft && Math.hypot(q.x - gap.x, q.z - gap.z) < 0.1) ? 2 : Math.max(2, S.ground(at.x, at.z) + 0.1)); }
     // the nearest place with room for it, within a couple of steps
     for (let ring = 0; ring <= (gap ? 8 : 5); ring++) for (let k = 0; k < (ring ? 10 : 1); k++) {
       const a = (k / 10) * 6.283, x = at.x + Math.cos(a) * ring * 0.45, z = at.z + Math.sin(a) * ring * 0.45, y = S.floor(x, at.y + 0.1, z, 0.35, 0.1); if (Math.abs(x) > M.halfX - r - 0.3 || Math.abs(z) > M.halfZ - r - 0.3 || S.blocked(x, y, z, tall, 0.3, r)) continue;
       if (gap && (Math.abs(x - gap.x) > gap.w / 2 - r || Math.abs(z - gap.z) > gap.d / 2 - r)) continue; if (falls ? S.ray({ x, y: y + 0.4, z }, { x: 0, y: 1, z: 0 }, 60).t < 60 : !S.clear(e, { x, y: y + 0.5, z })) continue; return { x, y, z, ok: true };
     }
-    return { ...at, y: S.floor(at.x, at.y + 0.1, at.z, 0.35, 0.1), ok: false };
+    missed ??= { ...at, y: S.floor(at.x, at.y + 0.1, at.z, 0.35, 0.1), ok: false };
+    }
+    return missed!;
   }
   private botSpot(p: Player, id: StreakId): Spot | null { const q = this.nearest(p, p); if (id === 'care' || id === 'turncoat' || !q) return [0, 1.5, 3, 4.5].map((a) => this.spot(p, id, p.yaw + a, -0.6)).find((s) => s.ok) ?? null; const s = this.spot({ ...q, height: q.height }, id, this.random() * 6.28, -1.2); return s.ok ? s : null; }
 

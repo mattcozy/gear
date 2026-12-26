@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { join } from '../src/client/progress';
+import { blank as blankSave } from '../src/sim/levels';
 import { Bot, NORMAL, outfit } from '../src/sim/bot';
 import { DOCKYARD } from '../src/sim/dockyard';
 import type { GameMap } from '../src/sim/dockyard';
@@ -91,6 +93,8 @@ describe('bots and attachments', () => {
 });
 
 describe('saved loadouts', () => {
+  // attachments are earned with kills: this player has plenty
+  beforeAll(() => join({ ...blankSave(), by: { 'dev-0001': { p: 0, g: Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, 500])) } } }));
   const old = { name: 'Matt', loadouts: [{ name: 'One', primary: 'm4', secondary: 'pistol', camo1: 'gold', equipment: 'mine', augments: ['carbon', null, null], gear: 'stim', streaks: ['signal', 'care', 'hound'] }], active: 0, record: { kills: 7 } };
   it('an old save loads untouched, with nothing attached', () => { const p = readProfile(structuredClone(old)); expect(p.loadouts[0]).toMatchObject({ ...old.loadouts[0], parts1: [], parts2: [] }); expect(p.record.kills).toBe(7); expect(gunOf(p.loadouts[0], 'primary')).toBe(withCamo(WEAPONS.m4, 'gold')); });
   it('attachments are saved for each gun and cleaned on the way in', () => { const s: any = structuredClone(old); Object.assign(s.loadouts[0], { parts1: ['mag', 'dot', 'lens', 'choke', 7], parts2: ['laser'] }); const l = readProfile(s).loadouts[0]; expect(l.parts1).toEqual(['dot', 'mag']); const g = gunOf(l, 'primary'); expect(g).toMatchObject({ camo: 'gold', parts: ['dot', 'mag'], magazine: 44 }); expect(kit(l).guns[1].parts).toEqual(['laser']); expect(readProfile(JSON.parse(JSON.stringify({ loadouts: [l] }))).loadouts[0]).toEqual(l); expect(gunOf(l, 'primary')).toBe(g); });

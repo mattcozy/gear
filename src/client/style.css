@@ -171,3 +171,21 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 body:has(#hud[data-seat=gunner]) > canvas { filter: grayscale(1) contrast(1.35) brightness(1.05); }
 @media (orientation: landscape) { #hud[data-seat=nest] .seat .read { top: 50%; left: calc(50% - 45vmin - 42px); translate: -50% -50%; } #hud[data-seat=nest] .read b { font-size: 40px; min-height: 0; } }
 @media (max-height: 480px) { .spot b { font-size: 19px; } .seat .read { top: calc(62px + var(--t)); gap: 1px; } .read b { font-size: 32px; min-height: 32px; } }
+
+/* ---------- what you can use right now ----------
+   Anything ready is solid amber with a beating edge and the button that uses it. The edge is its own layer, so it costs nothing to animate */
+#hud kbd { font: 700 15px/1 'Saira Condensed'; color: var(--ink); background: var(--paper); border-radius: 3px; padding: 2px 6px 3px; min-width: 20px; text-align: center; } #hud kbd:empty { display: none; }
+#hud:not(.touching) .runs { left: auto; top: auto; right: calc(22px + var(--r)); bottom: calc(108px + var(--b)); gap: 9px; } #hud:not(.touching) .run { width: 54px; height: 54px; } #hud:not(.touching) .run svg { width: 32px; height: 32px; }
+.run kbd { position: absolute; left: 50%; top: -11px; translate: -50% 0; } #hud:not(.touching) .slots { bottom: calc(22px + var(--b)); } .slot { overflow: visible; } .slot kbd { position: absolute; left: 50%; top: -11px; translate: -50% 0; } .slot.spent kbd { display: none; }
+.run.next { opacity: 1; border-color: var(--hazard); } .run.next em { color: var(--hazard); }
+.run.have::after, .slot.gear.have::after, .tb.gear.have::after { content: ''; position: absolute; inset: -6px; border: 3px solid var(--hazard); border-radius: 8px; pointer-events: none; animation: beat 1.3s ease-out infinite; will-change: transform, opacity; } .tb.gear.have::after { border-radius: 50%; inset: -7px; animation-duration: 2.2s; } .slot.gear.have::after { animation-duration: 2.2s; }
+@keyframes beat { 0% { transform: scale(.94); opacity: 1; } 70%, 100% { transform: scale(1.22); opacity: 0; } }
+#hud.touching .run.have { width: 58px; height: 58px; } #hud.touching .run.have svg { width: 35px; height: 35px; }
+.offer { left: 50%; bottom: 30%; translate: -50% 0; display: none; align-items: center; gap: 14px; padding: 9px 20px 10px 12px; border: 0; border-left: 5px solid var(--ink); border-radius: 4px; background: var(--hazard); color: var(--ink); font: 500 20px/1.1 'Saira Condensed'; text-align: left; white-space: nowrap; }
+.offer.on { display: flex; animation: offer .28s cubic-bezier(.2, 1.5, .4, 1); } @keyframes offer { from { transform: scale(1.35); opacity: 0; } }
+.offer .gi, .offer svg { width: 50px; height: 50px; margin: 0; flex: none; } .offer .w { stroke: var(--ink); } .offer .d { fill: var(--ink); } .offer b { display: block; font: 700 32px/1 'Saira Condensed'; } .offer span { display: block; margin-top: 4px; font-weight: 700; } #hud .offer kbd { font-size: 18px; background: var(--ink); color: var(--paper); }
+.offer.soft { background: #14181ae0; color: var(--paper); border-left-color: var(--hazard); padding-block: 6px 7px; } .offer.soft :is(.gi, svg) { width: 38px; height: 38px; } .offer.soft b { font-size: 24px; } .offer.soft .w { stroke: var(--hazard); } .offer.soft .d { fill: var(--hazard); } #hud .offer.soft kbd { background: var(--hazard); color: var(--ink); }
+#hud.touching .offer { pointer-events: auto; bottom: 36%; } #hud.touching .offer b { font-size: 26px; } #hud.touching .offer.soft b { font-size: 21px; } @media (orientation: portrait) { #hud.touching .offer { bottom: 38%; } } @media (max-height: 480px) { #hud.touching .offer { bottom: 25%; } #hud.touching .offer :is(.gi, svg) { width: 38px; height: 38px; } }
+#hud:is(.gone, .flying, .placing) .offer, #hud.gone:not(.touching) .runs, #hud:has(.final.on) :is(.offer, .runs, .found) { visibility: hidden; }
+.found { left: 0; top: 0; opacity: 0; display: grid; justify-items: center; color: var(--hazard); font: 700 14px/1 'Saira Condensed'; filter: drop-shadow(0 1px 2px #000); } .found .gi { width: 28px; height: 28px; } .found .w { stroke: var(--paper); }
+@media (prefers-reduced-motion: reduce) { :is(.run, .slot, .tb).have::after { animation: none; opacity: .9; } .offer.on { animation: none; } }

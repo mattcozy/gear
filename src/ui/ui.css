@@ -211,3 +211,7 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 @media (max-height: 520px) and (max-width: 760px) { .six.opts { grid-template-columns: 1fr 1.22fr; } #ui .six small { line-height: 1.02; } .two .six.opts { gap: .25rem; } }
 .six .opt > span { grid-area: 1 / 2; } .six .opt > div { grid-area: 2 / 2; }
 @media (max-height: 520px) { #ui .fit-one .sites :is(small, span) { font-size: .9375rem; line-height: 1; } #ui .fit-one .sites .opt { height: 2.75rem; padding: 0 .1rem .1rem; gap: 0; } }
+
+/* an attachment this gun hasn't earned yet: how far along it is */
+#ui .parts .opt.locked { background-image: linear-gradient(90deg, #d9a22a30 calc(var(--k, 0) * 100%), #0000 0); } .parts .locked :is(.ico, span, div) { opacity: .62; } #ui .parts .locked em { display: grid; justify-items: end; line-height: 1; color: #ffc94f; font-style: normal; } .parts .locked em b { font-size: 1.1875rem; white-space: nowrap; }
+.panel.earned { display: grid; gap: .3rem; justify-items: start; } .earned p { display: flex; align-items: center; gap: .6rem; font-weight: 700; } .earned .ico { width: 2.2rem; height: 2.2rem; color: #ffc94f; }

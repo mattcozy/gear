@@ -30,7 +30,7 @@ const RETICLE: Record<string, string> = {
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
-  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em></div><div class="slot gear"><b></b><em></em><i></i></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em><kbd></kbd></div><div class="slot gear"><b></b><em></em><i></i><kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
   btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
   /** your rank icon, set as a match starts */ badge = '';
   /** the GEAR slot: ready, going on, running down, or used */
@@ -47,12 +47,37 @@ export class Hud {
   private runs = add('runs'); private seeker = add('seeker', '<i></i><i></i><i></i><i></i><b></b><span>Fire to split</span>'); private runText = '';
   /** what this life has earned so far, and what is ready to use. The fourth is one from a crate */
   private streaks(me: Player) {
-    const has = me.kit.streaks, key = [me.streak, me.earned, has, me.bonus].join('/'); if (key === this.runText) return; this.runText = key;
+    const has = me.kit.streaks, key = [me.streak, me.earned, has, me.bonus, this.device].join('/'); if (key === this.runText) return; this.runText = key;
     for (let i = 0; i < 4; i++) {
       const e = this.runs.children[i] as HTMLElement, s = i < 3 ? streakOf(has[i]) : STREAKS[me.bonus - 1], n = i < 3 ? me.earned[i] : 1; e.classList.toggle('off', !s); if (!s) continue;
-      if (e.dataset.s !== s.id) { e.dataset.s = s.id; e.setAttribute('aria-label', s.name); e.innerHTML = streakIcon(s.id) + '<em></em>'; }
-      e.classList.toggle('have', n > 0); e.style.setProperty('--k', String(Math.min(1, me.streak / s.kills))); e.children[1].textContent = n > 1 ? '×' + n : n ? '' : String(Math.max(0, s.kills - me.streak) || '');
+      if (e.dataset.s !== s.id) { e.dataset.s = s.id; e.setAttribute('aria-label', s.name); e.innerHTML = streakIcon(s.id) + '<em></em><kbd></kbd>'; }
+      e.classList.toggle('have', n > 0); e.classList.toggle('next', !n && s.kills - me.streak === 1); e.children[2].textContent = n > 0 ? this.key(me, i) : ''; e.style.setProperty('--k', String(Math.min(1, me.streak / s.kills))); e.children[1].textContent = n > 1 ? '×' + n : n ? '' : String(Math.max(0, s.kills - me.streak) || '');
     }
+  }
+  /** what to press for a killstreak. A controller has two ways in: right for the biggest you hold, left for the smallest */
+  private key(me: Player, i: number) { if (this.device === 'touch') return ''; if (this.device === 'mouse') return String(3 + i); const on = [...me.earned.map((n, k) => (n > 0 ? k : -1)), me.bonus ? 3 : -1].filter((k) => k >= 0), all = on.filter((k) => k < 3), best = all.length ? all[all.length - 1] : 3, low = all.length ? all[0] : 3; return i === best ? '►' : i === low ? '◄' : ''; }
+  /* ---------- the offer: something of yours is ready, and this is how to use it ----------
+     It comes up in the middle when you earn a streak, again when you come back to life still holding one, and now and then while it goes unused. GEAR gets the same at the start of each life. */
+  private offerBox = document.createElement('button'); private offerT = 0; private offered = -2; private idleT = 0; private lived = false; /** a streak has been waiting: played once, softly */ onWaiting: () => void = () => {}; onGear: () => void = () => {};
+  offer(i: number, seconds = 5, again = false) {
+    const me = this.me; if (!me || this.root.classList.contains('flying')) return; const G = gearOf(me.kit.gear), s = i < 0 ? null : i < 3 ? streakOf(me.kit.streaks[i]) : STREAKS[me.bonus - 1]; if (i >= 0 && !s) return; const B = this.offerBox, k = i < 0 ? (this.device === 'mouse' ? 'Q' : 'LB') : this.key(me, i), t = this.device === 'touch';
+    this.offered = i; this.offerT = seconds; this.idleT = 0; B.innerHTML = `${i < 0 ? gearIcon(G.id) : streakIcon(s!.id)}<div><b>${i < 0 ? G.name : s!.name}</b><span>${t ? 'Tap to use' : k ? `Press <kbd>${k === '►' ? 'D-pad ►' : k === '◄' ? 'D-pad ◄' : k}</kbd>` : 'Ready'}</span></div>`; B.className = 'abs offer on' + (i < 0 || again ? ' soft' : '');
+  }
+  private hush() { if (this.offered === -2) return; this.offered = -2; this.offerT = 0; this.offerBox.classList.remove('on'); }
+  private me: Player | null = null;
+  /** once a frame: when to speak up, and when to stop */
+  private offers(me: Player, live: boolean, dt: number) {
+    this.me = me; if (!me.alive || !live || this.root.classList.contains('flying') || this.root.classList.contains('placing')) { this.hush(); this.lived = me.alive && this.lived && live; this.idleT = 0; return; }
+    const holds = me.bonus && !me.earned.some((n) => n > 0) ? 3 : me.earned.reduce((a, n, i) => (n > 0 ? i : a), -1);
+    if (!this.lived) { this.lived = true; if (holds >= 0) this.offer(holds, 3.5, true); else if (me.power > 0) this.offer(-1, 3); }
+    if (this.offerT > 0) { const i = this.offered, gone = i < 0 ? me.power <= 0 || me.rig >= 0 || me.active > 0 : i < 3 ? me.earned[i] <= 0 : !me.bonus; if ((this.offerT -= dt) <= 0 || gone) this.hush(); }
+    else if (holds >= 0 && (this.idleT += dt) > 20) { this.offer(holds, 3, true); this.onWaiting(); }
+  }
+  /** your throwing knives, wherever they landed, while you have room for one */
+  private spots: HTMLElement[] = [];
+  knives(m: Match, me: Player, cam: T.PerspectiveCamera, w: number, h: number) {
+    let i = 0; const v = this.v; if (me.alive && m.phase === 'live' && me.kit.equipment === 'tknife' && me.gear < (me.kit.augments.includes('harness') ? 2 : 1)) for (const t of m.things) { if (t.kind !== 'tknife' || t.stuck < 0 || i >= this.spots.length) continue; const d = Math.hypot(t.x - me.x, t.z - me.z); if (d > 40) continue; v.set(t.x, t.y + 0.35, t.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue; const e = this.spots[i++], s = Math.round(d) + ' m'; if (e.children[1].textContent !== s) e.children[1].textContent = s; e.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; e.style.opacity = me.aim > 0.5 ? '.35' : '1'; }
+    for (; i < this.spots.length; i++) this.spots[i].style.opacity = '0';
   }
   private seat = add('seat', '<svg class="reticle" viewBox="-100 -100 200 200"></svg><div class="read"><b></b><div><small></small><i></i></div></div><p></p>'); private seatText = '';
   /** what you are flying, driving or aiming, or null for your own eyes */
@@ -118,10 +143,11 @@ export class Hud {
   private clearMedals() { this.queue = []; while (this.shownMeds.length) this.dropMedal(0); this.ptsT = 0; this.pts.classList.remove('on'); }
   constructor(private gm: GameMap, private pad: HTMLElement) {
     const touch = pad;
-    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.hot, this.seat, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.spot, this.box, this.hiss, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run off'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); } this.spot.children[2].addEventListener('pointerdown', (e) => { e.preventDefault(); this.onCancel(); });
+    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.hot, this.seat, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.spot, this.offerBox, this.box, this.hiss, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run off'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); } this.spot.children[2].addEventListener('pointerdown', (e) => { e.preventDefault(); this.onCancel(); });
     // one small square of static, drawn once
     const n = document.createElement('canvas'); n.width = n.height = 96; const q = n.getContext('2d')!, d = q.createImageData(96, 96); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = Math.random() * 235; } q.putImageData(d, 0, 0); this.root.style.setProperty('--static', `url(${n.toDataURL()})`);
-    this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } this.plan = this.drawPlan();
+    this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } for (let i = 0; i < 4; i++) { const t = add('found', equipIcon('tknife') + '<span></span>'); this.spots.push(t); this.root.append(t); }
+    this.offerBox.type = 'button'; this.offerBox.tabIndex = -1; this.offerBox.className = 'abs offer'; this.offerBox.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.offerT <= 0) return; const i = this.offered; this.hush(); if (i === -1) this.onGear(); else this.onStreak(i); }); this.plan = this.drawPlan();
   }
   private drawPlan() {
     const S = 8, c = document.createElement('canvas'); c.width = (this.gm.halfX * 2 + 4) * S; c.height = (this.gm.halfZ * 2 + 4) * S; const g = c.getContext('2d')!; g.scale(S, S); g.translate(this.gm.halfX + 2, this.gm.halfZ + 2);
@@ -145,7 +171,7 @@ export class Hud {
   empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number, far = false) { this.blips.set(p.id, { x: p.x, z: p.z, t: now, far }); }
-  reset(team: number, rules: Rules) { this.newMatch = true; this.clearMedals(); this.gearText = this.runText = ''; this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
+  reset(team: number, rules: Rules) { this.newMatch = true; this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
   scope(on: boolean, gun = '') { this.lens.classList.toggle('on', on); if (on && this.lens.dataset.gun !== gun) this.lens.dataset.gun = gun; }
   count(n: number) { if (n === this.counted) return; this.counted = n; this.timer.textContent = n > 0 ? String(n) : ''; if (n > 0 && n < 4) sound.tick(); }
   result(t: string, m: Match, me: Player) { this.say('', 0); this.clearMedals(); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }
@@ -177,7 +203,7 @@ export class Hud {
       if (B) { rounds(B.reload.children[0], B.reload.children[1]); B.swap.textContent = me.weapon.name; B.swap.classList.toggle('long', me.weapon.name.length > 9); B.equip.innerHTML = equipIcon(e.id) + (many && `<em>${many}</em>`); }
       for (const q of B ? [slot, B.equip] : [slot]) { q.setAttribute('aria-label', e.name); q.classList.toggle('have', me.gear > 0); q.classList.toggle('spent', me.gear <= 0); }
     }
-    this.gearSlot(me, device); this.runMedals(dt);
+    this.gearSlot(me, device); this.runMedals(dt); this.offers(me, match.phase === 'live', dt); if (this.keyed !== device) { this.keyed = device; [...this.slots.children].forEach((e, i) => { e.querySelector('kbd')!.textContent = device === 'mouse' ? 'GQ'[i] : device === 'pad' ? ['RB', 'LB'][i] : ''; }); }
     if (B) {
       B.reload.style.setProperty('--k', me.reload > 0 ? (1 - me.reload / (me.reloadAll || 1)).toFixed(2) : '0');
       if (this.held !== !!me.cling) { this.held = !!me.cling; B.jump.innerHTML = actionIcon(this.held ? 'drop' : 'jump'); B.jump.setAttribute('aria-label', this.held ? 'Drop' : 'Jump'); B.jump.classList.toggle('drop', this.held); }
@@ -190,7 +216,7 @@ export class Hud {
     this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';
     if (Q.trim < 1 || (this.turn = !this.turn)) this.radar(match, me, x, z, yaw);
   }
-  private turn = false;
+  private turn = false; private keyed = '';
   private radar(match: Match, me: Player, x: number, z: number, yaw: number) {
     const size = this.map.clientWidth || 150, dpr = Math.min(2, devicePixelRatio || 1), px = Math.round(size * dpr); if (this.map.width !== px) this.map.width = this.map.height = px;
     const g = this.g, k = (px / 34), P = this.plan; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.fillStyle = '#14181ab8'; g.fillRect(0, 0, px, px); g.save(); g.translate(px / 2, px * 0.56); g.rotate(yaw); g.scale(k, k); g.translate(-x, -z); g.globalAlpha = 0.9; g.drawImage(P, -this.gm.halfX - 2, -this.gm.halfZ - 2, this.gm.halfX * 2 + 4, this.gm.halfZ * 2 + 4); g.globalAlpha = 1;

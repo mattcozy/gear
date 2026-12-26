@@ -1,8 +1,8 @@
 // Your level on this device: three copies, each with a checksum, merged on the way in. Nobody gets reset.
-import { blank, canPick, merge, pack, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
+import { blank, canPick, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
 import type { Camo } from '../sim/weapons';
 
-const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old';
+const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 /** true only if it is really there afterwards */
 const put = (k: string, v: string) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; } };
@@ -34,12 +34,14 @@ function earn(points: number, guns: Record<string, number> = {}) {
 }
 
 /** call once when the page opens. `before` is what this device had done before levels existed */
-export async function start(before: { kills: number; matches: number }, wearing: string[] = []) {
+export async function start(before: { kills: number; matches: number }, wearing: string[] = [], fitted: string[] = []) {
   save = blank(); frozen = false; const had = !!get(DEV); dev = device(); const a = takeIn(get(A)), b = takeIn(get(B)); tell();
   const c = takeIn(await third()); if (frozen) { tell(); return; }
   const owed = Number(get(OWED)) || 0; if (owed > 0) { mine(owed); try { localStorage.removeItem(OWED); } catch { /* private mode */ } }
   if (!a && !b && !c) { const w = recordWorth(before); if (w > 0) save.by['r-' + dev] = { p: w, g: {} }; save.kept = [...new Set(wearing)].sort(); }
-  if (!a || !b || !c || owed || !had) write(true); else tell();
+  // attachments used to be free. Whatever was on a gun when that changed stays yours
+  const gift = !get(FITTED) && fitted.length > 0; if (gift) save.kept = [...new Set([...save.kept, ...fitted])].sort(); put(FITTED, '1');
+  if (!a || !b || !c || owed || !had || gift) write(true); else tell();
 }
 export const progress = () => save;
 export const rank = (): Rank => rankOf(save);
@@ -50,16 +52,17 @@ export function join(other: Save) { sync(); save = merge(save, other); write(tru
 
 /* ---------- a match ---------- */
 let paid = 0, paidGuns: Record<string, number> = {}, from: Rank = rankOf(save);
-export interface Gain { from: Rank; to: Rank; points: number }
+export interface Gain { from: Rank; to: Rank; points: number; /** attachments earned this match, as 'gun:attachment', and the ones that are news since the last time anyone asked */ parts: string[]; fresh: string[] }
+let had: string[] = [], told: string[] = [];
 /** `ticket` names an online match and your place in it, so dropping out and coming back is never paid twice, even after a reload */
 let ticket = '';
-export function matchBegin(t = '') { from = rankOf(save); if (t && t === ticket) return; ticket = t; paid = 0; paidGuns = {}; if (t) try { const [was, n, g] = JSON.parse(sessionStorage.getItem('gear.paid') ?? '[]'); if (was === t) { paid = n; paidGuns = g; } } catch { /* start from nothing */ } }
+export function matchBegin(t = '') { from = rankOf(save); if (t && t === ticket) return; had = told = partsOwned(save); ticket = t; paid = 0; paidGuns = {}; if (t) try { const [was, n, g] = JSON.parse(sessionStorage.getItem('gear.paid') ?? '[]'); if (was === t) { paid = n; paidGuns = g; } } catch { /* start from nothing */ } }
 const keepTicket = () => { if (ticket) try { sessionStorage.setItem('gear.paid', JSON.stringify([ticket, paid, paidGuns])); } catch { /* not here */ } };
 /** Bank what this match has earned so far. Call it as often as you like: only what is new gets added.
     Nothing earned is lost by leaving early or closing the page; only the win waits for the end. */
 export function matchBank(s: Summary, over: boolean, easy = false): Gain {
   const due = Math.max(0, worth({ ...s, won: over && s.won }, easy) - paid), guns: Record<string, number> = {}; for (const [k, n] of Object.entries(s.gunKills ?? {})) if (n > (paidGuns[k] ?? 0)) { guns[k] = n - (paidGuns[k] ?? 0); paidGuns[k] = n; }
-  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); keepTicket(); } const to = rankOf(save); if (to.level > from.level) askToStay(); return { from, to, points: paid };
+  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); keepTicket(); } const to = rankOf(save); if (to.level > from.level) askToStay(); const now = partsOwned(save), fresh = now.filter((k) => !told.includes(k)); told = now; return { from, to, points: paid, parts: now.filter((k) => !had.includes(k)), fresh };
 }
 let asked = false;
 /** ask the browser not to tidy our storage away. It may say no */

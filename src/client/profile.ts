@@ -2,6 +2,8 @@
 import { EQUIPMENT, GEARS, USUAL, cleanAugs, kitOf, threeOf, type AugmentId, type EquipId, type GearId, type Kit, type StreakId } from '../sim/kit';
 import { operatorOf, type OperatorId } from '../art/operators';
 import { cleanParts, withParts, type PartId } from '../sim/parts';
+import { ownsPart } from '../sim/levels';
+import { progress } from './progress';
 import { PRIMARIES, SECONDARIES, WEAPONS, isCamo, withCamo, type Camo, type Weapon } from '../sim/weapons';
 
 /** no camo saved means the gun's own look */
@@ -30,7 +32,10 @@ export const profile: Profile = load();
 /** a different gun lets go of whatever doesn't fit it */
 export function saveProfile() { for (const l of profile.loadouts) { l.parts1 = cleanParts(WEAPONS[l.primary], l.parts1); l.parts2 = cleanParts(WEAPONS[l.secondary], l.parts2); } try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch { /* private mode */ } }
 export const active = (): Loadout => (profile.active < CUSTOM ? profile.loadouts[profile.active] : READY[profile.active - CUSTOM]);
-export const gunOf = (l: Loadout, k: 'primary' | 'secondary'): Weapon => { const w = WEAPONS[l[k]], one = k === 'primary'; return withParts(withCamo(w, (one ? l.camo1 : l.camo2) ?? w.camo), one ? l.parts1 : l.parts2); };
+/** what is really on the gun: only attachments it has earned. Ready-made loadouts come with theirs, so you can try before you earn */
+export const worn = (l: Loadout, k: 'primary' | 'secondary'): PartId[] => { const ids = k === 'primary' ? l.parts1 : l.parts2; return READY.includes(l) ? ids : ids.filter((id) => ownsPart(progress(), l[k], id)); };
+export const fittedNow = () => profile.loadouts.flatMap((l) => [...l.parts1.map((p) => `${l.primary}:${p}`), ...l.parts2.map((p) => `${l.secondary}:${p}`)]);
+export const gunOf = (l: Loadout, k: 'primary' | 'secondary'): Weapon => { const w = WEAPONS[l[k]], one = k === 'primary'; return withParts(withCamo(w, (one ? l.camo1 : l.camo2) ?? w.camo), worn(l, k)); };
 export const kit = (l = active()): Kit => kitOf([gunOf(l, 'primary'), gunOf(l, 'secondary')], l.equipment, l.augments.filter((a): a is AugmentId => !!a), l.gear, l.streaks);
 export function clearRecord() { profile.record = blank(); saveProfile(); }
 export function addMatch(m: { won: boolean; draw: boolean; kills: number; deaths: number; headshots: number; shots: number; hits: number }) { const r = profile.record; r.matches++; if (m.draw) r.draws++; else if (m.won) r.wins++; else r.losses++; r.kills += m.kills; r.deaths += m.deaths; r.headshots += m.headshots; r.shots += m.shots; r.hits += m.hits; saveProfile(); }
