@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { nap, numb, outage, shut, working, world, type Net, type Person } from './rooms_help';
 
-afterEach(shut);
+afterEach(shut); const eng = (h: Person) => (h.room as unknown as { engine: { match: { clock: number } } }).engine;
 const SLOW: Partial<Net> = { direct: false, lag: 90, loss: 0.05, load: 5000 };
 async function three(a: Partial<Net> = {}, b: Partial<Net> = {}, c: Partial<Net> = SLOW, seed = 1) { const w = await world({ seed }), h = w.person('Host', a), G = [w.person('Ana', b), w.person('Ben', c)]; await w.lobby(h, G); return { w, h, G, ana: G[0], ben: G[1] }; }
 const boards = (P: Person[]) => P.map((p) => p.room.list.map((g) => g.name).join());
@@ -18,4 +18,24 @@ describe('friends whose devices are nothing alike', () => {
   it('the network goes away and comes back', async () => {
     for (const ms of [3000, 12000, 30000]) for (const who of ['h', 'ana', 'ben'] as const) for (const when of ['lobby', 'match']) { const t = await three(), { w, h, G } = t; if (when === 'match') { w.go(h); await w.run(12000); } outage(t[who], ms); await w.run(ms + 1000); if (when === 'lobby') { await w.run(25000); w.go(h); } await w.run(30000); expect(await working(w, h, G), `${who} ${when} ${ms}: ${[h, ...G].map((p) => p.notes.at(-1)).join('|')}`).toEqual([]); shut(); }
   }, 120000);
+  it('joining, leaving and coming back at bad moments', async () => {
+  const out: string[] = [];
+  for (const [what, act] of Object.entries({
+    'late joiner while host loads': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[], x: Person) => { h.net.load = 8000; w.go(h); await w.run(3000); w.as(x, () => x.room.join(h.room.code, w.me(x.name))); await w.run(20000); return working(w, h, [...G, x]); },
+    'late joiner mid match': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[], x: Person) => { w.go(h); await w.run(15000); w.as(x, () => x.room.join(h.room.code, w.me(x.name))); await w.run(12000); return working(w, h, [...G, x]); },
+    'joiner just after the end': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[], x: Person) => { w.go(h); await w.run(15000); eng(h).match.clock = 0.1; await w.run(3000); w.as(x, () => x.room.join(h.room.code, w.me(x.name))); await w.run(9000); if (x.room.status !== 'lobby' || h.room.status !== 'lobby') return ['status ' + x.room.status + h.room.status]; w.go(h); await w.run(15000); return working(w, h, [...G, x]); },
+    'joiner one tick before the end': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[], x: Person) => { x.net.load = 5000; w.go(h); await w.run(15000); w.as(x, () => x.room.join(h.room.code, w.me(x.name))); await w.run(1500); eng(h).match.clock = 0.1; await w.run(20000); if (x.room.status !== 'lobby') return ['status ' + x.room.status]; w.go(h); await w.run(15000); return working(w, h, [...G, x]); },
+    'start pressed twice': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(300); w.go(h); await w.run(20000); return working(w, h, G); },
+    'guest leaves while loading and comes back': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(700); w.as(G[0], () => G[0].room.leave()); await w.run(3000); w.as(G[0], () => G[0].room.join(h.room.code, w.me(G[0].name))); await w.run(15000); return working(w, h, G); },
+    'guest leaves and comes straight back': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(15000); const c = h.room.code; w.as(G[1], () => { G[1].room.leave(); G[1].room.join(c, w.me(G[1].name)); }); await w.run(15000); return working(w, h, G); },
+    'host leaves while everyone loads': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(700); w.as(h, () => h.room.leave()); await w.run(9000); return G.filter((g) => g.room.status !== 'off' || g.screen !== 'menu' || !/host left/.test(g.room.note)).map((g) => g.name + ' ' + g.room.status + g.screen + g.room.note); },
+    'host leaves, hosts again, friends rejoin': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(15000); w.as(h, () => h.room.leave()); await w.run(3000); await w.lobby(h, G); w.go(h); await w.run(15000); return working(w, h, G); },
+    'host pulls the plug at the end screen': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(15000); eng(h).match.clock = 0.1; await w.run(2000); outage(h, 1e8); h.asleep = true; await w.run(120000); return G.filter((g) => g.room.status !== 'off').map((g) => g.name + ' ' + g.room.status); },
+    'host vanishes mid match': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(15000); outage(h, 1e8); h.asleep = true; await w.run(120000); return G.filter((g) => g.room.status !== 'off').map((g) => g.name + ' ' + g.room.status); },
+    'guest away through a whole match end and next start': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { w.go(h); await w.run(15000); nap(G[0], 30000); await w.run(3000); eng(h).match.clock = 0.1; await w.run(9000); w.go(h); await w.run(40000); return working(w, h, G); },
+    'desk down for five minutes in the lobby, then a new friend': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[], x: Person) => { outage(h, 120000); await w.run(400000); w.as(x, () => x.room.join(h.room.code, w.me(x.name))); await w.run(5000); return x.room.status === 'lobby' ? [] : [x.room.status + ' ' + x.room.note + ' host ' + h.room.status + h.room.code]; },
+    'five matches in a row': async (w: Awaited<ReturnType<typeof world>>, h: Person, G: Person[]) => { for (let i = 0; i < 5; i++) { w.go(h); await w.run(15000); const b = await working(w, h, G, 4); if (b.length) return [i + ': ' + b]; eng(h).match.clock = 0.1; await w.run(9000); } return [h, ...G].filter((p) => p.overs !== 5).map((p) => p.name + ' overs ' + p.overs); },
+  })) { const w = await world(), h = w.person('Host'), G = [w.person('Ana'), w.person('Ben', { direct: false, lag: 90, loss: 0.05, load: 4000 })], x = w.person('Xan'); await w.lobby(h, G); const bad = await act(w, h, G, x); if (bad.length) out.push(what + ': ' + bad.join('; ')); shut(); }
+  expect(out).toEqual([]);
+}, 120000);
 });
