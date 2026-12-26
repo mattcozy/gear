@@ -2,6 +2,14 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 26', title: 'Every gun rebuilt, fifteen new camos', lines: [
+    'All thirteen older guns rebuilt to match the newest ones: brushed steel, worn edges, real screws and seams, chipped paint. You hold them closer and see more of them.',
+    'Fifteen new camos. Ten to earn on each gun with that gun, and five for every gun from all your kills together. Press a locked one to see it on your gun and how many kills are left.',
+    'Everyone sees your real camo now, on the gun you carry and on the one you drop.',
+    'Four new attachments: Holographic sight, Muzzle brake, Quick mag and Angled grip. They come after the ones you already earned.',
+    'Reloading no longer covers the middle of the screen.',
+    'Fixed: soldiers could be invisible for a while after a match started, and you could come back facing a wall.',
+  ] },
   { date: 'December 26', title: 'Four new guns, and multiplayer fixed', lines: [
     'Fixed: in a match with other people, whoever loaded fastest could end up standing still for everyone else, unable to hurt anyone or be hurt.',
     'Xbox: if the browser refuses to start 3D graphics, the game now keeps trying and starts by itself. Your device always gets the newest version.',
