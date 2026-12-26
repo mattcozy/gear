@@ -4,6 +4,7 @@ import { h } from './dom';
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
   { date: 'December 26', title: 'Four new guns, and multiplayer fixed', lines: [
     'Fixed: in a match with other people, whoever loaded fastest could end up standing still for everyone else, unable to hurt anyone or be hurt.',
+    'Fixed: a friend could be left behind in the lobby when the host started, or stuck in a match that had ended. Leaving and coming straight back works too.',
     'FAMAS: full auto, half rifle and half submachine gun. AN-94: the first two rounds of every burst leave together.',
     'Intermission: a fast sniper that hits hard. One hit kills, and it kicks like it.',
     'STRGR: a tiny full-auto for your second slot. Earn Dual wield and carry one in each hand.',
