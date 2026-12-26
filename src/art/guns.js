@@ -1,6 +1,6 @@
 // The five guns, modelled from Matt's sketches. Side outlines are traced as [u, y] points, where u is metres toward the muzzle.
 import { T, glow, rbox, Batch, paint, cloth } from './materials.js';
-import { earnedCoat, stillOf } from './camos';
+import { earnedCoat, stillOf, stripOf } from './camos';
 import { isEarned } from '../sim/weapons';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -258,15 +258,12 @@ export function stillCamo(k) {
 }
 /** a flat sample of a camo for the menus */
 export function camoPicture(k) {
+  // the earned ones are painted small, without making the real thing
+  if (isEarned(k)) return stripOf(k).toDataURL();
   const c = document.createElement('canvas');
   c.width = 132;
   c.height = 48;
   const x = c.getContext('2d');
-  // the earned ones are painted small, without making the real thing. Half a tile, so it is the size it looks on a gun
-  if (isEarned(k)) {
-    x.drawImage(stillOf(k, 192), 0, 0, 144, 52, 0, 0, 132, 48);
-    return c.toDataURL();
-  }
   const m = CAMO(k);
   x.drawImage(m.map.image, 0, 0, m.map.image.width, m.map.image.height, 0, 0, 132, 132);
   if (m.emissiveMap) {

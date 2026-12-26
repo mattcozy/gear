@@ -104,11 +104,14 @@ function shell(u: number, v: number) { const p = plates(u, v, 9, 15, 166); retur
 /** a value that has to wrap round the tile, folded so that its two ends meet */
 function frac01(x: number) { return abs(frac(x) * 2 - 1); }
 
-const canvas = (n: number, f: Look) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d')!, im = x.createImageData(n, n), d = im.data; for (let j = 0, i = 0; j < n; j++) for (let k = 0; k < n; k++, i += 4) { const q = f((k + 0.5) / n, (j + 0.5) / n); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; } x.putImageData(im, 0, 0); return c; };
+const canvas = (n: number, f: Look, w = n, h = n) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), d = im.data; for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i += 4) { const q = f((k + 0.5) / n, (j + 0.5) / n); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; } x.putImageData(im, 0, 0); return c; };
 const frozen = (E: Coat): Look => { const g = E.glow; if (!g) return E.at; const h = hex(g.hue), [f, , p, b] = g.wave; return (u, v) => { const [r, s, l] = g.at(u, v), w = (b + (1 - b) * (0.5 + 0.5 * sin(TAU * s * f)) ** p) * r * g.k * 255; let q = E.at(u, v); if (g.liquid) q = mix(TAR, q, step(0.47, 0.5, l)); return [min(255, q[0] + h[0] / 255 * w), min(255, q[1] + h[1] / 255 * w), min(255, q[2] + h[2] / 255 * w)]; }; };
 /** one tile, standing still, with its light painted in: for menus and for guns seen from outside */
 const stills = new Map<string, HTMLCanvasElement>();
 export function stillOf(k: Earned, n = 128): HTMLCanvasElement { const key = k + n; let c = stills.get(key); if (!c) stills.set(key, (c = canvas(n, frozen(COATS[k])))); return c; }
+
+/** a strip of it for a button: half a tile across, so it is the size it looks on a gun, and quick enough to paint fifteen at once */
+export const stripOf = (k: Earned) => canvas(264, frozen(COATS[k]), 132, 48);
 
 /* ---------- the five that move share one clock and one shader, whatever they are ---------- */
 const clock = { value: 0 }, calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
