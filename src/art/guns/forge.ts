@@ -12,7 +12,7 @@ import type { PartId } from '../../sim/parts';
 export type P2 = [number, number, number?];
 type V3 = [number, number, number];
 /** what a piece is made of: a shared material, its own shade, and how bright its edges have worn */
-export interface Ink { mat: T.Material; c: T.Color; edge: number }
+export interface Ink { mat: T.Material; c: T.Color; edge: number; /** paint: what shows where the edges have chipped */ chip?: T.Color }
 const BASE = '#c8c8c8', LIFT = 1 / new T.Color(BASE).r;
 const made = new Map<string, T.Material>();
 const shared = (key: string, from: () => T.Material, set: Partial<T.MeshStandardMaterial> = {}) => { let m = made.get(key); if (!m) { m = from().clone(); Object.assign(m, { vertexColors: true }, set); made.set(key, m); } return m; };
@@ -29,6 +29,18 @@ function brushLines() {
 }
 const drawn = (rough: number) => { const m = gunmetal(BASE, rough).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; };
 export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => drawn(0.36), { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
+/** real paint over steel: a dull coat, thin where it has been handled, with small chips down to the metal, scratches and oily dirt. Chipped bare along its edges */
+export function painted(hex: string, lite = false): Ink {
+  if (lite) return { ...brushed(hex, 1.2), c: tone(hex) };
+  return { mat: shared('paint' + hex, () => {
+    const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d')!; let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, all = (f: (a: number, b: number) => void, a: number, b: number) => { for (const p of [0, -n, n]) for (const q of [0, -n, n]) if (a + p > -90 && a + p < n + 90 && b + q > -90 && b + q < n + 90) f(a + p, b + q); };
+    x.fillStyle = hex; x.fillRect(0, 0, n, n); for (let i = 0; i < 70; i++) { const w = 26 + r() * 62, dark = r() < 0.72, k = 0.05 + r() * 0.1; all((a, b) => { const g = x.createRadialGradient(a, b, 0, a, b, w); g.addColorStop(0, dark ? `rgba(22,18,14,${k})` : `rgba(190,180,165,${k * 0.6})`); g.addColorStop(1, 'rgba(22,18,14,0)'); x.fillStyle = g; x.fillRect(a - w, b - w, w * 2, w * 2); }, r() * n, r() * n); }
+    for (let i = 0; i < 1500; i++) { x.fillStyle = r() < 0.6 ? 'rgba(10,8,6,.13)' : 'rgba(255,240,220,.07)'; x.fillRect(r() * n, r() * n, 1 + r() * 1.6, 1 + r() * 1.6); }
+    for (let i = 0; i < 26; i++) { const w = 1.4 + r() * r() * 7, P = Array.from({ length: 7 }, (_, j) => [Math.cos(j * 0.9) * w * (0.5 + r() * 0.9) * 1.5, Math.sin(j * 0.9) * w * (0.5 + r() * 0.7)]); all((a, b) => { for (const [d, col] of [[1.1, 'rgba(18,14,12,.75)'], [0, '#8d9296']] as const) { x.fillStyle = col; x.beginPath(); for (const [u, v] of P) x.lineTo(a + u, b + v + d); x.fill(); } }, r() * n, r() * n); }
+    x.lineCap = 'round'; for (let i = 0; i < 12; i++) { const l = 30 + r() * 110, d = (r() - 0.5) * 26; all((a, b) => { x.strokeStyle = 'rgba(150,152,152,.6)'; x.lineWidth = 0.9; x.beginPath(); x.moveTo(a, b); x.lineTo(a + l, b + d); x.stroke(); }, r() * n, r() * n); }
+    const m = drawn(0.62), t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; if (m.map) m.map = t; else m.color.set(hex); m.roughnessMap = null; m.metalnessMap = null; return m;
+  }, { color: new T.Color(1, 1, 1), roughness: 0.66, metalness: 0.18, envMapIntensity: 0.9 }), c: new T.Color(1, 1, 1), edge: 1.1, chip: new T.Color('#a3a9ad').multiply(new T.Color(1 / new T.Color(hex).r, 1 / new T.Color(hex).g, 1 / new T.Color(hex).b)) };
+}
 /** the shades on the rack */
 export const inks = () => ({
   black: steel('#3b4045', 2.3), blued: steel('#31373f', 2.4), grey: steel('#565b60'), pale: steel('#9a9fa3', 1.3), ash: steel('#767d80', 1.45), bright: steel('#c9ccce', 1.1), brass: steel('#d0a04a', 1.2), copper: steel('#b5693a', 1.2),
@@ -62,6 +74,8 @@ export class Bench {
   wide = 1;
   /** dirt gathers low on each piece, in its cut edges and round its bolts, and leaves the rubbed edges bright */
   grime: boolean;
+  /** burnt powder: darkens from the first point along the gun to the second */
+  soot: [number, number] | null = null;
   constructor(readonly lite: boolean, readonly pivot: V3 = [0, 0, 0]) { this.grime = !lite; this.group.position.set(...pivot); }
   /** lay a texture straight on, shade the piece, and brighten the edges hands and slings have rubbed. `edge` tells which faces those are. */
   put(k: Ink, g: T.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, edge?: (n: T.Vector3) => boolean) {
@@ -75,7 +89,7 @@ export class Bench {
       for (let j = t; j < t + 3; j++) {
         const X = p.getX(j), Y = p.getY(j), Z = p.getZ(j); uv[j * 2] = (end ? X : Z) * s; uv[j * 2 + 1] = (end ? Y : ny > nx * 1.4 ? X : Y - Math.abs(X)) * s;
         // wear comes and goes along an edge
-        const rub = worn[t / 3] ? 1 + (k.edge - 1) * (0.45 + 0.55 * Math.sin(Z * 61 + Y * 43 + this.n) ** 2) : this.grime ? dirt[t / 3] * (hi - lo > 0.012 ? 0.66 + 0.4 * Math.min(1, (y0[j] - lo) / (hi - lo) / 0.6) : 1) : 1; col[j * 3] = k.c.r * v * rub; col[j * 3 + 1] = k.c.g * v * rub; col[j * 3 + 2] = k.c.b * v * rub;
+        const rub = worn[t / 3] ? 1 + (k.edge - 1) * (0.45 + 0.55 * Math.sin(Z * 61 + Y * 43 + this.n) ** 2) : this.grime ? dirt[t / 3] * (hi - lo > 0.012 ? 0.66 + 0.4 * Math.min(1, (y0[j] - lo) / (hi - lo) / 0.6) : 1) : 1; const burnt = this.soot ? 1 - 0.68 * Math.max(0, Math.min(1, (-Z - this.soot[0]) / (this.soot[1] - this.soot[0]))) : 1, ink = k.chip && worn[t / 3] && Math.sin(Z * 47 + Y * 31 + this.n * 1.7) > -0.55 ? k.chip : k.c, lit = v * rub * burnt; col[j * 3] = ink.r * lit; col[j * 3 + 1] = ink.g * lit; col[j * 3 + 2] = ink.b * lit;
       }
       }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.translate(-this.pivot[0], -this.pivot[1], -this.pivot[2]);

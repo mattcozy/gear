@@ -1,11 +1,11 @@
 // MP60: belt-fed. A canvas pouch hangs on the left and its linked rounds climb into the tray; the last ones run out in front of you.
 import { Group } from 'three';
-import { assemble, bared, Bench, coat, inks, type Live, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, brushed, coat, inks, type Live, type Maker, type P2 } from './forge';
 
 /** how the belt climbs, from the tray back down into the pouch */
 const PATH: [number, number][] = [[-0.006, 0.0435], [-0.021, 0.046], [-0.0345, 0.0455], [-0.0475, 0.041], [-0.0575, 0.0325], [-0.0635, 0.0215], [-0.0665, 0.009], [-0.0675, -0.004], [-0.0675, -0.0172], [-0.067, -0.0305], [-0.066, -0.0435], [-0.066, -0.0565]];
 export const mp60: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.0925, bare = bared(parts), big = parts.includes('mag') ? 1 : 0, body = coat(camo, R.park), wrap = coat(camo, R.polymer), { black, blued, grey, pale, hole, rubber, polymer, bright, canvas, strap } = R;
+  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.0925, bare = bared(parts), big = parts.includes('mag') ? 1 : 0, body = coat(camo, brushed('#5a624f', 2.1)), wrap = coat(camo, R.polymer), { black, blued, grey, pale, hole, rubber, polymer, bright, canvas, strap } = R;
   // heavy barrel, flash hider, front sight on a tall leg
   g.C(blued, [[0.16, 0], [0.16, 0.0165], [0.4, 0.0155], [0.404, 0.0135], [0.52, 0.0122], [0.524, 0.0142], [0.55, 0.0142], [0.554, 0.0115], [0.575, 0.0115], [0.575, 0]], y, 0, 24); g.birdcage(black, hole, 0.572, 0.632, y, 0.0162, 6);
   g.P(black, [[0.55, y + 0.012], [0.524, y + 0.012], [0.5335, sy - 0.016], [0.5405, sy - 0.016]], 0.0125, { r: 0.002, b: 0.0025, holes: lite ? [] : [[[0.544, y + 0.021], [0.53, y + 0.021], [0.5355, sy - 0.03], [0.539, sy - 0.03]]] }); g.F(black, [[-0.0066, sy - 0.018], [0.0066, sy - 0.018], [0.0024, sy], [-0.0024, sy]], 0.5405, 0.5335, { r: 0.0004, b: 0.0004 }); g.B(bright, 0.0028, 0.0095, 0.0008, 0, sy - 0.0054, 0.5331, 0.0003);

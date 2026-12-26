@@ -1,9 +1,9 @@
 // M4: flat-top carbine, broad in the shoulder. Four rails with ribbed covers, a wide-open rear ring, a wide charging handle and a collapsing stock.
 import { CylinderGeometry } from 'three';
-import { assemble, bared, Bench, coat, inks, ring, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, brushed, coat, inks, ring, type Maker, type P2 } from './forge';
 
 export const m4: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.097, body = coat(camo, R.black), shell = coat(camo, R.polymer), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
+  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.097, body = coat(camo, brushed('#4e555a', 2.2)), dull = brushed('#6d757a', 1.9), shell = coat(camo, R.polymer), { black, blued, grey, pale, hole, rubber, polymer, bright } = R;
   // barrel, gas block, flash hider
   g.C(blued, [[0.3, 0], [0.3, 0.0098], [0.392, 0.0098], [0.396, 0.0086], [0.412, 0.0086], [0.416, 0.0098], [0.462, 0.0098], [0.466, 0.0112], [0.474, 0.0112], [0.474, 0]], y); g.birdcage(black, hole, 0.474, 0.522, y, 0.0135);
   g.P(black, [[0.37, y - 0.016], [0.374, y + 0.018], [0.366, y + 0.03], [0.345, y + 0.03], [0.338, y - 0.016]], 0.026, { b: 0.0025 }); g.pins(pale, [[0.362, y - 0.008], [0.346, y - 0.008]], 0.0134, 0.0026); g.R(blued, 0.0045, 0.33, 0.345, y + 0.0225, 0, 10);
@@ -37,6 +37,9 @@ export const m4: Maker = (camo, lite, parts = []) => {
   g.P(body, [[-0.112, y + 0.022], [-0.13, y + 0.0225, 0.01], [-0.132, y - 0.014], [-0.112, y - 0.014]], 0.036, { r: 0.006, b: 0.007 });
   g.P(shell, [[-0.19, y + 0.026], [-0.32, y + 0.028], [-0.345, y + 0.024], [-0.353, y - 0.1, 0.012], [-0.335, y - 0.104, 0.01], [-0.29, y - 0.05, 0.03], [-0.215, y - 0.0275, 0.02], [-0.19, y - 0.02]], 0.041, { r: 0.007, b: 0.009, hr: 0.007, holes: [[[-0.265, y - 0.029], [-0.325, y - 0.03], [-0.333, y - 0.074]]] });
   g.P(shell, [[-0.2, y + 0.016], [-0.33, y + 0.016], [-0.33, y + 0.0015], [-0.2, y + 0.0015]], 0.0475, { r: 0.006, b: 0.004 }); g.P(rubber, [[-0.341, y + 0.03], [-0.358, y + 0.025, 0.008], [-0.367, y - 0.03, 0.05], [-0.366, y - 0.102, 0.01], [-0.346, y - 0.107], [-0.349, y - 0.03]], 0.044, { r: 0.005, b: 0.006 }); g.slot(hole, 0.026, 0.0075, 0.0241, y + 0.0088, -0.235); g.P(polymer, [[-0.205, y - 0.02], [-0.262, y - 0.032], [-0.262, y - 0.038], [-0.2, y - 0.0285]], 0.016, { r: 0.002 });
+  // where it has been handled: a bare steel collar behind the receiver, rubbed rims on the hand guard, a plate on the shoulder, a cut-in panel each side
+  g.C(dull, [[-0.158, 0.012], [-0.158, 0.0178], [-0.1475, 0.0178], [-0.1475, 0.012]], y + 0.004, 0, 26); g.C(dull, [[z - 0.012, 0.02], [z - 0.012, 0.0278], [z - 0.006, 0.0278], [z - 0.006, 0.02]], y, 0, 28); if (!lite) for (let i = 0; i < 6; i++) g.X(hole, 0.0026, 0.0304, 0, y + 0.004, -0.176 - i * 0.017, 12);
+  g.PP(body, [[0.004, y + 0.0215], [-0.09, y + 0.0215], [-0.098, y + 0.0165], [0.004, y + 0.0165]], 0.003, 0.0172, { r: 0.0015, b: 0.001 }); g.PP(dull, [[-0.2, y + 0.0235], [-0.206, y + 0.0265], [-0.226, y + 0.0265], [-0.232, y + 0.0235], [-0.232, y + 0.019], [-0.2, y + 0.019]], 0.003, 0.0185, { r: 0.002, b: 0.001 }); g.pins(pale, [[0.012, y + 0.006], [-0.098, y - 0.003]], 0.0186, 0.0034, hole); if (!lite) for (let i = 0; i < 5; i++) g.B(hole, 0.026, 0.0012, 0.0026, 0, y + 0.0284, -0.25 - i * 0.0085, 0.0004);
   g.wide = 1; if (!bared(parts)) {
     // front: a hair-thin post, two ears standing well clear of it
     g.P(black, [[0.334, y + 0.0335], [0.329, y + 0.0445], [0.307, y + 0.0445], [0.302, y + 0.0335]], 0.034, { r: 0.0015, b: 0.0015 }); g.F(black, [[-0.017, y + 0.042], [0.017, y + 0.042], [0.018, y + 0.0485], [0.0225, sy - 0.012, 0.012], [0.0235, sy + 0.0095, 0.002], [0.0195, sy + 0.0095, 0.002], [0.0188, sy - 0.0105, 0.012], [0.0125, y + 0.0525, 0.006], [-0.0125, y + 0.0525, 0.006], [-0.0188, sy - 0.0105, 0.012], [-0.0195, sy + 0.0095, 0.002], [-0.0235, sy + 0.0095, 0.002], [-0.0225, sy - 0.012, 0.012], [-0.018, y + 0.0485]], 0.314, 0.322, { r: 0.002, b: 0.0008 });

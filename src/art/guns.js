@@ -1,6 +1,6 @@
 // The five guns, modelled from Matt's sketches. Side outlines are traced as [u, y] points, where u is metres toward the muzzle.
 import { T, glow, rbox, paint } from './materials.js';
-import { Bench, brushed, coat, inks, ring, timber } from './guns/forge';
+import { Bench, brushed, coat, inks, painted, ring, timber } from './guns/forge';
 
 /* ---------- camos: painted once, tile cleanly, shared by every copy ---------- */
 const CAMOS = {},
@@ -810,7 +810,8 @@ export function sketchGun(i, camo, parts = [], lite = false) {
 
   /* ---- 1: Sonic Ripper, red. Stepped shell, slotted muzzle, side rail, folding grip, mag through the grip, tall ridged butt pulled right in. ---- */
   if (i === 1) {
-    const m = paintOf('red');
+    const m = paintOf('red', painted('#6e2019', lite));
+    if (!lite) b.soot = [0.03, 0.28];
     C(gm, 0.0105, 0.16, 0.225, 0.022);
     C(gm, 0.015, 0.215, 0.285, 0.022, 0.0135);
     C(hole, 0.008, 0.284, 0.286, 0.022);
@@ -1404,8 +1405,9 @@ export function sketchGun(i, camo, parts = [], lite = false) {
 
   /* ---- 4: Virtual Bucker, engraved gold. Railed handguard, six-chamber fluted drum between two plates, top strap with the sight, angular frame, stock hinge. ---- */
   if (i === 4) {
-    const m = paintOf('gold'),
+    const m = paintOf('gold', painted('#a07a1e', lite)),
       y = 0.048;
+    if (!lite) b.soot = [0.2, 0.5];
     C(m, 0.03, 0.34, 0.5, y, 0.03, 0, 26);
     C(gm, 0.034, 0.455, 0.5, y, 0.034, 0, 26);
     C(gm, 0.0355, 0.49, 0.502, y, 0.0355, 0, 26);
