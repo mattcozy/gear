@@ -7,6 +7,8 @@ import strip3 from '../audio/strikes.json';
 import strip3Url from '../audio/strikes.m4a?url';
 import strip4 from '../audio/gear.json';
 import strip4Url from '../audio/gear.m4a?url';
+import strip5 from '../audio/strgr.json';
+import strip5Url from '../audio/strgr.m4a?url';
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
@@ -45,10 +47,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
-const tapes: (AudioBuffer | null)[] = [null, null, null, null], shifts = [0, 0, 0, 0];
+const REELS = [strip, strip2, strip3, strip4, strip5] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const tapes: (AudioBuffer | null)[] = [null, null, null, null, null], shifts = [0, 0, 0, 0, 0];
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const raw = (await reels[k]) ?? (await fetch(URLS[k]).then((r) => r.arrayBuffer()).catch(() => null)); if (!raw) return;
@@ -70,7 +72,7 @@ function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander
 /** at a place in the world, or in your own ears */
 const near = (at: Vec3 | undefined, reach: number, wet: number) => place(at, reach, wet);
 const GUNS: Record<string, [name: string, reach: number, wet: number, gain: number]> = { amx27: ['rifle', 110, 0.3, 0.8], pistol: ['pistol', 90, 0.25, 0.8], ripper: ['ripper', 32, 0.04, 0.85], '769': ['shotgun', 115, 0.45, 1], snpr67: ['sniper', 150, 0.7, 1], bucker: ['thump', 70, 0.25, 0.95],
-  m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78], strgr: ['fpsmc', 85, 0.2, 0.72] };
+  m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78], strgr: ['strgr', 85, 0.2, 0.74] };
 const RIG_LOUD = 0.75;
 
 /** the six newer GEAR: how far each sound carries, how much of the place answers, how loud, and how much it varies */
@@ -83,7 +85,7 @@ export const sound = {
   device(name: string, at?: Vec3, gain = 1) { const d = DEVICES[name]; if (d) hit(near(at, d[0], d[1]), name, d[2] * gain, { wander: d[3] ?? 0.02 }); },
   /** through a silencer: the same gun with its crack taken off, a short cough of gas, and the weight of the action slamming home */
   hush(gun: string, at?: Vec3) {
-    const o = near(at, 26, at ? 0.05 : 0.03); if (!o || !ac) return; const [name, , , gain] = GUNS[gun] ?? GUNS.amx27, t = o.t, big = gun === 'snpr67' || gun === 'kar98' || gun === 'quad' ? 1.3 : gun === 'pistol' || gun === 'fpsmc' ? 0.8 : 1, lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(320, t + 0.09); g.gain.value = 0.42 * gain; lp.connect(g).connect(o.node); hit({ ...o, node: lp }, name, 1, { wander: 0.03, cut: 0.16 * big });
+    const o = near(at, 26, at ? 0.05 : 0.03); if (!o || !ac) return; const [name, , , gain] = GUNS[gun] ?? GUNS.amx27, t = o.t, big = gun === 'snpr67' || gun === 'kar98' || gun === 'quad' ? 1.3 : gun === 'pistol' || gun === 'fpsmc' || gun === 'strgr' ? 0.8 : 1, lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(320, t + 0.09); g.gain.value = 0.42 * gain; lp.connect(g).connect(o.node); hit({ ...o, node: lp }, name, 1, { wander: 0.03, cut: 0.16 * big });
     const cough = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain(); cough.buffer = noiseBuf; cf.type = 'bandpass'; cf.frequency.value = 1900 / big; cf.Q.value = 0.8; cg.gain.setValueAtTime(0.3, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.07 * big); cough.connect(cf).connect(cg).connect(o.node); cough.start(t, Math.random()); cough.stop(t + 0.1);
     const thump = ac.createOscillator(), tg = ac.createGain(); thump.frequency.setValueAtTime(128 / big, t); thump.frequency.exponentialRampToValueAtTime(46, t + 0.07); tg.gain.setValueAtTime(0.0001, t); tg.gain.exponentialRampToValueAtTime(0.75, t + 0.004); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.12 * big); thump.connect(tg).connect(o.node); thump.start(t); thump.stop(t + 0.18);
     hit(o, 'hv_in', 0.3 * big, { rate: 1.45 / big, wander: 0.05, cut: 0.09, when: 0.012 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); }
