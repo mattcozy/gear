@@ -15,6 +15,8 @@ export function move(dx: number, dy: number) {
   if (dx && now instanceof HTMLInputElement && now.type === 'range') { dx > 0 ? now.stepUp() : now.stepDown(); now.dispatchEvent(new Event('input')); return; }
   const a = now.getBoundingClientRect(), cx = a.x + a.width / 2, cy = a.y + a.height / 2; let best: HTMLElement | null = null, score = Infinity;
   for (const e of all) { if (e === now) continue; const b = e.getBoundingClientRect(), ax = dx ? (dx > 0 ? b.left - a.right : a.left - b.right) : 0, ay = dy ? (dy > 0 ? b.top - a.bottom : a.top - b.bottom) : 0, along = dx ? ax : ay; if (along < -4) continue; const off = dx ? Math.max(0, Math.abs(b.y + b.height / 2 - cy) - b.height / 2) : Math.max(0, Math.abs(b.x + b.width / 2 - cx) - b.width / 2), v = Math.max(0, along) + off * 3; if (v < score) { score = v; best = e; } }
+  // the yellow button is pinned over the end of a long list, so it is always what comes after it
+  if (!best && dy > 0) best = all.find((e) => e !== now && e.matches('.frame > .foot .go')) ?? null;
   // nothing further that way: scroll the words instead, so a controller can read to the end
   if (!best && dy) { const top = [...document.querySelectorAll('.modal')].at(-1) ?? document.getElementById('ui')!; [...top.querySelectorAll<HTMLElement>('.sheet-body,.body,.left,.right')].find((e) => e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible')?.scrollBy({ top: dy * 140 }); }
   best?.focus(); best?.scrollIntoView({ block: 'nearest' });

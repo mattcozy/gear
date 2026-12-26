@@ -26,7 +26,7 @@ export class Input {
 
   constructor(private surface: HTMLElement) {
     addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
-    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release());
+    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release()); /* a controller that ran flat or was unplugged pauses, like a console does */ addEventListener('gamepaddisconnected', () => { if (this.active && this.device === 'pad') this.onLockLost(); });
     // a controller that drops out mid-match lets go of everything and pauses, so nothing it held stays held
     addEventListener('gamepaddisconnected', () => { if (this.device !== 'pad') return; this.release(true); this.padWas = []; if (this.active) this.onLockLost(); });
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
