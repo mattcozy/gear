@@ -810,7 +810,7 @@ export function sketchGun(i, camo, parts = [], lite = false) {
 
   /* ---- 1: Sonic Ripper, red. Stepped shell, slotted muzzle, side rail, folding grip, mag through the grip, tall ridged butt pulled right in. ---- */
   if (i === 1) {
-    const m = paintOf('red', painted('#6e2019', lite));
+    const m = paintOf('red', painted('#66201a', lite));
     if (!lite) b.soot = [0.03, 0.28];
     C(gm, 0.0105, 0.16, 0.225, 0.022);
     C(gm, 0.015, 0.215, 0.285, 0.022, 0.0135);
@@ -1405,7 +1405,7 @@ export function sketchGun(i, camo, parts = [], lite = false) {
 
   /* ---- 4: Virtual Bucker, engraved gold. Railed handguard, six-chamber fluted drum between two plates, top strap with the sight, angular frame, stock hinge. ---- */
   if (i === 4) {
-    const m = paintOf('gold', painted('#a07a1e', lite)),
+    const m = paintOf('gold', painted('#8a681a', lite)),
       y = 0.048;
     if (!lite) b.soot = [0.2, 0.5];
     C(m, 0.03, 0.34, 0.5, y, 0.03, 0, 26);
