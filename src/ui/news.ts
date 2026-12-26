@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 25', title: 'Find a match', lines: [
+    'Play against people you have never met. Press Find a match, pick Teams or Free-for-all, and you are in. Bots fill any empty places.',
+    'If the host leaves, somebody else takes over in a few seconds and the scores carry on. Other players never see your internet address.',
+  ] },
   { date: 'December 25', title: 'Implants and six new GEAR', lines: [
     'Augments are implants now. Fit one in your head, one in your body and one in your hands, with six to choose from in each. If your old three shared a place, one of them stayed, so look over your loadouts.',
     'New implants: see where a shot came from, slap a grenade back, shoot through thin walls, feel it when someone aims at your back, and more.',
