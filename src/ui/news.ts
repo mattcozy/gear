@@ -8,6 +8,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Everyone sees your real camo now, on the gun you carry and on the one you drop.',
     'Four new attachments: Holographic sight, Muzzle brake, Quick mag and Angled grip. They come after the ones you already earned.',
     'Reloading no longer covers the middle of the screen.',
+    'Controller: Play now can be reached from Loadouts, and the match pauses if the controller disconnects. Small phones held sideways no longer lose the Settings button.',
     'Fixed: soldiers could be invisible for a while after a match started, and you could come back facing a wall.',
   ] },
   { date: 'December 26', title: 'Four new guns, and multiplayer fixed', lines: [
