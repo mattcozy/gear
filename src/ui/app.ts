@@ -19,7 +19,7 @@ import * as career from './career';
 import { gunsAhead } from '../art/gunpic';
 import { actionIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { partOf, type PartId } from '../sim/parts';
-import { PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Camo } from '../sim/weapons';
+import { PRIMARIES, SECONDARIES, WEAPONS, camoName, withCamo, type Camo } from '../sim/weapons';
 import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume } from '../client/audio';
@@ -66,7 +66,7 @@ const mapCard = (id: string, note: string, change?: () => void) => h(change ? 'b
 /** a row of small pictures to pick from */
 const mapPick = (get: () => string, set: (id: string) => void) => { const box = h('div', { class: 'map-pick', role: 'group', 'aria-label': 'Map' }), paint = () => [...box.children].forEach((c, i) => { const on = MAPS[i].id === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); for (const m of MAPS) box.append(h('button', { onclick: tap(() => { set(m.id); paint(); }) }, h('img', { src: PICS[m.id], alt: '' }), h('span', {}, m.name))); paint(); return box; };
 
-const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? gunOf(active(), k) : null); };
+const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
 
 /* ---------- screens ---------- */
 type Kids = (HTMLElement | null)[];
@@ -104,7 +104,7 @@ function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'p
 /** what this match is worth so far, read off the match's own sheet */
 function summary(m: Match, me: Player): Summary { const t = m.sheet(me); return { points: t.points, minutesWithAHit: Math.min(t.seconds / 60, t.minutes.filter(Boolean).length), won: t.won, gunKills: game.gunKills }; }
 const bank = (over = false): Gain | null => { const { match: m, me } = game.state(); return lobby && m.players.length > 1 && m.rules.mode !== 'practice' ? tell(matchBank(summary(m, me), over, (room.status !== 'off' && room.setup ? room.setup : S).skill === 'easy')) : null; };
-const partName = (k: string) => { const [g, p] = k.split(':'); return `${partOf(p)!.name} for the ${WEAPONS[g].name}`; };
+const partName = (k: string) => { const [g, p] = k.split(':'); return `${partOf(p)?.name ?? `${camoName(p as Camo)} camo`} for ${g === '*' ? 'every gun' : `the ${WEAPONS[g].name}`}`; };
 /** something new for a gun, said once, while you are still playing */
 const tell = (g: Gain) => { if (g.fresh.length && game.state().match.phase === 'live') game.unlocked(partName(g.fresh[0])); return g; };
 let gain: Gain | null = null, bankT = 0, risen = false;
@@ -118,7 +118,7 @@ const host: career.Host = { tap, modal, redraw: () => draw(), gun: wear, picks: 
 function rankPage() { const done = () => (lobby ? go(rest()) : go('menu', 'stats')); back = done; const [a, b] = career.page(host, gain, done); return frame({ cls: 'ranking', title: gain ? 'New level' : 'Pick a camo', left: a, right: b }); }
 function resultsScreen() {
   const R = last!, home = () => { lobby = null; last = null; go('menu', 'play'); }, n = (v: number, l: string) => h('div', { class: 'big' }, h('b', {}, v.toLocaleString('en-US')), h('span', {}, l)); back = home;
-  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, R.parts.length === 1 ? 'Attachment earned' : `${R.parts.length} attachments earned`), ...R.parts.slice(0, 4).map((k) => h('p', {}, svg(partIcon(k.split(':')[1] as PartId)), h('span', {}, partName(k))))) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
+  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */

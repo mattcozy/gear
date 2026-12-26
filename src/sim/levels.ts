@@ -1,6 +1,6 @@
 // Levels, prestige, what they unlock, and the save that holds it all. No browser calls: the backup server runs this file too.
 import { partsFor, type PartId } from './parts';
-import { CAMOS, PATTERNS, PRIMARIES, SECONDARIES, WEAPONS, type Camo } from './weapons';
+import { CAMOS, MARKS, PATTERNS, PRIMARIES, RARES, SECONDARIES, WEAPONS, type Camo } from './weapons';
 
 /* ---------- the curve: about an hour from 1 to 30 for an average player ---------- */
 export const TOP = 30, MOST = 10;
@@ -73,13 +73,19 @@ const every = { pick: 0, gold: 0 }; for (const w of GUNS) for (const [c] of CAMO
 const per = (kind: 'gold' | 'pick', upTo: number) => Math.ceil((steps(kind, upTo) * every[kind]) / steps(kind, TOP));
 /** how many picks a level brings */
 export const picksAt = (level: number) => { const k = rewardAt(level)?.kind; return k === 'gold' || k === 'pick' ? per(k, level) - per(k, level - 1) : 0; };
+/* ---------- camos earned by kills: ten on each gun with that gun, five for every gun with all of them together ---------- */
+export const gunKills = (s: Save, gun: string) => Object.values(s.by).reduce((n, e) => n + (e.g[gun] ?? 0), 0);
+export const allKills = (s: Save) => GUNS.reduce((n, w) => n + gunKills(s, w.id), 0);
+/** kills a camo takes, and whether they count with every gun. null for the ones that come another way */
+export const killsFor = (c: Camo): { kills: number; every: boolean } | null => { const m = MARKS.find(([k]) => k === c), r = RARES.find(([k]) => k === c); return m ? { kills: m[2], every: false } : r ? { kills: r[2], every: true } : null; };
+/** what kills have brought so far, as 'gun:camo', or '*:camo' for every gun */
+export const marksOwned = (s: Save) => [...GUNS.flatMap((w) => { const k = gunKills(s, w.id); return MARKS.filter(([, , at]) => k >= at).map(([c]) => `${w.id}:${c}`); }), ...RARES.filter(([, , at]) => allKills(s) >= at).map(([c]) => `*:${c}`)];
 export const owns = (s: Save, gun: string, camo: Camo) => {
-  if (GUNS.find((w) => w.id === gun)?.camo === camo) return true; const at = arrives(camo), r = rankOf(s), key = `${gun}:${camo}`;
+  if (GUNS.find((w) => w.id === gun)?.camo === camo) return true; const k = killsFor(camo); if (k) return s.kept.includes(`${gun}:${camo}`) || (k.every ? allKills(s) : gunKills(s, gun)) >= k.kills; const at = arrives(camo), r = rankOf(s), key = `${gun}:${camo}`;
   return s.kept.includes(key) || (at ? (at.prestige ? r.prestige >= at.prestige : r.prestige > 0 || r.level >= at.level!) : s.picks.includes(key));
 };
 /* ---------- attachments: every gun earns its own, by kills with that gun, in the order the menu shows them ---------- */
 export const PART_KILLS = [5, 12, 20, 32, 48, 70, 100];
-export const gunKills = (s: Save, gun: string) => Object.values(s.by).reduce((n, e) => n + (e.g[gun] ?? 0), 0);
 /** kills this gun needs for this attachment */
 export const partAt = (gun: string, id: PartId) => { const i = WEAPONS[gun] ? partsFor(WEAPONS[gun]).findIndex((p) => p.id === id) : -1; return i < 0 ? Infinity : PART_KILLS[i]; };
 /** `kept` also holds whatever was already on a gun before attachments had to be earned */

@@ -1,5 +1,5 @@
 // Your level on this device: three copies, each with a checksum, merged on the way in. Nobody gets reset.
-import { blank, canPick, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
+import { blank, canPick, marksOwned, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
 import type { Camo } from '../sim/weapons';
 
 const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
@@ -52,17 +52,17 @@ export function join(other: Save) { sync(); save = merge(save, other); write(tru
 
 /* ---------- a match ---------- */
 let paid = 0, paidGuns: Record<string, number> = {}, from: Rank = rankOf(save);
-export interface Gain { from: Rank; to: Rank; points: number; /** attachments earned this match, as 'gun:attachment', and the ones that are news since the last time anyone asked */ parts: string[]; fresh: string[] }
-let had: string[] = [], told: string[] = [];
+export interface Gain { from: Rank; to: Rank; points: number; /** attachments and camos earned this match, as 'gun:thing' ('*' for every gun), and the ones that are news since the last time anyone asked */ parts: string[]; fresh: string[] }
+const earned = (s: Save) => [...partsOwned(s), ...marksOwned(s)]; let had: string[] = [], told: string[] = [];
 /** `ticket` names an online match and your place in it, so dropping out and coming back is never paid twice, even after a reload */
 let ticket = '';
-export function matchBegin(t = '') { from = rankOf(save); if (t && t === ticket) return; had = told = partsOwned(save); ticket = t; paid = 0; paidGuns = {}; if (t) try { const [was, n, g] = JSON.parse(sessionStorage.getItem('gear.paid') ?? '[]'); if (was === t) { paid = n; paidGuns = g; } } catch { /* start from nothing */ } }
+export function matchBegin(t = '') { from = rankOf(save); if (t && t === ticket) return; had = told = earned(save); ticket = t; paid = 0; paidGuns = {}; if (t) try { const [was, n, g] = JSON.parse(sessionStorage.getItem('gear.paid') ?? '[]'); if (was === t) { paid = n; paidGuns = g; } } catch { /* start from nothing */ } }
 const keepTicket = () => { if (ticket) try { sessionStorage.setItem('gear.paid', JSON.stringify([ticket, paid, paidGuns])); } catch { /* not here */ } };
 /** Bank what this match has earned so far. Call it as often as you like: only what is new gets added.
     Nothing earned is lost by leaving early or closing the page; only the win waits for the end. */
 export function matchBank(s: Summary, over: boolean, easy = false): Gain {
   const due = Math.max(0, worth({ ...s, won: over && s.won }, easy) - paid), guns: Record<string, number> = {}; for (const [k, n] of Object.entries(s.gunKills ?? {})) if (n > (paidGuns[k] ?? 0)) { guns[k] = n - (paidGuns[k] ?? 0); paidGuns[k] = n; }
-  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); keepTicket(); } const to = rankOf(save); if (to.level > from.level) askToStay(); const now = partsOwned(save), fresh = now.filter((k) => !told.includes(k)); told = now; return { from, to, points: paid, parts: now.filter((k) => !had.includes(k)), fresh };
+  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); keepTicket(); } const to = rankOf(save); if (to.level > from.level) askToStay(); const now = earned(save), fresh = now.filter((k) => !told.includes(k)); told = now; return { from, to, points: paid, parts: now.filter((k) => !had.includes(k)), fresh };
 }
 let asked = false;
 /** ask the browser not to tidy our storage away. It may say no */
