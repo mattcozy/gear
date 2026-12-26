@@ -195,7 +195,7 @@ export class Room {
   private play(on: boolean) { this.playing = on; this.tell({ t: 'play', on }); }
   private finish(all: Facts, sheet: MatchSheet | null, scores: number[]) { const c = this.client; if (!c || this.status === 'lobby') return; this.sheet = sheet; c.facts(all); c.match.scores = scores; c.match.phase = 'over'; this.onOver(sheet); }
   /** a new loadout, name or operator */
-  update(me: Me) { this.me = me; if (this.hosting) { if (this.engine && !this.engine.over) this.engine.kitNext(this.body, me.kit); this.refresh(); } else this.peers.get(0)?.pipe?.sure({ t: 'me', ...this.card() }); }
+  update(me: Me) { this.me = this.pub ? { ...me, name: decent(me.name) } : me; if (this.hosting) { if (this.engine && !this.engine.over) this.engine.kitNext(this.body, me.kit); this.refresh(); } else this.peers.get(0)?.pipe?.sure({ t: 'me', ...this.card() }); }
   side(team: number) { if (this.hosting) { this.hostTeam = team; this.refresh(); } else this.peers.get(0)?.pipe?.sure({ t: 'side', team }); }
   /** the host takes everyone back to the lobby */
   again() { if (!this.hosting) return; this.settle(); this.all({ t: 'lobby' }); this.toLobby(); }
