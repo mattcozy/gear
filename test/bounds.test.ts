@@ -54,3 +54,6 @@ describe('nobody is ever moved further than they could go', () => {
     }
   }, 60000);
 });
+describe('coming back', () => {
+  it('nobody spawns with their nose against a wall', () => { for (const map of MAPS) { const m = new Match(map, rng(3), open); for (const s of map.spawns) { const yaw = m.facing(s); expect(m.space.ray({ x: s.x, y: s.y + MOVE.eye, z: s.z }, { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, 6).t, `${map.id} ${s.x}, ${s.z}`).toBeGreaterThan(1.99); } } });
+});
