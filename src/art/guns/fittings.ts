@@ -26,7 +26,7 @@ const MOUNTS: Record<string, Mount> = {
   snpr67: { sight: { y: 0.0815, u: -0.075, w: 0.034, eye: 0.37 }, muzzle: { y: 0.042, u: 0.6, r: 0.0192, can: 0.0285, long: 0.27, look: 'slab', bar: 0.16, style: 'chambers' }, feed: { at: [0.047, -0.06, 0], w: 0.05, l: 0.112 }, scope: { y: 0.13, u: 0.24, r: 0.0395 } },
   kar98: { sight: { y: 0.0655, u: -0.055, w: 0.024, eye: 0.4 }, muzzle: { y: 0.042, u: 0.642, r: 0.0098, can: 0.0185, long: 0.21, look: 'plain', bar: 0.14, style: 'chambers' }, feed: { at: [0.004, -0.0095, 0], w: 0.047, l: 0.12 }, scope: { y: 0.122, u: 0.222, r: 0.0238 } },
   bucker: { sight: { y: 0.1365, u: -0.03, w: 0.034 }, fuse: [0.052, 0.137, 0] },
-  strgr: { sight: { y: 0.0505, u: -0.012, w: 0.028, eye: 0.33, k: 0.95 }, muzzle: { y: 0.022, u: 0.2085, r: 0.0155, can: 0.0225, long: 0.13, look: 'square', bar: 0.045, style: 'heavy' }, laser: [0.142, -0.022, -0.0265] },
+  strgr: { sight: { y: 0.0495, u: -0.05, w: 0.028, eye: 0.29 }, muzzle: { y: 0.053, u: 0.229, r: 0.0162, can: 0.0225, long: 0.13, look: 'square', bar: 0.045, style: 'heavy' }, laser: [0.11, 0.016, 0.0275] },
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
 };
 const RISE = 0.0355, WARM = '#ff8b2e';

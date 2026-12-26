@@ -17,7 +17,7 @@ export type ReloadStyle = 'mag' | 'pistol' | 'break' | 'bolt' | 'drum' | 'rig';
 export type Cue = [at: number, name: string, gain: number];
 export interface Hold {
   /** hip position: right, down, forward */
-  hip: [number, number, number]; aimZ: number; rh: number[]; lh: number[]; muzzle: number[];
+  hip: [number, number, number]; /** and how it is turned there: up, left, over */ tilt?: [number, number, number]; aimZ: number; rh: number[]; lh: number[]; muzzle: number[];
   /** how far in front of the chest other people hold it */
   ahead: number; reload: ReloadStyle;
   /** how hard it shoves your hands, how fast it settles, and how much it twists */
@@ -39,7 +39,7 @@ export const HOLDS: Record<string, Hold> = {
 };
 export const holdOf = (id: string) => HOLDS[id] ?? HOLDS.amx27;
 /** a gun in each hand is held a little wider, and has its own way to reload */
-export const heldOf = (w: { id: string; parts?: readonly PartId[] }): Hold => { const H = holdOf(w.id); if (!w.parts?.includes('dual')) return H; let t = twins.get(w.id); if (!t) twins.set(w.id, (t = { ...H, hip: [0.128, -0.158, -0.37], cues: PAIR_CUES, cuesEmpty: PAIR_CUES })); return t; };
+export const heldOf = (w: { id: string; parts?: readonly PartId[] }): Hold => { const H = holdOf(w.id); if (!w.parts?.includes('dual')) return H; let t = twins.get(w.id); if (!t) twins.set(w.id, (t = { ...H, hip: [H.hip[0] + 0.02, H.hip[1], H.hip[2]], cues: PAIR_CUES, cuesEmpty: PAIR_CUES })); return t; };
 /** Dual wield, laid out to be looked at: one gun, and the other behind and above it */
 export function pairOf(a: T.Group, b: T.Group): T.Group { const g = new T.Group(); b.position.set(0.07, 0.075, -0.075); b.rotation.set(0.13, 0, 0); g.add(a, b); return g; }
 const twins = new Map<string, Hold>();
@@ -51,7 +51,7 @@ export function wholeGun(id: string, camo: Camo, lite = false, parts: Parts = []
   const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[]) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
   const own = made || bared(parts) ? null : irons(id, lite); if (own) group.add(own.group);
   const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number]); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
-  const s = fitted?.sight; return { group, made, fitted, live: own?.live, mag: u.mag ?? none, bolt: u.bolt ?? none, eye: s ? { x: s.x, y: s.y, z: s.aimZ } : { x: own?.sx ?? 0, y: own?.sy ?? made?.sy ?? u.sy, z: own?.aimZ ?? holdOf(id).aimZ }, mz: fitted?.muzzle ?? mz };
+  const s = fitted?.sight; return { group, made, fitted, live: own?.live, mag: u.mag ?? none, bolt: u.bolt ?? none, eye: s ? { x: s.x, y: s.y, z: s.aimZ } : { x: own?.sx ?? made?.sx ?? 0, y: own?.sy ?? made?.sy ?? u.sy, z: own?.aimZ ?? holdOf(id).aimZ }, mz: fitted?.muzzle ?? mz };
 }
 export const buildGun = (id: string, camo?: Camo, lite = false, parts: Parts = []): T.Group => wholeGun(id, camo ?? 'issue', lite, parts).group;
 /** where shots leave a gun other people carry, and where its laser starts (null without one) */

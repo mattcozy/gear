@@ -11,7 +11,7 @@ import { GearView } from './gearview';
 import { CallIn } from './callin';
 import type { EquipId } from '../sim/kit';
 
-const HAND_FOV = 58;
+const HAND_FOV = 58, LEVEL = [0, 0, 0];
 interface Held { gun: T.Group; mag: T.Group; bolt: T.Group; left: T.Group; right: T.Group; whole: Whole; mz: number[]; hold: Hold; pistol: boolean; rig?: Rig; /** Dual wield: the one in your left hand */ twin?: { gun: T.Group; rig: Rig; whole: Whole } }
 import type { Camo, Weapon } from '../sim/weapons';
 import { has as fitted, type PartId } from '../sim/parts';
@@ -114,12 +114,12 @@ export class ViewModel {
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;
 if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
 
-    const tall = this.cam.aspect < 1 ? 0.62 : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1;
+    const tall = this.cam.aspect < 1 ? 0.62 : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1, tl = H.tilt ?? LEVEL, hip = (1 - a) * (1 - tip) * (1 - this.run * 0.6);
     // with a gun in each hand, whatever the left hand is busy with sends that gun down out of sight
     if (W) { const busy = Math.min(1, Math.max(busyHand, low - this.slung > 0.01 ? low : 0, cut, this.lone ? 1 : 0)); this.stow += (busy - this.stow) * k(busy > this.stow ? 24 : 14); }
     const stand = (g: T.Group, q: number, kick: number, twist: number, G: readonly number[] | undefined, stow: number, near: number) => {
-      g.position.set(q * (m(H.hip[0] * tall, -N.whole.eye.x) - near * 0.014) + bx - this.sx * 0.45 - q * (rn * 0.035 + this.wall * 0.03), m(H.hip[1], -N.whole.eye.y) + by + this.sy * 0.35 - rn * 0.04 - this.raise * 0.3 + tip * (N.pistol ? 0.03 : 0.075) - this.climb * 0.2 - this.dip * 0.035 - this.wall * 0.05 + seat * 0.012 - this.slide * 0.012 - cut * 0.24 - low * 0.17 + work * 0.012 - dipOpen * 0.03 + near * 0.022 - stow * 0.34, m(H.hip[2], N.whole.eye.z) + Math.min(0.16, kick * (0.034 + 0.012 * (1 - a))) + this.wall * 0.16 - tip * 0.05 + rack * 0.02 + near * 0.025);
-      g.rotation.set(kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 - low * 0.42 + work * 0.03 + dipOpen * 0.12, this.sx * 1.1 + q * (rn * 0.66 * rin + tip * 0.36 + this.climb * 0.5 * rin + this.wall * 0.5 * rin + 0.02 * (1 - a)), this.sx * 1.4 + twist * 0.012 + q * (-tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 + low * 0.2 - work * 0.1), 'YXZ');
+      g.position.set(q * (m(H.hip[0] * tall, -N.whole.eye.x) - near * 0.014) + bx - this.sx * 0.45 - q * (rn * 0.035 + this.wall * 0.03), m(H.hip[1] - (W && tall < 1 ? 0.028 : 0), -N.whole.eye.y) + by + this.sy * 0.35 - rn * 0.04 - this.raise * 0.3 + tip * (N.pistol ? 0.03 : 0.075) - this.climb * 0.2 - this.dip * 0.035 - this.wall * 0.05 + seat * 0.012 - this.slide * 0.012 - cut * 0.24 - low * 0.17 + work * 0.012 - dipOpen * 0.03 + near * 0.022 - stow * 0.34, m(H.hip[2], N.whole.eye.z) + Math.min(0.16, kick * (0.034 + 0.012 * (1 - a))) + this.wall * 0.16 - tip * 0.05 + rack * 0.02 + near * 0.025);
+      g.rotation.set(kick * (0.012 + 0.028 * (1 - a)) - this.sy * 0.7 - rn * 0.16 - this.raise * 0.8 + tip * 0.42 - this.climb * 0.5 - this.wall * 0.35 - cut * 0.5 - low * 0.42 + work * 0.03 + dipOpen * 0.12 + tl[0] * hip, this.sx * 1.1 + q * (tl[1] * hip * (tall < 1 ? 0.75 : 1) + rn * 0.66 * rin + tip * 0.36 + this.climb * 0.5 * rin + this.wall * 0.5 * rin + 0.02 * (1 - a)), this.sx * 1.4 + twist * 0.012 + q * (-tip * 0.62 + rn * 0.18 - this.slide * 0.26 * (1 - a) - this.climb * 0.3 + cut * 0.4 + low * 0.2 - work * 0.1 + tl[2] * hip), 'YXZ');
       if (G) { g.position.x += q * G[0]; g.position.y += G[1]; g.position.z += G[2]; g.rotation.x += G[3]; g.rotation.y += q * G[4]; g.rotation.z += q * G[5]; }
     };
     stand(g, 1, this.kick, this.twist, G, 0, W ? up : 0); if (W) stand(W.gun, -1, this.kick2, this.twist2, W.rig.gun, this.stow, up);
