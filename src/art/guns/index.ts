@@ -37,7 +37,7 @@ export const FORGED_HOLDS: Record<string, Hold> = {
   intermission: hold([0.13, -0.2, -0.42], -0.3, [0, -0.05, 0.152], [0, 0.018, -0.27], [0, 0.042, -0.79], 0.24, [3.4, 4.5, 1.1, 2.6], INT, [...INT, [0.75, 'int_open', 1], [0.86, 'int_close', 1]]),
   strgr: hold([0.105, -0.15, -0.3], -0.38, [-0.003, -0.03, 0.048], [-0.013, 0.005, -0.075], [0, 0.053, -0.242], 0.4, [0.8, 18, 1.6, 0.8], [[0.17, 'strgr_out', 0.8], [0.6, 'strgr_in', 0.9]], [[0.17, 'strgr_out', 0.8], [0.595, 'strgr_in', 0.9], [0.79, 'strgr_rack', 0.9]]),
   corkscrew: hold([0.125, -0.165, -0.32], -0.31, [0, -0.055, 0.078], [0, -0.046, -0.222], [0, 0.024, -0.4], 0.3, [0.6, 17, 1, 0.75], [[0.1, 'ck_out', 1], [0.4, 'pouch', 0.6], [0.57, 'ck_in', 1]], [[0.09, 'ck_out', 1], [0.36, 'pouch', 0.6], [0.5, 'ck_in', 1], [0.76, 'ck_rack', 1]]),
-  landlord: hold([0.12, -0.16, -0.32], -0.25, [0, -0.064, 0.2], [0, -0.0047, -0.258], [0, 0.036, -0.5], 0.25, [2.5, 8, 1.8, 1.9], [[0.7, 'll_shell', 1]], [[0.1, 'll_open', 1], [0.79, 'll_shell', 1]]),
+  landlord: hold([0.12, -0.16, -0.32], -0.205, [0, -0.076, 0.212], [0, -0.0047, -0.258], [0, 0.036, -0.5], 0.25, [2.5, 8, 1.8, 1.9], [[0.7, 'll_shell', 1]], [[0.1, 'll_open', 1], [0.79, 'll_shell', 1]]),
 };
 /** stand-ins: each new gun takes its line out of here when it gets a hold of its own */
 for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) FORGED_HOLDS[id] ??= FORGED_HOLDS[like];

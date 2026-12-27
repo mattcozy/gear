@@ -32,7 +32,7 @@ const MOUNTS: Record<string, Mount> = {
   strgr: { sight: { y: 0.0495, u: -0.05, w: 0.028, eye: 0.29 }, muzzle: { y: 0.053, u: 0.229, r: 0.0162, can: 0.0225, long: 0.13, look: 'square', bar: 0.045, style: 'heavy' }, laser: [0.11, 0.016, 0.0275] },
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
   corkscrew: { sight: { y: 0.0637, u: -0.005, w: 0.028 }, muzzle: { y: 0.024, u: 0.342, r: 0.0158, can: 0.0215, long: 0.17, look: 'round', bar: 0.12, style: 'shroud' }, gyro: [0.345, 0.004, 0], laser: [0.3, 0.03, -0.026] },
-  landlord: { sight: { y: 0.0704, u: 0.014, w: 0.028, eye: 0.32 }, muzzle: { y: 0.036, u: 0.452, r: 0.0178, can: 0.0265, long: 0.17, look: 'square', bar: 0.1, style: 'heavy' }, laser: [0.352, 0.03, -0.026] },
+  landlord: { sight: { y: 0.0704, u: 0.014, w: 0.028, eye: 0.23 }, muzzle: { y: 0.036, u: 0.452, r: 0.0178, can: 0.0265, long: 0.17, look: 'square', bar: 0.1, style: 'heavy' }, laser: [0.352, 0.03, -0.026] },
 };
 /** stand-ins, as in index.ts */
 for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOUNTS[id] ??= MOUNTS[like];
