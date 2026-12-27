@@ -9,9 +9,25 @@ import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
 import { LockPlan, views, type Task } from './bot_lock';
 
-export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null }
-export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6], chain: null };
-export const NORMAL: Skill = { react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4], chain: [2.5, 7] };
+export interface Skill {
+  /** seconds to notice someone straight ahead and up close, and how many times longer it takes at the edge of sight, and for every 10 m past the first 10 */
+  react: [number, number]; aside: number; afar: number;
+  /** how far to each side they notice anything, in radians */
+  view: number; turn: number;
+  /** how far off the first shots go, how fast that shrinks while they keep you in sight, and what is always left of it */
+  error: number; settle: number; steady: number;
+  /** how much worse for each metre a second you cross in front of them, and for every 10 m past the first 10 */
+  cross: number; range: number;
+  /** how much of their own recoil they pull back down */
+  hold: number;
+  burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null;
+}
+export const EASY: Skill = { react: [0.5, 0.85], aside: 0.8, afar: 0.25, view: 0.85, turn: 5.2, error: 0.1, settle: 1, steady: 0.34, cross: 0.16, range: 0.2, hold: 0.3, burst: [3, 6], rest: [0.35, 0.65], chain: null };
+export const NORMAL: Skill = { react: [0.36, 0.62], aside: 0.7, afar: 0.2, view: 0.95, turn: 6.6, error: 0.075, settle: 1.3, steady: 0.3, cross: 0.125, range: 0.12, hold: 0.45, burst: [4, 7], rest: [0.25, 0.5], chain: [2.5, 7] };
+/** this many bots shoot at one person at a time. The rest keep moving, unless they are the one being shot at or it is happening in their face */
+const CROWD = 2, FACE = 7;
+/** who each bot is shooting at, in each match */
+const onto = new WeakMap<Match, Map<number, number>>();
 /** Attachments for a bot's guns, now and then. Pass the match's own chance, so the same match always arms them the same.
     Never the lens or the bipod, which they would only pay for, nor the airburst fuse; and they keep the scope on a sniper, because it is how they know to wait for the shot. */
 export const outfit = (k: Kit, skill: 'easy' | 'normal', random: () => number): Kit => ({ ...k, guns: k.guns.map((w) => {
@@ -23,11 +39,12 @@ export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
   private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private chaining = false;
+  private marks: Map<number, number>;
   /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
   private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
   /** Lockout: what to do about the servers and the key */
   private plan: LockPlan; private task: Task | null = null; private gaze: number[] = []; private gazeT = 0; private gazed: Vec3 | null = null; private look_ = 0; private went: Vec3 | null = null;
-  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) { this.plan = new LockPlan(me, match, nav, random); }
+  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) { if (!onto.has(match)) onto.set(match, new Map()); this.marks = onto.get(match)!; this.plan = new LockPlan(me, match, nav, random); }
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
   command(): Command { const c = this.choose(); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
@@ -40,7 +57,7 @@ export class Bot {
   }
   private choose(): Command {
     const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
-    if (!p.alive) { this.wasAlive = false; return c; }
+    if (!p.alive) { this.wasAlive = false; this.marks.delete(p.id); return c; }
     if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; this.chaining = false; if (S.chain) this.chainWait = this.between(S.chain); }
 
     if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
@@ -59,13 +76,14 @@ export class Bot {
     if (f) {
       this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), /* a shield leaves the legs bare: go for those once the first burst has bounced off */ chest = f.guard > 0 && this.seen > 1 && !f.crouching ? f.y + 0.24 : f.y + f.height * 0.68;
       // the aim error shrinks the longer they track you, and grows again when you move across them
-      const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (0.28 + shrink) * (1 + across * 0.09) * (this.match.strikes.dark(p.team) ? 2.8 : 1);
-      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * 0.6; turn = S.turn;
+      const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (S.steady + shrink) * (1 + across * S.cross) * (1 + Math.max(0, flat - 10) * 0.1 * S.range) * (this.match.strikes.dark(p.team) ? 2.8 : 1);
+      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * S.hold; turn = S.turn;
       const off = Math.abs(wrap(wantYaw - p.yaw)), w = p.weapon, slow = w.scope ? 0.45 : 0, close = !!w.pellets;
       if (p.ammo === 0 && p.spare[p.slot] === 0 && p.swap <= 0 && p.carry.some((_, i) => i !== p.slot && (p.mags[i] > 0 || p.spare[i] > 0))) c.swap = true;
       // knife anyone who gets right in their face
       if (flat < 1.7 && p.knife <= 0 && this.seen > this.react + 0.15) c.melee = this.random() < 0.06;
-      if (this.seen > this.react + slow) {
+      const wait = this.crowded(f, flat); if (wait) this.marks.delete(p.id); else this.marks.set(p.id, f.id);
+      if (this.seen > this.react + slow && !wait) {
         c.aim = flat > (close ? 9 : 7);
         if (this.rest > 0) this.rest -= TICK;
         else if (w.auto) { if (off < 0.12) { c.fire = true; if ((this.burst -= TICK / w.interval) <= 0) this.pause(); } }
@@ -76,7 +94,7 @@ export class Bot {
       if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (wearing(p, 'knees') && p.health < 65 && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
       this.path = []; this.hide(f);
     } else {
-      this.seen = 0;
+      this.seen = 0; this.marks.delete(p.id);
       if (p.ammo < p.weapon.magazine * 0.51) c.reload = true; if (p.slot !== 0 && p.swap <= 0 && (p.mags[0] > 0 || p.spare[0] > 0)) c.swap = true;
       const next = this.steer(); if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
       if (next) {
@@ -111,6 +129,8 @@ export class Bot {
     else if (!p.slideAsked) this.chaining = false;
   }
 
+  private crowded(f: Player, flat: number) { const p = this.me; if (flat < FACE || p.sinceHurt < 1.5) return false; let n = 0; for (const [id, on] of this.marks) if (on === f.id && id !== p.id && this.match.get(id)?.team === p.team) n++; return n >= CROWD; }
+
   /** they just ducked out of sight: put something where they went */
   private tryLob(at: Vec3) {
     const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite', 'smoke'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
@@ -127,14 +147,14 @@ export class Bot {
     for (const q of fakes.length ? [...this.match.players, ...fakes.map((d) => d.body)] : this.match.players) {
       if (q === p || !q.alive || q.team === p.team || q.protection > 0.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z), off = Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw));
-      const sees = (off < 1.05 || q === this.foe || (d < 5 && off < 1.8)) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
+      const sees = (off < this.skill.view || q === this.foe || (d < 4 && off < 1.6)) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
       if (sees && d < bd && (this.match.sees(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.sees(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
       // gunfire nearby gives away roughly where you are
-      else if (!best && d < PX.loud[q.weapon.parts?.includes('brake') ? 1 : 0] && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = q.decoy ? { ...q.decoy } : { x: q.x, y: q.y, z: q.z }; this.path = []; }
+      else if (!best && d < PX.loud[q.weapon.parts?.includes('brake') ? 1 : 0] && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { const at = q.decoy ?? q, blur = d * 0.12; this.lastSeen = { x: at.x + (this.random() * 2 - 1) * blur, y: at.y, z: at.z + (this.random() * 2 - 1) * blur }; this.path = []; }
     }
     // an implant spoke up: turn that way and go and see
     const told = this.match.implants.hints.get(p.id); if (told && !best && this.match.time - told.time < 0.4 && this.random() < 0.6) { this.lastSeen = { x: told.x, y: told.y, z: told.z }; this.path = []; }
-    if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react) * (2 - best.veil); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
+    if (best && best !== this.foe) { this.seen = 0; const S = this.skill, side = Math.abs(wrap(Math.atan2(-(best.x - p.x), -(best.z - p.z)) - p.yaw)); this.react = this.between(S.react) * (2 - best.veil) * (1 + Math.min(1, side / S.view) * S.aside) * (1 + Math.max(0, bd - 10) * 0.1 * S.afar); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
     if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z }; else if (this.foe && this.foe.alive && this.lastSeen && this.random() < 0.5) this.tryLob(this.lastSeen);
     this.foe = best;
   }

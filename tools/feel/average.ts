@@ -1,0 +1,159 @@
+// A scripted average player, to measure bots against. A copy of the bots as they were on 27 December 2026, kept as it was on purpose so it never gets better or worse with them.
+// It aims between the old Easy and Normal, sees only what a screen shows, and takes a human time to answer a shot from behind.
+import { TICK } from '../../src/sim/tuning';
+import { clamp, wrap, type Vec3 } from '../../src/sim/solid';
+import { eyeOf, idle, slideTime, type Command, type Player } from '../../src/sim/player';
+import type { Match } from '../../src/sim/match';
+import type { Nav } from '../../src/sim/nav';
+import { AUGMENTS, BOT_AUGS, BOT_PARTS, PX, GX, PLACES, equipOf, type Kit } from '../../src/sim/kit';
+import { partsFor, withParts, type PartId } from '../../src/sim/parts';
+import { wearing } from '../../src/sim/gear';
+import { LockPlan, views, type Task } from '../../src/sim/bot_lock';
+
+export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null }
+export const PERSON: Skill = { react: [0.34, 0.62], turn: 6.5, error: 0.07, settle: 1.35, burst: [4, 8], rest: [0.22, 0.45], chain: null };
+
+export class Average {
+  private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
+  private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
+  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private chaining = false;
+  /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
+  private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
+  /** Lockout: what to do about the servers and the key */
+  private plan: LockPlan; private task: Task | null = null; private gaze: number[] = []; private gazeT = 0; private gazed: Vec3 | null = null; private look_ = 0; private went: Vec3 | null = null;
+  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) { this.plan = new LockPlan(me, match, nav, random); }
+  private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
+
+  command(): Command { const c = this.choose(); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
+  /** where there is a drop: never step, slide or jump towards it */
+  private mind(c: Command) {
+    const p = this.me, s = Math.sin(c.yaw), k = Math.cos(c.yaw), over = (dx: number, dz: number) => { const l = Math.hypot(dx, dz); return l > 0.01 && [0.45, 0.9, 1.4].some((d) => this.match.space.floor(p.x + (dx / l) * d, p.y, p.z + (dz / l) * d) < this.match.map.fall!); }, dx = -s * c.forward + k * c.right, dz = -k * c.forward - s * c.right;
+    if (over(dx, dz)) { if (!over(-s * c.forward, -k * c.forward)) c.right = 0; else { c.forward = c.right = 0; } this.strafe *= -1; c.sprint = c.jump = c.crouch = false; }
+    // carried towards it: push back
+    if (over(p.vx, p.vz) && Math.hypot(p.vx, p.vz) > 0.5) { const l = Math.hypot(p.vx, p.vz), bx = -p.vx / l, bz = -p.vz / l; c.forward = -s * bx - k * bz; c.right = k * bx - s * bz; c.sprint = c.jump = c.crouch = false; }
+  }
+  private choose(): Command {
+    const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
+    if (!p.alive) { this.wasAlive = false; return c; }
+    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; this.chaining = false; if (S.chain) this.chainWait = this.between(S.chain); }
+
+    if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
+    let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7; this.lobWait -= TICK;
+    // blinded: stumble about and spray
+    if (p.blind > 0.5) { c.right = this.strafe; c.forward = -0.4; c.fire = p.weapon.auto && this.random() < 0.3; this.foe = null; c.yaw = p.yaw + (this.random() - 0.5) * 0.12; return c; }
+    if (this.lob) { const L = this.lob; L.t += TICK; const near = Math.abs(wrap(L.yaw - p.yaw)) < 0.06 && Math.abs(L.pitch - p.pitch) < 0.06; c.equip = L.t < 0.25 || !near || L.t < L.hold; if (!c.equip || L.t > 1.6) this.lob = null; c.yaw = p.yaw + clamp(wrap(L.yaw - p.yaw), -9 * TICK, 9 * TICK); c.pitch = p.pitch + clamp(L.pitch - p.pitch, -6 * TICK, 6 * TICK); return c; }
+    if (p.shove > 0) { this.path = []; this.goal = null; }
+    if (this.match.lock) { this.task = this.plan.next(!!this.foe); if (this.task?.use && this.match.lock.offer(p) >= 0) { const s = this.match.lock.sites[this.match.lock.offer(p)]; c.use = true; c.yaw = p.yaw + clamp(wrap(Math.atan2(-(s.x - p.x), -(s.z - p.z)) - p.yaw), -4 * TICK, 4 * TICK); c.pitch = p.pitch * 0.9; this.path = []; return c; } if (this.match.lock.calm) { if (this.match.lock.stage === 'ready') return c; } }
+    this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
+    // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
+    if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' || G === 'double' || G === 'hood' ? !f && this.path.length > 8 : G === 'ear' ? !f && this.path.length > 3 : G === 'arm' ? (f ? Math.hypot(f.x - p.x, f.z - p.z) < GX.arm.range - 4 : this.path.length > 14) : G === 'sleeve' ? !!f && Math.hypot(f.x - p.x, f.z - p.z) < 16 && this.seen < 0.8 : G === 'foam' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) > 9 : false)) c.gear = true;
+    if (p.felt && p.felt.time > this.stepped) { this.stepped = p.felt.time + 0.8; if (!f) { this.lastSeen = { x: p.felt.x, y: p.felt.y, z: p.felt.z }; this.path = []; } }
+    // a wall went up or came down: think again
+    if (this.built !== this.match.space.version) { this.built = this.match.space.version; if (this.path.length) { this.lastSeen ??= this.path[this.path.length - 1]; this.path = []; } }
+    if (f) {
+      this.chaining = false; this.seen += TICK; const eye = eyeOf(p), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz), /* a shield leaves the legs bare: go for those once the first burst has bounced off */ chest = f.guard > 0 && this.seen > 1 && !f.crouching ? f.y + 0.24 : f.y + f.height * 0.68;
+      // the aim error shrinks the longer they track you, and grows again when you move across them
+      const across = Math.abs((f.vx * dz - f.vz * dx) / (flat || 1)), shrink = Math.exp(-this.seen * S.settle), size = S.error * (p.weapon.scope ? 0.95 : 1) * (0.28 + shrink) * (1 + across * 0.09) * (this.match.strikes.dark(p.team) ? 2.8 : 1);
+      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * 0.6; turn = S.turn;
+      const off = Math.abs(wrap(wantYaw - p.yaw)), w = p.weapon, slow = w.scope ? 0.45 : 0, close = !!w.pellets;
+      if (p.ammo === 0 && p.spare[p.slot] === 0 && p.swap <= 0 && p.carry.some((_, i) => i !== p.slot && (p.mags[i] > 0 || p.spare[i] > 0))) c.swap = true;
+      // knife anyone who gets right in their face
+      if (flat < 1.7 && p.knife <= 0 && this.seen > this.react + 0.15) c.melee = this.random() < 0.06;
+      if (this.seen > this.react + slow) {
+        c.aim = flat > (close ? 9 : 7);
+        if (this.rest > 0) this.rest -= TICK;
+        else if (w.auto) { if (off < 0.12) { c.fire = true; if ((this.burst -= TICK / w.interval) <= 0) this.pause(); } }
+        else if (off < (w.scope ? 0.05 : 0.1) && (!w.scope || p.aim > 0.97) && (!close || flat < 13) && p.fireWait <= 0 && !p.triggerHeld && (this.wait -= TICK) <= 0) { c.fire = true; this.wait = 0.1 + this.random() * 0.14; this.pause(w.scope ? 0.2 : close ? 0.05 : 0.02); }
+      } else if (w.scope) c.aim = true;
+      if ((this.strafeT -= TICK) <= 0) { this.strafeT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
+      c.right = this.strafe * 0.85; c.forward = p.weapon.pellets ? (flat > 5 ? 1 : 0) : p.weapon.scope ? (flat < 14 ? -0.7 : 0) : p.weapon.range < 16 ? (flat > 9 ? 1 : 0) : flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0; if (p.weapon.scope && this.seen < this.react + 0.8) c.right = 0;
+      if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (wearing(p, 'knees') && p.health < 65 && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
+      this.path = []; this.hide(f);
+    } else {
+      this.seen = 0;
+      if (p.ammo < p.weapon.magazine * 0.51) c.reload = true; if (p.slot !== 0 && p.swap <= 0 && (p.mags[0] > 0 || p.spare[0] > 0)) c.swap = true;
+      const next = this.steer(); if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
+      if (next) {
+        const a = Math.atan2(-(next.x - p.x), -(next.z - p.z)), rel = wrap(a - p.yaw); wantYaw = a;
+        c.forward = Math.cos(rel); c.right = -Math.sin(rel);
+        c.sprint = Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
+        if (wearing(p, 'stim') && p.slide <= 0 && p.grounded && Math.abs(rel) < 0.3 && this.path.length > 9 && this.dodge < 0) { c.crouch = true; this.dodge = 1.2 + this.random(); }
+        // someone's foam across the only way: shoot it down
+        if (this.match.space.extra.length && Math.abs(rel) < 0.3) { const e = eyeOf(p), h = this.match.space.ray(e, { x: -Math.sin(p.yaw), y: 0, z: -Math.cos(p.yaw) }, 5); if (h.solid?.kind === 'foam') { c.sprint = false; c.fire = p.weapon.auto || !p.triggerHeld; if (h.t < 1.2) c.forward = 0; this.stuck = 0; } }
+        this.chain(c, rel);
+        // pushing against something for a while: hop, then give up on this route
+        if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < 0.012) this.stuck += TICK; else this.stuck = Math.max(0, this.stuck - TICK * 2);
+        if (this.stuck > 0.4) c.jump = true;
+        if (this.stuck > 1) { this.path = []; this.goal = null; this.stuck = 0; }
+      }
+    }
+    this.last = { x: p.x, z: p.z };
+    c.yaw = p.yaw + clamp(wrap(wantYaw - p.yaw), -turn * TICK, turn * TICK); c.pitch = p.pitch + clamp(wantPitch - p.pitch, -turn * 0.6 * TICK, turn * 0.6 * TICK);
+    return c;
+  }
+
+  /** on a long clear run, slide, jump out of it and sometimes land in another. Only for getting about, never in a fight. */
+  private chain(c: Command, rel: number) {
+    const p = this.me, S = this.skill; if (!S.chain) return; this.chainWait -= TICK;
+    const clear = (far: number) => { const n = this.path[Math.min(this.path.length - 1, 8)]; return Math.abs(wrap(Math.atan2(-(n.x - p.x), -(n.z - p.z)) - p.yaw)) < 0.35 && this.nav.straight(p, { x: p.x - Math.sin(p.yaw) * far, y: p.y, z: p.z - Math.cos(p.yaw) * far }, this.match.space); };
+    if (!this.chaining) {
+      if (this.chainWait > 0 || !c.sprint || !p.sprinting || !p.grounded || p.active > 0 || p.slideCooldown > 0 || p.stamina < 0.35 || Math.abs(rel) > 0.25) return;
+      this.chainWait = 0.15; if (!clear(6)) return; this.chainWait = this.between(S.chain); this.slides = this.random() < 0.4 ? 1 : 0; this.chaining = true; c.crouch = true; return;
+    }
+    if (p.slide > 0) c.jump = slideTime(p) - p.slide > 0.15;
+    else if (!p.grounded) { if (this.slides > 0 && p.vy < 0 && !p.slideAsked) { this.slides--; if (p.y < 1.2 && c.sprint && clear(6)) c.crouch = true; } }
+    else if (!p.slideAsked) this.chaining = false;
+  }
+
+  /** they just ducked out of sight: put something where they went */
+  private tryLob(at: Vec3) {
+    const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite', 'smoke'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
+    this.lobWait = 9; let best = 0, miss = Infinity; for (let a = -0.1; a < 0.9; a += 0.05) { const vx = Math.cos(a) * e.throw, vy = Math.sin(a) * e.throw + e.lift, t = (vy + Math.sqrt(vy * vy + 2 * e.gravity * 1.6)) / e.gravity, m = Math.abs(vx * t - d * (e.id === 'smoke' ? 0.45 : 0.85)); if (m < miss) { miss = m; best = a; } }
+    this.lob = { yaw: Math.atan2(-(at.x - p.x), -(at.z - p.z)), pitch: best, t: 0, hold: e.id === 'frag' ? 0.9 : 0.3 };
+  }
+  /** hurt and in the open: put a cloud between us */
+  private hide(f: Player) { if (this.me.kit.equipment === 'smoke' && this.me.health < 65 && this.seen > 0.6 && this.lobWait <= 0) this.tryLob(f); }
+  private pause(rest?: number) { const S = this.skill; this.burst = this.between(S.burst); this.rest = rest ?? this.between(S.rest); this.errYaw = this.random() * 2 - 1; this.errPitch = this.random() * 2 - 1; }
+
+  private look() {
+    const p = this.me, eye = eyeOf(p); let best: Player | null = null, bd = Infinity; const fakes = this.match.doubles.length ? this.match.tech.bodies(p.team).filter((d) => (this.doubt.get(d.id) ?? 0) < GX.double.doubt) : [];
+    for (const d of fakes) if (d.body === this.foe && Math.hypot(d.body.x - p.x, d.body.z - p.z) < GX.double.near) this.doubt.set(d.id, (this.doubt.get(d.id) ?? 0) + 0.145);
+    for (const q of fakes.length ? [...this.match.players, ...fakes.map((d) => d.body)] : this.match.players) {
+      if (q === p || !q.alive || q.team === p.team || q.protection > 0.2) continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z), off = Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw));
+      const sees = (off < 0.8 || q === this.foe) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
+      if (sees && d < bd && (this.match.sees(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.sees(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
+      // gunfire nearby gives away roughly where you are
+      else if (!best && d < PX.loud[q.weapon.parts?.includes('brake') ? 1 : 0] && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = q.decoy ? { ...q.decoy } : { x: q.x, y: q.y, z: q.z }; this.path = []; }
+    }
+    // an implant spoke up: turn that way and go and see
+    const told = this.match.implants.hints.get(p.id); if (told && !best && this.match.time - told.time < 0.4 && this.random() < 0.6) { this.lastSeen = { x: told.x, y: told.y, z: told.z }; this.path = []; }
+    if (best && best !== this.foe) { this.seen = 0; this.react = this.between(this.skill.react) * (2 - best.veil); this.burst = this.between(this.skill.burst); this.rest = 0; this.errYaw = this.random() < 0.5 ? -1 : 1; this.errPitch = this.random() * 2 - 1; }
+    if (best) this.lastSeen = { x: best.x, y: best.y, z: best.z }; else if (this.foe && this.foe.alive && this.lastSeen && this.random() < 0.5) this.tryLob(this.lastSeen);
+    this.foe = best;
+  }
+
+  /** standing guard: look down one open way for a while, then another */
+  private watch(): number {
+    const p = this.me; if (this.gazed !== this.went) { this.gazed = this.went; this.gaze = views(this.match, p); this.gazeT = 0; }
+    if (this.lastSeen) { this.look_ = Math.atan2(-(this.lastSeen.x - p.x), -(this.lastSeen.z - p.z)); this.gazeT = 1.5; this.lastSeen = null; } if ((this.gazeT -= TICK) <= 0) { this.gazeT = 1.2 + this.random() * 2.2; this.look_ = this.gaze[Math.floor(this.random() * this.gaze.length)] ?? p.yaw; } return this.look_;
+  }
+  private steer(): Vec3 | null {
+    const p = this.me, T = this.task;
+    if (T) {
+      // a sound close by is worth a look, unless this can't wait. A guard turns towards it and stays put
+      if (Math.hypot(T.go.x - p.x, T.go.z - p.z) <= T.near && Math.abs(T.go.y - p.y) < 1.2) { this.path = []; this.went = T.go; return null; }
+      if (T.firm || T.watch) { if (T.firm) this.lastSeen = null; if (!this.path.length || !this.went || Math.hypot(this.went.x - T.go.x, this.went.z - T.go.z) > 0.8) { this.went = { ...T.go }; this.path = this.nav.path(p, T.go, this.match.space); if (!T.watch) this.path.push({ ...T.go }); } }
+    }
+    if (!this.path.length) {
+      const spots = this.nav.nodes;
+      const low = p.spare.every((n, i) => n < p.carry[i].magazine), near = low ? [...this.match.drops].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : undefined;
+      this.goal = near ?? this.lastSeen ?? spots[Math.floor(this.random() * spots.length)]; this.lastSeen = null;
+      this.path = this.nav.path(p, this.goal, this.match.space);
+    }
+    while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < 0.4 && Math.abs(this.path[0].y - p.y) < 1.2) this.path.shift();
+    // cut corners where the straight line is clear
+    if (this.path.length > 1) { const k = Math.min(this.path.length - 1, 5); if (this.nav.straight(p, this.path[k], this.match.space)) this.path.splice(0, k); }
+    return this.path[0] ?? null;
+  }
+}

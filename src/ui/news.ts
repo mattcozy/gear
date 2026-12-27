@@ -2,6 +2,14 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'Moving feels right, and fairer bots', lines: [
+    'You start, stop and turn as soon as you ask. Same top speed.',
+    'Slides steer where you push. Pull back to stop one, and fire or aim out of one in half the time. Slide also works if you let go of the run a moment too soon.',
+    'Climbing works from an angle and you come off the top at a run. You only climb what you jumped at. Slide pressed on the way up happens at the top.',
+    'Controllers: a smaller dead zone, finer aim near the middle, and turning that builds up smoothly. Phones: once you run, you keep running until your thumb really comes back. Aim help no longer grabs, or pulls against you.',
+    'Raising your gun out of a run or a slide no longer jolts the view.',
+    'Bots take longer to notice you, longer still from the side or far away. They miss first shots, miss more when you move, and leave you to two at a time. Easy is really easy now.',
+  ] },
   { date: 'December 27', title: 'New mode: Lockout', lines: [
     'Attack and defend, one life a round. Attackers carry a key and encrypt one of two servers. Defenders stop them, or decrypt it before the 45 seconds run out.',
     'First to 6 rounds, sides swap every 3. Everything refills each round, GEAR included. Pick it under Mode in a private match, on every map, with friends or bots.',

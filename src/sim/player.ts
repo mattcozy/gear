@@ -165,10 +165,10 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   if (c.fire && !p.fireHeld && p.fireWait <= 0) { p.fireTap = MOVE.pressBuffer; p.tapAssisted = c.assisted; } p.fireHeld = c.fire;
 
   stepGear(p, c, dt, on, space); if (p.reel?.hook && jumpPressed) letGo(p, on);
-  if (p.reel || p.shove > 0 || p.mantle || p.cling) p.slideAsked = p.hop = false;
+  if (p.reel || p.shove > 0 || p.mantle || p.cling) p.slideAsked = p.hop = !!p.mantle && (p.slideAsked || (c.crouch && c.sprint));
   if (p.reel) { stepReel(p, dt, on, space); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.shove > 0) { stepShove(p, space, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, false); return; }
-  if (p.mantle) { stepMantle(p, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
+  if (p.mantle) { stepMantle(p, c, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.cling) {
     // stuck fast: look and shoot all you like. Jump or crouch lets go.
     p.vx = p.vy = p.vz = 0; p.grounded = false; p.sprinting = false; p.crouching = false; settleEye(p, dt);
@@ -202,7 +202,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     else if (p.roll > 0) { /* already rolling */ }
     else if (stim && p.grounded && p.slideCooldown <= 0 && Math.hypot(p.vx, p.vz) > 1.5) {
       const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = p.slide + GX.stim.wait; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
-    } else if ((p.sprinting || (p.hop && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3)) && p.grounded && p.slideCooldown <= 0) {
+    } else if ((p.sprinting || (p.hop && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3) || /* you let go of the run a moment ago and still have some of its speed */ (p.sprintOut > 0 && !c.aim && !c.fire && Math.hypot(p.vx, p.vz) > 1.5)) && p.grounded && p.slideCooldown <= 0) {
       const l = Math.hypot(p.vx, p.vz) || 1, full = has(p, 'evasion') ? AUG.slideSpeed : MOVE.slideSpeed; p.slidePace = full + (MOVE.slideTired - full) * clamp(p.slideRest / MOVE.slideRest, 0, 1);
       p.slide = slideTime(p); p.slideCooldown = p.slide + MOVE.slideCooldown; p.slideRest = p.slide + MOVE.slideRest; p.slideX = p.vx / l; p.slideZ = p.vz / l;
       p.sprinting = false; p.sprintOut = 0; on('slide');
@@ -210,7 +210,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   }
   if (p.grounded) p.hop = false;
   // wanting the gun brings you out of a slide early. A phone's auto-fire doesn't.
-  if (MOVE.slideFire === 'ends' && p.slide > 0 && !stim && !has(p, 'evasion') && slideTime(p) - p.slide >= MOVE.slideGun && (c.aim || (c.fire && !c.assisted) || (p.fireTap > 0 && !p.tapAssisted))) { endSlide(p); p.crouching = !canStand(p, space); }
+  if (MOVE.slideFire === 'ends' && p.slide > 0 && !stim && !has(p, 'evasion') && slideTime(p) - p.slide >= MOVE.slideGun && (c.aim || (c.fire && !c.assisted) || (p.fireTap > 0 && !p.tapAssisted) || (side * cos - fwd * sin) * p.slideX + (-side * sin - fwd * cos) * p.slideZ < -MOVE.slideBrake)) { endSlide(p); p.crouching = !canStand(p, space); }
 
   const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !((c.fire || p.fireTap > 0 || p.owed > 0) && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.roll <= 0 && p.guard <= 0;
   if (wantsSprint && p.crouching && canStand(p, space)) p.crouching = false;
@@ -224,7 +224,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   if (p.winded && p.stamina >= MOVE.staminaRestart) p.winded = false;
 
   // speed
-  let tx: number, tz: number, grip: number = p.grounded ? MOVE.groundGrip : MOVE.airGrip;
+  let tx: number, tz: number, snap = 0, grip: number = p.grounded ? MOVE.groundGrip : MOVE.airGrip;
   if (p.roll > 0) {
     // exact distance: a roll that stops short of cover is no use
     const v = GX.knees.speed * Math.min(1, p.roll / dt); p.roll -= dt; p.vx = tx = p.slideX * v; p.vz = tz = p.slideZ * v;
@@ -247,11 +247,12 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     tx = (side * cos - fwd * sin) * v; tz = (-side * sin - fwd * cos) * v;
     // letting go of the stick mid-air keeps your momentum
     if (!p.grounded && mag < 0.1) { tx = p.vx; tz = p.vz; }
+    if (p.grounded) snap = MOVE.snap;
     if (p.grounded && mag > 0.1 && tx * p.vx + tz * p.vz >= 0) grip = Math.hypot(tx, tz) < Math.hypot(p.vx, p.vz) - 0.3 ? MOVE.easeGrip : MOVE.startGrip;
   }
   // a shot from Kickback Gloves carries you instead of being braked at once
   if (p.thrust > 0) grip = p.grounded ? 5 : 1.6; else if (!p.grounded && wearing(p, 'kickback')) grip = 3;
-  const e = ease(grip, dt); p.vx += (tx - p.vx) * e; p.vz += (tz - p.vz) * e;
+  if (p.thrust > 0) snap = 0; const e = Math.min(1, Math.max(ease(grip, dt), (snap * dt) / (Math.hypot(tx - p.vx, tz - p.vz) || 1))); p.vx += (tx - p.vx) * e; p.vz += (tz - p.vz) * e;
 
   // jump. Out of a slide it keeps the slide's speed, which settles to a sprint in the air.
   if (p.jumpWait > 0 && (p.grounded || p.airTime < MOVE.coyote) && p.vy <= 0.01 && p.roll <= 0) {
@@ -279,9 +280,10 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   let near: Vec3 | null = grabs && pl > 1e-5 ? { x: px / pl, y: 0, z: pz / pl } : null;
   // hands reach a little further than your shoulders
   if (grabs && !near && p.airTime > 0.05) for (let i = 0; i < 8 && !near; i++) { const x = Math.cos((i * Math.PI) / 4), z = Math.sin((i * Math.PI) / 4), r = GX.stick.grab; if (p.vx * x + p.vz * z < -0.5 && space.blocked(p.x - x * r, p.y, p.z - z * r, p.height, 0.5, MOVE.radius - 0.03)) near = { x, y: 0, z }; }
-  if (near && (p.vy < 1.6 || (p.thrust > 0 && p.thrust < GX.stick.glide - 0.12)) && !(fwd > 0.3 && tryMantle(p, space))) { p.cling = near; p.thrust = 0; p.vx = p.vy = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; }
+  if (near && (p.vy < 1.6 || (p.thrust > 0 && p.thrust < GX.stick.glide - 0.12)) && !(mag > 0.3 && tryMantle(p, space, side * cos - fwd * sin, -side * sin - fwd * cos))) { p.cling = near; p.thrust = 0; p.vx = p.vy = p.vz = 0; on('stick'); stepHands(p, c, dt, on, false); return; }
   if (p.mantle) { on('mantle'); return; }
-  if (!p.grounded && fwd > 0.3 && p.airTime > 0.05 && tryMantle(p, space)) { on('mantle'); return; }
+  // only when you jumped, or hold jump: walking off something never grabs the next thing for you
+  if (!p.grounded && mag > 0.3 && (p.airTime >= 1 || (c.jump && p.airTime > 0.05)) && tryMantle(p, space, side * cos - fwd * sin, -side * sin - fwd * cos)) { on('mantle'); return; }
 
   // flying on Kickback Gloves, you fall more slowly between shots
   p.vy -= MOVE.gravity * (p.thrust > 0 && wearing(p, 'kickback') ? 0.6 : 1) * dt; p.y += p.vy * dt;
@@ -333,8 +335,18 @@ export function climbs(p: Player, space: Space, ahead = 0.8): boolean {
   }
   return false;
 }
-export function tryMantle(p: Player, space: Space): boolean {
-  const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), ax = p.x + dx * (MOVE.radius + MOVE.mantleReach * 0.5), az = p.z + dz * (MOVE.radius + MOVE.mantleReach * 0.5);
+/** climb what you are pushing at. Straight on first, then square to it, so coming in at an angle works as well. Something behind you or beside you is never grabbed */
+export function tryMantle(p: Player, space: Space, wx?: number, wz?: number): boolean {
+  if (wx === undefined || wz === undefined) return mantleTo(p, space, -Math.sin(p.yaw), -Math.cos(p.yaw));
+  const l = Math.hypot(wx, wz) || 1, x = wx / l, z = wz / l, look = -Math.sin(p.yaw) * x - Math.cos(p.yaw) * z; if (look < 0.3) return false;
+  // which sides you are up against, and how squarely you push at them
+  const up = (dx: number, dz: number) => space.blocked(p.x + dx * 0.22, p.y, p.z + dz * 0.22, p.height, 0.16), atX = up(Math.sign(x), 0), atZ = up(0, Math.sign(z)); if ((atX || atZ) && Math.max(atX ? Math.abs(x) : 0, atZ ? Math.abs(z) : 0) < MOVE.mantlePush) return false;
+  if (mantleTo(p, space, x, z)) return true;
+  return Math.abs(x) > Math.abs(z) ? mantleSide(p, space, Math.sign(x), 0, Math.abs(x)) || mantleSide(p, space, 0, Math.sign(z), Math.abs(z)) : mantleSide(p, space, 0, Math.sign(z), Math.abs(z)) || mantleSide(p, space, Math.sign(x), 0, Math.abs(x));
+}
+const mantleSide = (p: Player, space: Space, dx: number, dz: number, push: number) => push > MOVE.mantlePush && push < 0.9999 && mantleTo(p, space, dx, dz);
+function mantleTo(p: Player, space: Space, dx: number, dz: number): boolean {
+  const ax = p.x + dx * (MOVE.radius + MOVE.mantleReach * 0.5), az = p.z + dz * (MOVE.radius + MOVE.mantleReach * 0.5);
   const top = space.floor(ax, p.y + MOVE.mantleMax - MOVE.step, az, MOVE.step, 0.1), rise = top - p.y;
   if (rise < MOVE.mantleMin || rise > MOVE.mantleMax) return false;
   // must really be up against it, with room to crouch on top and nothing over your head on the way
@@ -349,14 +361,14 @@ export function tryMantle(p: Player, space: Space): boolean {
   if (space.blocked(tx, top, tz, MOVE.height, 0.16)) { p.crouching = true; p.height = Math.min(p.height, MOVE.crouchHeight); }
   p.sprinting = false; p.slide = 0; return true;
 }
-function stepMantle(p: Player, dt: number) {
-  const m = p.mantle!; m.t = Math.min(1, m.t + dt / (MOVE.mantleTime * (has(p, 'tendons') ? AUG.tendons.climb : 1)));
+function stepMantle(p: Player, c: Command, dt: number) {
+  const m = p.mantle!, high = clamp((m.to.y - m.from.y - MOVE.mantleMin) / (MOVE.mantleMax - MOVE.mantleMin), 0, 1); m.t = Math.min(1, m.t + dt / ((MOVE.mantleQuick + (MOVE.mantleTime - MOVE.mantleQuick) * high) * (has(p, 'tendons') ? AUG.tendons.climb : 1)));
   // up first, then over
   const up = Math.sin(Math.min(1, m.t / 0.7) * Math.PI / 2), over = clamp((m.t - 0.35) / 0.65, 0, 1);
   p.x = m.from.x + (m.to.x - m.from.x) * over; p.z = m.from.z + (m.to.z - m.from.z) * over; p.y = m.from.y + (m.to.y - m.from.y) * up;
   if (m.t >= 1) {
     p.mantle = null; p.grounded = true; p.airTime = 0; p.vy = 0;
-    const s = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z) || 1; p.vx = (m.to.x - m.from.x) / s * 3; p.vz = (m.to.z - m.from.z) / s * 3;
+    const s = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z) || 1, v = Math.hypot(c.forward, c.right) < 0.3 ? MOVE.mantleStop : c.sprint && !p.winded && !p.crouching ? MOVE.mantleRun : MOVE.mantleWalk; p.vx = ((m.to.x - m.from.x) / s) * v; p.vz = ((m.to.z - m.from.z) / s) * v;
   } else p.grounded = false;
 }
 

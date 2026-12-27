@@ -7,6 +7,7 @@ import { DOCKYARD, type GameMap } from '../src/sim/dockyard';
 import type { Solid } from '../src/sim/solid';
 import { Match, PRACTICE, TDM } from '../src/sim/match';
 import { MAPS } from '../src/sim/maps';
+import { FEEL, near, runs, StickLook } from '../src/client/look';
 import { Nav } from '../src/sim/nav';
 import { Bot, EASY, NORMAL, type Skill } from '../src/sim/bot';
 
@@ -44,6 +45,29 @@ describe('chained movement', () => {
   it('slides under something low, wanting the gun, end in a crouch', () => {
     const s = make([], [{ x: 0, z: -9, w: 6, d: 8, b: 1.3, h: 3, kind: 'w' }]); go(s, 0.7); for (let i = 0; i < 200 && s.a.z > -3.9; i++) step(s); step(s, { ...RUN, crouch: true }); go(s, 0.8, { forward: 1, fire: true }); expect(s.a.z).toBeLessThan(-5.1); expect(s.a.crouching).toBe(true); expect(s.m.space.blocked(s.a.x, s.a.y, s.a.z, s.a.height, 0.4, 0.3)).toBe(false);
   });
+});
+
+describe('nothing sticks', () => {
+  const crate = (h = 1.2): Solid[] => [{ x: 0, z: -4, w: 40, d: 4, h, kind: 'crate' }], to = (s: S, z: number, c: Partial<Command> = RUN) => { for (let i = 0; i < 400 && s.a.z > z; i++) step(s, c); };
+  it('you really reach your speed and really stop, fast', () => { const s = make(); go(s, 0.3); expect(-s.a.vz).toBeCloseTo(MOVE.sprint, 3); go(s, 0.3, {}); expect(Math.hypot(s.a.vx, s.a.vz)).toBe(0); });
+  it('slide pressed a moment after letting go of the run still slides, unless you want the gun', () => { const s = make(); go(s, 0.7); step(s, {}); step(s, {}); step(s, {}); step(s, { crouch: true }); expect(count(s, 'slide')).toBe(1); const t = make(); go(t, 0.7); step(t, { aim: true }); step(t, { aim: true, crouch: true }); expect(count(t, 'slide')).toBe(0); });
+  it('pulling back stops a slide, and pushing sideways steers it', () => { const s = make(); slide(s); go(s, 0.25, { forward: -1 }); expect(s.a.slide).toBe(0); const t = make(); slide(t); go(t, 0.3, { right: 1, sprint: true }); expect(t.a.slide).toBeGreaterThan(0); expect(t.a.vx).toBeGreaterThan(4); });
+  it('a ledge is climbed from an angle, and you leave the top at the speed you want', () => {
+    for (const yaw of [0, 0.4, 0.75]) { const s = make([], crate()), c = { ...RUN, yaw }; s.a.x = 3; to(s, -1.2, c); step(s, { ...c, jump: true }); for (let i = 0; i < 40 && s.a.mantle === null; i++) step(s, c); expect(s.a.mantle, 'yaw ' + yaw).not.toBe(null); while (s.a.mantle) step(s, c); expect(s.a.y).toBeCloseTo(1.2, 5); expect(Math.hypot(s.a.vx, s.a.vz)).toBeGreaterThan(6); }
+    const s = make([], crate()); to(s, -1.2); step(s, { ...RUN, jump: true }); for (let i = 0; i < 40 && !s.a.mantle; i++) step(s); while (s.a.mantle) step(s, {}); expect(Math.hypot(s.a.vx, s.a.vz)).toBeLessThan(1);
+  });
+  it('a ledge you are not pushing at, or did not jump for, is left alone', () => {
+    const s = make([], crate(1.3)); to(s, -1.6, { forward: 1 }); step(s, { right: 1, jump: true }); for (let i = 0; i < 50; i++) { step(s, { right: 1, forward: 0.4 }); expect(s.a.mantle).toBe(null); }
+    const t = make([], [{ x: 0, z: 0, w: 4, d: 2, h: 2, kind: 'crate' }, { x: 0, z: -3.6, w: 4, d: 3, h: 2, kind: 'crate' }]); Object.assign(t.a, { y: 2, z: 0 }); for (let i = 0; i < 80; i++) { step(t, { forward: 1 }); expect(t.a.mantle).toBe(null); }
+  });
+  it('slide pressed during a climb happens at the top', () => { const s = make([], [{ x: 0, z: -9, w: 9, d: 14, h: 1.2, kind: 'crate' }]); to(s, -1.2); step(s, { ...RUN, jump: true }); for (let i = 0; i < 40 && !s.a.mantle; i++) step(s); step(s, { ...RUN, crouch: true }); go(s, 0.4); expect(count(s, 'slide')).toBe(1); expect(s.a.y).toBeCloseTo(1.2, 5); });
+});
+
+describe('sticks and thumbs', () => {
+  it('starts from nothing at the dead zone, never jumps, and reaches full speed at the edge', () => { const at = (x: number) => new StickLook().turn(x, 0, 1e-4)[0] / 1e-4; expect(at(FEEL.dead)).toBe(0); expect(at(FEEL.dead + 0.02)).toBeGreaterThan(0.01); let was = 0; for (let x = 0; x <= 1; x += 0.01) { const v = at(x); expect(v).toBeGreaterThanOrEqual(was); expect(v - was).toBeLessThan(0.15); was = v; } expect(was).toBeCloseTo(FEEL.across, 1); expect(at(0.5)).toBeLessThan(FEEL.across * 0.3); });
+  it('held right over it turns faster, the same on any screen', () => { const all = [30, 60, 144].map((hz) => { const s = new StickLook(); let a = 0; for (let i = 0; i < hz; i++) a += s.turn(1, 0, 1 / hz)[0]; return a; }); for (const a of all) expect(Math.abs(a - all[1])).toBeLessThan(0.08); expect(all[1]).toBeGreaterThan(FEEL.across * 1.2); });
+  it('a thumb that is running keeps running until it really comes back', () => { expect(runs(0, -0.8, false)).toBe(false); expect(runs(0, -0.95, false)).toBe(true); expect(runs(0.6, -0.75, true)).toBe(true); expect(runs(0, -0.5, true)).toBe(false); });
+  it('aim help fades in and out', () => { expect(near(0.01, 0.03, 0.1)).toBe(1); expect(near(0.2, 0.03, 0.1)).toBe(0); expect(near(0.065, 0.03, 0.1)).toBeCloseTo(0.5); });
 });
 
 describe('a press slightly early still counts', () => {
