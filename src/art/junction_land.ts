@@ -30,7 +30,7 @@ export function ground(b: B) {
   // yards at the two far corners: gravel drives to the shed and the signal hut
   const dirt = soil(), gravel = ballast(); level(b, dirt, -29.2, -17, 9.4, 13.6, -0.004, 0.4); level(b, gravel, -26, -19, 9.8, 12.8, 0.002, 0.7); level(b, dirt, 17, 29.2, -13.6, -9.4, -0.004, 0.4); level(b, gravel, 18.6, 25, -13.8, -9, 0.002, 0.7); level(b, dirt, -HX, -26.2, -14, 0, -0.004, 0.4); level(b, dirt, 26.2, HX, 0, 14, -0.004, 0.4);
   // kerbs: short stones round the circle, dropped where the road and the tracks go through
-  const n = 78; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * CIRCLE, z = Math.sin(a) * CIRCLE, v = x * Math.sin(TILT) + z * Math.cos(TILT); if (Math.abs(v) < 4.8 || (z > 0 && x > r0 && x < r1)) continue; b.add(KERB(), bevel(0.14, 0.09, 0.97, 0.02), x, 0.02, z, 0, -a); }
+  const n = 78; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * CIRCLE, z = Math.sin(a) * CIRCLE, v = x * Math.sin(TILT) + z * Math.cos(TILT); if (Math.abs(v) < 4.8 || (z > 0 && x > r0 && x < r1) || (z > 6.2 && x > 0.4) || (z < -6.2 && x < -6.6)) continue; b.add(KERB(), bevel(0.14, 0.09, 0.97, 0.02), x, 0.02, z, 0, -a); }
   for (const e of [r0, r1]) for (let z = 12; z < 44; z += 1.2) b.add(KERB(), bevel(0.14, 0.09, 1.17, 0.02), e, 0.02, z);
   for (let z = 19; z < 44; z += 3) level(b, PAINT(), mid - 0.06, mid + 0.06, z, z + 1.5, 0.014, 1); for (let x = -80; x < 80; x += 5) level(b, PAINT(), x, x + 2, 47.4, 47.55, 0.008, 1);
   tracks(b); beyond(b);
