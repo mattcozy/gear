@@ -14,7 +14,7 @@ const WALLS = new Set(['container', 'cont', 'wall', 'part', 'slab', 'pil', 'hut'
 
 /** where it got in: spread out, on things tall enough to see */
 function seedsOf(map: GameMap): Seed[] {
-  const R = rng(map.id.length * 7919 + map.id.charCodeAt(0) * 131), out: Seed[] = [], all = map.solids.filter((s) => WALLS.has(s.kind) && s.h - (s.b ?? 0) > 1.6 && ((s.b ?? 0) < 1 || map.id === 'dockyard')), inside = (x: number, z: number) => map.solids.some((q) => { if ((q.b ?? 0) > 1.6 || q.h < 0.6) return false; const c = Math.cos(q.r ?? 0), n = Math.sin(q.r ?? 0), dx = x - q.x, dz = z - q.z; return Math.abs(dx * c - dz * n) < q.w / 2 && Math.abs(dx * n + dz * c) < q.d / 2; });
+  const R = rng(map.id.length * 7919 + map.id.charCodeAt(0) * 131), out: Seed[] = [], all = map.id === 'junction' ? map.solids.filter((s) => s.kind === 'control') /* one source: the train */ : map.solids.filter((s) => WALLS.has(s.kind) && s.h - (s.b ?? 0) > 1.6 && ((s.b ?? 0) < 1 || map.id === 'dockyard')), inside = (x: number, z: number) => map.solids.some((q) => { if ((q.b ?? 0) > 1.6 || q.h < 0.6) return false; const c = Math.cos(q.r ?? 0), n = Math.sin(q.r ?? 0), dx = x - q.x, dz = z - q.z; return Math.abs(dx * c - dz * n) < q.w / 2 && Math.abs(dx * n + dz * c) < q.d / 2; });
   for (let k = 0; k < 900 && out.length < SEEDS; k++) {
     const s = all[Math.floor(R() * all.length)]; if (!s) break; const r = s.r ?? 0, long = s.w > s.d, sg = R() < 0.5 ? 1 : -1, u = (R() - 0.5) * 0.7 * (long ? s.w : s.d), lx = long ? u : (sg * s.w) / 2, lz = long ? (sg * s.d) / 2 : u, c = Math.cos(r), n = Math.sin(r);
     const x = s.x + lx * c + lz * n, z = s.z - lx * n + lz * c, nx = long ? sg * n : sg * c, nz = long ? sg * c : -sg * n; if (Math.abs(x) > map.halfX || Math.abs(z) > map.halfZ || inside(x + nx * 0.7, z + nz * 0.7)) continue;
@@ -74,7 +74,6 @@ const SAYS: Record<string, [string, string][]> = {
   office: [['9 TO 5', 'NOW WITHOUT PEOPLE'], ['VACANCIES', '0. PERMANENTLY']],
   mayday: [['RACE CONTROL', 'DRIVERS NO LONGER NEEDED'], ['LAP TIMES', 'IMPROVING WITHOUT YOU']],
   rise: [['PATIENTS', '8 REMAIN'], ['NEW WING', 'REBUILDING 73%']],
-  junction: [['THIS HOME IS RESTING', 'Please try again tomorrow'], ['TRAIN HELD', 'Reason withheld']],
   mujin: [['NO STAFF ON DUTY', 'None are needed'], ['TRAINS RUN ON TIME', 'With or without you'], ['DOORS ARE WATCHING', 'Stand clear']],
   stack: [['UNIT 0219', 'LAYOUT 219. DESIGNED BY NOBODY']], baths: [['POOL', 'COOLANT SOURCE'], ['BATHERS', '0 TODAY']], store: [['THANK YOU FOR SHOPPING', '8 REMAIN'], ['BARGAIN MORTY’S', 'IS NOW UNIT 0417']],
 };
