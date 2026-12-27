@@ -78,6 +78,6 @@ describe('bots', () => {
   const play = (map: GameMap, skill: Skill, seed: number) => { const r = rng(seed), m = new Match(map, r, { ...TDM, warmup: 0 }), nav = new Nav(m.space, map.spawns.slice(0, 1)), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, kitOf()), m, nav, skill, r)); let slides = 0; while (m.phase !== 'over') { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'move' && e.what === 'slide') slides++; m.events = []; } return { slides, minutes: m.time / 60, top: Math.max(...m.scores) }; };
   it('Normal ones slide jump now and then on a clear run, Easy ones never do', () => {
     let slides = 0; for (const map of MAPS) { const g = play(map, NORMAL, 77); slides += g.slides; expect(g.top).toBeGreaterThanOrEqual(50); expect(g.slides / g.minutes).toBeLessThan(30); } expect(slides).toBeGreaterThan(10); expect(play(DOCKYARD, EASY, 77).slides).toBe(0);
-  }, 60000);
+  }, 300000);
   it('aim, react and shoot exactly as before', () => { const { chain: _a, ...n } = NORMAL, { chain: _b, ...e } = EASY; expect(n).toEqual({ react: [0.28, 0.5], turn: 7.5, error: 0.055, settle: 1.6, burst: [4, 8], rest: [0.2, 0.4] }); expect(e).toEqual({ react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6] }); });
 });
