@@ -32,6 +32,8 @@ const P: Record<GearId, string> = {
   foam: '<path d="M7 31c-5-3-4-10 2-11 0-7 6-10 11-7 3-7 13-7 16 0 7 0 10 7 6 11 4 4 1 9-3 9"/><path d="M4 44h40M41 33v11"/><path d="M17 23h.1M27 18h.1M35 25h.1" style="stroke-width:4"/><path d="M12 30h13v14H12zM16 30v-4h5v4" class="w"/>',
   // an arm bolted behind the shoulder, holding a pistol
   arm: '<path d="M4 44c0-9 4-14 12-14 7 0 11 4 12 14"/><path d="M12 30L7 14 22 7"/><circle cx="7" cy="14" r="3.5" style="fill:currentColor"/><circle cx="23" cy="7" r="3" style="fill:currentColor"/><path d="M23 8l3 9M23 17h21v6H31v8h-6v-8h-2z" class="w"/>',
+  // a drum of cable on a forearm, and the hook it has thrown
+  winch: '<path d="M4 45l9-9M12 44l8-8"/><circle cx="19" cy="29" r="9"/><circle cx="19" cy="29" r="3" class="t"/><path d="M25 22L36 11" class="t"/><path d="M33 14l4-4c4-4 8 0 6 4-1 3-5 4-8 3M31 9l3 3" class="w"/>',
 };
 const svg = (d: string) => `<svg class="gi" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 export const gearIcon = (id: GearId) => svg(P[id]);
@@ -45,6 +47,8 @@ const E: Record<EquipId, string> = {
   flash: '<path d="M12 22h15v22H12zM15 22v-6h9v6"/><path d="M12 29h15M12 37h15" class="t"/><path d="M37 5v7M37 20v7M26 9l4 3M44 9l-4 3M30 20l-3 2M44 23l-4-3" class="w"/>',
   mine: '<path d="M5 36h38l-5-10H10z"/><path d="M5 36v5h38v-5M17 26v-5h14v5"/><path d="M24 14V6M15 15l-4-6M33 15l4-6" class="w"/>',
   glass: '<path d="M22 4l8 17-10 8-6-9z"/><path d="M36 20l7 14-12 1-3-7z"/><path d="M12 30l9 5-5 9-11-3z"/><path d="M31 41l7 3M4 22l4 2" class="w"/>',
+  // a can on its side of a cloud taller than it is
+  smoke: '<path d="M7 26h11v18H7zM9 26v-5h7v5"/><path d="M7 32h11" class="t"/><path d="M24 44h13c6 0 9-7 5-11 4-5 1-12-5-11 0-7-9-10-13-5-3-4-9-3-10 1"/><path d="M25 36c0-4 5-6 8-3M27 26c1-3 4-4 7-2" class="w"/>',
 };
 export const equipIcon = (id: EquipId) => svg(E[id]);
 
