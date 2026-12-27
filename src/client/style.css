@@ -14,11 +14,14 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 .cross i:nth-child(1), .cross i:nth-child(2) { width: 2px; height: 9px; left: -1px; }
 .cross i:nth-child(3), .cross i:nth-child(4) { width: 9px; height: 2px; top: -1px; }
 .cross i:nth-child(1) { bottom: var(--g); } .cross i:nth-child(2) { top: var(--g); } .cross i:nth-child(3) { right: var(--g); } .cross i:nth-child(4) { left: var(--g); }
-.mark { left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; opacity: 0; }
-.mark path { stroke: #fff; stroke-width: 2.4; fill: none; filter: drop-shadow(0 0 1px #000); }
-.mark.hit { animation: hit .16s linear; } .mark.kill { animation: kill .42s ease-out; } .mark.kill path { stroke: var(--foe); stroke-width: 3.4; }
-@keyframes hit { 0% { opacity: 1; transform: scale(1.1); } 60% { opacity: 1; transform: scale(.92); } 100% { opacity: 0; } }
-@keyframes kill { 0% { opacity: 1; transform: scale(1.75); } 25% { opacity: 1; transform: scale(1.12); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(1.12); } }
+.mark { left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px; opacity: 0; }
+.mark svg { display: block; width: 100%; height: 100%; overflow: visible; } .mark path { stroke: #fff; stroke-width: 2.6; fill: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); } .mark :is(.h, .b) { display: none; }
+.mark.hit { animation: hit .2s linear; } .mark.hit.head { animation-duration: .27s; } .mark.head .h { display: block; } .mark.hit.head path { stroke: #ffd65a; stroke-width: 3; }
+.mark.block { animation: hit .16s linear; } .mark.block .x { display: none; } .mark.block .b { display: block; stroke: #b9c6c8; stroke-width: 2; }
+.mark.kill { animation: kill .5s ease-out; } .mark.kill path { stroke: var(--foe); stroke-width: 4; }
+@keyframes hit { 0% { opacity: 1; transform: translate(var(--kx), var(--ky)) rotate(var(--kr)) scale(1.3); } 22% { opacity: 1; transform: scale(.94); } 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes kill { 0% { opacity: 1; transform: translate(var(--kx), var(--ky)) rotate(var(--kr)) scale(1.75); } 14% { opacity: 1; transform: scale(1.02); } 24% { transform: scale(1.16); } 72% { opacity: 1; transform: scale(1.12); } 100% { opacity: 0; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .mark { --kx: 0px !important; --ky: 0px !important; --kr: 0deg !important; } }
 .ring { left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; opacity: 0; transition: opacity .1s; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke: var(--hazard); stroke-width: 2.5; stroke-dasharray: 126; stroke-dashoffset: calc(126 * (1 - var(--k, 0))); }
 

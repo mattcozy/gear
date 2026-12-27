@@ -1,5 +1,6 @@
 // One match on this device: draws it, plays its sound, and feeds it your controls. The screens around it live in ui/.
 import * as T from 'three';
+import { rumble } from './rumble';
 import { R, canvas, resize, view } from '../art/renderer';
 import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
@@ -70,7 +71,7 @@ let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] 
 
 /* ---------- people on screen ---------- */
 interface Ghost { op: OperatorId; fig: Figure; gun: T.Group; /** Dual wield: the one in their left hand, and which fired last */ gun2: T.Group | null; side: number; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number; beam?: LaserLine; bipod?: number }
-const ghosts = new Map<number, Ghost>(); const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>(), litter = new Map<number, T.Object3D>();
+const ghosts = new Map<number, Ghost>(); /** who your last hit landed on */ let struckFig: Figure | undefined; const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>(), litter = new Map<number, T.Object3D>();
 const gunKey = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => w.id + w.camo + (w.parts?.join() ?? ''), makeGun = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => { const g = worldGun(w.id, w.camo, w.parts); g.traverse((o) => { o.castShadow = Q.level > 1; }); stage.add(g); return g; };
 const dropGun = (g: T.Group) => { stage.remove(g); }, twinOf = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => (w.parts?.includes('dual') ? makeGun(w) : null), dropGuns = (g: Ghost) => { dropGun(g.gun); if (g.gun2) dropGun(g.gun2); };
 /** laser beams for the people around you: made with the match, handed out as they are needed */
@@ -172,7 +173,7 @@ function handle(e: GameEvent) {
     e.impacts.forEach((q, i) => {
       // silenced guns leave no tracer to follow back, and a shell only needs a few
       if ((!w.silenced || mine) && (!w.pellets || i % 3 === 0)) fx.tracer({ x: m.x, y: m.y, z: m.z }, q.to);
-      if (q.hit === 'world') { fx.impact(q.to, q.normal, q.kind); if (i < 2) sound.impact(q.to, q.kind); } else if (q.hit === 'shield' || q.hit === 'double') { /* gearfx answers for these */ } else if (q.hit !== 'sky' && (i % 3 === 0 || !w.pellets)) { fx.body(q.to, dirTo(e.from, q.to), false); if (q.hit === 'target') sound.target(q.to); }
+      if (q.hit === 'world') { fx.impact(q.to, q.normal, q.kind); if (i < 2) sound.impact(q.to, q.kind); } else if (q.hit === 'shield' || q.hit === 'double') { /* gearfx answers for these */ if (mine && q.hit === 'shield' && i === 0) { hud.hit(false, false, true); sound.hit(false, true); } } else if (q.hit !== 'sky' && (i % 3 === 0 || !w.pellets)) { if (q.hit === 'player') fx.flesh(q.to, dirTo(e.from, q.to), false); else { fx.body(q.to, dirTo(e.from, q.to), false); sound.target(q.to); } }
       if (!mine && me.alive && q.hit !== 'player' && !whiz && passes(e.from, q.to, cam.position) < 1.3) { whiz = true; sound.whiz(); }
     });
     if (wearing(p, 'kickback') && e.impacts[0]) { const d = dirTo(e.from, e.impacts[0].to); sound.jolt(mine ? undefined : p); if (!mine) fx.smoke({ x: p.x, y: p.y + 1.2, z: p.z }, 0.15, 0.8, 0.3, '#d8d2c4', 0.4, 0, { x: -d.x * 4, y: 0, z: -d.z * 4 }); else if (d.y < -0.5) fx.ring({ x: me.x, y: match.space.floor(me.x, me.y, me.z), z: me.z }, '#a29b8c', 0.6); }
@@ -190,11 +191,11 @@ function handle(e: GameEvent) {
   else if (e.type === 'flash') { fx.burst(e.at); sound.bang(e.at); if (me.blind > 0.7) sound.ring(me.blind); }
   else if (e.type === 'crunch') sound.crunch(e.who === me.id ? undefined : e.at);
   else if (e.type === 'beep') { sound.beep(e.at);
-  } else if (e.type === 'hit' && e.by === me.id) { hud.hit(e.kill && !e.target); if (me.knife > 0) sound.stab(); if (e.kill && !e.target) sound.kill(); else sound.hit(e.head); }
+  } else if (e.type === 'hit' && e.by === me.id) { const kill = e.kill && !e.target; hud.hit(kill, e.head); if (me.knife > 0) sound.stab(); if (kill) sound.kill(e.head); else sound.hit(e.head); if (e.head) struckFig?.flinch(undefined, true); if (input.device === 'pad') rumble(kill ? 0.6 : e.head ? 0.22 : 0.1, kill ? 0.5 : 0.35, kill ? 110 : 45); }
   else if (e.type === 'hurt' && e.who === me.id) { sound.hurt(); hurt = Math.min(1, hurt + 0.3 + e.amount / 90); const a = Math.atan2(-(e.from.x - me.x), -(e.from.z - me.z)) - yaw; hurtX = -Math.sin(a); hurtY = Math.cos(a) * 0.75; shake = Math.min(1, shake + 0.35); }
-  else if (e.type === 'hurt') ghosts.get(e.who)?.fig.flinch();
+  else if (e.type === 'hurt') { const q = match.get(e.who), f = ghosts.get(e.who)?.fig; if (e.by === me.id) struckFig = f; if (q && f) f.flinch(dirTo({ ...e.from, y: 0 }, { x: q.x, y: 0, z: q.z })); }
   else if (e.type === 'kill') {
-    const who = match.get(e.who), by = match.get(e.by); if (!who || !by) return; hud.kill(by, who, e.weapon, e.head, me); if (by === me && who !== me) { hud.paid(e.medals); const w = me.kit.guns.find((w) => w.name === e.weapon); if (w) gunKills[w.id] = (gunKills[w.id] ?? 0) + 1; }
+    const who = match.get(e.who), by = match.get(e.by); if (!who || !by) return; if (who !== me && by !== who && Math.hypot(e.dir.x, e.dir.y, e.dir.z) < 1.5) fx.flesh(e.at, e.dir, e.head, true); hud.kill(by, who, e.weapon, e.head, me); if (by === me && who !== me) { hud.paid(e.medals); const w = me.kit.guns.find((w) => w.name === e.weapon); if (w) gunKills[w.id] = (gunKills[w.id] ?? 0) + 1; }
     if (who === me) { killer = by; deathT = 0; sound.died(); input.stopAiming(); hud.say('', 0); hud.died(by, me, e.weapon); }
     else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head) }); g.gun.visible = false; if (g.gun2) g.gun2.visible = false; while (corpses.length > 6) corpses.shift(); } }
   } else if (e.type === 'spawn') {
@@ -206,7 +207,7 @@ function handle(e: GameEvent) {
     else { sound.called(ours, S.id); if (S.id === 'singularity') hud.title(S.name, ours ? 'Hold on. Your side wins' : 'It is over'); if (!mine || !S.pilot) hud.say(mine ? S.name : `${ours ? by.name : 'Enemy'} ${ours ? 'called' : ''} ${S.name}`.replace(/  +/g, ' '), 2.2); if ((S.id === 'hellfall' || S.id === 'overclock') && !ours) sound.inbound(); if (S.id === 'blackout') { sound.powerdown(); if (!ours) shake = Math.min(2, shake + 1); } if (S.id === 'takeover' || S.id === 'reaper') sound.powerup(); if (S.id === 'singularity') sound.rise(); if (S.id === 'signal') sweepT = 0; }
   } else if (e.type === 'strafe') {
     const S = e.kind, mine = e.who === me.id && me.steer > 0, d = dirTo(e.from, e.to); fired.set(S + e.who, clock);
-    if (S === 'gridlock') { fx.spray(e.to, 8, '#a9ecff', 2.4, 0.3, { x: 0, y: 0.5, z: 0 }, 2); fx.tracer(e.from, e.to); sound.zap(e.to); return; } if (S === 'hound') { sound.clamp(e.from); fx.body(e.to, d, false); return; }
+    if (S === 'gridlock') { fx.spray(e.to, 8, '#a9ecff', 2.4, 0.3, { x: 0, y: 0.5, z: 0 }, 2); fx.tracer(e.from, e.to); sound.zap(e.to); return; } if (S === 'hound') { sound.clamp(e.from); fx.flesh(e.to, d, false); return; }
     fx.tracer(e.from, e.to); if (!mine) fx.smoke(e.from, S === 'stray' ? 0.15 : 0.3, S === 'stray' ? 0.4 : 0.9, 0.05, '#ffd9a0', 1, 0);
     if (S === 'overwatch' || S === 'gunner') sound.cannon(e.from); else if (S === 'stray') sound.stray_shot(e.from); else if (S === 'turncoat') sound.turret(e.from); else if (S === 'hotwire') sound.robot_cannon(mine ? undefined : e.from); else if (S === 'nest') { sound.rail(mine ? undefined : e.from); fx.smoke(e.to, 0.2, 1, 0.5, '#cfc9bc', 0.5, 0.4); } if (mine) shake = Math.min(1.6, shake + (S === 'nest' ? 1 : 0.35));
     if (e.to.y < match.space.ground(e.to.x, e.to.z) + 0.15) fx.impact(e.to, { x: 0, y: 1, z: 0 }, 'ground'); if (me.alive && !mine && passes(e.from, e.to, cam.position) < 1.6) { sound.whiz(); shake = Math.min(1, shake + 0.25); }
@@ -232,7 +233,7 @@ function tickOnline(cmd: Command, behind: number) {
   // nobody walks this far in a tick: they came back to life, and must not be drawn on the way there
   for (const p of match.players) { const g = ghosts.get(p.id); if (g && farOff(g, p)) Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: p.pitch }); }
   // hits only the host could be sure of show here, on whoever took them
-  for (const id of n.struck.splice(0)) { const q = match.get(id), g = ghosts.get(id); if (q && g) { const at = { x: q.x, y: q.y + q.height * 0.7, z: q.z }, d = dirTo({ x: me.x, y: me.y + me.eye, z: me.z }, at); fx.body({ x: at.x - d.x * 0.25, y: at.y, z: at.z - d.z * 0.25 }, d, false); } }
+  for (const id of n.struck.splice(0)) { const q = match.get(id), g = ghosts.get(id); if (q && g) { const at = { x: q.x, y: q.y + q.height * 0.7, z: q.z }, d = dirTo({ x: me.x, y: me.y + me.eye, z: me.z }, at); fx.flesh({ x: at.x - d.x * 0.25, y: at.y, z: at.z - d.z * 0.25 }, d, false); } }
   if (room.moving) hud.say('The host left. Finding a new one', 1.2); else if (room.idle) hud.say(`Still there? Move, or lose your place in ${room.idle}`, 1.2);
   if (room.waiting && !room.hosting) hud.say(`Waiting for the host. ${Math.max(0, 40 - room.waiting)}`, 1.2);
 }

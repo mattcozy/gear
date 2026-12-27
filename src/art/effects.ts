@@ -5,6 +5,7 @@ import { rocketModel } from './guns/eviction';
 import type { Vec3 } from '../sim/solid';
 import type { Round } from '../sim/match';
 
+const WET = 90;
 const HOLES = 90, TRACERS = 20, SHELLS = 14, PUFFS = 110, ROUNDS = 12, ROCKETS = 6, PRINTS = 80;
 interface Bit { life: number; max: number; vx: number; vy: number; vz: number; r: number; g: number; b: number; drag: number }
 interface Puff { s: T.Sprite; t: number; life: number; a: number; b: number; o: number; vy: number; vx: number; vz: number }
@@ -19,6 +20,7 @@ export class Effects {
     this.bits = Array.from({ length: this.n }, () => ({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, r: 0, g: 0, b: 0, drag: 0 }));
     this.geo.setAttribute('position', new T.BufferAttribute(this.pos, 3)); this.geo.setAttribute('color', new T.BufferAttribute(this.col, 3));
     const pts = new T.Points(this.geo, new T.PointsMaterial({ map: puff('dot'), size: 0.05, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); pts.frustumCulled = false; scene.add(pts);
+    this.wgeo.setAttribute('position', new T.BufferAttribute(this.wpos, 3)); this.wgeo.setAttribute('color', new T.BufferAttribute(new Float32Array(WET * 3).map((_, i) => [0.16, 0.012, 0.01][i % 3]), 3)); const wet = new T.Points(this.wgeo, new T.PointsMaterial({ map: puff('dot'), size: 0.055, vertexColors: true, transparent: true, depthWrite: false })); wet.frustumCulled = false; scene.add(wet);
     for (let i = 0; i < PUFFS; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: puff('smoke'), transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; scene.add(s); this.puffs.push({ s, t: 1, life: 1, a: 0, b: 0, o: 0, vy: 0, vx: 0, vz: 0 }); }
     const hm = new T.MeshBasicMaterial({ map: puff('dot'), color: '#0a0908', transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); this.holes = new T.InstancedMesh(new T.PlaneGeometry(0.11, 0.11), hm, HOLES); this.holes.frustumCulled = false; this.o.position.y = -99; this.o.updateMatrix(); for (let i = 0; i < HOLES; i++) this.holes.setMatrixAt(i, this.o.matrix); scene.add(this.holes);
     const tm = new T.MeshBasicMaterial({ color: new T.Color('#ffd089').multiplyScalar(3.5), transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }), tg = new T.BoxGeometry(0.012, 0.012, 1);
@@ -45,6 +47,15 @@ export class Effects {
     else { this.spray(at, 11, '#ffb454', 4, 0.32, { x: n.x, y: n.y + 0.3, z: n.z }); this.smoke(off, 0.05, 0.32, 0.4, '#8f8a7e', 0.3, 0.3, n); }
     this.o.position.set(at.x + n.x * 0.006, at.y + n.y * 0.006, at.z + n.z * 0.006); this.o.lookAt(at.x + n.x, at.y + n.y, at.z + n.z); this.o.rotateZ(Math.random() * 6); this.o.updateMatrix(); this.holes.setMatrixAt((this.hi = (this.hi + 1) % HOLES), this.o.matrix); this.holes.instanceMatrix.needsUpdate = true;
   }
+  /** a round going through someone: dust knocked off their clothes on the near side, a dark mist and drops out of the far side. `kill` is the round that put them down */
+  flesh(at: Vec3, dir: Vec3, head: boolean, kill = false) {
+    const k = kill ? 1.5 : head ? 1.25 : 1, r = () => Math.random() * 2 - 1, out = { x: at.x + dir.x * 0.16, y: at.y + dir.y * 0.16, z: at.z + dir.z * 0.16 };
+    if (!head) this.smoke({ x: at.x - dir.x * 0.1, y: at.y, z: at.z - dir.z * 0.1 }, 0.07, 0.36 * k, 0.42, '#a39a89', 0.5, 0.15, { x: -dir.x * 0.7, y: 0, z: -dir.z * 0.7 });
+    this.smoke(out, 0.09, 0.42 * k, 0.3, '#5c0f0c', 0.85, -0.2, { x: dir.x * 1.6, y: 0, z: dir.z * 1.6 }); if (head || kill) this.smoke(at, 0.06, 0.26 * k, 0.22, '#6e1310', 0.8, 0.1);
+    for (let i = Math.ceil((kill ? 20 : head ? 14 : 9) * Math.max(0.5, Q.parts)); i > 0; i--) { const n = (this.wn = (this.wn + 1) % WET), s = 1.4 + Math.random() * 3.2 * k, back = Math.random() < 0.25 ? -0.5 : 1; this.wet[n] = { life: 0.55, vx: (dir.x * back + r() * 0.34) * s, vy: (dir.y * back + 0.18 + r() * 0.34) * s, vz: (dir.z * back + r() * 0.34) * s }; this.wpos.set([at.x + r() * 0.04, at.y + r() * 0.04, at.z + r() * 0.04], n * 3); }
+  }
+  private wet = Array.from({ length: WET }, () => ({ life: 0, vx: 0, vy: 0, vz: 0 })); private wpos = new Float32Array(WET * 3).fill(-99); private wgeo = new T.BufferGeometry(); private wn = 0; private dry = true;
+  private drip(dt: number) { let any = false; this.wet.forEach((b, k) => { const i = k * 3; if (b.life <= 0) { this.wpos[i + 1] = -99; return; } any = true; b.life -= dt; b.vy -= 11 * dt; this.wpos[i] += b.vx * dt; this.wpos[i + 1] += b.vy * dt; this.wpos[i + 2] += b.vz * dt; }); if (any || !this.dry) this.wgeo.attributes.position.needsUpdate = true; this.dry = !any; }
   /** hits on a training dummy: sparks and grey dust, no blood */
   body(at: Vec3, dir: Vec3, head: boolean) { this.spray(at, head ? 16 : 9, '#ffd9a0', 3.4, 0.3, { x: -dir.x * 0.6, y: 0.4, z: -dir.z * 0.6 }); this.smoke(at, 0.06, 0.4, 0.4, '#b9bdbd', 0.55, 0, { x: dir.x, y: 0, z: dir.z }); }
   /** launcher rounds in flight, drawn straight from the match */
@@ -95,7 +106,7 @@ export class Effects {
   update(dt: number) {
     this.prints.forEach((p, i) => { if (p.t > 2) return; p.t += dt; const k = p.t >= 2 ? 0.0001 : Math.min(1, (2 - p.t) / 0.7); this.o.position.set(p.x, p.y, p.z); this.o.rotation.set(-Math.PI / 2, 0, p.yaw); this.o.scale.setScalar(k); this.o.updateMatrix(); this.steps.setMatrixAt(i, this.o.matrix); this.steps.instanceMatrix.needsUpdate = true; }); this.o.scale.setScalar(1); this.o.rotation.set(0, 0, 0);
     this.heat *= Math.exp(-dt * 7); this.blast.intensity = this.heat > 0.02 ? Math.min(1.5, this.heat) * 120 : 0; for (const f of this.flashes) if (f.t < 1) { f.t = Math.min(1, f.t + dt / 0.2); f.s.scale.setScalar(1.2 + f.t * 3.4); f.s.material.opacity = 1 - f.t; if (f.t >= 1) f.s.visible = false; }
-    for (let k = 0; k < this.n; k++) { const b = this.bits[k], i = k * 3; if (b.life <= 0) { this.pos[i + 1] = -99; continue; } b.life -= dt; b.vy -= b.drag * dt; this.pos[i] += b.vx * dt; this.pos[i + 1] += b.vy * dt; this.pos[i + 2] += b.vz * dt; const f = Math.max(0, b.life / b.max) * 2.3; this.col[i] = b.r * f; this.col[i + 1] = b.g * f; this.col[i + 2] = b.b * f; }
+    this.drip(dt); for (let k = 0; k < this.n; k++) { const b = this.bits[k], i = k * 3; if (b.life <= 0) { this.pos[i + 1] = -99; continue; } b.life -= dt; b.vy -= b.drag * dt; this.pos[i] += b.vx * dt; this.pos[i + 1] += b.vy * dt; this.pos[i + 2] += b.vz * dt; const f = Math.max(0, b.life / b.max) * 2.3; this.col[i] = b.r * f; this.col[i + 1] = b.g * f; this.col[i + 2] = b.b * f; }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     for (const p of this.puffs) { if (p.t >= 1) continue; p.t = Math.min(1, p.t + dt / p.life); const e = 1 - (1 - p.t) ** 2; p.s.scale.setScalar(p.a + (p.b - p.a) * e); p.s.material.opacity = p.o * (1 - p.t) * Math.min(1, p.t * 12 + 0.3); p.s.position.y += p.vy * dt; p.s.position.x += p.vx * dt * (1 - e); p.s.position.z += p.vz * dt * (1 - e); if (p.t >= 1) p.s.visible = false; }
     for (const t of this.tracers) { if (!t.m.visible) continue; t.at += dt * 190; if (t.at > t.len - t.size / 2) { t.m.visible = false; continue; } t.m.position.set(t.from.x + t.dir.x * t.at, t.from.y + t.dir.y * t.at, t.from.z + t.dir.z * t.at); }

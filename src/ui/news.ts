@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'Guns that hit', lines: [
+    'Most guns need fewer hits now, above all from further away. Every SMG drops someone in four up close, and a hit to the head counts for more.',
+    'The Pollo 9 is worth picking: it hits harder and further than before, and it still has 64 rounds.',
+    'Hits look and sound like hits. Bodies jerk away from the round, blood and dust come off them, and the last shot throws them. There is a new mark for the body, the head, a shield and a kill.',
+    'Online, whoever you shoot down falls at the same moment you see the mark and the message. Controllers give a small knock where the browser allows it.',
+  ] },
   { date: 'December 27', title: 'New mode: Lockout', lines: [
     'Attack and defend, one life a round. Attackers carry a key and encrypt one of two servers. Defenders stop them, or decrypt it before the 45 seconds run out.',
     'First to 6 rounds, sides swap every 3. Everything refills each round, GEAR included. Pick it under Mode in a private match, on every map, with friends or bots.',

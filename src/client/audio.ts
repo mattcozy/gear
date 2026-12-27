@@ -17,6 +17,8 @@ import four from '../audio/four.json';
 import fourUrl from '../audio/four.m4a?url';
 import lock from '../audio/lock.json';
 import lockUrl from '../audio/lock.m4a?url';
+import blows from '../audio/hits.json';
+import blowsUrl from '../audio/hits.m4a?url';
 import { fetchTape, openTape } from './tape';
 import type { Vec3 } from '../sim/solid';
 
@@ -56,10 +58,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
@@ -156,7 +158,8 @@ export const sound = {
   /** the winch pulling for this many seconds: one turn of the loop after another, cut off when it stops */
   winch(at: Vec3 | undefined, long: number) { for (let t = 0; t < long; t += 1.04) hit(near(at, 40, 0.06), 'winch_haul', at ? 0.7 : 0.55, { when: 0.08 + t, wander: 0, cut: Math.min(1.06, long - t) }); },
   whiz() { hit(near(undefined, 1, 0.06), 'whiz', 0.9, { wander: 0.14 }); }, target(at: Vec3) { hit(near(at, 60, 0.3), 'target', 0.9); },
-  hit(head: boolean) { hit(near(undefined, 1, 0), head ? 'hithead' : 'hitbody', head ? 0.8 : 0.62, { wander: 0.05 }); }, kill() { hit(near(undefined, 1, 0.05), 'killed', 1, { wander: 0.02 }); },
+  /** your own hits, in your own ears: into a body, into the head, or stopped by a shield. And the one that puts them down */
+  hit(head: boolean, block = false) { hit(near(undefined, 1, 0), block ? 'ht_block' : head ? 'ht_head' : 'ht_body', block ? 0.5 : head ? 0.95 : 0.85, { wander: 0.05 }); }, kill(head = false) { hit(near(undefined, 1, 0.06), head ? 'ht_killhead' : 'ht_kill', 1.1, { wander: 0.02 }); },
   hurt() { hit(near(undefined, 1, 0), 'hurt', 0.95, { wander: 0.08 }); }, died() { hit(near(undefined, 1, 0.2), 'died', 1); },
 
   /** putting GEAR on: the recordings are timed to the animations */

@@ -82,10 +82,10 @@ export const AMX27: Weapon = {
   headMultiplier: 1.4,
   range: 28,
   falloff: 0.022,
-  minDamage: 0.6,
+  minDamage: 0.7,
   magazine: 30,
   reserve: 90,
-  interval: 0.086,
+  interval: 0.08,
   reload: 2.2,
   aimTime: 0.185,
   aimFov: 52,
@@ -114,7 +114,7 @@ export const PISTOL: Weapon = {
   headMultiplier: 1.5,
   range: 14,
   falloff: 0.035,
-  minDamage: 0.5,
+  minDamage: 0.62,
   magazine: 12,
   reserve: 36,
   interval: 0.14,
@@ -133,8 +133,8 @@ export const PISTOL: Weapon = {
 
 /** A buzz saw up close, silent on the radar, weak past a room's length. Climbs fast, then swings left and right. */
 export const RIPPER: Weapon = {
-  id: 'ripper', name: 'Sonic Ripper', category: 'SMG', auto: true, silenced: true, damage: 24, headMultiplier: 1.35, range: 13, falloff: 0.04, minDamage: 0.5,
-  magazine: 40, reserve: 120, interval: 0.058, reload: 1.8, aimTime: 0.16, aimFov: 58, moveScale: 1.1, hipSpread: 0.026, hipSpreadMoving: 0.008, hipSpreadMax: 0.06, aimSpread: 0.006,
+  id: 'ripper', name: 'Sonic Ripper', category: 'SMG', auto: true, silenced: true, damage: 25.5, headMultiplier: 1.5, range: 11, falloff: 0.04, minDamage: 0.67,
+  magazine: 40, reserve: 120, interval: 0.06, reload: 1.8, aimTime: 0.16, aimFov: 58, moveScale: 1.1, hipSpread: 0.026, hipSpreadMoving: 0.008, hipSpreadMax: 0.06, aimSpread: 0.006,
   recoil: [[0.0055, 0.001], [0.0052, 0.002], [0.005, 0.003], [0.0045, 0.0034], [0.004, 0.002], [0.0036, -0.001], [0.0034, -0.0034], [0.0032, -0.0044], [0.003, -0.004], [0.003, -0.0016], [0.003, 0.0016], [0.003, 0.004], [0.003, 0.0044], [0.003, 0.003]], recoilLoop: 10, camo: 'red',
 };
 /** Two shells and a huge shove. One shot kills in a doorway. */
