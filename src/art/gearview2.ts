@@ -8,6 +8,7 @@ import { wrap } from '../sim/solid';
 
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 const mesh = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; }, box = (w: number, h: number, d: number, r = 0.006) => rbox(w, h, d, r) as T.BufferGeometry;
+const UP = new T.Vector3(0, 1, 0), SIDE = new T.Vector3(1, 0, 0), q0 = new T.Quaternion(), q1 = new T.Quaternion(), v0 = new T.Vector3(), v1 = new T.Vector3();
 export const isNew = (id: GearId) => ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm', 'winch'].includes(id);
 export type Tick = (u: number, inn: number, p: Player, t: number) => void;
 
@@ -36,8 +37,10 @@ export function gesture(id: GearId, g: T.Group, L: T.Group, R: T.Group): Tick {
   if (id === 'winch') {
     // the left forearm comes up across you, the right hand claps the clamp shut at a third of the way, and the drum runs up
     const W = new Winch(), was = { t: 0 };
-    return (u, _inn, _p, t) => { W.strap(L); const dt = Math.min(0.05, Math.max(0, t - was.t)); was.t = t; const up = ramp(0, 0.28, u), clap = hump(0.2, 0.34, 0.4, 0.56, u), jolt = hump(0.33, 0.36, 0.4, 0.52, u), go = ramp(0.84, 1, u); L.position.set(0.0 - go * 0.1, -0.56 + up * 0.47 - jolt * 0.02 - go * 0.34, -0.5); L.rotation.set(0.3 - jolt * 0.05, -0.5, 0.42, 'YXZ'); L.visible = true;
-      R.position.set(0.2 - clap * 0.2, -0.62 + ramp(0.04, 0.24, u) * 0.52 - clap * 0.03 - ramp(0.5, 0.74, u) * 0.5, -0.36 - clap * 0.05); R.rotation.set(-0.5, 0.5 + clap * 0.3, -0.7 - clap * 0.25, 'YXZ'); R.visible = u < 0.8; W.set(u > 0.5 && u < 0.8 ? 26 : 0, true, dt); };
+    return (u, _inn, _p, t) => { W.strap(L); const dt = Math.min(0.05, Math.max(0, t - was.t)); was.t = t; const up = ramp(0, 0.28, u), clap = hump(0.2, 0.34, 0.4, 0.56, u), jolt = hump(0.33, 0.36, 0.4, 0.52, u), go = ramp(0.84, 1, u); const F = L.userData.along as { at: number[]; to: number[] };
+      // placed by the forearm, not the hand: the machine is what you are looking at
+      lie(q0, v0.set(F.to[0], F.to[1], F.to[2]), UP).invert(); lie(q1, v0.set(0.86, 0.2, -0.46), v1.set(-0.12, 1, 0.75)).multiply(q0); L.quaternion.copy(q1); L.position.set(0.02 - go * 0.1, -0.62 + up * 0.44 - jolt * 0.018 - go * 0.36, -0.47).sub(v0.set(F.at[0], F.at[1], F.at[2]).applyQuaternion(q1)); L.visible = true;
+      R.position.set(0.24 - clap * 0.17, -0.6 + ramp(0.04, 0.24, u) * 0.56 - clap * 0.045 - ramp(0.5, 0.74, u) * 0.55, -0.4 - clap * 0.03); R.rotation.set(-0.75, 0.5 + clap * 0.2, -0.5 - clap * 0.2, 'YXZ'); R.visible = u < 0.8; W.set(u > 0.5 && u < 0.8 ? 26 : 0, true, dt); };
   }
   if (id === 'foam') {
     const c = canister(); c.scale.setScalar(0.82); g.add(c); return (u) => { const up = ramp(0.04, 0.34, u), wind = hump(0.36, 0.5, 0.52, 0.66, u), go = ramp(0.6, 0.76, u), end = ramp(0.8, 1, u); L.position.set(-0.17 + go * 0.1, -0.6 + up * 0.44 + wind * 0.07 - end * 0.45, -0.44 + wind * 0.09 - go * 0.3); L.rotation.set(0.1 + wind * 0.45 - go * 0.95, -0.15, 0.1 + wind * 0.2, 'YXZ'); L.visible = true; c.visible = u < 0.74; c.position.set(0.012, 0.03, -0.028).applyEuler(L.rotation).add(L.position); c.rotation.set(L.rotation.x + 0.1, L.rotation.y, L.rotation.z - 0.15, 'YXZ'); };
@@ -58,7 +61,6 @@ export class Veiled {
   off() { for (const [m, k] of this.was) m.material = k; this.was.clear(); this.roots.clear(); }
 }
 
-const UP = new T.Vector3(0, 1, 0), SIDE = new T.Vector3(1, 0, 0);
 /** what stays on you: the shield on your left arm, the arm over your right shoulder, the hood's edge above your eyes */
 export class Worn {
   readonly root = new T.Group(); shield: Shield | null = null; arm: ThirdArm | null = null; private armKey = ''; private rim: T.Mesh | null = null; readonly cloth = new Veiled(); private open = 0; private raise = 0; private up = 0; private t = 0; private seen = 1; private held: T.Group | null = null; private v = new T.Vector3(); private spare: () => T.Group;
