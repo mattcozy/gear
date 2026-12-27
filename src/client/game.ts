@@ -64,6 +64,8 @@ export const input = new Input(canvas); const assist = new Assist(), thumbs = ne
 /** Lockout's servers, key and screen */
 const lockup = new LockView(stage, fx, hud); hud.onRadar = (g, m, p, x, z, a) => lockup.radar(g, m, p, x, z, a); lockup.canFirst = (p) => !Q.lite && hands.holds(p.weapon);
 /** first round, and names over the door */
+/** steel walkways underfoot. Everywhere else upstairs is wood, tile or carpet */
+const decks = (y: number) => y > 1 && gm.id === 'dockyard';
 const opened = (r: Rules) => { lockup.begin(match); if (match.lock) { if (!Q.lite) hands.ready(match.players.filter((p) => p !== me && p.team === me.team).flatMap((p) => p.kit.guns)); } hud.title(gm.name, r.mode === 'practice' ? 'Practice' : `${MODE_NAMES[r.mode]}. First to ${r.limit}${r.mode === 'lockout' ? ' rounds' : ''}.`); };
 /** set while the match is online: `match` is then this device's copy of the host's */
 let net: NetClient | null = null;
@@ -409,7 +411,7 @@ function draw(dt: number, lookX: number, lookY: number) {
   const f = paused && !net ? 1 : pace.f; eyes.ease(dt); const E = eyes.at(me, f), { x, y, z, eye } = E, speed = Math.hypot(me.vx, me.vz);
   shake *= Math.exp(-dt * 9); hurt = Math.max(0, hurt - dt * 1.9); const j = () => (Math.random() - 0.5) * shake * 0.006;
   // footsteps, yours and theirs
-  if (me.alive && me.grounded && me.slide <= 0 && me.roll <= 0 && !paused) { stepped += speed * dt; if (stepped > (me.sprinting ? 2.35 : 1.75)) { stepped = 0; if (gm.wet?.(me.x, me.z)) { sound.splash(me.sprinting); splash(me); } else if (!me.crouching) sound.step(me.sprinting, me.y > 1); } }
+  if (me.alive && me.grounded && me.slide <= 0 && me.roll <= 0 && !paused) { stepped += speed * dt; if (stepped > (me.sprinting ? 2.35 : 1.75)) { stepped = 0; if (gm.wet?.(me.x, me.z)) { sound.splash(me.sprinting); splash(me); } else if (!me.crouching) sound.step(me.sprinting, decks(me.y)); } }
   const a = aimOf(me), dead = me.alive ? 0 : Math.min(1, deathT * 3.2);
   if (killer && !me.alive) { const w = Math.atan2(-(killer.x - x), -(killer.z - z)); yaw += wrap(w - yaw) * Math.min(1, dt * 5); }
   // a roll dips and tips the view, a wall leans it. Reduced-motion settings get a hint of it.
@@ -429,7 +431,7 @@ function draw(dt: number, lookX: number, lookY: number) {
     const g = ghosts.get(p.id); if (!g || !p.alive) continue; const px = g.px + (p.x - g.px) * f, py = g.py + (p.y - g.py) * f, pz = g.pz + (p.z - g.pz) * f, pw = g.pyaw + wrap(p.yaw - g.pyaw) * f, pp = g.ppitch + (p.pitch - g.ppitch) * f;
     g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); if (seer !== p) crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id, kitfx.hide(p)); g.gun.visible = seer !== p; if (g.gun2) g.gun2.visible = seer !== p; const key = gunKey(p.weapon); if (g.gunId !== key) { dropGuns(g); g.gun = makeGun(p.weapon); g.gun2 = twinOf(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat); if (g.gun2) { g.gun2.position.copy(g.fig.gun2Pos); g.gun2.quaternion.copy(g.fig.gun2Quat); } kitfx.person(p, g, px, py, pz, pw, paused ? 0 : dt, seenBy()); const box = lit < beams.length && p.aim < 0.35 && !p.sprinting && p.reload <= 0 && p.knife <= 0 && p.swap <= 0 && laserAt(p.weapon); if (box) shine(beams[lit++], p, box, g.fig, { x: px, y: py + p.eye, z: pz }, pw, pp);
     if (fitted(p.weapon, 'bipod')) { if (p.bipod >= 1 !== (g.bipod ?? 0) >= 1) sound.legs(p.bipod >= 1, p); g.bipod = p.bipod; }
-    if (p.grounded && p.slide <= 0 && p.roll <= 0 && !p.crouching && !paused) { const far = p.sprinting ? 2.35 : 1.75, was = g.step, heel = (l: boolean) => { if (p.team !== me.team && has(me, 'tracking')) fx.print(p.x, p.y, p.z, Math.atan2(-p.vx, -p.vz), l); }; g.step += Math.hypot(p.vx, p.vz) * dt; if (was < far / 2 && g.step >= far / 2) heel(true); if (g.step > far) { g.step = 0; if (gm.wet?.(p.x, p.z)) { sound.splash(p.sprinting, p); splash(p); } else sound.step(p.sprinting, p.y > 1, p); heel(false); } }
+    if (p.grounded && p.slide <= 0 && p.roll <= 0 && !p.crouching && !paused) { const far = p.sprinting ? 2.35 : 1.75, was = g.step, heel = (l: boolean) => { if (p.team !== me.team && has(me, 'tracking')) fx.print(p.x, p.y, p.z, Math.atan2(-p.vx, -p.vz), l); }; g.step += Math.hypot(p.vx, p.vz) * dt; if (was < far / 2 && g.step >= far / 2) heel(true); if (g.step > far) { g.step = 0; if (gm.wet?.(p.x, p.z)) { sound.splash(p.sprinting, p); splash(p); } else sound.step(p.sprinting, decks(p.y), p, p.team === me.team && match.rules.mode !== 'ffa'); heel(false); } }
   }
   lockup.update(match, me, paused ? 0 : dt, (id) => (seer.id === id ? undefined : ghosts.get(id)?.fig));
   for (let i = lit; i < beams.length; i++) beams[i].hide();

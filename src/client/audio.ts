@@ -72,12 +72,12 @@ async function load(c: AudioContext, k: number) {
 function thump(o: Out | null, from: number, to: number, long: number, gain: number, when = 0) { if (!o || !ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = o.t + when; s.frequency.setValueAtTime(from, t); s.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(g).connect(o.node); s.start(t); s.stop(t + long + 0.02); }
 /** air through a gap: noise round one pitch, `swell` of the way to its loudest */
 function hush_(o: Out | null, pitch: number, q: number, long: number, gain: number, swell = 0.03, when = 0) { if (!o || !ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = o.t + when; s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + long * swell + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + long); s.connect(f).connect(g).connect(o.node); s.start(t, Math.random() * 0.6); s.stop(t + long + 0.02); }
-interface How { when?: number; rate?: number; wander?: number; cut?: number }
+interface How { /** take the edge off: nothing above this many hertz */ soft?: number; when?: number; rate?: number; wander?: number; cut?: number }
 /** play one take, never the same one twice running, at a slightly different speed each time */
-function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander = 0.04, cut = 0 }: How = {}) {
+function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander = 0.04, cut = 0, soft = 0 }: How = {}) {
   const k = Math.max(0, REELS.findIndex((r) => r[name])), tape = tapes[k], shift = shifts[k]; if (!o || !tape || !ac) return; const all = REELS[k][name]; if (!all) return; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === last[name]) i = (i + 1) % all.length; last[name] = i;
   const [at, long] = all[i], s = ac.createBufferSource(), g = ac.createGain(), t = o.t + when, r = rate * (1 + (Math.random() - 0.5) * 2 * wander), play = cut ? Math.min(cut, long / r) : long / r; s.buffer = tape; s.playbackRate.value = r; g.gain.setValueAtTime(gain, t); if (cut && cut < long / r) { g.gain.setValueAtTime(gain, t + play * 0.7); g.gain.linearRampToValueAtTime(0, t + play); }
-  s.connect(g).connect(o.node); s.start(t, Math.max(0, at + shift - 0.001), long + 0.002);
+  if (soft) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = soft; q.Q.value = 0.4; s.connect(q).connect(g).connect(o.node); } else s.connect(g).connect(o.node); s.start(t, Math.max(0, at + shift - 0.001), long + 0.002);
 }
 /** at a place in the world, or in your own ears */
 const near = (at: Vec3 | undefined, reach: number, wet: number) => place(at, reach, wet);
@@ -139,7 +139,8 @@ export const sound = {
   knife(at?: Vec3) { hit(near(at, 15, 0.02), 'knife', 0.8, { wander: 0.08 }); }, stab() { hit(near(undefined, 1, 0.02), 'stab', 0.95); },
   pin() { hit(near(undefined, 1, 0.02), 'pin', 0.8); }, toss(at?: Vec3) { hit(near(at, 16, 0.02), 'toss', 0.7, { wander: 0.08 }); },
 
-  step(run: boolean, metal: boolean, at?: Vec3) { hit(near(at, run ? 26 : 14, 0.05), metal ? 'stepmetal' : 'step', (run ? 0.62 : 0.32) * (at ? 1.5 : 1), { wander: 0.09, rate: run ? 1 : 0.94 }); },
+  /** heard, never in the way: your own and your team's stay under everything, an enemy's is clearer but still a dull thud */
+  step(run: boolean, metal: boolean, at?: Vec3, mate = false) { hit(near(at, run ? 24 : 12, 0.05), metal ? 'stepmetal' : 'step', (run ? 1 : 0.5) * (!at ? 0.17 : mate ? 0.13 : 0.4) * (metal ? 0.6 : 1), { wander: 0.13, rate: run ? 0.94 : 0.88, soft: !at || mate ? 1100 : 1700 }); },
   splash(run: boolean, at?: Vec3) { hit(near(at, run ? 28 : 16, 0.1), 'splash', run ? 0.75 : 0.42, { wander: 0.1 }); },
   jump(at?: Vec3) { hit(near(at, 14, 0.02), 'jump', 0.6, { wander: 0.08 }); }, land(hard: boolean, at?: Vec3) { hit(near(at, hard ? 30 : 20, 0.06), hard ? 'hardland' : 'land', hard ? 0.95 : 0.6, { wander: 0.06 }); },
   slide(at?: Vec3) { hit(near(at, 24, 0.05), 'slide', 0.75, { wander: 0.06 }); }, mantle(at?: Vec3) { hit(near(at, 16, 0.04), 'mantle', 0.7); }, roll(at?: Vec3) { hit(near(at, 24, 0.05), 'roll', 0.85); }, winded() { hit(near(undefined, 1, 0), 'winded', 0.9); },
