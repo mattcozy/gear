@@ -20,6 +20,6 @@ export function junction(s: T.Scene) {
   b.build(s);
   s.add(new T.HemisphereLight('#cfdbe6', '#a58a63', low ? 2.1 : 1.6)); const l = new T.DirectionalLight('#ffdba6', Q.shadow ? 4.1 : 2.4); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -40, right: 40, top: 32, bottom: -32, near: 5, far: 150 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
   // four lamps that matter: the bar, the pizzeria, and one in each home
-  for (const [c, k, d, x, y, z] of [['#ffb573', 14, 11, -10.4, 2.3, -9], ['#ffb573', 14, 11, 10.4, 2.3, 9], ['#ffe0b0', 9, 9, -22.4, 2.3, -10.3], ['#ffe0b0', 9, 9, 22.4, 2.3, 10.3]].slice(0, low ? 2 : 4) as [string, number, number, number, number, number][]) { const p = new T.PointLight(c, k, d, 1.5); p.position.set(x, y, z); s.add(p); }
+  for (const [c, k, d, x, y, z] of [['#ffb573', 14, 11, -10.4, 2.3, -9], ['#ffc890', 12, 11, 10.4, 2.3, 9], ['#ffe0b0', 9, 9, -22.4, 2.3, -10.3], ['#ffe0b0', 9, 9, 22.4, 2.3, 10.3]].slice(0, low ? 2 : 4) as [string, number, number, number, number, number][]) { const p = new T.PointLight(c, k, d, 1.5); p.position.set(x, y, z); s.add(p); }
   return { moving: [] as T.Object3D[], tick(_dt: number) {} };
 }

@@ -136,7 +136,7 @@ const wall = (pts: [number, number][]): Solid[] => pts.slice(1).map((q, i): Soli
 export interface Lot { x: number; z: number; r: number; w: number; d: number; h: number; col: string; style: number }
 export const LOTS: Lot[] = [
   { x: -21.6, z: -23.4, r: 0.06, w: 8.6, d: 6.6, h: 5.6, col: '#b9bcb8', style: 0 }, { x: -10.6, z: -25.2, r: 0.2, w: 8, d: 6.8, h: 5.6, col: '#c3c0b2', style: 1 }, { x: 0.2, z: -26.4, r: 0, w: 8.8, d: 6.8, h: 5.6, col: '#a9b3b6', style: 2 }, { x: 11, z: -25.2, r: -0.2, w: 8, d: 6.6, h: 5.6, col: '#c2bca6', style: 0 }, { x: 22, z: -23.2, r: -0.06, w: 8.2, d: 6.6, h: 5.6, col: '#b08f84', style: 1 },
-  { x: -25.4, z: 23.2, r: Math.PI, w: 8.2, d: 6.6, h: 5.6, col: '#8f6b70', style: 2 }, { x: -16, z: 23.6, r: Math.PI - 0.05, w: 7.8, d: 6.6, h: 5.6, col: '#bfc0ba', style: 0 }, { x: 4.6, z: 24.4, r: Math.PI, w: 8.4, d: 6.6, h: 5.6, col: '#b6bab7', style: 1 }, { x: 14.6, z: 24, r: Math.PI + 0.05, w: 8, d: 6.6, h: 5.6, col: '#b99b4e', style: 0 }, { x: 24.6, z: 23.4, r: Math.PI, w: 8, d: 6.6, h: 5.6, col: '#a7b0a4', style: 2 },
+  { x: -25.4, z: 23.2, r: Math.PI, w: 8.2, d: 6.6, h: 5.6, col: '#8f6b70', style: 2 }, { x: -16, z: 23.6, r: Math.PI - 0.05, w: 7.8, d: 6.6, h: 5.6, col: '#bfc0ba', style: 0 }, { x: 4.6, z: 24.4, r: Math.PI, w: 8.4, d: 6.6, h: 5.6, col: '#b6bab7', style: 1 }, { x: 14.6, z: 24, r: Math.PI + 0.05, w: 8, d: 6.6, h: 5.6, col: '#a99a70', style: 0 }, { x: 24.6, z: 23.4, r: Math.PI, w: 8, d: 6.6, h: 5.6, col: '#a7b0a4', style: 2 },
 ];
 const edges: Solid[] = [
   ...wall(TOP), ...wall(LOW), S(-HX - 0.4, -HX, -17, 17, 16, 'edge', { soft: true }), S(HX, HX + 0.4, -17, 17, 16, 'edge', { soft: true }),
