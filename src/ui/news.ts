@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'New mode: Lockout', lines: [
+    'Attack and defend, one life a round. Attackers carry a key and encrypt one of two servers. Defenders stop them, or decrypt it before the 45 seconds run out.',
+    'First to 6 rounds, sides swap every 3. Everything refills each round, GEAR included. Pick it under Mode in a private match, on every map, with friends or bots.',
+    'Down early? Watch your living teammates from behind, or through their eyes on better graphics.',
+    'Three new medals: Key Turned, Cracked It and Last One Out.',
+  ] },
   { date: 'December 27', title: 'Xbox: lighter graphics, and sound', lines: [
     'The Xbox browser says it is a PC, so the game gave it PC graphics until it crashed. It is now recognised, and gets a version made for it.',
     'Sound on Xbox: every gun, hit and the music. The browser there couldn\u2019t read our old sound files.',

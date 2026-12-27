@@ -20,6 +20,7 @@ npm run build    # type check and build into dist/
 | `test` | Automated checks |
 
 - Movement numbers: `src/sim/tuning.ts`. Air control is `airGrip`.
+- Lockout: rules in `src/sim/lockout.ts`, server places in `src/sim/sites.ts`, numbers in `LOCK` (`src/sim/tuning.ts`), what bots want in `src/sim/bot_lock.ts`, the screen in `src/client/lockview.ts`, models in `src/art/server.ts`.
 - Weapon numbers: `src/sim/weapons.ts`, the only place they exist.
 - Equipment, Augments and GEAR numbers: `src/sim/kit.ts`. What GEAR does: `src/sim/gear.ts`; how it looks going on: `src/art/gearview.ts`. Maps: `src/sim/maps.ts` for the rules, `src/art/worlds.ts` for the look, `src/ui/maps` for the menu pictures.
 - Points and medals: `src/sim/medals.ts`. `match.sheet(player)` sums up one player's match for levels and records.
