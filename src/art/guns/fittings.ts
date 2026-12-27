@@ -31,9 +31,10 @@ const MOUNTS: Record<string, Mount> = {
   intermission: { sight: { y: 0.0842, u: -0.03, w: 0.034, eye: 0.36 }, feed: { at: [0.042, -0.024, 0], w: 0.058, l: 0.104 }, scope: { y: 0.152, u: 0.202, r: 0.038 } },
   strgr: { sight: { y: 0.0495, u: -0.05, w: 0.028, eye: 0.29 }, muzzle: { y: 0.053, u: 0.229, r: 0.0162, can: 0.0225, long: 0.13, look: 'square', bar: 0.045, style: 'heavy' }, laser: [0.11, 0.016, 0.0275] },
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
+  tally: { sight: { y: 0.0687, u: -0.01, w: 0.032 }, muzzle: { y: 0.02, u: 0.437, r: 0.0138, can: 0.0215, long: 0.19, look: 'slab', bar: 0.12, style: 'chambers' }, gyro: [0.206, -0.016, 0], feed: { at: [0.065, -0.05, 0], w: 0.055, l: 0.096 } },
 };
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'tally': 'an94', 'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOUNTS[id] ??= MOUNTS[like];
+for (const [id, like] of Object.entries({'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOUNTS[id] ??= MOUNTS[like];
 const RISE = 0.0355, WARM = '#ff8b2e';
 
 /* ---------- glass and light: every piece shares these, so a new sight never needs a new shader ---------- */

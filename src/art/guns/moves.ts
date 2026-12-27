@@ -31,6 +31,7 @@ const lean = (c: Clip, parts: Clip['parts'], tail: Key[]): Clip => ({ ...c, part
 /** the gun held further out and higher while its magazine is being changed */
 const reach = (c: Clip, x: number, y: number, z: number): Clip => ({ ...c, parts: { ...c.parts, gun: c.parts.gun.map(([t, a, b, d, ...q]) => (t > 0.1 && t < 0.7 ? [t, a + x, b + y, d + z, ...q] : t >= 0.7 && t < 1 ? [t, a + x * 0.4, b + y * 0.4, d + z * 0.4, ...q] : [t, a, b, d, ...q]) as Key) } });
 const heave = (o: number, x: number, b: number, s: number): Clip['parts'] => ({ bolt: [[0, 0, 0, 0], [o, 0, 0, 0], [o + 0.07 * s, 0, 0, 0, 0, 0, LIFT], [o + 0.2 * s, 0, 0, IB, 0, 0, LIFT], [x, 0, 0, IB, 0, 0, LIFT], [x + 0.16 * s, 0, 0, 0, 0, 0, LIFT], [b, 0, 0, 0], [1, 0, 0, 0]], right: [go(0, IR), go(o - 0.1 * s, IR), go(o, I1, 0, 0, 0, ...HI), go(o + 0.07 * s, I2, 0, 0, 0, ...HI), go(o + 0.2 * s, I2, 0, 0, IB, ...HI), go(x, I2, 0, 0, IB, ...HI), go(x + 0.16 * s, I2, 0, 0, 0, ...HI), go(b, I1, 0, 0, 0, ...HI), go(Math.min(1, b + 0.13 * s), IR), [1, ...IR]] });
+const TL: P3 = [0, 0.002, -0.208], TIP: Key[] = [[0.76, -0.01, 0.03, 0, 0.14, 0.1, 0.2], [0.83, -0.01, 0.028, 0.02, 0.2, 0.1, 0.24], [0.88, -0.008, 0.026, -0.006, 0.12, 0.08, 0.18], [1, 0, 0, 0]];
 export const MOVES: Record<string, Moves> = {
   m4: {
     shot: jolt(0.09, { ch: [[0, 0, 0, 0.002], [1, 0, 0, 0]] }, [[0, 'brass', 1]]),
@@ -118,10 +119,11 @@ export const MOVES: Record<string, Moves> = {
     draw: { secs: 0.55, parts: { gun: [[0, 0.03, -0.09, 0.04, -0.25, 0.12, -0.2], [0.6, 0, 0.008, 0, 0.03], [1, 0, 0, 0]] } },
     reload: reach(swap(IL, [0, -0.085, -0.042], 0.62), 0, -0.035, -0.03), empty: lean(reach(swap(IL, [0, -0.085, -0.042], 0.62), 0, -0.035, -0.03), heave(0.75, 0.835, 0.915, 0.35), [[0.75, -0.05, 0.05, -0.05, 0.1, 0.07, 0.34], [0.82, -0.05, 0.038, -0.012, 0.17, 0.09, 0.4], [0.89, -0.046, 0.046, -0.07, 0.06, 0.07, 0.35], [1, 0, 0, 0]]),
   },
+  tally: { shot: kick(0.055, 0.026), draw: { secs: 0.68, parts: { gun: [[0, 0.02, -0.03, 0.02, 0.1, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.14, 0.06, 0.2], [1, 0, 0, 0]], ...right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.055, 0.2, 0.62) } }, reload: reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), empty: lean(reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.058, 0.76, 0.9), TIP) },
 };
 
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'tally': 'an94', 'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
+for (const [id, like] of Object.entries({'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
 /** Dual wield, one gun at a time: tip it out, let the magazine fall, push it down onto the next one at your belt, bring it back up and let the bolt go. The view mirrors it for the left hand */
 export const PAIR_MOVES: Moves = {
   shot: { secs: 0.075, eject: [[0, 'brass', 1]], parts: { ch: [[0, 0, 0, 0.014], [1, 0, 0, 0]] } },
