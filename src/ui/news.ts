@@ -2,6 +2,13 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 26', title: 'Seven new guns, Smoke and the Winch Glove', lines: [
+    'One new gun in every category. Swat 22: three-round burst rifle. Pollo 9: 64-round SMG. BRN: a machine gun that fires faster the longer you hold the trigger.',
+    'Harrow 12: pump shotgun, loaded one shell at a time. Series Burner: sniper with a quick second shot. RSW PILA: a one-rocket launcher. Ricola: a heavy five-round revolver.',
+    'New equipment: Smoke. Nobody sees through it, and neither do bots or killstreaks.',
+    'New GEAR: Winch Glove. Fire a hook and it hauls you in, with a hand free to shoot. Jump to let go early and keep your speed.',
+    'Fixed: a slide past a bench in The Baths could squeeze you through a wall.',
+  ] },
   { date: 'December 26', title: 'Phones: a simpler set of buttons', lines: [
     'New and optional, in Settings under Controls: One action button. It climbs, slides, knifes or jumps depending on the moment, and shows you which before you press it.',
     'With it on, hold fire to aim and keep shooting, or tap to shoot from the hip. With a scope, hold to look and let go to shoot. A normal push of the stick runs, and a quick swipe turns you further.',

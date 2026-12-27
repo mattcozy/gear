@@ -37,8 +37,8 @@ export class Hud {
   /** your rank icon, set as a match starts */ badge = '';
   /** the GEAR slot: ready, going on, running down, or used */
   private gearSlot(me: Player, device: Device) {
-    const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, key = state + left + G.id + device, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
-    for (const e of all) e.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; const time = on ? String(left) : '';
+    const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, hooks = G.id === 'winch' ? me.hooks : -1, key = state + left + G.id + device + hooks, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
+    for (const e of all) e.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; /* the winch counts the hooks you have left. The ring shows its time */ const time = !on ? '' : hooks < 0 ? String(left) : '\u00d7' + hooks;
     slot.children[0].innerHTML = gearIcon(G.id); slot.children[1].textContent = time; if (this.btn) this.btn.gear.innerHTML = gearIcon(G.id) + (on ? `<em>${time}</em>` : '');
     // the belt and the winch are pressed again and again, so they stay lit
     for (const e of all) { e.setAttribute('aria-label', G.name); e.classList.remove('rigging', 'on', 'have', 'spent', 'again'); e.classList.add(state); e.classList.toggle('again', on && (G.id === 'snapback' || (G.id === 'winch' && me.hooks > 0))); }
