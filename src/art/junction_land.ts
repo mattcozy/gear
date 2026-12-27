@@ -2,9 +2,9 @@
 import * as T from 'three';
 import { Q, noise, rng, ss, uvBox } from './materials.js';
 import { cyl } from './pieces.js';
-import { K, bevel, quad, rod, slabs, tarmac, wire, bush, type P2, type P3 } from './kit_out';
+import { K, bevel, quad, rod, slabs, wire, bush, type P2, type P3 } from './kit_out';
 import { CIRCLE, HX, ROAD, TILT, TRACK, line } from '../sim/map_junction';
-import { ballast, boarded, along, fine, flat, lawn, level, sand, soil, type B, type Mat } from './junction_bits';
+import { asphalt, ballast, boarded, along, fine, flat, lawn, level, sand, soil, type B, type Mat } from './junction_bits';
 import { at } from './pieces.js';
 
 export const SUN = new T.Vector3(-46, 40, 38);
@@ -22,11 +22,11 @@ export const strip = (b: B, m: Mat, p: P2, q: P2, w: number, y: number, s: numbe
 const KERB = () => flat('#9a968c', 0.9), PAINT = () => flat('#b3ac96', 0.85);
 
 export function ground(b: B) {
-  const [r0, r1] = ROAD, mid = (r0 + r1) / 2, tar = tarmac('#525354'), pav = slabs('#8f8c83');
+  const [r0, r1] = ROAD, mid = (r0 + r1) / 2, tar = asphalt(), pav = slabs('#8f8c83');
   level(b, sand(), -190, 190, -170, 170, -0.09, 1 / 7); level(b, lawn(), -38, 38, -34, 36, -0.05, 1 / 3);
   // pavement: the ring, and the two lanes along the front gardens
   b.add(pav, disc(CIRCLE, 17.3, 0.004, 0.25)); strip(b, pav, [-HX, -15], [-10, -15.4], 3.6, 0.001, 0.25); strip(b, pav, [10, -15.2], [HX, -14.6], 3.4, 0.001, 0.25); strip(b, pav, [HX, 15], [10, 15.4], 3.6, 0.001, 0.25); strip(b, pav, [-10, 15.2], [-HX, 14.6], 3.4, 0.001, 0.25); level(b, pav, 0.6, 7, 6.4, 17.6, 0.013, 0.25); level(b, pav, 9, 20.1, -14, -8, 0.0025, 0.25); level(b, pav, -20, -14, -16, -2, 0.0035, 0.25); level(b, pav, 14, 20, 2, 16, 0.0035, 0.25); level(b, pav, 6, 16, 1, 7, 0.0035, 0.25); level(b, soil(), -21.4, -6.9, -6.5, -1.4, 0.0065, 0.33);
-  b.add(tar, disc(0.01, CIRCLE, 0.009, 1 / 3)); level(b, tar, r0, r1, 8, 46, 0.0085, 1 / 3); level(b, tar, -190, 190, 44, 51, 0.002, 1 / 3); for (const s of [r0 - 2, r1]) level(b, pav, s, s + 2, 14.5, 44, 0.0045, 0.25);
+  b.add(tar, disc(0.01, CIRCLE, 0.009, 1 / 6)); level(b, tar, r0, r1, 8, 46, 0.0085, 1 / 6); level(b, tar, -190, 190, 44, 51, 0.002, 1 / 6); for (const s of [r0 - 2, r1]) level(b, pav, s, s + 2, 14.5, 44, 0.0045, 0.25);
   // yards at the two far corners: gravel drives to the shed and the signal hut
   const dirt = soil(), gravel = ballast(); level(b, dirt, -29.2, -17, 9.4, 13.6, -0.004, 0.4); level(b, gravel, -26, -19, 9.8, 12.8, 0.002, 0.7); level(b, dirt, 17, 29.2, -13.6, -9.4, -0.004, 0.4); level(b, gravel, 18.6, 25, -13.8, -9, 0.002, 0.7); level(b, dirt, -HX, -26.2, -14, 0, -0.004, 0.4); level(b, dirt, 26.2, HX, 0, 14, -0.004, 0.4);
   // kerbs: short stones round the circle, dropped where the road and the tracks go through
@@ -36,13 +36,13 @@ export function ground(b: B) {
   tracks(b); beyond(b);
 }
 function tracks(b: B) {
-  const bal = ballast(), L = 190, slp = K.concrete(), st = flat('#6b5647', 0.55, 0.55), top = flat('#b2b0ab', 0.28, 0.8);
+  const bal = ballast(), L = 190, slp = K.concrete(), st = flat('#5f4c3f', 0.8, 0.2), top = flat('#8d8983', 0.62, 0.45);
   for (const v of [-TRACK, TRACK]) { const P = (u: number, q: number, y: number): P3 => { const [x, z] = line(u, v + q); return [x, y, z]; };
     for (const [a, c] of [[-L / 2, -12.6], [-12.6, 12.6], [12.6, L / 2]]) { const y = 0.018; b.add(bal, quad(P(a, 1.45, y), P(c, 1.45, y), P(c, -1.45, y), P(a, -1.45, y), (c - a) * 0.7, 2.03)); if (Math.abs(a + c) > 1) for (const s of [-1, 1]) { const q = s > 0 ? quad(P(a, 1.9, -0.03), P(c, 1.9, -0.03), P(c, 1.45, y), P(a, 1.45, y), (c - a) * 0.7, 0.4) : quad(P(c, -1.9, -0.03), P(a, -1.9, -0.03), P(a, -1.45, y), P(c, -1.45, y), (c - a) * 0.7, 0.4); b.add(bal, q); } }
     const step = fine() ? 0.64 : 0.8; for (let u = -44; u < 44; u += step) { const [x, z] = line(u, v); b.add(slp, uvBox(0.24, 0.05, 2.3, 0.5), x, 0.036, z, 0, TILT); }
     for (const e of [-0.72, 0.72]) { const [x, z] = line(0, v + e); b.add(st, uvBox(L, 0.07, 0.13), x, 0.05, z, 0, TILT).add(st, uvBox(L, 0.1, 0.03), x, 0.09, z, 0, TILT).add(top, uvBox(L, 0.03, 0.07), x, 0.125, z, 0, TILT); if (fine()) for (let u = -30; u < 30; u += 1.28) { const [X, Z] = line(u, v + e); b.add(K.dark(), uvBox(0.1, 0.035, 0.24), X, 0.075, Z, 0, TILT); } }
     // rubber crossing decks flush with the rails: for the circle's two sides, and for the path at each end
-    for (const [u, w] of [[-12.2, 1.9], [11.4, 2.6], [-26.4, 1.8], [26.4, 1.8], [-5.2, 0], [7.7, 0]]) if (w) for (const [q, d] of [[0, 1.24], [-1.18, 0.74], [1.18, 0.74]]) for (let i = 0; i < Math.round(w / 0.62); i++) { const s = w / Math.round(w / 0.62), [x, z] = line(u - w / 2 + (i + 0.5) * s, v + q); b.add(K.rubber2(), bevel(s - 0.015, 0.1, d, 0.012), x, 0.075, z, 0, TILT); } }
+    for (const [u, w] of [[-12.2, 1.9], [11.4, 2.6], [-26.4, 1.8], [26.4, 1.8], [-5.2, 0], [7.7, 0]]) if (w) for (const [q, d] of [[0, 1.24], [-1.18, 0.74], [1.18, 0.74]]) for (let i = 0; i < Math.round(w / 0.62); i++) { const s = w / Math.round(w / 0.62), [x, z] = line(u - w / 2 + (i + 0.5) * s, v + q); b.add(flat('#4b4842', 0.92), bevel(s - 0.015, 0.1, d, 0.012), x, 0.075, z, 0, TILT); } }
   for (const [a, c] of [[-95, -12.6], [12.6, 95]]) { const g = 1.55; const P = (u: number, q: number): P3 => { const [x, z] = line(u, q); return [x, 0.012, z]; }; b.add(bal, quad(P(a, g), P(c, g), P(c, -g), P(a, -g), (c - a) * 0.7, 2.2)); }
 }
 /** a lattice pylon 25 m tall. Every one is the same */
