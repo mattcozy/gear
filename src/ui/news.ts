@@ -13,6 +13,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Three lanes left to right: past the front gardens, through the train, or round by the checkpoint. Nolan\u2019s has a room upstairs and Bella Pizza has a roof terrace, each with two ways up.',
   ] },
   { date: 'December 27', title: 'Smoother online, smoother everywhere', lines: [
+    'Footsteps are far quieter and softer. Enemy steps still carry, and upstairs no longer sounds like a tin roof.',
     'Online, blood now means a hit that counted, unless they were already going down. Before, some of the hits you saw never happened.',
     'If the host\u2019s device stalls for a moment, everyone catches up in about a second. Before, your shots could stay half a second late for a long time.',
     'Other players no longer freeze or leap when the line drops something, and corrections to where you stand are eased in.',
