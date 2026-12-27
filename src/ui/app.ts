@@ -34,7 +34,7 @@ import { newsBody, reportBody, unread } from './news';
 type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank' | 'results';
 
-const PICS: Record<string, string> = { mujin: new URL('./maps/mujin.jpg', import.meta.url).href, rise: new URL('./maps/rise.jpg', import.meta.url).href, mayday: new URL('./maps/mayday.jpg', import.meta.url).href, dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href, office: new URL('./maps/office.jpg', import.meta.url).href };
+const PICS: Record<string, string> = { junction: new URL('./maps/junction.jpg', import.meta.url).href, mujin: new URL('./maps/mujin.jpg', import.meta.url).href, rise: new URL('./maps/rise.jpg', import.meta.url).href, mayday: new URL('./maps/mayday.jpg', import.meta.url).href, dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href, office: new URL('./maps/office.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;

@@ -107,6 +107,8 @@ const V0 = SILVER.v, V1 = RUST.v;
 const railway: Solid[] = railed([
   ...car(SILVER, 'silver'), S(SILVER.cab, SILVER.u1 - 0.12, V0 - 1.38, V0 + 1.38, SILVER.in, 'control', { b: DECK }), ...[[-9.9, -1], [-4.6, -1], [-1.6, -1], [-9.9, 1], [-4.6, 1], [-1.6, 1]].map(([u, s]) => S(u - 0.75, u + 0.75, V0 + s * 1.13 - 0.25, V0 + s * 1.13 + 0.25, DECK + 0.46, 'seat', { b: DECK })),
   ...car(RUST, 'rust'), on(-2.4, V1 - 0.6, 1.5, 1.3, 0, 'cargo', { b: DECK, h: DECK + 1.3 }), on(7.8, V1 + 0.5, 1.7, 1.5, 0, 'cargo', { b: DECK, h: DECK + 1.5 }), on(5.7, V1 - 0.95, 0.9, 0.7, 0, 'cargo', { b: DECK, h: DECK + 0.8 }),
+  // no room to crouch on top of the tall loads
+  S(-3.38, -1.6, V1 - 1.4, V1 + 0.1, RUST.in, 'edge', { b: DECK + 1.3, soft: true }), S(6.9, 8.88, V1 - 0.3, V1 + 1.4, RUST.in, 'edge', { b: DECK + 1.5, soft: true }),
   on(-14.6, 0, 2.6, 3.06, 2.4, 'relay'), on(14.4, 0, 3, 3.06, 2.1, 'trolley'), on(-20.2, 3, 5.4, 2.7, 2.9, 'works'), S(-23.1, -17.3, 1.4, 4.6, 16, 'edge', { b: 2.9, soft: true }), on(20.2, -3, 5.4, 2.7, 2.9, 'works'), S(17.3, 23.1, -4.6, -1.4, 16, 'edge', { b: 2.9, soft: true }), on(0.4, 0.1, 1.5, 0.7, 0.95, 'sleepers'),
 ]);
 
@@ -139,6 +141,8 @@ export const LOTS: Lot[] = [
   { x: -25.4, z: 23.2, r: Math.PI, w: 8.2, d: 6.6, h: 5.6, col: '#8f6b70', style: 2 }, { x: -16, z: 23.6, r: Math.PI - 0.05, w: 7.8, d: 6.6, h: 5.6, col: '#bfc0ba', style: 0 }, { x: 4.6, z: 24.4, r: Math.PI, w: 8.4, d: 6.6, h: 5.6, col: '#b6bab7', style: 1 }, { x: 14.6, z: 24, r: Math.PI + 0.05, w: 8, d: 6.6, h: 5.6, col: '#a99a70', style: 0 }, { x: 24.6, z: 23.4, r: Math.PI, w: 8, d: 6.6, h: 5.6, col: '#a7b0a4', style: 2 },
 ];
 const edges: Solid[] = [
+  // no GEAR lifts anyone high enough to look down on both ends
+  S(-HX, HX, -HZ, HZ, 16, 'edge', { b: 7.4, soft: true }),
   ...wall(TOP), ...wall(LOW), S(-HX - 0.4, -HX, -17, 17, 16, 'edge', { soft: true }), S(HX, HX + 0.4, -17, 17, 16, 'edge', { soft: true }),
   ...LOTS.map((l): Solid => ({ x: l.x, z: l.z, w: l.w, d: l.d, h: l.h, r: l.r, kind: 'lot' })),
 ];
@@ -152,5 +156,5 @@ export const JUNCTION_RAW = {
     at(-20.8, -11.4, E), at(20.8, 11.4, WE), at(-25.6, 15.2, E), at(-28.2, 15.6, E), at(25.6, -15.3, WE), at(28.2, -15.6, WE), at(-20.4, 14.6, E), at(24.2, -12.6, WE),
     at(-13.9, -12.4, SO), at(13.9, 12.4, 0), at(-17, -15.8, E), at(17, 15.8, WE),
   ] as Spawn[],
-  targets: [[-17.8, -8.6, WE], [-11.6, -10, 0], [-11.6, -10.4, 0, Y], [-6, -11.6, 0], [2.6, -11.6, 0], [SITES.a.x, SITES.a.z, 0], [21.6, -13, 0], [...line(-4, 0), WE], [...line(-3.2, V0), WE, DECK], [...line(2.7, V1), 0, DECK], [11.4, 9.6, SO], [11, 9.8, SO, Y], [SITES.b.x, SITES.b.z, SO], [-5.4, 9.4, SO], [-20.4, 14.6, SO]].map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw })) as TargetSpot[],
+  targets: [[-17.8, -8.6, WE], [-11.6, -10, 0], [-11.6, -10.4, 0, Y], [-6, -11.6, 0], [2.6, -11.6, 0], [SITES.a.x, SITES.a.z, 0], [18.6, -9.6, 0], [...line(-4, 0), WE], [...line(-3.2, V0), WE, DECK], [...line(2.7, V1), 0, DECK], [11.4, 9.6, SO], [11, 9.8, SO, Y], [SITES.b.x, SITES.b.z, SO], [-5.4, 9.4, SO], [-20.4, 14.6, SO]].map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw })) as TargetSpot[],
 };
