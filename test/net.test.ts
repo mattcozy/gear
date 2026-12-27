@@ -60,6 +60,11 @@ describe('online', () => {
     expect(readKit({ guns: [['ripper', 'red', sent.guns[0][2]]] }).guns[0].parts).toEqual(['feed']); for (const n of [undefined, 'dot', ['dot', 'mag'], -4, 1e12, NaN, 255]) { const w = readKit({ guns: [['m4', 'red', n]] }).guns[0]; expect((w.parts ?? []).length).toBeLessThanOrEqual(3); expect(w.magazine).toBeLessThan(45); }
     expect(NET.version).toBe(25);
   });
+  it('whoever you shoot down falls in the same moment as the marker, and stays down', () => {
+    const g = pair(6, 0, 4), [e, foe] = g.ends; for (let t = 0; t < 90; t++) g.step(() => ({})); const news: string[] = [], was = e.c.receive.bind(e.c); let at = -1, t = 0; e.c.receive = (a) => { const n = was(a); for (const v of n) if (v.type === 'hit' || v.type === 'kill') { news.push(v.type); at = t; } return n; };
+    foe.p.protection = 0; g.m.damage(foe.p, e.p, 500, false, { x: 0, y: 0, z: 1 }, foe.p, 5, e.p.weapon.name); for (; t < 100; t++) { g.step(() => ({})); if (at >= 0) expect(e.c.match.get(foe.p.id)!.alive).toBe(false); } expect(news).toEqual(['hit', 'kill']); expect(at).toBeLessThan(12);
+    for (; t < 200; t++) g.step(() => ({})); expect(e.c.match.get(foe.p.id)!.alive).toBe(true);
+  });
   it('fitted guns stay in step over a bad line: the feed, the legs, the lens and what is dropped', () => {
     const g = pair(6, 0.05, 4, () => kitOf([withParts(WEAPONS.ruin, ['lens', 'mag', 'bipod']), withParts(WEAPONS.pistol, ['mag', 'laser'])])), [e, foe] = g.ends, jumps: number[] = []; for (let t = 0; t < 60; t++) g.step(() => ({})); e.c.onFix = (j) => jumps.push(j); const fixes = g.host.stats(e.p)!.fixes;
     for (let t = 0; t < 200; t++) g.step((i) => (i === 0 ? { crouch: t === 0, aim: true, fire: t > 150 && t < 170 } : {})); for (const p of [e.p, e.c.me]) { expect(p.zoom).toBe(1); expect(p.bipod).toBe(1); } const seen = foe.c.match.get(e.p.id)!; expect(seen.zoom).toBe(1); expect(seen.bipod).toBe(1); expect(seen.weapon.parts).toEqual(['lens', 'mag', 'bipod']); expect(g.host.stats(e.p)!.fixes).toBe(fixes); expect(jumps).toEqual([]);

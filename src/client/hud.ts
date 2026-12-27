@@ -31,7 +31,7 @@ const RETICLE: Record<string, string> = {
 
 export class Hud {
   readonly root = document.getElementById('hud')!;
-  private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
+  private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path class="x" d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/><path class="h" d="M17 1.5v5M17 32.5v-5M1.5 17h5M32.5 17h-5"/><path class="b" d="M9 9h5M9 9v5M25 9h-5M25 9v5M9 25h5M9 25v-5M25 25h-5M25 25v-5"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
   private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em><kbd></kbd></div><div class="slot gear"><b></b><em></em><i></i><kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
   btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
   /** your rank icon, set as a match starts */ badge = '';
@@ -167,7 +167,10 @@ export class Hud {
   show(on: boolean) { this.root.classList.toggle('on', on); }
   title(t: string, sub = '') { this.name.children[0].textContent = t; this.name.children[1].textContent = sub; this.name.classList.remove('on'); void this.name.offsetWidth; this.name.classList.add('on'); }
   say(t: string, seconds: number) { this.note.textContent = t; this.noteT = seconds; }
-  hit(kill: boolean) { this.mark.className = 'abs mark'; void this.mark.offsetWidth; this.mark.classList.add(kill ? 'kill' : 'hit'); }
+  /** `block`: a shield took it. A kill's mark stays up over whatever lands straight after it */
+  hit(kill: boolean, head = false, block = false) {
+    const t = performance.now(); if (kill) this.killT = t; else if (t - this.killT < 260) return; const m = this.mark, k = kill ? 3 : block ? 1 : 2; m.className = 'abs mark'; m.style.setProperty('--kx', `${((Math.random() * 2 - 1) * k).toFixed(1)}px`); m.style.setProperty('--ky', `${(-Math.random() * k).toFixed(1)}px`); m.style.setProperty('--kr', `${((Math.random() * 2 - 1) * k * 1.6).toFixed(1)}deg`); void m.offsetWidth; m.classList.add(kill ? 'kill' : block ? 'block' : 'hit'); m.classList.toggle('head', head);
+  } private killT = -999;
   kill(by: Player, who: Player, weapon: string, head: boolean, me: Player) {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
     const gun = by.kit.guns.find((g) => g.name === weapon), art = by === who ? null : gun ? gunThumb(gun.id, gun.camo, true, gun.parts) : null, id = EQUIPMENT.find((q) => q.name === weapon)?.id, G = GEARS.find((g) => g.name === weapon), K = STREAKS.find((s) => s.name === weapon), icon = by === who || art ? '' : id ? equipIcon(id) : G ? gearIcon(G.id) : K ? streakIcon(K.id) : weapon === 'Knife' ? actionIcon('knife') : '';
