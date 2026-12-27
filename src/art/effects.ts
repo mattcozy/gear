@@ -5,7 +5,7 @@ import { rocketModel } from './guns/eviction';
 import type { Vec3 } from '../sim/solid';
 import type { Round } from '../sim/match';
 
-const HOLES = 90, TRACERS = 20, SHELLS = 14, PUFFS = 64, ROUNDS = 12, ROCKETS = 6, PRINTS = 80;
+const HOLES = 90, TRACERS = 20, SHELLS = 14, PUFFS = 110, ROUNDS = 12, ROCKETS = 6, PRINTS = 80;
 interface Bit { life: number; max: number; vx: number; vy: number; vz: number; r: number; g: number; b: number; drag: number }
 interface Puff { s: T.Sprite; t: number; life: number; a: number; b: number; o: number; vy: number; vx: number; vz: number }
 interface Tracer { m: T.Mesh; from: Vec3; dir: Vec3; len: number; at: number; size: number }
@@ -62,7 +62,7 @@ export class Effects {
     let k = this.rockets.find((q) => q.id === r.id); const fresh = !k; if (!k) { k = this.rockets.find((q) => q.id < 0 && !q.seen); if (!k) return; k.id = r.id; k.left = 1.6; k.at.set(r.x, r.y, r.z); k.way.set(r.vx, r.vy, r.vz); } k.seen = true;
     const dx = r.x - k.at.x, dy = r.y - k.at.y, dz = r.z - k.at.z, far = Math.hypot(dx, dy, dz); if (far > 0.02) k.way.set(dx, dy, dz); if (k.way.lengthSq() < 1e-6) { k.g.visible = false; return; }
     k.way.normalize(); k.g.visible = !fresh || r.age > 0.02; k.g.position.set(r.x, r.y, r.z); k.g.lookAt(r.x - k.way.x, r.y - k.way.y, r.z - k.way.z); k.body.rotation.z += dt * 7; k.fire.scale.setScalar(0.36 + Math.random() * 0.24); k.fire.material.rotation = Math.random() * 6;
-    for (let d = k.left; d < far; d += 0.66) { const f = d / far, x = k.at.x + dx * f - k.way.x * 0.3, y = k.at.y + dy * f - k.way.y * 0.3, z = k.at.z + dz * f - k.way.z * 0.3, j = () => (Math.random() - 0.5) * 0.5; this.smoke({ x, y, z }, 0.3, 1.05 + Math.random() * 0.4, 0.9, Math.random() < 0.35 ? '#e2dccf' : '#a8a499', 0.85, 0.18, { x: j(), y: 0, z: j() }); k.left = d + 0.66; }
+    const gap = Q.level < 1 ? 0.75 : 0.4; for (let d = k.left; d < far; d += gap) { const f = d / far, x = k.at.x + dx * f - k.way.x * 0.3, y = k.at.y + dy * f - k.way.y * 0.3, z = k.at.z + dz * f - k.way.z * 0.3, j = () => (Math.random() - 0.5) * 0.5; this.smoke({ x, y, z }, 0.42, 1.1 + Math.random() * 0.4, 0.8, Math.random() < 0.35 ? '#e2dccf' : '#a8a499', 0.85, 0.18, { x: j(), y: 0, z: j() }); k.left = d + gap; }
     k.left = Math.max(0, k.left - far); if (far > 0.02) this.spray({ x: r.x - k.way.x * 0.2, y: r.y - k.way.y * 0.2, z: r.z - k.way.z * 0.2 }, 2, '#ffab52', 5, 0.22, { x: -k.way.x, y: -k.way.y, z: -k.way.z }, 3); k.at.set(r.x, r.y, r.z);
   }
   /** what comes out of the back of the tube, and hangs round whoever fired */
