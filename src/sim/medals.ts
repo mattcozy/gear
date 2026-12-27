@@ -1,7 +1,7 @@
 // Points and medals: what a kill is worth, and what each player did in this match.
 import { KNIFE } from './weapons';
 
-export type MedalId = 'high' | 'far' | 'close' | 'deliver' | 'even' | 'ingear' | 'unplug' | 'thread' | 'two' | 'room';
+export type MedalId = 'high' | 'far' | 'close' | 'deliver' | 'even' | 'ingear' | 'unplug' | 'thread' | 'two' | 'room' | /** Lockout */ 'encrypt' | 'decrypt' | 'last';
 export interface Medal { id: MedalId; name: string; about: string; points: number }
 export const KILL_POINTS = 100;
 /** rarest last */
@@ -16,6 +16,9 @@ export const MEDALS: Medal[] = [
   { id: 'thread', name: 'Last Thread', about: 'Kill with under 20 health left', points: 50 },
   { id: 'two', name: 'Two Down', about: 'Two kills within 4 seconds', points: 50 },
   { id: 'room', name: 'Clear the Room', about: 'Three kills within 6 seconds', points: 100 },
+  { id: 'encrypt', name: 'Key Turned', about: 'Encrypt a server in Lockout', points: 100 },
+  { id: 'decrypt', name: 'Cracked It', about: 'Decrypt a server in Lockout', points: 100 },
+  { id: 'last', name: 'Last One Out', about: 'Win a round of Lockout as the last one alive', points: 100 },
 ];
 export const medalOf = (id: MedalId) => MEDALS.find((m) => m.id === id)!;
 export const MX = { far: 30, thread: 20, two: 4, room: 6 } as const;
@@ -41,6 +44,9 @@ export function award(t: Tally, k: KillFacts): { points: number; medals: MedalId
   const medals = MEDALS.filter((m) => got.has(m.id)).reverse(), points = medals.reduce((s, m) => s + m.points, KILL_POINTS); t.points += points; for (const m of medals) t.medals[m.id] = (t.medals[m.id] ?? 0) + 1;
   return { points, medals: medals.map((m) => m.id) };
 }
+
+/** a medal for something other than a kill. Returns what it paid */
+export function honour(t: Tally, id: MedalId): number { const m = medalOf(id); t.points += m.points; t.medals[id] = (t.medals[id] ?? 0) + 1; return m.points; }
 
 /** what levels need to know about one player's finished match */
 export interface MatchSheet { /** how long the match ran */ seconds: number; points: number; kills: number; medals: Partial<Record<MedalId, number>>; /** one entry a minute, true where they hurt an enemy */ minutes: boolean[]; won: boolean; draw: boolean }

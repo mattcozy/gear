@@ -7,10 +7,11 @@ import { WEAPONS } from '../sim/weapons';
 import { GX, AUG, PX, gearOf, type EquipId, type Kit } from '../sim/kit';
 import { bodyOf, standFoams } from '../sim/gear2';
 import { settled } from '../sim/augments';
+import { STAGES, WHYS, type Lockout } from '../sim/lockout';
 import { MOVE } from '../sim/tuning';
 import { PILOTED, STRIKE_KINDS, type Strike } from '../sim/streaks';
 import { cleanParts, unpackParts } from '../sim/parts';
-import { GUNS, LOOK, NET, PAINTS, PHASES, gearIn, getSnap, putInput, rounded, sumOf, type Item, type Out, type Pose, type Screen } from './wire';
+import { GUNS, LOOK, NET, PAINTS, PHASES, gearIn, getSnap, putInput, rounded, sumOf, type Item, type LockNow, type Out, type Pose, type Screen } from './wire';
 
 /** someone in the match. `n` counts their loadouts */
 export interface Person { id: number; name: string; team: number; bot: boolean; kit: Kit; n?: number }
@@ -19,6 +20,8 @@ const F = Object.fromEntries(LOOK.map((k, i) => [k, 1 << i])) as Record<(typeof 
 const OWN = new Set<GameEvent['type']>(['move', 'shot', 'toss', 'round', 'pulse']);
 const STRIKES = new Set<string>(STRIKE_KINDS);
 interface Shot { tick: number; poses: Map<number, Pose>; moving: Map<number, Item>; doubles: Map<number, Screen> }
+
+const nearest = (L: Lockout, p: Player) => { const [a, b] = L.sites.map((s) => Math.hypot(s.x - p.x, s.z - p.z)); return a <= b ? 0 : 1; };
 
 export class NetClient {
   readonly match: Match; readonly me: Player;
@@ -70,7 +73,7 @@ export class NetClient {
     const s = getSnap(a); if (!s) return []; const news: GameEvent[] = [], id = this.me.id;
     for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || e.type === 'nape' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
     this.late.push(this.now - s.tick); if (this.late.length > 60) this.late.shift(); const at = this.snaps.findIndex((x) => x.tick >= s.tick), shot: Shot = { tick: s.tick, poses: new Map(s.poses.map((p) => [p.id, p])), moving: new Map(s.moving.map((i) => [i.id, i])), doubles: new Map(s.out.doubles.map((d) => [d.id, d])) }; if (at < 0) this.snaps.push(shot); else if (this.snaps[at].tick !== s.tick) this.snaps.splice(at, 0, shot); if (this.snaps.length > 40) this.snaps.shift(); if (s.tick <= this.heard) return news;
-    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.still) { this.still = s.still; for (const i of s.still) if (i.kind === 'smoke') { const t = this.seen.get(i.id), stuck = s.tick - i.b * 3; if (t) t.stuck = stuck; else this.seen.set(i.id, { first: stuck, stuck }); } } m.foams = s.out.foams; standFoams(m.space, m.foams, m.tech.held); this.own(me, s.out); if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
+    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.lock && m.lock) this.locked(m.lock, s.lock); if (s.still) { this.still = s.still; for (const i of s.still) if (i.kind === 'smoke') { const t = this.seen.get(i.id), stuck = s.tick - i.b * 3; if (t) t.stuck = stuck; else this.seen.set(i.id, { first: stuck, stuck }); } } m.foams = s.out.foams; standFoams(m.space, m.foams, m.tech.held); this.own(me, s.out); if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
     if (s.fix && s.fix.id !== this.fix && this.wear(me, s.fix.kit)) { const was = me.alive; this.putRight(s.fix.id, s.fix.put, s.seq); if (me.alive && !was) news.push({ type: 'spawn', who: id }); }
     return news;
   }
@@ -79,8 +82,13 @@ export class NetClient {
     const g = me.kit.gear; if (!me.alive || me.active <= 0) return; if (g === 'sleeve' && me.guard > 0 && o.own[0] > 0) { const left = (o.own[0] / 127) * GX.sleeve.health; if (left < me.guard) me.shown = GX.hood.time; me.guard = left; } else if (g === 'arm') gearIn(me, o.own, true);
     else if ((g === 'double' || g === 'foam') && !o.mine && me.active < gearOf(g).time - 1.2) me.active = 0;
   }
+  /** Lockout, as the host has it. Your own hold on a server is run here too, so its ring never waits for the line */
+  private locked(L: Lockout, s: LockNow) {
+    const me = this.me; Object.assign(L, { stage: STAGES[s.stage], first: s.first, round: s.round, site: s.site, dead: s.dead, won: s.won, why: s.why ? WHYS[s.why - 1] : '', key: s.key, clock: this.match.clock });
+    for (const q of this.match.players) if (q !== me) { q.using = s.using.find(([id]) => id === q.id)?.[1] ?? 0; q.useAt = q.using > 0 ? (q.team === L.attack ? nearest(L, q) : L.site) : -1; }
+  }
   /** keep the scoreboard going between the host's own counts */
-  private bites = new Map<number, { x: number; y: number; z: number }>(); private note(e: GameEvent) { if (e.type === 'hook') this.bites.set(e.who, e.at); else if (e.type === 'decoy') { const p = this.match.get(e.who); if (p) p.decoy = e.at; } else if (e.type === 'pickup' && e.what === 'radio') this.me.radio = AUG.blackbox.time; else if (e.type === 'shot') { const p = this.match.get(e.who); if (p) p.calm = 0; } if (e.type !== 'kill') return; const m = this.match, who = m.get(e.who), by = m.get(e.by); if (!who || !by) return; who.deaths++; if (who !== by) { by.kills++; const t = m.tally(by); t.points += e.points; for (const k of e.medals) t.medals[k] = (t.medals[k] ?? 0) + 1; } }
+  private bites = new Map<number, { x: number; y: number; z: number }>(); private note(e: GameEvent) { if (e.type === 'hook') this.bites.set(e.who, e.at); else if (e.type === 'decoy') { const p = this.match.get(e.who); if (p) p.decoy = e.at; } else if (e.type === 'pickup' && e.what === 'radio') this.me.radio = AUG.blackbox.time; else if (e.type === 'shot') { const p = this.match.get(e.who); if (p) p.calm = 0; } if (e.type === 'medal') { const p = this.match.get(e.who), t = p && this.match.tally(p); if (t) { t.points += e.points; t.medals[e.medal] = (t.medals[e.medal] ?? 0) + 1; } } if (e.type !== 'kill') return; const m = this.match, who = m.get(e.who), by = m.get(e.by); if (!who || !by) return; who.deaths++; if (who !== by) { by.kills++; const t = m.tally(by); t.points += e.points; for (const k of e.medals) t.medals[k] = (t.medals[k] ?? 0) + 1; } }
   /** the host's own count of everyone's numbers */
   facts(all: [id: number, f: MatchFacts][]) { for (const [id, f] of all) { const p = this.match.get(id); if (!p) continue; const { points, ...rest } = f; Object.assign(p, rest); this.match.tally(p).points = points; } }
 

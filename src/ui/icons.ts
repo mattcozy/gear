@@ -76,6 +76,10 @@ const M: Record<MedalId, string> = {
   thread: '<path d="M3 25h9l5-15 8 29 5-14h4"/><path d="M39 25h6" class="w"/>',
   two: '<path d="M9 22c0-8 2-12 6-15 4 3 6 7 6 15v14H9zM27 22c0-8 2-12 6-15 4 3 6 7 6 15v14H27z"/><path d="M8 43h14M26 43h14" class="w"/>',
   room: '<path d="M12 44V5h24v39M4 44h40"/><path d="M12 5l13 6v33"/><path d="M31 15v0M31 25v0M31 35v0" class="w" style="stroke-width:5.5"/>',
+  // a server rack with a closed lock, an open one, and one man left of four
+  encrypt: '<path d="M6 5h24v38H6zM6 17h24M6 29h13"/><path d="M12 11h6M12 23h6"/><path d="M25 32v-4a6 6 0 0 1 12 0v4M22 32h18v12H22z" class="w"/>',
+  decrypt: '<path d="M6 5h24v38H6zM6 17h24M6 29h13"/><path d="M12 11h6M12 23h6"/><path d="M25 32v-6a6 6 0 0 1 11-3M22 32h18v12H22z" class="w"/>',
+  last: '<circle cx="24" cy="13" r="6" class="w"/><path d="M14 44V31c0-6 4-9 10-9s10 3 10 9v13" class="w"/><path d="M4 20l6 6M10 20l-6 6M38 20l6 6M44 20l-6 6"/>',
 };
 /** steel, amber or ember by what it is worth: lit side, shaded side */
 const TONE: Record<number, [string, string]> = { 25: ['#d3d8db', '#8d969c'], 50: ['#f0bb45', '#b07c17'], 100: ['#ff7a4d', '#c23c16'] };

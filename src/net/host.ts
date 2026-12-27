@@ -5,7 +5,7 @@ import { TICK } from '../sim/tuning';
 import { wrap } from '../sim/solid';
 import type { Kit } from '../sim/kit';
 import { packParts } from '../sim/parts';
-import { gearOut, GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
+import { lockNow, gearOut, GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
 
 interface Queued { seq: number; c: Command; /** where they said this left them */ claim: null | { x: number; y: number; z: number; sum: number; fix: number } }
 interface Seat { p: Player; /** when they last did anything, and where they last looked */ busy: number; look: number; born: number; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
@@ -74,7 +74,7 @@ export class NetHost {
     const doubles = m.doubles.map((d) => ({ id: d.id, who: d.who, x: d.body.x, y: d.body.y, z: d.body.z, yaw: d.body.yaw, health: d.health, age: d.age }));
     for (const s of due) {
       const full = s.stilled !== this.snaps; s.stilled = this.snaps; s.events = s.events.filter((e) => this.tick - e.at < (matters(e.e) ? 240 : s.every() * 2));
-      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), bonus: s.p.bonus, clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, poses: poses.filter((p) => p.id !== s.p.id), out: { mine: s.p.active > 0, own: gearOut(s.p), doubles, foams: m.foams }, moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
+      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), bonus: s.p.bonus, clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, lock: m.lock && lockNow(m.lock, m.players), poses: poses.filter((p) => p.id !== s.p.id), out: { mine: s.p.active > 0, own: gearOut(s.p), doubles, foams: m.foams }, moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
     }
   }
 }

@@ -7,6 +7,7 @@ import type { Nav } from './nav';
 import { AUGMENTS, BOT_AUGS, BOT_PARTS, PX, GX, PLACES, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
+import { LockPlan, views, type Task } from './bot_lock';
 
 export interface Skill { react: [number, number]; turn: number; error: number; settle: number; burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null }
 export const EASY: Skill = { react: [0.42, 0.75], turn: 5.5, error: 0.085, settle: 1.1, burst: [3, 6], rest: [0.3, 0.6], chain: null };
@@ -24,7 +25,9 @@ export class Bot {
   private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private chaining = false;
   /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
   private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
-  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) {}
+  /** Lockout: what to do about the servers and the key */
+  private plan: LockPlan; private task: Task | null = null; private gaze: number[] = []; private gazeT = 0; private gazed: Vec3 | null = null; private look_ = 0; private went: Vec3 | null = null;
+  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) { this.plan = new LockPlan(me, match, nav, random); }
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
   command(): Command { const c = this.choose(); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
@@ -46,6 +49,7 @@ export class Bot {
     if (p.blind > 0.5) { c.right = this.strafe; c.forward = -0.4; c.fire = p.weapon.auto && this.random() < 0.3; this.foe = null; c.yaw = p.yaw + (this.random() - 0.5) * 0.12; return c; }
     if (this.lob) { const L = this.lob; L.t += TICK; const near = Math.abs(wrap(L.yaw - p.yaw)) < 0.06 && Math.abs(L.pitch - p.pitch) < 0.06; c.equip = L.t < 0.25 || !near || L.t < L.hold; if (!c.equip || L.t > 1.6) this.lob = null; c.yaw = p.yaw + clamp(wrap(L.yaw - p.yaw), -9 * TICK, 9 * TICK); c.pitch = p.pitch + clamp(L.pitch - p.pitch, -6 * TICK, 6 * TICK); return c; }
     if (p.shove > 0) { this.path = []; this.goal = null; }
+    if (this.match.lock) { this.task = this.plan.next(!!this.foe); if (this.task?.use && this.match.lock.offer(p) >= 0) { const s = this.match.lock.sites[this.match.lock.offer(p)]; c.use = true; c.yaw = p.yaw + clamp(wrap(Math.atan2(-(s.x - p.x), -(s.z - p.z)) - p.yaw), -4 * TICK, 4 * TICK); c.pitch = p.pitch * 0.9; this.path = []; return c; } if (this.match.lock.calm) { if (this.match.lock.stage === 'ready') return c; } }
     this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
     // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
     if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' || G === 'double' || G === 'hood' ? !f && this.path.length > 8 : G === 'ear' ? !f && this.path.length > 3 : G === 'arm' ? (f ? Math.hypot(f.x - p.x, f.z - p.z) < GX.arm.range - 4 : this.path.length > 14) : G === 'sleeve' ? !!f && Math.hypot(f.x - p.x, f.z - p.z) < 16 && this.seen < 0.8 : G === 'foam' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) > 9 : false)) c.gear = true;
@@ -74,7 +78,7 @@ export class Bot {
     } else {
       this.seen = 0;
       if (p.ammo < p.weapon.magazine * 0.51) c.reload = true; if (p.slot !== 0 && p.swap <= 0 && (p.mags[0] > 0 || p.spare[0] > 0)) c.swap = true;
-      const next = this.steer();
+      const next = this.steer(); if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
       if (next) {
         const a = Math.atan2(-(next.x - p.x), -(next.z - p.z)), rel = wrap(a - p.yaw); wantYaw = a;
         c.forward = Math.cos(rel); c.right = -Math.sin(rel);
@@ -135,8 +139,18 @@ export class Bot {
     this.foe = best;
   }
 
+  /** standing guard: look down one open way for a while, then another */
+  private watch(): number {
+    const p = this.me; if (this.gazed !== this.went) { this.gazed = this.went; this.gaze = views(this.match, p); this.gazeT = 0; }
+    if (this.lastSeen) { this.look_ = Math.atan2(-(this.lastSeen.x - p.x), -(this.lastSeen.z - p.z)); this.gazeT = 1.5; this.lastSeen = null; } if ((this.gazeT -= TICK) <= 0) { this.gazeT = 1.2 + this.random() * 2.2; this.look_ = this.gaze[Math.floor(this.random() * this.gaze.length)] ?? p.yaw; } return this.look_;
+  }
   private steer(): Vec3 | null {
-    const p = this.me;
+    const p = this.me, T = this.task;
+    if (T) {
+      // a sound close by is worth a look, unless this can't wait. A guard turns towards it and stays put
+      if (Math.hypot(T.go.x - p.x, T.go.z - p.z) <= T.near && Math.abs(T.go.y - p.y) < 1.2) { this.path = []; this.went = T.go; return null; }
+      if (T.firm || T.watch) { if (T.firm) this.lastSeen = null; if (!this.path.length || !this.went || Math.hypot(this.went.x - T.go.x, this.went.z - T.go.z) > 0.8) { this.went = { ...T.go }; this.path = this.nav.path(p, T.go, this.match.space); if (!T.watch) this.path.push({ ...T.go }); } }
+    }
     if (!this.path.length) {
       const spots = this.nav.nodes;
       const low = p.spare.every((n, i) => n < p.carry[i].magazine), near = low ? [...this.match.drops].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : undefined;
