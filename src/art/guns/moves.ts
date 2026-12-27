@@ -48,6 +48,8 @@ const LL: P3 = [0, -0.0047, -0.258], LB: P3 = [-0.002, -0.027, -0.012], PULL = 0
 const thumb = (a: number, b: number, from: Key[], more: Clip['parts'] = {}): Clip => { const at = (q: number) => a + (b - a) * q; return { parts: { ...more, gun: [[0, 0, 0, 0], [at(0.62), 0, -0.003, 0, 0.01], [at(0.8), 0, 0.007, -0.003, 0.02, 0, 0.01], [1, 0, 0, 0]],
   left: [...from, go(at(0.36), LB, -0.09, -0.2, 0.09, 0.35, 0.1, -0.35), go(at(0.46), LB, -0.09, -0.2, 0.09, 0.35, 0.1, -0.35), go(at(0.68), LB, -0.008, -0.018, 0.018, 0.12, 0, 0.3), go(at(0.76), LB, 0, 0, 0.004, 0, 0, 0.42), go(at(0.9), LB, 0, 0.012, -0.042, -0.06, 0, 0.42), [1, LB[0], LB[1] + 0.01, LB[2] - 0.036, -0.04, 0, 0.42]],
   shell: [[at(0.46), -0.09, -0.2, 0.09, 0.35, 0.1, -0.35], [at(0.68), -0.008, -0.016, 0.018, 0.1, 0, -0.08], [at(0.76), 0, 0, 0.004, 0.02], [at(0.83), 0, 0.017, -0.012, 0.06], [at(0.92), 0, 0.034, -0.056], [1, 0, 0.034, -0.06]] }, only: { shell: [[at(0.42), 0.99]] } }; };
+/** Eviction: `EG` is the front grip, `ER` the hand under the rocket once it is home */
+const EG: P3 = [0, -0.0565, -0.2175], ER: P3 = [0, 0.0145, -0.415];
 export const MOVES: Record<string, Moves> = {
   m4: {
     shot: jolt(0.09, { ch: [[0, 0, 0, 0.002], [1, 0, 0, 0]] }, [[0, 'brass', 1]]),
@@ -147,10 +149,22 @@ export const MOVES: Record<string, Moves> = {
     reload: thumb(0, 1, [[0, LB[0], LB[1] + 0.01, LB[2] - 0.036, -0.04, 0, 0.42]]),
     empty: { ...thumb(0.3, 1, [go(0, LL), go(0.1, LL), go(0.22, LL, 0, 0, PULL), go(0.29, LL, 0, 0, PULL)], { pump: [[0, 0, 0, 0], [0.1, 0, 0, 0], [0.22, 0, 0, PULL], [1, 0, 0, PULL]], bolt: [[0, 0, 0, 0], [0.1, 0, 0, 0], [0.22, 0, 0, PULL * 0.6], [1, 0, 0, PULL * 0.6]] }), eject: [[0.21, 'slug', 1]] },
   },
+  // nose of the tube down and across, a rocket brought up in front of it, slid in tail first, then the heel of the hand on its nose
+  eviction: {
+    fist: true, shot: { secs: 0.5, parts: { gun: [[0, 0, 0.004, 0.03, 0.05], [0.4, 0, -0.004, -0.008, -0.02], [1, 0, 0, 0]] } },
+    draw: { secs: 0.7, parts: { gun: [[0, 0.05, -0.08, 0.05, -0.2, 0.15, -0.35], [0.55, 0, 0.01, 0, 0.03], [1, 0, 0, 0]] } },
+    reload: {
+      parts: {
+        gun: [[0, 0, 0, 0], [0.14, -0.04, 0.0, 0.1, -0.2, 0.2, 0.05], [0.34, -0.05, 0.0, 0.13, -0.26, 0.26, 0.08], [0.5, -0.05, 0.005, 0.12, -0.25, 0.25, 0.08], [0.62, -0.05, 0.005, 0.135, -0.23, 0.24, 0.08], [0.7, -0.045, 0.005, 0.115, -0.22, 0.22, 0.07], [0.735, -0.045, 0.008, 0.15, -0.2, 0.22, 0.07], [0.8, -0.035, 0.005, 0.1, -0.16, 0.17, 0.04], [1, 0, 0, 0]],
+        mag: [[0, -0.2, -0.4, 0.1], [0.26, -0.2, -0.42, 0.05, 0.5, 0.3], [0.44, -0.035, -0.09, -0.27, 0.12, 0.1], [0.5, 0, 0, -0.27], [0.53, 0, 0, -0.26], [0.65, 0, 0, -0.075], [0.7, 0, 0, -0.068], [0.735, 0, 0, 0], [1, 0, 0, 0]],
+        left: [go(0, EG), go(0.06, EG), go(0.13, EG, -0.05, -0.06, 0.03), go(0.24, ER, -0.2, -0.42, 0.1, 0.5, 0.3), go(0.27, ER, -0.2, -0.42, 0.05, 0.5, 0.3), go(0.44, ER, -0.035, -0.09, -0.27, 0.12, 0.1), go(0.5, ER, 0, 0, -0.27), go(0.53, ER, 0, 0, -0.26), go(0.65, ER, 0, -0.001, -0.075), go(0.695, ER, 0, -0.012, -0.115, 0.5), go(0.735, ER, 0, -0.012, -0.047, 0.5), go(0.78, ER, -0.03, -0.05, -0.05, 0.3), go(0.9, EG, -0.02, -0.01, -0.01), go(0.94, EG), go(1, EG)],
+      }, grab: [[0.09, 0.9]], hide: { mag: [[0, 0.25]] },
+    },
+  },
 };
 
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
+for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
 /** Dual wield, one gun at a time: tip it out, let the magazine fall, push it down onto the next one at your belt, bring it back up and let the bolt go. The view mirrors it for the left hand */
 export const PAIR_MOVES: Moves = {
   shot: { secs: 0.075, eject: [[0, 'brass', 1]], parts: { ch: [[0, 0, 0, 0.014], [1, 0, 0, 0]] } },

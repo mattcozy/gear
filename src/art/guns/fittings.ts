@@ -33,9 +33,10 @@ const MOUNTS: Record<string, Mount> = {
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
   corkscrew: { sight: { y: 0.0637, u: -0.005, w: 0.028 }, muzzle: { y: 0.024, u: 0.342, r: 0.0158, can: 0.0215, long: 0.17, look: 'round', bar: 0.12, style: 'shroud' }, gyro: [0.345, 0.004, 0], laser: [0.3, 0.03, -0.026] },
   landlord: { sight: { y: 0.0704, u: 0.014, w: 0.028, eye: 0.23 }, muzzle: { y: 0.036, u: 0.452, r: 0.0178, can: 0.0265, long: 0.17, look: 'square', bar: 0.1, style: 'heavy' }, laser: [0.352, 0.03, -0.026] },
+  eviction: { sight: { y: 0.1049, u: 0.02, w: 0.028, eye: 0.29 } },
 };
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOUNTS[id] ??= MOUNTS[like];
+for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'lastword': 'strgr'})) MOUNTS[id] ??= MOUNTS[like];
 const RISE = 0.0355, WARM = '#ff8b2e';
 
 /* ---------- glass and light: every piece shares these, so a new sight never needs a new shader ---------- */

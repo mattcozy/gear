@@ -14,8 +14,9 @@ import { intermission } from './intermission';
 import { strgr } from './strgr';
 import { corkscrew } from './corkscrew';
 import { landlord } from './landlord';
+import { eviction } from './eviction';
 
-export const FORGED: Record<string, Maker> = { m4, warmonger, kar98, ruin, mp60, quad, fpsmc, famas, an94, intermission, strgr, /* stand-ins until each has its own */ tally: an94, corkscrew, slowburn: ruin, landlord, opinion: intermission, eviction: warmonger, lastword: strgr };
+export const FORGED: Record<string, Maker> = { m4, warmonger, kar98, ruin, mp60, quad, fpsmc, famas, an94, intermission, strgr, /* stand-ins until each has its own */ tally: an94, corkscrew, slowburn: ruin, landlord, opinion: intermission, eviction, lastword: strgr };
 /** every gun points at the middle of the screen from the low right, near enough that its stock is behind your eye. Only the sights and the top of the gun show */
 export const POINT: [number, number, number] = [0.05, 0.05, 0];
 /** how hard it kicks, settles and twists, then the flash */
@@ -38,8 +39,9 @@ export const FORGED_HOLDS: Record<string, Hold> = {
   strgr: hold([0.105, -0.15, -0.3], -0.38, [-0.003, -0.03, 0.048], [-0.013, 0.005, -0.075], [0, 0.053, -0.242], 0.4, [0.8, 18, 1.6, 0.8], [[0.17, 'strgr_out', 0.8], [0.6, 'strgr_in', 0.9]], [[0.17, 'strgr_out', 0.8], [0.595, 'strgr_in', 0.9], [0.79, 'strgr_rack', 0.9]]),
   corkscrew: hold([0.125, -0.165, -0.32], -0.31, [0, -0.055, 0.078], [0, -0.046, -0.222], [0, 0.024, -0.4], 0.3, [0.6, 17, 1, 0.75], [[0.1, 'ck_out', 1], [0.4, 'pouch', 0.6], [0.57, 'ck_in', 1]], [[0.09, 'ck_out', 1], [0.36, 'pouch', 0.6], [0.5, 'ck_in', 1], [0.76, 'ck_rack', 1]]),
   landlord: hold([0.12, -0.16, -0.32], -0.205, [0, -0.076, 0.212], [0, -0.0047, -0.258], [0, 0.036, -0.5], 0.25, [2.5, 8, 1.8, 1.9], [[0.7, 'll_shell', 1]], [[0.1, 'll_open', 1], [0.79, 'll_shell', 1]]),
+  eviction: hold([0.135, -0.175, -0.36], -0.26, [0, -0.076, 0.072], [0, -0.0565, -0.2175], [0, 0.03, -0.4], 0.2, [2.6, 6, 1, 2.4], [[0.05, 'ev_tip', 1], [0.27, 'pouch', 0.7], [0.52, 'ev_slide', 1], [0.715, 'ev_lock', 1]]),
 };
 /** stand-ins: each new gun takes its line out of here when it gets a hold of its own */
-for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) FORGED_HOLDS[id] ??= FORGED_HOLDS[like];
+for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'lastword': 'strgr'})) FORGED_HOLDS[id] ??= FORGED_HOLDS[like];
 /** Dual wield: both magazines drop, both guns go down to your belt and come back up loaded, one just behind the other */
 export const PAIR_CUES: Cue[] = [[0.08, 'strgr_out', 0.8], [0.13, 'strgr_out', 0.7], [0.45, 'pouch', 0.8], [0.56, 'strgr_in', 0.9], [0.66, 'strgr_in', 1], [0.8, 'strgr_rack', 0.8], [0.86, 'strgr_rack', 0.9]];
