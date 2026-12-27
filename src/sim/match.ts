@@ -3,7 +3,7 @@ import { HEALTH, MOVE, TICK } from './tuning';
 import { Space, type Vec3 } from './solid';
 import { wrap } from './solid';
 import { aimOf, eyeOf, forwardOf, has, idle, jolt, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
-import { KNIFE, THROW_TIME, damageAt } from './weapons';
+import { KNIFE, THROW_TIME, WEAPONS, damageAt } from './weapons';
 import { Strikes, type StreakId } from './streaks';
 import { findCover, flying, kickback, switchOff, threats, wearing } from './gear';
 import { has as fitted, type PartId } from './parts';
@@ -41,7 +41,7 @@ export type GameEvent = Gear2Event
 /** where one bullet or pellet ended up */
 export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky' | /** a Riot Sleeve, or a Body Double's screen */ 'shield' | 'double'; kind: string }
 /** a launcher round in flight */
-export interface Round { id: number; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; bounces: number; /** seconds until it goes off by itself */ fuse: number; /** Airburst Fuse: where it was fired from. It never bounces, and can't go off close to here */ air: Vec3 | null }
+export interface Round { id: number; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; bounces: number; /** seconds until it goes off by itself */ fuse: number; /** the launcher that sent it, if it flies straight and goes off on contact */ rocket?: string; /** Airburst Fuse: where it was fired from. It never bounces, and can't go off close to here */ air: Vec3 | null }
 /** a piece of equipment out in the world */
 export interface Thing { id: number; kind: EquipId; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; stuck: number; /** which way a stuck knife points */ yaw: number; pitch: number; tick: number }
 /** ammo left by someone who died */
@@ -243,8 +243,8 @@ export class Match {
     const a = aimOf(p), s = spreadOf(p), d = forwardOf(a.yaw + (this.random() - 0.5) * s, a.pitch + 0.035 + (this.random() - 0.5) * s), e = eyeOf(p), v = p.weapon.blast!.speed, c = Math.cos(a.yaw), sn = Math.sin(a.yaw);
     // starts beside your head, but never through a wall you are hugging
     let from = { x: e.x + d.x * 0.5 + c * 0.1, y: e.y + d.y * 0.5 - 0.08, z: e.z + d.z * 0.5 - sn * 0.1 }; if (!this.space.clear(e, from)) from = { ...e };
-    const lob = fitted(p.weapon, 'airburst') ? this.measured(p, e, from, a, s, v) : { vx: d.x * v + p.vx * 0.3, vy: d.y * v, vz: d.z * v + p.vz * 0.3, fuse: PX.airburst.fuse, air: null };
-    kick(p); if (!this.echo) this.implants.fired(p); p.pinged = this.time; this.rounds.push({ id: this.nextId++, who: p.id, ...from, ...lob, age: 0, bounces: 0 }); this.events.push({ type: 'round', who: p.id, from });
+    const B = p.weapon.blast!, straight = forwardOf(a.yaw + (this.random() - 0.5) * s, a.pitch + (this.random() - 0.5) * s), lob = B.rocket ? { vx: straight.x * v, vy: straight.y * v, vz: straight.z * v, fuse: B.fuse, air: null } : fitted(p.weapon, 'airburst') ? this.measured(p, e, from, a, s, v) : { vx: d.x * v + p.vx * 0.3, vy: d.y * v, vz: d.z * v + p.vz * 0.3, fuse: PX.airburst.fuse, air: null };
+    kick(p); if (!this.echo) this.implants.fired(p); p.pinged = this.time; this.rounds.push({ id: this.nextId++, who: p.id, ...from, ...lob, age: 0, bounces: 0, ...(p.weapon.blast!.rocket ? { rocket: p.weapon.id } : {}) }); this.events.push({ type: 'round', who: p.id, from });
   }
   /** Airburst Fuse: read the distance to whatever the crosshair is on, then throw the round so that it arrives there just as it goes off */
   private measured(p: Player, e: Vec3, from: Vec3, a: { yaw: number; pitch: number }, s: number, v: number) {
@@ -257,13 +257,13 @@ export class Match {
   }
   private flyRounds() {
     for (const r of this.rounds) {
-      r.age += TICK; r.vy -= ROUND_FALL * TICK; this.fly(r, 1.5, 0.72, (speed) => { r.bounces++; if (r.air) { if (r.bounces === 1) { if (ready(r)) r.fuse = 0; else { r.fuse = PX.airburst.fuse; this.events.push({ type: 'bounce', at: { x: r.x, y: r.y, z: r.z }, speed }); } } return true; } if (speed > 2) this.events.push({ type: 'bounce', at: { x: r.x, y: r.y, z: r.z }, speed }); return false; });
+      r.age += TICK; if (r.rocket) { this.fly(r, 1, 1, () => { r.fuse = 0; return true; }); continue; } r.vy -= ROUND_FALL * TICK; this.fly(r, 1.5, 0.72, (speed) => { r.bounces++; if (r.air) { if (r.bounces === 1) { if (ready(r)) r.fuse = 0; else { r.fuse = PX.airburst.fuse; this.events.push({ type: 'bounce', at: { x: r.x, y: r.y, z: r.z }, speed }); } } return true; } if (speed > 2) this.events.push({ type: 'bounce', at: { x: r.x, y: r.y, z: r.z }, speed }); return false; });
       const low = this.space.ground(r.x, r.z) + 0.05; if (r.y < low) { r.y = low; r.vy = Math.abs(r.vy) * 0.4; }
     }
     this.rounds = this.rounds.filter((r) => {
-      const by = this.get(r.who); if (!by) return false; const armed = r.air ? ready(r) : r.bounces > 0 || r.age > 0.2;
+      const by = this.get(r.who); if (!by) return false; const armed = r.rocket ? r.age > 0.05 : r.air ? ready(r) : r.bounces > 0 || r.age > 0.2;
       const direct = armed ? this.players.find((q) => q.alive && q.team !== by.team && Math.hypot(q.x - r.x, q.z - r.z) < 0.55 && r.y > q.y - 0.1 && r.y < q.y + q.height + 0.1) : undefined, touch = armed && (!!direct || this.targets.some((q) => q.down <= 0 && Math.hypot(q.x - r.x, q.z - r.z) < 0.5 && r.y > q.y - 0.1 && r.y < q.y + 1.8));
-      if (!touch && r.age < r.fuse) return true; this.explode({ x: r.x, y: r.y + 0.12, z: r.z }, by, undefined, direct); return false;
+      if (!touch && r.age < r.fuse) return true; const w = r.rocket ? WEAPONS[r.rocket] : null; this.explode({ x: r.x, y: r.y + (w ? 0.02 : 0.12), z: r.z }, by, w ? { damage: w.blast!.damage, radius: w.blast!.radius, self: w.blast!.self, name: w.name } : undefined, direct); return false;
     });
   }
   /** move something thrown for one tick. `hit` says whether it stops dead where it touched. */
@@ -283,7 +283,7 @@ export class Match {
       if (!q.alive || (q.team === by.team && q !== by)) continue; const amount = Math.max(reach(q.x, q.y + q.height * 0.6, q.z), reach(q.x, q.y + 0.25, q.z)) * (q === by ? self : 1) * (q === direct ? 1 : soaked(q, 'blast')); if (amount < 1) continue;
       const dx = q.x - at.x, dy = q.y + 0.9 - at.y, dz = q.z - at.z, l = Math.hypot(dx, dy, dz) || 1; if (q !== by) any = true; this.damage(q, by, this.tech.brace(q, at, amount), false, { x: (dx / l) * 1.9, y: 0.9, z: (dz / l) * 1.9 }, { x: q.x, y: q.y + 1, z: q.z }, l, b.name, true);
     }
-    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && b.name === 'Virtual Bucker') by.shotsHit++; if (!this.echo) { this.strikes.blast(at, by, damage, radius); this.tech.blast(at, by, damage, radius); }
+    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && (b.name === 'Virtual Bucker' || b.name === 'Eviction')) by.shotsHit++; if (!this.echo) { this.strikes.blast(at, by, damage, radius); this.tech.blast(at, by, damage, radius); }
   }
 
   /* ---------- equipment ---------- */

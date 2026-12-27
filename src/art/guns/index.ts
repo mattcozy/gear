@@ -13,7 +13,7 @@ import { an94 } from './an94';
 import { intermission } from './intermission';
 import { strgr } from './strgr';
 
-export const FORGED: Record<string, Maker> = { m4, warmonger, kar98, ruin, mp60, quad, fpsmc, famas, an94, intermission, strgr };
+export const FORGED: Record<string, Maker> = { m4, warmonger, kar98, ruin, mp60, quad, fpsmc, famas, an94, intermission, strgr, /* stand-ins until each has its own */ tally: an94, corkscrew: fpsmc, slowburn: ruin, landlord: quad, opinion: intermission, eviction: warmonger, lastword: strgr };
 /** every gun points at the middle of the screen from the low right, near enough that its stock is behind your eye. Only the sights and the top of the gun show */
 export const POINT: [number, number, number] = [0.05, 0.05, 0];
 /** how hard it kicks, settles and twists, then the flash */
@@ -35,5 +35,7 @@ export const FORGED_HOLDS: Record<string, Hold> = {
   intermission: hold([0.13, -0.2, -0.42], -0.3, [0, -0.05, 0.152], [0, 0.018, -0.27], [0, 0.042, -0.79], 0.24, [3.4, 4.5, 1.1, 2.6], INT, [...INT, [0.75, 'int_open', 1], [0.86, 'int_close', 1]]),
   strgr: hold([0.105, -0.15, -0.3], -0.38, [-0.003, -0.03, 0.048], [-0.013, 0.005, -0.075], [0, 0.053, -0.242], 0.4, [0.8, 18, 1.6, 0.8], [[0.17, 'strgr_out', 0.8], [0.6, 'strgr_in', 0.9]], [[0.17, 'strgr_out', 0.8], [0.595, 'strgr_in', 0.9], [0.79, 'strgr_rack', 0.9]]),
 };
+/** stand-ins: each new gun takes its line out of here when it gets a hold of its own */
+for (const [id, like] of Object.entries({'tally': 'an94', 'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) FORGED_HOLDS[id] ??= FORGED_HOLDS[like];
 /** Dual wield: both magazines drop, both guns go down to your belt and come back up loaded, one just behind the other */
 export const PAIR_CUES: Cue[] = [[0.08, 'strgr_out', 0.8], [0.13, 'strgr_out', 0.7], [0.45, 'pouch', 0.8], [0.56, 'strgr_in', 0.9], [0.66, 'strgr_in', 1], [0.8, 'strgr_rack', 0.8], [0.86, 'strgr_rack', 0.9]];

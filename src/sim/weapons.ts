@@ -1,5 +1,5 @@
 // The one place weapon numbers live. Client, bots and (later) the server all read this table.
-import { ARSENAL } from './arsenal';
+import { ARSENAL, LAST_WORD } from './arsenal';
 import type { PartId } from './parts';
 
 export type Category = 'Assault rifle' | 'SMG' | 'LMG' | 'Shotgun' | 'Sniper' | 'Launcher' | 'Pistol';
@@ -24,6 +24,10 @@ export interface Weapon {
   interval: number;
   /** the first rounds of every pull leave this close together and kick only once they are all away, then it waits `rest` and settles to `interval` */
   opener?: { rounds: number; interval: number; rest: number };
+  /** starts this slow and works up to `interval` over this many rounds of one long pull */
+  ramp?: { from: number; rounds: number };
+  /** fed by hand, one at a time: `reload` is the time for each, and firing stops it with whatever is in */
+  shells?: boolean;
   reload: number;
   /** some guns take longer from empty, because the action has to be worked too */
   reloadEmpty?: number;
@@ -43,7 +47,7 @@ export interface Weapon {
   /** full scope: hides the gun when aimed */
   scope?: boolean;
   /** launcher: fires a bouncing round instead of a bullet */
-  blast?: { damage: number; radius: number; speed: number; fuse: number; self: number };
+  blast?: { damage: number; radius: number; speed: number; fuse: number; self: number; /** a rocket: flies dead straight and goes off on whatever it touches */ rocket?: boolean };
   /** the look it comes with */
   camo: Camo;
   /** what is attached: see parts.ts. Already counted in the numbers above */
@@ -153,7 +157,7 @@ export const BUCKER: Weapon = {
 };
 
 export const PRIMARIES = [AMX27, RIPPER, S769, SNPR67, BUCKER, ...ARSENAL];
-export const SECONDARIES = [PISTOL];
+export const SECONDARIES = [PISTOL, LAST_WORD];
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));
 /** seconds to put one gun away and bring the other up */
 export const SWAP_TIME = 0.42;

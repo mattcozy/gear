@@ -382,7 +382,9 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   if (p.sinceShot > w.interval + 0.05) p.bloom = Math.max(0, p.bloom - dt * BLOOM.settle);
   const settle = ease(p.sinceShot > w.interval * 1.6 ? 7 : 0.9, dt); p.kickUp -= p.kickUp * settle; p.kickRight -= p.kickRight * settle;
   const push = ease(34, dt); p.punchUp += (p.kickUp - p.punchUp) * push; p.punchRight += (p.kickRight - p.punchRight) * push;
-  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; const n = Math.min(w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; on('reloaded'); } }
+  // fed by hand: a pull of the trigger stops it, with what is already in
+  if (p.reload > 0 && w.shells && p.ammo > 0 && c.fire && !p.triggerHeld) { p.reload = 0; E.reload = 0; }
+  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const over = p.reload; p.reload = 0; const n = Math.min(w.shells ? 1 : w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; if (w.shells && p.ammo < w.magazine && p.spare[p.slot] > 0) { p.reloadAll = w.reload * (has(p, 'bearings') ? AUG.reload : 1); p.reload = Math.max(dt, p.reloadAll + over); on('reload'); } else on('reloaded'); } }
   else if (!busy && p.swap <= 0 && p.knife <= 0 && p.ready < 0 && !gearHands(p) && p.spare[p.slot] > 0 && p.ammo < w.magazine && (E.reload > 0 || (p.ammo === 0 && p.sinceShot > Math.max(0.25, Math.min(0.5, w.interval))))) { p.reload = p.reloadAll = (p.ammo ? w.reload : w.reloadEmpty ?? w.reload) * (has(p, 'bearings') ? AUG.reload : 1); E.reload = 0; on('reload'); } else if (p.swap <= 0 && p.ammo >= w.magazine) E.reload = 0;
   if (c.fire && p.ammo === 0 && !p.triggerHeld) on('dry');
 }
@@ -417,7 +419,9 @@ export const throwOf = (p: Player) => equipOf(p.kit.equipment);
 
 /** Dual wield: a gun in each hand. With a shield on the left arm only the right one fires, at its own pace */
 export const paired = (p: Player) => fitted(p.weapon, 'dual') && p.guard <= 0;
-export const gapOf = (p: Player) => p.weapon.interval * (fitted(p.weapon, 'dual') && p.guard > 0 ? PAIR : 1);
+/** a gun that works up to its speed: how far along it is on this pull */
+const pace = (w: Weapon, pull: number) => { const r = w.ramp; return r ? w.interval + (r.from - w.interval) * Math.max(0, 1 - pull / r.rounds) : w.interval; };
+export const gapOf = (p: Player) => pace(p.weapon, p.pull) * (fitted(p.weapon, 'dual') && p.guard > 0 ? PAIR : 1);
 /** Should a shot leave the gun this tick? If so, spend the round and apply recoil. */
 export function tryFire(p: Player, c: Command): boolean {
   const w = p.weapon, held = p.triggerHeld, fire = c.fire || p.fireTap > 0; if (!c.fire) p.triggerHeld = false;

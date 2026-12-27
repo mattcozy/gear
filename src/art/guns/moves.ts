@@ -120,6 +120,8 @@ export const MOVES: Record<string, Moves> = {
   },
 };
 
+/** stand-ins, as in index.ts */
+for (const [id, like] of Object.entries({'tally': 'an94', 'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
 /** Dual wield, one gun at a time: tip it out, let the magazine fall, push it down onto the next one at your belt, bring it back up and let the bolt go. The view mirrors it for the left hand */
 export const PAIR_MOVES: Moves = {
   shot: { secs: 0.075, eject: [[0, 'brass', 1]], parts: { ch: [[0, 0, 0, 0.014], [1, 0, 0, 0]] } },
