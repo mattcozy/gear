@@ -1,8 +1,8 @@
 // One player's side of an online match. You move at once on your own device; everyone else is drawn a moment in the past, where their packets say they were.
-import { Match, type GameEvent, type MatchFacts, type Rules, type Thing } from '../sim/match';
+import { Match, hitPlayer, type GameEvent, type MatchFacts, type Rules, type Thing } from '../sim/match';
 import type { GameMap } from '../sim/maps';
 import { wrap } from '../sim/solid';
-import { eyeOf, has, jolt, makePlayer, stepParts, type Command, type Player } from '../sim/player';
+import { eyeOf, forwardOf, has, jolt, spreadOf, makePlayer, stepParts, type Command, type Player } from '../sim/player';
 import { WEAPONS } from '../sim/weapons';
 import { GX, AUG, PX, gearOf, type EquipId, type Kit } from '../sim/kit';
 import { bodyOf, standFoams } from '../sim/gear2';
@@ -29,10 +29,9 @@ export class NetClient {
   private kits = new Map<string, Kit>(); private worn = new Map<number, number>(); private queue: { tick: number; e: GameEvent }[] = []; private seen = new Map<number, { first: number; stuck: number }>(); private still: Item[] = [];
   /** the host's tick on your screen */
   view = 0;
-  /** what is left of the last correction, blended away over a tenth of a second */
-  slip = { x: 0, y: 0, z: 0 };
   /** true while there is nothing newer to draw */
-  starved = false; onFix: (jump: number, life: boolean) => void = () => {};
+  starved = false; /** you were put right: how far, whether it was a new life, and which way */ onFix: (jump: number, life: boolean, by: { x: number; y: number; z: number }) => void = () => {};
+  /** people the host says you hit, whose hit you haven't been shown yet */ struck: number[] = []; private shown = new Map<number, number>();
   /** `now` is this device's clock in ticks. Without one, every frame() is one tick. `every` is how many ticks each of your packets covers */
   constructor(map: GameMap, rules: Rules, people: Person[], me: number, private send: (a: Uint8Array) => void, readonly options: { now?: () => number; every?: () => number } = {}) {
     this.match = new Match(map, Math.random, rules); this.match.echo = true; this.people(people); this.me = this.match.get(me)!;
@@ -46,7 +45,7 @@ export class NetClient {
     for (const q of list) { let p = m.get(q.id); if (!p) { while (m.scores.length <= q.team) m.scores.push(0); p = makePlayer(q.id, q.name, q.team, q.bot, q.kit); m.players.push(p); this.worn.set(q.id, q.n ?? 1); } p.name = q.name; p.bot = q.bot; p.team = q.team; this.kit(q.id, q.n ?? 1, q.kit); }
   }
   /** Another device runs the match from now on. Forget where the old one was in it; keep the players, their numbers and the map */
-  moved(list: Person[]) { const m = this.match; Object.assign(this, { waiting: [], snaps: [], late: [], delay: -1, heard: 0, ran: 0, fix: 0, had: new Set(), queue: [], seen: new Map(), still: [], view: 0, slip: { x: 0, y: 0, z: 0 }, starved: false, kits: new Map(), worn: new Map() }); m.things = []; m.rounds = []; m.drops = []; m.cans = []; m.doubles = []; m.foams = []; m.strikes.list = []; this.me.alive = false; this.me.respawn = 0; this.me.steer = 0; this.people(list); }
+  moved(list: Person[]) { const m = this.match; Object.assign(this, { waiting: [], snaps: [], late: [], delay: -1, heard: 0, ran: 0, fix: 0, had: new Set(), queue: [], seen: new Map(), still: [], view: 0, struck: [], shown: new Map(), drift: new Map(), starved: false, kits: new Map(), worn: new Map() }); m.things = []; m.rounds = []; m.drops = []; m.cans = []; m.doubles = []; m.foams = []; m.strikes.list = []; this.me.alive = false; this.me.respawn = 0; this.me.steer = 0; this.people(list); }
   /** nothing has been heard from this host yet */
   get fresh() { return this.heard === 0; }
   /** Alive and pressing buttons, but the host has run none of them, or has sent no picture, for this many seconds. More than a few means this seat needs plugging in again */
@@ -63,15 +62,23 @@ export class NetClient {
   /** press the buttons for one tick. Returns what you should hear and see at once. */
   press(raw: Command): GameEvent[] {
     const c = rounded(raw), m = this.match, me = this.me; this.seq++; if (this.ran !== this.ranWas) { this.ranWas = this.ran; this.ranAt = this.seq; } this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
-    m.time = this.view / 60; const things = m.things, rounds = m.rounds; if (!me.alive) me.respawn -= 1 / 60; if (m.phase !== 'over') m.drive(me, c); m.things = things.filter((t) => t.id < 1e6); m.rounds = rounds; const mine = m.events.filter((e) => OWN.has(e.type)); m.events = []; for (const k of ['x', 'y', 'z'] as const) this.slip[k] *= 0.75;
-    if (this.seq % this.every === 0) this.send(putInput({ seq: this.seq, heard: this.heard, fix: this.fix, view: this.view, at: me, sum: sumOf(me), /* a line that loses nothing only needs what the host hasn't run yet */ commands: (this.every === NET.every ? this.waiting.slice(-NET.every - NET.repeat) : this.waiting.filter((w) => w.seq > this.ran).slice(-16)).map((w) => w.c) }));
+    m.time = this.view / 60; const things = m.things, rounds = m.rounds; if (!me.alive) me.respawn -= 1 / 60; if (m.phase !== 'over') m.drive(me, c); m.things = things.filter((t) => t.id < 1e6); m.rounds = rounds; const mine = m.events.filter((e) => OWN.has(e.type)); m.events = []; for (const e of mine) if (e.type === 'shot') this.honest(e);
+    if (this.seq % this.every === 0) this.send(putInput({ seq: this.seq, heard: this.heard, fix: this.fix, view: this.view, at: me, sum: sumOf(me), /* everything the host hasn't run yet, so a few lost in a row cost nothing, and a quick line sends less */ commands: this.waiting.filter((w) => w.seq > this.ran).slice(this.every === NET.every ? -NET.repeat : -16).map((w) => w.c) }));
     return mine;
+  }
+
+  /** Where each bullet strays to is the host's to say, and it keeps that to itself, so your own guess is often a different bullet. Only show a hit at once when the bullet could not have missed. The rest show when the host says so */
+  private honest(e: Extract<GameEvent, { type: 'shot' }>) {
+    const me = this.me, s = spreadOf(me); for (const i of e.impacts) {
+      if (i.hit !== 'player') continue; const x = i.to.x - e.from.x, y = i.to.y - e.from.y, z = i.to.z - e.from.z, l = Math.hypot(x, y, z) || 1, yaw = Math.atan2(-x, -z), pitch = Math.asin(Math.max(-1, Math.min(1, y / l))), on = (q: Player, a: number, b: number) => !!hitPlayer(e.from, forwardOf(yaw + a, pitch + b), q);
+      const q = this.match.players.find((q) => q !== me && q.alive && q.team !== me.team && on(q, 0, 0)); if (q && !me.weapon.pellets && [[s, 0], [-s, 0], [0, s], [0, -s]].every(([a, b]) => on(q, a, b))) this.shown.set(q.id, (this.shown.get(q.id) ?? 0) + 1); else i.hit = 'sky';
+    }
   }
 
   /** a packet from the host. Returns what you should know at once; the rest comes out of frame() when it reaches your screen. */
   receive(a: Uint8Array): GameEvent[] {
     const s = getSnap(a); if (!s) return []; const news: GameEvent[] = [], id = this.me.id;
-    for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || e.type === 'nape' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
+    for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || e.type === 'nape' || (e.type === 'kill' && e.who === id)) { this.note(e); news.push(e); if (e.type === 'hurt' && e.by === id && e.who !== id) { const n = this.shown.get(e.who) ?? 0; if (n > 0) this.shown.set(e.who, n - 1); else this.struck.push(e.who); } if (e.type === 'kill') this.shown.delete(e.who); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
     this.late.push(this.now - s.tick); if (this.late.length > 60) this.late.shift(); const at = this.snaps.findIndex((x) => x.tick >= s.tick), shot: Shot = { tick: s.tick, poses: new Map(s.poses.map((p) => [p.id, p])), moving: new Map(s.moving.map((i) => [i.id, i])), doubles: new Map(s.out.doubles.map((d) => [d.id, d])) }; if (at < 0) this.snaps.push(shot); else if (this.snaps[at].tick !== s.tick) this.snaps.splice(at, 0, shot); if (this.snaps.length > 40) this.snaps.shift(); if (s.tick <= this.heard) return news;
     this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.lock && m.lock) this.locked(m.lock, s.lock); if (s.still) { this.still = s.still; for (const i of s.still) if (i.kind === 'smoke') { const t = this.seen.get(i.id), stuck = s.tick - i.b * 3; if (t) t.stuck = stuck; else this.seen.set(i.id, { first: stuck, stuck }); } } m.foams = s.out.foams; standFoams(m.space, m.foams, m.tech.held); this.own(me, s.out); if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
     if (s.fix && s.fix.id !== this.fix && this.wear(me, s.fix.kit)) { const was = me.alive; this.putRight(s.fix.id, s.fix.put, s.seq); if (me.alive && !was) news.push({ type: 'spawn', who: id }); }
@@ -95,19 +102,21 @@ export class NetClient {
   /** take the host's word for where you were, then press every button since then again */
   private putRight(id: number, put: (p: Player) => void, seq: number) {
     const p = this.me, was = { x: p.x, y: p.y, z: p.z }, alive = p.alive; this.fix = id; put(p); const facing = p.yaw, m = this.match, { events, things, rounds } = m; m.things = []; m.rounds = []; for (const w of this.waiting) if (w.seq > seq) m.drive(p, w.c); Object.assign(m, { events, things, rounds }); const jump = Math.hypot(was.x - p.x, was.y - p.y, was.z - p.z), life = alive !== p.alive; /* a new life looks where the spawn looks, not where you last did */ if (life && p.alive) p.yaw = facing;
-    if (life) this.slip = { x: 0, y: 0, z: 0 }; else if (jump < 3) { this.slip.x += was.x - p.x; this.slip.y += was.y - p.y; this.slip.z += was.z - p.z; } this.onFix(jump, life);
+    this.onFix(jump, life, { x: p.x - was.x, y: p.y - was.y, z: p.z - was.z });
   }
 
   /** put everyone else where they were at the moment on your screen */
   private look(now: number) {
-    if (!this.snaps.length) return; const had = this.view, L = [...this.late].sort((a, b) => a - b), gap = this.snaps.length > 2 ? Math.min(12, Math.max(NET.every, (this.snaps[this.snaps.length - 1].tick - this.snaps[0].tick) / (this.snaps.length - 1))) : NET.every, want = L[Math.floor((L.length - 1) * 0.97)] + Math.round(gap);
-    // glide to a new delay instead of jumping, a little faster when running dry. After a long hitch, just go there
-    if (this.delay === -1 ? this.late.length > 4 : Math.abs(want - this.delay) > 15) { this.delay = want; if (now - want < this.view - 15) this.view = now - want; } else if (this.delay !== -1) this.delay += Math.max(-0.03, Math.min(0.12, want - this.delay)); this.view = Math.max(this.view, now - (this.delay === -1 ? want : this.delay));
-    let i = this.snaps.length - 1; while (i > 0 && this.snaps[i].tick > this.view) i--; const a = this.snaps[i], b = this.snaps[i + 1]; this.starved = !b && this.view > a.tick + 0.01; if (this.starved) this.view = Math.min(this.view, a.tick + 6);
+    if (!this.snaps.length) return; const had = this.view, S = this.snaps, L = [...this.late].sort((a, b) => a - b), gap = S.length > 2 ? Math.min(12, Math.max(NET.every, (S[S.length - 1].tick - S[0].tick) / (S.length - 1))) : NET.every, want = L[Math.floor((L.length - 1) * 0.9)] + gap;
+    // glide to a new delay instead of jumping, a little faster when running dry. A page that stood still for a moment is not a slower line, so what it held up counts for little
+    if (this.delay === -1 ? this.late.length > 4 : Math.abs(want - this.delay) > 30) this.delay = want; else if (this.delay !== -1) this.delay += Math.max(-0.05, Math.min(0.1, want - this.delay));
+    // Time on your screen runs evenly, and leans towards where it should be. After a gap everyone hurries along the way they went instead of appearing somewhere else, and your shots are still judged by where you saw them
+    const aim = now - (this.delay === -1 ? want : this.delay), off = aim - had - 1; this.view = !had || off > 45 || this.delay === -1 ? Math.max(had, aim) : had + Math.max(0, 1 + (Math.abs(off) < 2 ? off * 0.1 : off > 0 ? Math.min(0.9, off * 0.15) : Math.max(-1, off * 0.3)));
+    let i = S.length - 1; while (i > 0 && S[i].tick > this.view) i--; const a = S[i], b = S[i + 1]; this.starved = !b && this.view > a.tick + 0.01; const ahead = this.starved ? Math.min(NET.guess, this.view - a.tick) : 0; if (this.starved) this.view = Math.min(this.view, a.tick + NET.guess);
     const m = this.match, along = b ? Math.max(0, Math.min(1, (this.view - a.tick) / (b.tick - a.tick))) : 0;
     for (const q of m.players) {
-      if (q === this.me) continue; const A = a.poses.get(q.id), B = b?.poses.get(q.id); if (!A) { q.alive = false; continue; } const same = B && B.life === A.life && A.flags & F.alive, k = same ? along : 0, T = same ? B : A, dt = same ? (b.tick - a.tick) / 60 : 1;
-      this.wear(q, A.kit); q.vx = (T.x - A.x) / dt; q.vy = (T.y - A.y) / dt; q.vz = (T.z - A.z) / dt; q.x = A.x + (T.x - A.x) * k; q.y = A.y + (T.y - A.y) * k; q.z = A.z + (T.z - A.z) * k; q.yaw = A.yaw + wrap(T.yaw - A.yaw) * k; q.pitch = A.pitch + (T.pitch - A.pitch) * k; q.height = A.height + (T.height - A.height) * k; this.dress(q, A.flags); /* Hibernate shows in how they lie, so nobody has to send it */ q.calm = has(q, 'hibernate') && settled(q) ? q.calm + Math.max(0, this.view - had) / 60 : 0; gearIn(q, A.gear, q.active > 0); /* only the cable is drawn from it: where they are comes in their packets */ if (q.kit.gear === 'winch') { const hook = this.bites.get(q.id); q.reel = q.active > 0 && A.gear[0] && hook ? { path: [], at: [0], gone: 0, speed: 0, hook } : null; }
+      if (q === this.me) continue; const A = a.poses.get(q.id), B = b?.poses.get(q.id), drawn = { x: q.x, y: q.y, z: q.z }, stood = q.alive; if (!A) { q.alive = false; continue; } const same = B && B.life === A.life && A.flags & F.alive, k = same ? along : 0, T = same ? B : A, dt = same ? (b.tick - a.tick) / 60 : 1;
+      this.wear(q, A.kit); q.vx = (T.x - A.x) / dt; q.vy = (T.y - A.y) / dt; q.vz = (T.z - A.z) / dt; q.x = A.x + (T.x - A.x) * k; q.y = A.y + (T.y - A.y) * k; q.z = A.z + (T.z - A.z) * k; q.yaw = A.yaw + wrap(T.yaw - A.yaw) * k; q.pitch = A.pitch + (T.pitch - A.pitch) * k; q.height = A.height + (T.height - A.height) * k; this.dress(q, A.flags); this.guess(q, A, S[i - 1]?.poses.get(q.id), ahead, i ? a.tick - S[i - 1].tick : 1, drawn, stood); /* Hibernate shows in how they lie, so nobody has to send it */ q.calm = has(q, 'hibernate') && settled(q) ? q.calm + Math.max(0, this.view - had) / 60 : 0; gearIn(q, A.gear, q.active > 0); /* only the cable is drawn from it: where they are comes in their packets */ if (q.kit.gear === 'winch') { const hook = this.bites.get(q.id); q.reel = q.active > 0 && A.gear[0] && hook ? { path: [], at: [0], gone: 0, speed: 0, hook } : null; }
     }
     const seen = (i: Item) => { let s = this.seen.get(i.id); if (!s) this.seen.set(i.id, (s = { first: this.view, stuck: -1 })); return s; }, thing = (i: Item, stuck: number): Thing => ({ id: i.id, kind: i.kind as EquipId, who: i.who, x: i.x, y: i.y, z: i.z, vx: 0, vy: 0, vz: 0, age: (this.view - seen(i).first) / 60, stuck, yaw: ((i.a << 24) >> 24) / 127 * Math.PI, pitch: ((i.b << 24) >> 24) / 127 * Math.PI, tick: 0 });
     const flying = [...a.moving.values()].map((A) => { const B = b?.moving.get(A.id); return B ? { ...A, x: A.x + (B.x - A.x) * along, y: A.y + (B.y - A.y) * along, z: A.z + (B.z - A.z) * along } : A; });
@@ -125,6 +134,14 @@ export class NetClient {
     }
     for (const d of was) if (!m.doubles.includes(d)) d.body.alive = false;
   }
+  /** Nothing newer has come: carry on the way they were going for a moment, but not through a wall. When it does come, ease over the difference */
+  private guess(q: Player, A: Pose, P: Pose | undefined, ahead: number, ticks: number, drawn: { x: number; y: number; z: number }, stood: boolean) {
+    const D = this.drift.get(q.id) ?? { x: 0, z: 0, on: false }; this.drift.set(q.id, D); if (!q.alive || !stood) { D.x = D.z = 0; D.on = false; return; }
+    if (ahead > 0 && P && P.life === A.life) { const vx = (A.x - P.x) / ticks, vz = (A.z - P.z) / ticks; q.vx = vx * 60; q.vz = vz * 60; const k = ahead - (ahead * ahead) / (NET.guess * 3), x = A.x + vx * k, z = A.z + vz * k; if (!this.match.space.blocked(x, A.y, z, A.height)) { q.x = x; q.z = z; } D.on = true; }
+    else if (D.on) { D.on = false; const sp = Math.max(1 / 60, Math.hypot(q.vx, q.vz) / 60), x = drawn.x + q.vx / 60 - q.x, z = drawn.z + q.vz / 60 - q.z, l = Math.hypot(x, z); if (l < 1 + sp) { D.x = x; D.z = z; } }
+    D.x *= 0.75; D.z *= 0.75; q.x += D.x; q.z += D.z;
+  }
+  private drift = new Map<number, { x: number; z: number; on: boolean }>();
   /** what a body needs to be drawn with, worked out from a few flags */
   private dress(q: Player, f: number) {
     const on = (k: keyof typeof F) => !!(f & F[k]), sp = Math.hypot(q.vx, q.vz) || 1, step = 1 / 60, was = q.reload > 0, rolled = q.roll > 0; q.alive = on('alive'); q.grounded = on('grounded'); q.crouching = on('crouching'); q.sprinting = on('sprinting'); q.protection = on('safe') ? 0.5 : 0; q.aim = on('aiming') ? 1 : 0; q.knife = on('knifing') ? 0.3 : 0; q.ready = on('holding') ? 0.5 : -1; q.slot = on('second') ? 1 : 0; q.weapon = q.carry[q.slot] ?? q.carry[0];
