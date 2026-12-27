@@ -22,8 +22,8 @@ export interface Skill {
   hold: number;
   burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null;
 }
-export const EASY: Skill = { react: [0.65, 1.05], aside: 1, afar: 0.3, view: 0.75, turn: 4.4, error: 0.14, settle: 0.75, steady: 0.4, cross: 0.2, range: 0.3, hold: 0.15, burst: [3, 5], rest: [0.5, 0.9], chain: null };
-export const NORMAL: Skill = { react: [0.42, 0.72], aside: 0.8, afar: 0.25, view: 0.9, turn: 5.8, error: 0.095, settle: 1.1, steady: 0.32, cross: 0.16, range: 0.2, hold: 0.35, burst: [3, 7], rest: [0.3, 0.6], chain: [2.5, 7] };
+export const EASY: Skill = { react: [0.5, 0.85], aside: 0.8, afar: 0.25, view: 0.85, turn: 5.2, error: 0.1, settle: 1, steady: 0.34, cross: 0.16, range: 0.2, hold: 0.3, burst: [3, 6], rest: [0.35, 0.65], chain: null };
+export const NORMAL: Skill = { react: [0.36, 0.62], aside: 0.7, afar: 0.2, view: 0.95, turn: 6.6, error: 0.075, settle: 1.3, steady: 0.3, cross: 0.125, range: 0.12, hold: 0.45, burst: [4, 7], rest: [0.25, 0.5], chain: [2.5, 7] };
 /** this many bots shoot at one person at a time. The rest keep moving, unless they are the one being shot at or it is happening in their face */
 const CROWD = 2, FACE = 7;
 /** who each bot is shooting at, in each match */
