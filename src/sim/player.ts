@@ -368,7 +368,7 @@ function stepMantle(p: Player, c: Command, dt: number) {
   p.x = m.from.x + (m.to.x - m.from.x) * over; p.z = m.from.z + (m.to.z - m.from.z) * over; p.y = m.from.y + (m.to.y - m.from.y) * up;
   if (m.t >= 1) {
     p.mantle = null; p.grounded = true; p.airTime = 0; p.vy = 0;
-    const s = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z) || 1, v = c.forward < 0.3 ? MOVE.mantleStop : c.sprint && !p.winded && !p.crouching ? MOVE.mantleRun : MOVE.mantleWalk; p.vx = ((m.to.x - m.from.x) / s) * v; p.vz = ((m.to.z - m.from.z) / s) * v;
+    const s = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z) || 1, v = Math.hypot(c.forward, c.right) < 0.3 ? MOVE.mantleStop : c.sprint && !p.winded && !p.crouching ? MOVE.mantleRun : MOVE.mantleWalk; p.vx = ((m.to.x - m.from.x) / s) * v; p.vz = ((m.to.z - m.from.z) / s) * v;
   } else p.grounded = false;
 }
 
