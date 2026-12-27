@@ -202,7 +202,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     else if (p.roll > 0) { /* already rolling */ }
     else if (stim && p.grounded && p.slideCooldown <= 0 && Math.hypot(p.vx, p.vz) > 1.5) {
       const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = p.slide + GX.stim.wait; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
-    } else if ((p.sprinting || ((p.hop || /* you let go of the run a moment ago and still have its speed */ (p.sprintOut > 0 && !c.aim && !c.fire)) && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3)) && p.grounded && p.slideCooldown <= 0) {
+    } else if ((p.sprinting || (p.hop && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3) || /* you let go of the run a moment ago and still have some of its speed */ (p.sprintOut > 0 && !c.aim && !c.fire && Math.hypot(p.vx, p.vz) > 3)) && p.grounded && p.slideCooldown <= 0) {
       const l = Math.hypot(p.vx, p.vz) || 1, full = has(p, 'evasion') ? AUG.slideSpeed : MOVE.slideSpeed; p.slidePace = full + (MOVE.slideTired - full) * clamp(p.slideRest / MOVE.slideRest, 0, 1);
       p.slide = slideTime(p); p.slideCooldown = p.slide + MOVE.slideCooldown; p.slideRest = p.slide + MOVE.slideRest; p.slideX = p.vx / l; p.slideZ = p.vz / l;
       p.sprinting = false; p.sprintOut = 0; on('slide');
@@ -336,8 +336,11 @@ export function climbs(p: Player, space: Space, ahead = 0.8): boolean {
   return false;
 }
 /** climb what you are pushing at. Straight on first, then square to it, so coming in at an angle works as well. Something behind you or beside you is never grabbed */
-export function tryMantle(p: Player, space: Space, wx = -Math.sin(p.yaw), wz = -Math.cos(p.yaw)): boolean {
+export function tryMantle(p: Player, space: Space, wx?: number, wz?: number): boolean {
+  if (wx === undefined || wz === undefined) return mantleTo(p, space, -Math.sin(p.yaw), -Math.cos(p.yaw));
   const l = Math.hypot(wx, wz) || 1, x = wx / l, z = wz / l, look = -Math.sin(p.yaw) * x - Math.cos(p.yaw) * z; if (look < 0.3) return false;
+  // which sides you are up against, and how squarely you push at them
+  const up = (dx: number, dz: number) => space.blocked(p.x + dx * 0.22, p.y, p.z + dz * 0.22, p.height, 0.16), atX = up(Math.sign(x), 0), atZ = up(0, Math.sign(z)); if ((atX || atZ) && Math.max(atX ? Math.abs(x) : 0, atZ ? Math.abs(z) : 0) < MOVE.mantlePush) return false;
   if (mantleTo(p, space, x, z)) return true;
   return Math.abs(x) > Math.abs(z) ? mantleSide(p, space, Math.sign(x), 0, Math.abs(x)) || mantleSide(p, space, 0, Math.sign(z), Math.abs(z)) : mantleSide(p, space, 0, Math.sign(z), Math.abs(z)) || mantleSide(p, space, Math.sign(x), 0, Math.abs(x));
 }
