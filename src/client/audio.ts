@@ -9,6 +9,8 @@ import strip4 from '../audio/gear.json';
 import strip4Url from '../audio/gear.m4a?url';
 import strip5 from '../audio/strgr.json';
 import strip5Url from '../audio/strgr.m4a?url';
+import strip6 from '../audio/kit.json';
+import strip6Url from '../audio/kit.m4a?url';
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
@@ -47,10 +49,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
-const tapes: (AudioBuffer | null)[] = [null, null, null, null, null], shifts = [0, 0, 0, 0, 0];
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const tapes: (AudioBuffer | null)[] = [null, null, null, null, null, null], shifts = [0, 0, 0, 0, 0, 0];
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const raw = (await reels[k]) ?? (await fetch(URLS[k]).then((r) => r.arrayBuffer()).catch(() => null)); if (!raw) return;
@@ -80,7 +82,7 @@ const RIG_LOUD = 0.75;
 /** the six newer GEAR: how far each sound carries, how much of the place answers, how loud, and how much it varies */
 const DEVICES: Record<string, [reach: number, wet: number, gain: number, wander?: number]> = {
   sleeve_hit: [34, 0.1, 0.85, 0.07], sleeve_fold: [18, 0.05, 0.75], sleeve_break: [44, 0.2, 1], double_out: [20, 0.05, 0.7], double_loop: [17, 0.02, 0.34, 0.01], double_turn: [12, 0.02, 0.5], double_hit: [28, 0.06, 0.7, 0.08], double_down: [32, 0.1, 0.85], hood_off: [14, 0.02, 0.6], ear_step: [60, 0.02, 0.3, 0.06],
-  foam_toss: [16, 0.02, 0.7], foam_grow: [36, 0.12, 0.95], foam_hit: [30, 0.06, 0.8, 0.09], foam_down: [40, 0.2, 1], arm_shot: [60, 0.16, 0.62, 0.05], arm_servo: [14, 0.02, 0.42, 0.12], arm_fold: [16, 0.03, 0.7],
+  foam_toss: [16, 0.02, 0.7], foam_grow: [36, 0.12, 0.95], foam_hit: [30, 0.06, 0.8, 0.09], foam_down: [40, 0.2, 1], arm_shot: [60, 0.16, 0.62, 0.05], arm_servo: [14, 0.02, 0.42, 0.12], arm_fold: [16, 0.03, 0.7], winch_fire: [52, 0.14, 0.95, 0.03], winch_stop: [36, 0.1, 0.9, 0.03], winch_free: [34, 0.08, 0.8, 0.03], winch_miss: [10, 0.02, 0.7, 0.03], smoke_pop: [48, 0.2, 0.9, 0.03],
 };
 
 export const sound = {
@@ -137,6 +139,8 @@ export const sound = {
   swap() { hit(near(undefined, 1, 0.02), 'swap', 0.75); }, dry() { hit(near(undefined, 1, 0), 'dry', 0.8); }, aim() { hit(near(undefined, 1, 0), 'aim', 0.6); }, ammo() { hit(near(undefined, 1, 0.02), 'ammo', 0.75); },
 
   impact(at: Vec3, kind: string) { const o = near(at, 28, 0.12); hit(o, kind === 'ground' || kind === 'barrier' ? 'hitstone' : kind === 'crate' || kind === 'pallets' ? 'hitwood' : 'hitmetal', 0.62, { wander: 0.12 }); },
+  /** the winch pulling for this many seconds: one turn of the loop after another, cut off when it stops */
+  winch(at: Vec3 | undefined, long: number) { for (let t = 0; t < long; t += 1.04) hit(near(at, 40, 0.06), 'winch_haul', at ? 0.7 : 0.55, { when: 0.08 + t, wander: 0, cut: Math.min(1.06, long - t) }); },
   whiz() { hit(near(undefined, 1, 0.06), 'whiz', 0.9, { wander: 0.14 }); }, target(at: Vec3) { hit(near(at, 60, 0.3), 'target', 0.9); },
   hit(head: boolean) { hit(near(undefined, 1, 0), head ? 'hithead' : 'hitbody', head ? 0.8 : 0.62, { wander: 0.05 }); }, kill() { hit(near(undefined, 1, 0.05), 'killed', 1, { wander: 0.02 }); },
   hurt() { hit(near(undefined, 1, 0), 'hurt', 0.95, { wander: 0.08 }); }, died() { hit(near(undefined, 1, 0.2), 'died', 1); },
