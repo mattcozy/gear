@@ -45,7 +45,7 @@ export class ViewModel {
     if (!h) {
       const whole = wholeGun(id, camo, false, parts), { made, group: gun, mz } = whole;
       if (made) {
-        const two = !!parts?.includes('dual'), rig = new Rig(made, two ? PAIR_MOVES : MOVES[id], '#4a5250'), none = new T.Group(); rig.eject = (k, n) => this.eject(k, n); made.group.traverse((o) => { o.castShadow = false; /* your own sight's dot shows in smoke. Theirs must not */ if (o.renderOrder === 3) o.renderOrder = 7; }); h = { gun: made.group, mag: none, bolt: none, left: rig.left, right: rig.right, whole, mz, hold: heldOf({ id, parts: parts as PartId[] }), pistol: false, rig };
+        const two = !!parts?.includes('dual'), rig = new Rig(made, two ? PAIR_MOVES : MOVES[id], '#4a5250'), none = new T.Group(); rig.eject = (k, n) => this.eject(k, n); rig.noise = (k) => this.noise(k); made.group.traverse((o) => { o.castShadow = false; /* your own sight's dot shows in smoke. Theirs must not */ if (o.renderOrder === 3) o.renderOrder = 7; }); h = { gun: made.group, mag: none, bolt: none, left: rig.left, right: rig.right, whole, mz, hold: heldOf({ id, parts: parts as PartId[] }), pistol: false, rig };
         if (two) { const w2 = wholeGun(id, camo, false, parts), m2 = w2.made!, r2 = new Rig({ ...m2, lh: [-m2.rh[0], m2.rh[1], m2.rh[2]], lm: 'grip' }, PAIR_MOVES, '#4a5250'); rig.solo = 1; r2.solo = -1; r2.eject = (k, n) => this.eject(k, n, -1); m2.group.traverse((o) => { o.castShadow = false; }); h.twin = { gun: m2.group, rig: r2, whole: w2 }; this.root.add(m2.group); }
       }
       else { const u = gun.userData, left = arm(u, '#4a5250', -1) as T.Group, right = arm(u, '#4a5250', 1) as T.Group; gun.add(right, left); gun.traverse((o) => { o.castShadow = false; });
@@ -57,7 +57,7 @@ export class ViewModel {
   /** show every gun, spare part and hand at once, so the graphics card meets them before the match does */
   parade(on: boolean) { this.laser.group.visible = on; this.call.parade(on); for (const h of this.guns.values()) { h.gun.visible = on || h === this.now; if (h.twin) { h.twin.gun.visible = h.gun.visible; h.twin.rig.left.visible = true; } if (h.rig) { h.rig.grab.visible = on; for (const p of Object.values(h.rig.made.parts)) p.visible = true; } } }
   /** casings leaving your own gun. The match throws them. */
-  eject: (kind: Casing, n: number, side?: number) => void = () => {};
+  eject: (kind: Casing, n: number, side?: number) => void = () => {}; /** a sound a gun makes by itself */ noise: (name: string) => void = () => {};
   readonly gear = new GearView(); readonly call = new CallIn(); private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;
   /** the hand that just let go */
   threw() { this.away = 1; if (this.item) this.item.visible = false; }

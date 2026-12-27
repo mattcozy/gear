@@ -1,10 +1,11 @@
 // Sparks, smoke, bullet holes, tracers and shell casings. Everything is made up front so nothing stalls mid-fight.
 import * as T from 'three';
 import { Q, gunmetal, puff } from './materials.js';
+import { rocketModel } from './guns/eviction';
 import type { Vec3 } from '../sim/solid';
 import type { Round } from '../sim/match';
 
-const HOLES = 90, TRACERS = 20, SHELLS = 14, PUFFS = 64, ROUNDS = 12, PRINTS = 80;
+const HOLES = 90, TRACERS = 20, SHELLS = 14, PUFFS = 110, ROUNDS = 12, ROCKETS = 6, PRINTS = 80;
 interface Bit { life: number; max: number; vx: number; vy: number; vz: number; r: number; g: number; b: number; drag: number }
 interface Puff { s: T.Sprite; t: number; life: number; a: number; b: number; o: number; vy: number; vx: number; vz: number }
 interface Tracer { m: T.Mesh; from: Vec3; dir: Vec3; len: number; at: number; size: number }
@@ -24,6 +25,7 @@ export class Effects {
     for (let i = 0; i < TRACERS; i++) { const m = new T.Mesh(tg, tm); m.visible = false; m.frustumCulled = false; scene.add(m); this.tracers.push({ m, from: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 }, len: 0, at: 1, size: 1 }); }
     const rm = new T.MeshStandardMaterial({ color: '#d9a22a', emissive: '#ff7a1c', emissiveIntensity: 1.6, roughness: 0.4, metalness: 0.5 }), sg = new T.CylinderGeometry(0.0055, 0.006, 0.036, 8), sm = gunmetal('#b08a3c', 0.25), shot = sm.clone(); shot.color.set('#9c2417'); shot.metalness = 0.1; this.metal = [sm, shot]; for (let i = 0; i < SHELLS; i++) { const m = new T.Mesh(sg, this.metal[0]); m.visible = false; scene.add(m); this.shells.push({ m, v: new T.Vector3(), life: 0, floor: 0 }); }
     this.lump = new T.InstancedMesh(new T.CapsuleGeometry(0.045, 0.05, 4, 10), rm, ROUNDS); this.lump.count = 0; this.lump.frustumCulled = false; scene.add(this.lump, this.blast);
+    const model = rocketModel(); for (let i = 0; i < ROCKETS; i++) { const g = new T.Group(), body = model.clone(), fire = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffa347').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); body.scale.setScalar(1.3); fire.position.z = 0.23; g.add(body, fire); g.visible = false; g.traverse((o) => { o.castShadow = o.receiveShadow = false; }); scene.add(g); this.rockets.push({ g, body, fire, id: -1, seen: false, at: new T.Vector3(), way: new T.Vector3(), left: 0 }); }
     const pc = document.createElement('canvas'); pc.width = 32; pc.height = 64; const px = pc.getContext('2d')!; px.fillStyle = '#fff'; px.beginPath(); px.ellipse(16, 20, 10, 18, 0, 0, 7); px.fill(); px.beginPath(); px.ellipse(16, 52, 8, 9, 0, 0, 7); px.fill();
     this.steps = new T.InstancedMesh(new T.PlaneGeometry(0.2, 0.42), new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: new T.Color(2.6, 0.55, 0.12), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), PRINTS); this.steps.frustumCulled = false; this.o.position.set(0, -99, 0); this.o.updateMatrix(); for (let i = 0; i < PRINTS; i++) this.steps.setMatrixAt(i, this.o.matrix); scene.add(this.steps);
     for (let i = 0; i < 6; i++) { const f = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffb35a').multiplyScalar(6), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); f.visible = false; scene.add(f); this.flashes.push({ s: f, t: 1 }); }
@@ -46,7 +48,28 @@ export class Effects {
   /** hits on a training dummy: sparks and grey dust, no blood */
   body(at: Vec3, dir: Vec3, head: boolean) { this.spray(at, head ? 16 : 9, '#ffd9a0', 3.4, 0.3, { x: -dir.x * 0.6, y: 0.4, z: -dir.z * 0.6 }); this.smoke(at, 0.06, 0.4, 0.4, '#b9bdbd', 0.55, 0, { x: dir.x, y: 0, z: dir.z }); }
   /** launcher rounds in flight, drawn straight from the match */
-  rounds(all: Round[], dt: number) { let n = 0; this.trail += dt; const puffNow = this.trail > 0.035; if (puffNow) this.trail = 0; for (const r of all) { if (n >= ROUNDS) break; this.o.position.set(r.x, r.y, r.z); this.o.rotation.set(r.age * 9, r.age * 5, 0); this.o.updateMatrix(); this.lump.setMatrixAt(n++, this.o.matrix); if (puffNow) this.smoke(r, 0.05, 0.22, 0.4, '#b8b2a4', 0.35, 0.1); } this.lump.count = n; this.lump.instanceMatrix.needsUpdate = true; }
+  rounds(all: Round[], dt: number) {
+    let n = 0; this.trail += dt; const puffNow = this.trail > 0.035; if (puffNow) this.trail = 0; for (const k of this.rockets) k.seen = false;
+    for (const r of all) {
+      if (r.rocket) { this.rocket(r, dt); continue; } if (n >= ROUNDS) continue;
+      this.o.position.set(r.x, r.y, r.z); this.o.rotation.set(r.age * 9, r.age * 5, 0); this.o.updateMatrix(); this.lump.setMatrixAt(n++, this.o.matrix); if (puffNow) this.smoke(r, 0.05, 0.22, 0.4, '#b8b2a4', 0.35, 0.1);
+    }
+    for (const k of this.rockets) if (!k.seen) { k.id = -1; k.g.visible = false; } this.lump.count = n; this.lump.instanceMatrix.needsUpdate = true;
+  }
+  private rockets: { g: T.Group; body: T.Group; fire: T.Sprite; id: number; seen: boolean; at: T.Vector3; way: T.Vector3; left: number }[] = [];
+  /** a rocket points wherever it has just come from, so it needs no speed: online there isn't one. Fire at its tail, and grey smoke laid down behind it by the metre */
+  private rocket(r: Round, dt: number) {
+    let k = this.rockets.find((q) => q.id === r.id); const fresh = !k; if (!k) { k = this.rockets.find((q) => q.id < 0 && !q.seen); if (!k) return; k.id = r.id; k.left = 1.6; k.at.set(r.x, r.y, r.z); k.way.set(r.vx, r.vy, r.vz); } k.seen = true;
+    const dx = r.x - k.at.x, dy = r.y - k.at.y, dz = r.z - k.at.z, far = Math.hypot(dx, dy, dz); if (far > 0.02) k.way.set(dx, dy, dz); if (k.way.lengthSq() < 1e-6) { k.g.visible = false; return; }
+    k.way.normalize(); k.g.visible = !fresh || r.age > 0.02; k.g.position.set(r.x, r.y, r.z); k.g.lookAt(r.x - k.way.x, r.y - k.way.y, r.z - k.way.z); k.body.rotation.z += dt * 7; k.fire.scale.setScalar(0.36 + Math.random() * 0.24); k.fire.material.rotation = Math.random() * 6;
+    const gap = Q.level < 1 ? 0.75 : 0.4; for (let d = k.left; d < far; d += gap) { const f = d / far, x = k.at.x + dx * f - k.way.x * 0.3, y = k.at.y + dy * f - k.way.y * 0.3, z = k.at.z + dz * f - k.way.z * 0.3, j = () => (Math.random() - 0.5) * 0.5; this.smoke({ x, y, z }, 0.42, 1.1 + Math.random() * 0.4, 0.8, Math.random() < 0.35 ? '#e2dccf' : '#a8a499', 0.85, 0.18, { x: j(), y: 0, z: j() }); k.left = d + gap; }
+    k.left = Math.max(0, k.left - far); if (far > 0.02) this.spray({ x: r.x - k.way.x * 0.2, y: r.y - k.way.y * 0.2, z: r.z - k.way.z * 0.2 }, 2, '#ffab52', 5, 0.22, { x: -k.way.x, y: -k.way.y, z: -k.way.z }, 3); k.at.set(r.x, r.y, r.z);
+  }
+  /** what comes out of the back of the tube, and hangs round whoever fired */
+  backblast(at: Vec3, yaw: number, pitch: number) {
+    const c = Math.cos(pitch), b = { x: Math.sin(yaw) * c, y: -Math.sin(pitch), z: Math.cos(yaw) * c }, a = { x: at.x + b.x * 0.7, y: at.y + b.y * 0.7, z: at.z + b.z * 0.7 }; this.spray(a, 14, '#ffab52', 8, 0.3, b, 3);
+    for (let i = 0; i < 6; i++) this.smoke({ x: a.x + b.x * i * 0.22, y: a.y + b.y * i * 0.22, z: a.z + b.z * i * 0.22 }, 0.2, 1 + i * 0.12, 0.9, i % 2 ? '#a5a096' : '#d2ccc0', 0.5, 0.25, { x: b.x * (3 + i) + Math.random() - 0.5, y: 0, z: b.z * (3 + i) + Math.random() - 0.5 });
+  }
   /** thermite: call every frame while it burns */
   fire(at: Vec3, dt: number) { this.burnT += dt; if (this.burnT < 0.03) return; this.burnT = 0; const R = () => Math.random() - 0.5; this.smoke({ x: at.x + R() * 1.6, y: at.y + 0.1, z: at.z + R() * 1.6 }, 0.35, 1, 0.45, Math.random() < 0.4 ? '#ffe2a0' : '#ff7d24', 0.9, 2.1); if (Math.random() < 0.35) this.smoke({ x: at.x + R(), y: at.y + 0.9, z: at.z + R() }, 0.5, 1.6, 1, '#4a4540', 0.35, 1.2); this.spray({ x: at.x, y: at.y + 0.1, z: at.z }, 2, '#ffd27a', 3.4, 0.5, { x: 0, y: 0.9, z: 0 }); }
   private burnT = 0;
@@ -68,7 +91,7 @@ export class Effects {
     this.spray(at, 60, '#ffab45', 9, 0.8, { x: 0, y: 0.8, z: 0 }); this.spray(at, 24, '#6b655b', 6, 0.9, { x: 0, y: 1, z: 0 });
   }
   tracer(from: Vec3, to: Vec3) { const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, len = Math.hypot(dx, dy, dz); if (len < 3) return; const t = this.tracers[(this.ti = (this.ti + 1) % TRACERS)]; Object.assign(t, { from, dir: { x: dx / len, y: dy / len, z: dz / len }, len, at: 0, size: Math.min(3.6, len * 0.4) }); t.m.scale.z = t.size; t.m.position.set(from.x, from.y, from.z); t.m.lookAt(to.x, to.y, to.z); t.m.visible = true; }
-  shell(at: Vec3, yaw: number, floor: number, kind: 'brass' | 'long' | 'red' = 'brass') { if (Q.level < 1) return; const s = this.shells[(this.si = (this.si + 1) % SHELLS)], v = kind === 'red' ? 0.3 + Math.random() * 0.5 : 1.6 + Math.random(); s.m.material = this.metal[kind === 'red' ? 1 : 0]; s.m.scale.setScalar(kind === 'red' ? 1.8 : kind === 'long' ? 1.35 : 1); s.m.position.set(at.x, at.y, at.z); s.v.set(Math.cos(yaw) * v, 1.7 + Math.random(), -Math.sin(yaw) * v); s.life = 1.6; s.floor = floor + 0.01; s.m.visible = true; }
+  shell(at: Vec3, yaw: number, floor: number, kind: 'brass' | 'long' | 'red' | 'slug' = 'brass') { if (Q.level < 1) return; const s = this.shells[(this.si = (this.si + 1) % SHELLS)], v = kind === 'red' ? 0.3 + Math.random() * 0.5 : 1.6 + Math.random(); s.m.material = this.metal[kind === 'red' || kind === 'slug' ? 1 : 0]; s.m.scale.setScalar(kind === 'red' || kind === 'slug' ? 1.8 : kind === 'long' ? 1.35 : 1); s.m.position.set(at.x, at.y, at.z); s.v.set(Math.cos(yaw) * v, 1.7 + Math.random(), -Math.sin(yaw) * v); s.life = 1.6; s.floor = floor + 0.01; s.m.visible = true; }
   update(dt: number) {
     this.prints.forEach((p, i) => { if (p.t > 2) return; p.t += dt; const k = p.t >= 2 ? 0.0001 : Math.min(1, (2 - p.t) / 0.7); this.o.position.set(p.x, p.y, p.z); this.o.rotation.set(-Math.PI / 2, 0, p.yaw); this.o.scale.setScalar(k); this.o.updateMatrix(); this.steps.setMatrixAt(i, this.o.matrix); this.steps.instanceMatrix.needsUpdate = true; }); this.o.scale.setScalar(1); this.o.rotation.set(0, 0, 0);
     this.heat *= Math.exp(-dt * 7); this.blast.intensity = this.heat > 0.02 ? Math.min(1.5, this.heat) * 120 : 0; for (const f of this.flashes) if (f.t < 1) { f.t = Math.min(1, f.t + dt / 0.2); f.s.scale.setScalar(1.2 + f.t * 3.4); f.s.material.opacity = 1 - f.t; if (f.t >= 1) f.s.visible = false; }

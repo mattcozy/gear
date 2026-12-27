@@ -31,6 +31,25 @@ const lean = (c: Clip, parts: Clip['parts'], tail: Key[]): Clip => ({ ...c, part
 /** the gun held further out and higher while its magazine is being changed */
 const reach = (c: Clip, x: number, y: number, z: number): Clip => ({ ...c, parts: { ...c.parts, gun: c.parts.gun.map(([t, a, b, d, ...q]) => (t > 0.1 && t < 0.7 ? [t, a + x, b + y, d + z, ...q] : t >= 0.7 && t < 1 ? [t, a + x * 0.4, b + y * 0.4, d + z * 0.4, ...q] : [t, a, b, d, ...q]) as Key) } });
 const heave = (o: number, x: number, b: number, s: number): Clip['parts'] => ({ bolt: [[0, 0, 0, 0], [o, 0, 0, 0], [o + 0.07 * s, 0, 0, 0, 0, 0, LIFT], [o + 0.2 * s, 0, 0, IB, 0, 0, LIFT], [x, 0, 0, IB, 0, 0, LIFT], [x + 0.16 * s, 0, 0, 0, 0, 0, LIFT], [b, 0, 0, 0], [1, 0, 0, 0]], right: [go(0, IR), go(o - 0.1 * s, IR), go(o, I1, 0, 0, 0, ...HI), go(o + 0.07 * s, I2, 0, 0, 0, ...HI), go(o + 0.2 * s, I2, 0, 0, IB, ...HI), go(x, I2, 0, 0, IB, ...HI), go(x + 0.16 * s, I2, 0, 0, 0, ...HI), go(b, I1, 0, 0, 0, ...HI), go(Math.min(1, b + 0.13 * s), IR), [1, ...IR]] });
+/** Corkscrew: the tube runs forward off its collar, drops away, and another goes up onto the hanger and back. The hand never leaves it. `k` squeezes the first part up to make room for the handle */
+const CL: P3 = [0, -0.046, -0.222], CH: P3 = [-0.05, 0.031, -0.152], FIST = [0.12, 0.1, 0.62] as const, CF = -0.062;
+const fist = (c: Clip, till: number): Clip => ({ ...c, grab: [[0, till]], parts: { ...c.parts, left: c.parts.left.map((q) => (q[4] === 0.05 ? [q[0], q[1], q[2], q[3], ...FIST] : q) as Key) } });
+const tube = (k: number, rack: boolean): Clip => {
+  const way: Key[] = [[0, 0, 0, 0], [0.1, 0, 0, 0], [0.18, 0, -0.002, CF], [0.21, 0, -0.012, CF - 0.006, 0.05], [0.33, -0.13, -0.34, 0.02, 0.5, 0.1, -0.3], [0.39, -0.13, -0.36, 0.02, 0.4, 0.1, -0.3], [0.5, -0.02, -0.06, CF - 0.02, 0.12, 0, -0.06], [0.56, 0, -0.006, CF, 0.02], [0.585, 0, 0, CF], [0.645, 0, 0, 0], [1, 0, 0, 0]].map(([t, ...q]) => [t * (t < 1 ? k : 1), ...q] as Key);
+  const gun: Key[] = [[0, 0, 0, 0], [0.09 * k, -0.01, 0.05, 0, 0.2, 0.2, -0.3], [0.17 * k, -0.01, 0.052, -0.016, 0.22, 0.22, -0.34], [0.33 * k, -0.005, 0.045, 0.01, 0.3, 0.24, -0.46], [0.5 * k, -0.01, 0.055, 0, 0.26, 0.22, -0.38], [0.58 * k, -0.01, 0.058, -0.004, 0.24, 0.22, -0.36], [0.65 * k, -0.01, 0.052, 0.022, 0.27, 0.2, -0.34], [0.72 * k, -0.008, 0.046, 0, 0.2, 0.18, -0.3]];
+  const left = way.filter((q) => q[0] < 0.66 * k).map(([t, x, a, b, ...q]) => [t, CL[0] + x, CL[1] + a, CL[2] + b, ...q] as Key), parts: Clip['parts'] = { gun, left, mag: way };
+  if (!rack) { gun.push([1, 0, 0, 0]); left.push(go(0.7, CL), go(1, CL)); return { parts }; }
+  const r = FIST; left.push(go(0.66, CL, -0.05, 0.005, 0.03), go(0.725, CH, -0.03, -0.01, 0, ...r), go(0.755, CH, 0, 0, 0, ...r), go(0.815, CH, 0, 0, 0.06, ...r), go(0.855, CH, -0.03, -0.005, 0.06, ...r), go(0.97, CL), go(1, CL));
+  gun.push([0.75, -0.004, 0.044, 0, 0.16, 0.2, -0.4], [0.815, 0, 0.04, 0.022, 0.2, 0.18, -0.38], [0.845, -0.004, 0.04, -0.006, 0.14, 0.18, -0.34], [1, 0, 0, 0]); parts.ch = [[0, 0, 0, 0], [0.755, 0, 0, 0], [0.815, 0, 0, 0.06], [0.825, 0, 0, 0.06], [0.85, 0, 0, 0], [1, 0, 0, 0]]; return { parts, grab: [[0.695, 0.9]] };
+};
+/** Landlord: `LB` is where a shell waits under the loading port, `PULL` how far the pump runs */
+const LL: P3 = [0, -0.0047, -0.258], LB: P3 = [-0.002, -0.027, -0.012], PULL = 0.082;
+/** down to the belt, back with a shell, thumbed up and forward into the tube. Ends where it starts, so one runs into the next */
+const thumb = (a: number, b: number, from: Key[], more: Clip['parts'] = {}): Clip => { const at = (q: number) => a + (b - a) * q; return { parts: { ...more, gun: [[0, 0, 0, 0], [at(0.62), 0, -0.003, 0, 0.01], [at(0.8), 0, 0.007, -0.003, 0.02, 0, 0.01], [1, 0, 0, 0]],
+  left: [...from, go(at(0.36), LB, -0.09, -0.2, 0.09, 0.35, 0.1, -0.35), go(at(0.46), LB, -0.09, -0.2, 0.09, 0.35, 0.1, -0.35), go(at(0.68), LB, -0.008, -0.018, 0.018, 0.12, 0, 0.3), go(at(0.76), LB, 0, 0, 0.004, 0, 0, 0.42), go(at(0.9), LB, 0, 0.012, -0.042, -0.06, 0, 0.42), [1, LB[0], LB[1] + 0.01, LB[2] - 0.036, -0.04, 0, 0.42]],
+  shell: [[at(0.46), -0.09, -0.2, 0.09, 0.35, 0.1, -0.35], [at(0.68), -0.008, -0.016, 0.018, 0.1, 0, -0.08], [at(0.76), 0, 0, 0.004, 0.02], [at(0.83), 0, 0.017, -0.012, 0.06], [at(0.92), 0, 0.034, -0.056], [1, 0, 0.034, -0.06]] }, only: { shell: [[at(0.42), 0.99]] } }; };
+/** Eviction: `EG` is the front grip, `ER` the hand under the rocket once it is home */
+const EG: P3 = [0, -0.0565, -0.2175], ER: P3 = [0, 0.0145, -0.415];
 export const MOVES: Record<string, Moves> = {
   m4: {
     shot: jolt(0.09, { ch: [[0, 0, 0, 0.002], [1, 0, 0, 0]] }, [[0, 'brass', 1]]),
@@ -118,10 +137,34 @@ export const MOVES: Record<string, Moves> = {
     draw: { secs: 0.55, parts: { gun: [[0, 0.03, -0.09, 0.04, -0.25, 0.12, -0.2], [0.6, 0, 0.008, 0, 0.03], [1, 0, 0, 0]] } },
     reload: reach(swap(IL, [0, -0.085, -0.042], 0.62), 0, -0.035, -0.03), empty: lean(reach(swap(IL, [0, -0.085, -0.042], 0.62), 0, -0.035, -0.03), heave(0.75, 0.835, 0.915, 0.35), [[0.75, -0.05, 0.05, -0.05, 0.1, 0.07, 0.34], [0.82, -0.05, 0.038, -0.012, 0.17, 0.09, 0.4], [0.89, -0.046, 0.046, -0.07, 0.06, 0.07, 0.35], [1, 0, 0, 0]]),
   },
+  corkscrew: { shot: kick(0.07, 0.004), draw: fist(ready(CL, CH, 0.058, 0.66), 0.68), reload: tube(1, false), empty: tube(0.88, true) },
+  // the pump is worked by hand after every shot, and stays open while an empty gun is fed
+  landlord: {
+    byHand: true, spare: ['shell'], shells: { gun: [-0.03, 0.0, -0.12, 0.0, 0.12, -0.76], slide: 'pump', open: PULL },
+    shot: { secs: 0.74, eject: [[0.43, 'slug', 1]], parts: {
+      gun: [[0, 0, 0, 0], [0.24, 0, 0, 0], [0.42, -0.008, 0.012, 0.026, 0.11, 0.05, -0.12], [0.5, -0.008, 0.01, 0.02, 0.09, 0.05, -0.12], [0.63, -0.004, 0.004, -0.02, 0.01, 0.02, -0.05], [0.72, 0, 0.002, 0.002, 0.02], [1, 0, 0, 0]],
+      pump: [[0, 0, 0, 0], [0.26, 0, 0, 0], [0.42, 0, 0, PULL], [0.49, 0, 0, PULL], [0.63, 0, 0, 0], [1, 0, 0, 0]], bolt: [[0, 0, 0, 0], [0.26, 0, 0, 0], [0.42, 0, 0, PULL * 0.6], [0.49, 0, 0, PULL * 0.6], [0.63, 0, 0, 0], [1, 0, 0, 0]],
+      left: [go(0, LL), go(0.26, LL), go(0.42, LL, 0, 0, PULL), go(0.49, LL, 0, 0, PULL), go(0.63, LL), go(1, LL)] } },
+    draw: { secs: 0.72, parts: { gun: [[0, 0.02, -0.04, 0.03, 0.1, 0.1, -0.3], [0.3, 0, 0.004, 0.006, 0.08, 0.05, -0.14], [0.5, 0, 0.012, 0.024, 0.12, 0.05, -0.13], [0.72, 0, 0.004, -0.016, 0.01, 0.02, -0.04], [1, 0, 0, 0]], pump: [[0, 0, 0, 0], [0.3, 0, 0, 0], [0.48, 0, 0, PULL], [0.54, 0, 0, PULL], [0.7, 0, 0, 0], [1, 0, 0, 0]], bolt: [[0, 0, 0, 0], [0.3, 0, 0, 0], [0.48, 0, 0, PULL * 0.6], [0.54, 0, 0, PULL * 0.6], [0.7, 0, 0, 0], [1, 0, 0, 0]], left: [go(0, LL), go(0.3, LL), go(0.48, LL, 0, 0, PULL), go(0.54, LL, 0, 0, PULL), go(0.7, LL), go(1, LL)] } },
+    reload: thumb(0, 1, [[0, LB[0], LB[1] + 0.01, LB[2] - 0.036, -0.04, 0, 0.42]]),
+    empty: { ...thumb(0.3, 1, [go(0, LL), go(0.1, LL), go(0.22, LL, 0, 0, PULL), go(0.29, LL, 0, 0, PULL)], { pump: [[0, 0, 0, 0], [0.1, 0, 0, 0], [0.22, 0, 0, PULL], [1, 0, 0, PULL]], bolt: [[0, 0, 0, 0], [0.1, 0, 0, 0], [0.22, 0, 0, PULL * 0.6], [1, 0, 0, PULL * 0.6]] }), eject: [[0.21, 'slug', 1]] },
+  },
+  // nose of the tube down and across, a rocket brought up in front of it, slid in tail first, then the heel of the hand on its nose
+  eviction: {
+    fist: true, shot: { secs: 0.5, parts: { gun: [[0, 0, 0.004, 0.03, 0.05], [0.4, 0, -0.004, -0.008, -0.02], [1, 0, 0, 0]] } },
+    draw: { secs: 0.7, parts: { gun: [[0, 0.05, -0.08, 0.05, -0.2, 0.15, -0.35], [0.55, 0, 0.01, 0, 0.03], [1, 0, 0, 0]] } },
+    reload: {
+      parts: {
+        gun: [[0, 0, 0, 0], [0.14, 0.0, 0.01, 0.0, -0.13, 0.42, 0.05], [0.34, 0.01, 0.015, -0.01, -0.17, 0.62, 0.08], [0.5, 0.01, 0.02, -0.02, -0.16, 0.61, 0.08], [0.62, 0.015, 0.02, 0.005, -0.14, 0.58, 0.08], [0.7, 0.01, 0.02, -0.015, -0.13, 0.55, 0.07], [0.735, 0.015, 0.024, 0.03, -0.11, 0.54, 0.07], [0.8, 0.0, 0.012, 0.0, -0.08, 0.36, 0.04], [1, 0, 0, 0]],
+        mag: [[0, -0.2, -0.4, 0.1], [0.26, -0.2, -0.42, 0.05, 0.5, 0.3], [0.44, -0.035, -0.09, -0.27, 0.12, 0.1], [0.5, 0, 0, -0.27], [0.53, 0, 0, -0.26], [0.65, 0, 0, -0.075], [0.7, 0, 0, -0.068], [0.735, 0, 0, 0], [1, 0, 0, 0]],
+        left: [go(0, EG), go(0.06, EG), go(0.13, EG, -0.05, -0.06, 0.03), go(0.24, ER, -0.2, -0.42, 0.1, 0.5, 0.3), go(0.27, ER, -0.2, -0.42, 0.05, 0.5, 0.3), go(0.44, ER, -0.035, -0.09, -0.27, 0.12, 0.1), go(0.5, ER, 0, 0, -0.27), go(0.53, ER, 0, 0, -0.26), go(0.65, ER, 0, -0.001, -0.075), go(0.695, ER, 0, -0.012, -0.115, 0.5), go(0.735, ER, 0, -0.012, -0.047, 0.5), go(0.78, ER, -0.03, -0.05, -0.05, 0.3), go(0.9, EG, -0.02, -0.01, -0.01), go(0.94, EG), go(1, EG)],
+      }, grab: [[0.09, 0.9]], hide: { mag: [[0, 0.25]] },
+    },
+  },
 };
 
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'tally': 'an94', 'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
+for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
 /** Dual wield, one gun at a time: tip it out, let the magazine fall, push it down onto the next one at your belt, bring it back up and let the bolt go. The view mirrors it for the left hand */
 export const PAIR_MOVES: Moves = {
   shot: { secs: 0.075, eject: [[0, 'brass', 1]], parts: { ch: [[0, 0, 0, 0.014], [1, 0, 0, 0]] } },

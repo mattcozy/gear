@@ -11,6 +11,8 @@ import strip5 from '../audio/strgr.json';
 import strip5Url from '../audio/strgr.m4a?url';
 import strip6 from '../audio/kit.json';
 import strip6Url from '../audio/kit.m4a?url';
+import tubes from '../audio/tube.json';
+import tubesUrl from '../audio/tube.m4a?url';
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
@@ -49,10 +51,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
-const tapes: (AudioBuffer | null)[] = [null, null, null, null, null, null], shifts = [0, 0, 0, 0, 0, 0];
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const raw = (await reels[k]) ?? (await fetch(URLS[k]).then((r) => r.arrayBuffer()).catch(() => null)); if (!raw) return;
@@ -74,9 +76,12 @@ function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander
 /** at a place in the world, or in your own ears */
 const near = (at: Vec3 | undefined, reach: number, wet: number) => place(at, reach, wet);
 const GUNS: Record<string, [name: string, reach: number, wet: number, gain: number]> = { amx27: ['rifle', 110, 0.3, 0.8], pistol: ['pistol', 90, 0.25, 0.8], ripper: ['ripper', 32, 0.04, 0.85], '769': ['shotgun', 115, 0.45, 1], snpr67: ['sniper', 150, 0.7, 1], bucker: ['thump', 70, 0.25, 0.95],
-  m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78], famas: ['famas', 112, 0.28, 0.78], an94: ['an94', 116, 0.33, 0.84], intermission: ['intermission', 170, 0.8, 1], strgr: ['strgr', 85, 0.2, 0.74] };
+  m4: ['m4', 110, 0.3, 0.78], warmonger: ['warmonger', 118, 0.35, 0.9], kar98: ['kar98', 145, 0.65, 1], ruin: ['ruin', 118, 0.35, 0.82], mp60: ['mp60', 125, 0.4, 0.9], quad: ['quad', 115, 0.45, 1], fpsmc: ['fpsmc', 95, 0.22, 0.78], famas: ['famas', 112, 0.28, 0.78], an94: ['an94', 116, 0.33, 0.84], intermission: ['intermission', 170, 0.8, 1], strgr: ['strgr', 85, 0.2, 0.74],
+  corkscrew: ['corkscrew', 98, 0.24, 0.64], landlord: ['landlord', 120, 0.48, 1], eviction: ['eviction', 130, 0.5, 0.95] };
+/** worked by hand after your own shot */
+const WORKED: Record<string, [name: string, gain: number, when: number][]> = { landlord: [['ll_open', 0.6, 0.19], ['ll_shut', 0.65, 0.36]] };
 /** stand-ins, as in guns/index.ts */
-for (const [id, like] of Object.entries({'tally': 'an94', 'corkscrew': 'fpsmc', 'slowburn': 'ruin', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'bucker', 'lastword': 'strgr'})) GUNS[id] ??= GUNS[like];
+for (const [id, like] of Object.entries({'tally': 'an94', 'slowburn': 'ruin', 'opinion': 'intermission', 'lastword': 'strgr'})) GUNS[id] ??= GUNS[like];
 const RIG_LOUD = 0.75;
 
 /** the six newer GEAR: how far each sound carries, how much of the place answers, how loud, and how much it varies */
@@ -89,16 +94,16 @@ export const sound = {
   device(name: string, at?: Vec3, gain = 1) { const d = DEVICES[name]; if (d) hit(near(at, d[0], d[1]), name, d[2] * gain, { wander: d[3] ?? 0.02 }); },
   /** through a silencer: the same gun with its crack taken off, a short cough of gas, and the weight of the action slamming home */
   hush(gun: string, at?: Vec3) {
-    const o = near(at, 26, at ? 0.05 : 0.03); if (!o || !ac) return; const [name, , , gain] = GUNS[gun] ?? GUNS.amx27, t = o.t, big = gun === 'snpr67' || gun === 'kar98' || gun === 'quad' || gun === 'intermission' ? 1.3 : gun === 'pistol' || gun === 'fpsmc' || gun === 'strgr' ? 0.8 : 1, lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(320, t + 0.09); g.gain.value = 0.42 * gain; lp.connect(g).connect(o.node); hit({ ...o, node: lp }, name, 1, { wander: 0.03, cut: 0.16 * big });
+    const o = near(at, 26, at ? 0.05 : 0.03); if (!o || !ac) return; const [name, , , gain] = GUNS[gun] ?? GUNS.amx27, t = o.t, big = gun === 'snpr67' || gun === 'kar98' || gun === 'quad' || gun === 'landlord' || gun === 'intermission' ? 1.3 : gun === 'pistol' || gun === 'fpsmc' || gun === 'strgr' ? 0.8 : 1, lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(320, t + 0.09); g.gain.value = 0.42 * gain; lp.connect(g).connect(o.node); hit({ ...o, node: lp }, name, 1, { wander: 0.03, cut: 0.16 * big });
     const cough = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain(); cough.buffer = noiseBuf; cf.type = 'bandpass'; cf.frequency.value = 1900 / big; cf.Q.value = 0.8; cg.gain.setValueAtTime(0.3, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.07 * big); cough.connect(cf).connect(cg).connect(o.node); cough.start(t, Math.random()); cough.stop(t + 0.1);
     const thump = ac.createOscillator(), tg = ac.createGain(); thump.frequency.setValueAtTime(128 / big, t); thump.frequency.exponentialRampToValueAtTime(46, t + 0.07); tg.gain.setValueAtTime(0.0001, t); tg.gain.exponentialRampToValueAtTime(0.75, t + 0.004); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.12 * big); thump.connect(tg).connect(o.node); thump.start(t); thump.stop(t + 0.18);
-    hit(o, 'hv_in', 0.3 * big, { rate: 1.45 / big, wander: 0.05, cut: 0.09, when: 0.012 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); } if (!at && gun === 'intermission') { hit(o, 'int_open', 0.8, { when: 0.24, rate: 1.25, wander: 0.02 }); hit(o, 'int_close', 0.8, { when: 0.5, rate: 1.25, wander: 0.02 }); }
+    hit(o, 'hv_in', 0.3 * big, { rate: 1.45 / big, wander: 0.05, cut: 0.09, when: 0.012 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); } if (!at && gun === 'intermission') { hit(o, 'int_open', 0.8, { when: 0.24, rate: 1.25, wander: 0.02 }); hit(o, 'int_close', 0.8, { when: 0.5, rate: 1.25, wander: 0.02 }); } if (!at) for (const [k, l, when] of WORKED[gun] ?? []) hit(o, k, l, { when, wander: 0.02 });
   },
   /** attachments: a round drawn into the magazine, and the bipod's legs snapping down or folding away */
   feed(at?: Vec3) { hit(near(at, 10, 0.02), 'shellin', 0.4, { rate: 1.5, cut: 0.09 }); }, legs(down: boolean, at?: Vec3) { hit(near(at, 14, 0.03), down ? 'hv_in' : 'hv_out', 0.42, { rate: down ? 1.25 : 1.4, cut: 0.16 }); },
   /** the Liquid Lens taking up its squeeze: a soft, low swell, only in your own ears */
   bend() { const o = near(undefined, 1, 0); if (!o || !ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = o.t; s.type = 'triangle'; s.frequency.setValueAtTime(70, t); s.frequency.linearRampToValueAtTime(122, t + 0.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.12); g.gain.linearRampToValueAtTime(0.0001, t + 0.55); s.connect(g).connect(o.node); s.start(t); s.stop(t + 0.6); },
-  shoot(gun: string, at?: Vec3, quiet = false) { if (quiet) { sound.hush(gun, at); return; } const [name, reach, wet, gain] = GUNS[gun] ?? GUNS.amx27, o = near(at, reach, at ? wet * 1.4 : wet); hit(o, name, gain * (at ? 0.9 : 1), { wander: 0.03 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); } if (!at && gun === 'intermission') { hit(o, 'int_open', 0.8, { when: 0.24, rate: 1.25, wander: 0.02 }); hit(o, 'int_close', 0.8, { when: 0.5, rate: 1.25, wander: 0.02 }); } },
+  shoot(gun: string, at?: Vec3, quiet = false) { if (quiet) { sound.hush(gun, at); return; } const [name, reach, wet, gain] = GUNS[gun] ?? GUNS.amx27, o = near(at, reach, at ? wet * 1.4 : wet); hit(o, name, gain * (at ? 0.9 : 1), { wander: 0.03 }); if (!at && gun === 'snpr67') hit(o, 'bolt', 0.6, { when: 0.4, wander: 0.02 }); if (!at && gun === 'kar98') { hit(o, 'kar_open', 0.7, { when: 0.27, wander: 0.02 }); hit(o, 'kar_close', 0.7, { when: 0.66, wander: 0.02 }); } if (!at && gun === 'intermission') { hit(o, 'int_open', 0.8, { when: 0.24, rate: 1.25, wander: 0.02 }); hit(o, 'int_close', 0.8, { when: 0.5, rate: 1.25, wander: 0.02 }); } if (!at) for (const [k, l, when] of WORKED[gun] ?? []) hit(o, k, l, { when, wander: 0.02 }); },
   /** the gunship, played end to end for as long as it is up there */
   rotor(at: Vec3) { hit(near(at, 75, 0.2), 'rotor', 0.75, { wander: 0.01 }); }, cannon(at: Vec3) { hit(near(at, 120, 0.4), 'cannon', 0.85, { wander: 0.03 }); },
   roar(at?: Vec3) { hit(near(at, 120, 0.3), 'roar', at ? 0.9 : 0.55, { wander: 0.03 }); }, inbound() { hit(near(undefined, 1, 0.2), 'inbound', 0.5); }, split(at?: Vec3) { hit(near(at, 120, 0.4), 'split', 0.8); },
@@ -136,6 +141,8 @@ export const sound = {
     if (style === 'break' || style === 'drum') { hit(o, 'open', g, { when: total * 0.12 }); for (let i = 0, n = style === 'drum' ? 6 : 2; i < n; i++) hit(o, 'shellin', g * 0.85, { when: total * (style === 'drum' ? 0.24 + i * 0.077 : 0.44 + i * 0.07) }); hit(o, 'close', g, { when: total * 0.86 }); return; }
     hit(o, 'magout', g, { when: total * 0.15 }); hit(o, 'magin', g, { when: total * 0.6 - 0.045 }); hit(o, 'charge', g * (style === 'pistol' ? 0.8 : 1), { when: total * 0.8 });
   },
+  /** one piece of a gun, in your own ears */
+  gun(name: string) { hit(near(undefined, 1, 0.03), name, 0.62, { wander: 0.02 }); },
   swap() { hit(near(undefined, 1, 0.02), 'swap', 0.75); }, dry() { hit(near(undefined, 1, 0), 'dry', 0.8); }, aim() { hit(near(undefined, 1, 0), 'aim', 0.6); }, ammo() { hit(near(undefined, 1, 0.02), 'ammo', 0.75); },
 
   impact(at: Vec3, kind: string) { const o = near(at, 28, 0.12); hit(o, kind === 'ground' || kind === 'barrier' ? 'hitstone' : kind === 'crate' || kind === 'pallets' ? 'hitwood' : 'hitmetal', 0.62, { wander: 0.12 }); },

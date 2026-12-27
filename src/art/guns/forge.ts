@@ -67,7 +67,7 @@ function trace<S extends T.Path>(pts: P2[], r: number, s: S): S {
 export const ring = (cx: number, cy: number, r: number, n = 14): P2[] => Array.from({ length: n }, (_, i) => [cx + Math.cos((-i / n) * TAU) * r, cy + Math.sin((-i / n) * TAU) * r, r * 0.3] as P2);
 
 const SOOT = () => matte('#0d0d0e', 1);
-interface Cut { /** lean the piece: how far back it runs for every metre up */ rake?: number; r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number; seg?: number }
+interface Cut { /** lean the piece: how far back it runs for every metre up */ rake?: number; r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number; seg?: number; /** steps in a rounded edge, for wood */ soft?: number }
 /** one body of the gun. Moving parts each get their own, with the point they turn about. */
 export class Bench {
   private b = new Batch(); readonly group = new T.Group(); private n = 0;
@@ -100,7 +100,7 @@ export class Bench {
   /** something that keeps its own material and its own shape, such as a lit bead */
   raw(m: T.Material, g: T.BufferGeometry, x = 0, y = 0, z = 0) { this.b.add(m, g, x, y, z); }
   private solid(sh: T.Shape, d: number, o: Cut) {
-    const bv = this.lite ? 0 : Math.min(o.b ?? 0.003, d * 0.45); return toCreasedNormals(new T.ExtrudeGeometry(sh, { depth: d - bv * 2, bevelEnabled: bv > 0, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: bv > 0.007 ? 3 : 1, curveSegments: o.seg ?? (this.lite ? 1 : 3) }).translate(0, 0, -d / 2 + bv), 0.75);
+    const bv = this.lite ? 0 : Math.min(o.b ?? 0.003, d * 0.45); return toCreasedNormals(new T.ExtrudeGeometry(sh, { depth: d - bv * 2, bevelEnabled: bv > 0, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: o.soft && !this.lite ? o.soft : bv > 0.007 ? 3 : 1, curveSegments: o.seg ?? (this.lite ? 1 : 3) }).translate(0, 0, -d / 2 + bv), 0.75);
   }
   /** side outline, `w` wide */
   P(k: Ink, pts: P2[], w: number, o: Cut = {}) { const s = trace(pts, o.r ?? 0.004, new T.Shape()); if (!this.lite || (o.holes && o.b !== 0)) for (const h of o.holes ?? []) s.holes.push(trace(h, o.hr ?? 0.005, new T.Path())); this.put(k, this.solid(s, w, o).rotateY(Math.PI / 2), o.x ?? 0, 0, 0, 0, 0, 0, (n) => Math.abs(n.x) > 0.12 && Math.abs(n.x) < 0.94); }
