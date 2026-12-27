@@ -18,9 +18,11 @@ export const KEY_ICON = '<svg viewBox="0 0 48 48" class="gi" aria-hidden="true">
 const RESULT: Record<Why, string> = { locked: 'Server locked out', decrypted: 'Decrypted in time', attackers: 'Attackers down', defenders: 'Defenders down', time: 'Time’s up' };
 /** seconds of seeing who got you before your eyes move on to a teammate */
 const LINGER = 2.2;
+/** the lights when a server locks out: for how many seconds, and how much of the light goes at most */
+const SHORT = 0.5, DIM = 0.4;
 
 export class LockView {
-  private servers: ServerModel[] = []; private on = false; private key = keyModel(); private work = new Map<number, number>(); private beatT = 0; private t = 0; private flash = 0; private opened = -1;
+  private servers: ServerModel[] = []; private on = false; private key = keyModel(); private work = new Map<number, number>(); private beatT = 0; private t = 0; /** when a server last died, on the real clock: a slow device must not stretch the dark */ private flash = -1e6; private opened = -1;
   private bar: HTMLElement; private tags: HTMLElement[]; private drop: HTMLElement; private hold: HTMLElement; private chip: HTMLElement; private eyes: HTMLElement; private shown = ''; private said = ''; private watchT = 0; private counted = 0;
   /** who you are watching, and whether through their eyes */
   watching: Player | null = null; first = false; canFirst: (p: Player) => boolean = () => false; private back = 2.6; private yaw = 0; private pitch = 0;
@@ -32,17 +34,17 @@ export class LockView {
   }
   /** a match begins. Builds what it needs now, so nothing is new later */
   begin(m: Match) {
-    this.end(); const L = m.lock; this.hud.root.classList.toggle('lockout', !!L); if (!L) return; this.on = true; this.servers = L.sites.map((s, i) => { const v = new ServerModel(LETTERS[i]); v.root.position.set(s.x, s.y, s.z); v.root.rotation.y = s.yaw; this.stage.add(v.root); v.update('idle', 0, 0, 0.1); return v; }); this.stage.add(this.key); this.key.visible = false; this.shown = this.said = ''; this.watching = null; this.first = false; this.opened = -1; this.flash = 0; this.work.clear();
+    this.end(); const L = m.lock; this.hud.root.classList.toggle('lockout', !!L); if (!L) return; this.on = true; this.servers = L.sites.map((s, i) => { const v = new ServerModel(LETTERS[i]); v.root.position.set(s.x, s.y, s.z); v.root.rotation.y = s.yaw; this.stage.add(v.root); v.update('idle', 0, 0, 0.1); return v; }); this.stage.add(this.key); this.key.visible = false; this.shown = this.said = ''; this.watching = null; this.first = false; this.opened = -1; this.flash = -1e6; this.work.clear();
     for (const s of this.bar.querySelectorAll('section')) { s.querySelector('div')!.replaceChildren(...Array.from({ length: m.rules.limit }, () => document.createElement('i'))); }
   }
   end() { for (const s of this.servers) s.root.removeFromParent(); this.servers = []; this.key.removeFromParent(); this.on = false; this.watching = null; this.hud.root.classList.remove('lockout', 'watching'); }
   parade(on: boolean) { for (const s of this.servers) s.parade(on); }
-  /** how dark the world is because a server just died close by: 0 to 1 */
-  gloom(at: { x: number; z: number }, L: Lockout | null) { if (!L || this.flash <= 0 || L.site < 0) return 0; const s = L.sites[L.site], near = Math.max(0, 1 - Math.hypot(s.x - at.x, s.z - at.z) / 26), t = 2.6 - this.flash; return near * (t < 0.9 ? (Math.sin(t * 61) > -0.2 ? 0.92 : 0.25) : 0.85 * Math.min(1, this.flash / 1.5)); }
+  /** how much dimmer the world is because a server just died close by. Two dips and it's over: never long enough or dark enough to hide anyone */
+  gloom(at: { x: number; z: number }, L: Lockout | null) { const t = (performance.now() - this.flash) / 1000; if (!L || t >= SHORT || L.site < 0) return 0; const s = L.sites[L.site]; return Math.max(0, 1 - Math.hypot(s.x - at.x, s.z - at.z) / 26) * DIM * (t < 0.12 ? 1 : t < 0.24 ? 0.1 : (SHORT - t) / (SHORT - 0.24)); }
 
   event(e: LockEvent, m: Match, me: Player) {
     const L = m.lock; if (!L) return; const ours = m.get(e.who)?.team === me.team, mine = e.who === me.id, atk = me.team === L.attack, at = mine && me.alive ? undefined : e.at, S = LETTERS[e.site] ?? '';
-    if (e.what === 'round') { this.watching = null; this.opened = -1; this.flash = 0; this.counted = 0; sound.lock('round'); this.hud.title(atk ? 'Attack' : 'Defend', atk ? 'Encrypt one server' : 'Keep both servers running'); }
+    if (e.what === 'round') { this.watching = null; this.opened = -1; this.flash = -1e6; this.counted = 0; sound.lock('round'); this.hud.title(atk ? 'Attack' : 'Defend', atk ? 'Encrypt one server' : 'Keep both servers running'); }
     else if (e.what === 'go') { sound.go(); this.hud.count(0); }
     else if (e.what === 'given') { if (mine) this.hud.say('You have the key', 2.5); }
     else if (e.what === 'key') { sound.lock('key', at); if (atk) this.hud.say(mine ? 'You have the key' : 'Key picked up', 1.8); }
@@ -52,13 +54,13 @@ export class LockView {
     else if (e.what === 'encrypted') { this.beatT = 1; sound.lock('lock', e.at); this.hud.title(`${S} is encrypted`, atk ? `Guard it for ${LOCK.lockout} seconds` : 'Decrypt it before it locks out'); this.sparks(e.at, 14, '#ff5a3a'); }
     else if (e.what === 'decrypted') { this.opened = e.site; sound.lock('open', e.at); this.sparks(e.at, 10, '#7df0c0'); this.hud.say(`${S} decrypted`, 2); }
     else if (e.what === 'last') { if (mine) this.hud.say('Last one alive', 2.5); }
-    else if (e.what === 'end') { if (e.why === 'locked') { this.flash = 2.6; sound.lock('slam', e.at); this.sparks(e.at, 46, '#cfe6ff'); this.sparks(e.at, 26, '#ff8a4a'); this.fx.smoke({ ...e.at, y: e.at.y + 0.7 }, 0.3, 1.6, 2.4, '#4a4d50', 0.5, 0.8); } if (m.phase !== 'over' && Math.max(...m.scores) < m.rules.limit) sound.over(e.won === me.team); this.hud.title(RESULT[e.why as Why] ?? '', `${e.won === me.team ? 'Your' : 'Their'} round. ${m.scores[me.team]} to ${m.scores[1 - me.team]}`); }
+    else if (e.what === 'end') { if (e.why === 'locked') { this.flash = performance.now(); sound.lock('slam', e.at); this.sparks(e.at, 46, '#cfe6ff'); this.sparks(e.at, 26, '#ff8a4a'); this.fx.smoke({ ...e.at, y: e.at.y + 0.7 }, 0.3, 1.6, 2.4, '#4a4d50', 0.5, 0.8); } if (m.phase !== 'over' && Math.max(...m.scores) < m.rules.limit) sound.over(e.won === me.team); this.hud.title(RESULT[e.why as Why] ?? '', `${e.won === me.team ? 'Your' : 'Their'} round. ${m.scores[me.team]} to ${m.scores[1 - me.team]}`); }
   }
   private sparks(at: { x: number; y: number; z: number }, n: number, c: string) { this.fx.spray(at, n, c, 3.6, 0.5, { x: 0, y: 0.6, z: 0 }); this.fx.spray({ ...at, y: at.y + 0.5 }, n >> 1, '#fff3da', 4.6, 0.3, { x: 0, y: 0.2, z: 0 }); }
 
   /** once a frame, before the camera is final. `body` is a drawn person's skeleton */
   update(m: Match, me: Player, dt: number, body: (id: number) => Figure | undefined) {
-    const L = m.lock; if (!L || !this.on) return; this.t += dt; this.flash = Math.max(0, this.flash - dt); const hot = L.stage === 'locked' ? Math.max(0, Math.min(1, 1 - L.clock / LOCK.lockout)) : 0;
+    const L = m.lock; if (!L || !this.on) return; this.t += dt; const hot = L.stage === 'locked' ? Math.max(0, Math.min(1, 1 - L.clock / LOCK.lockout)) : 0;
     this.servers.forEach((s, i) => { const by = m.players.find((p) => p.using > 0 && p.useAt === i), dead = L.dead && L.site === i, state = dead ? 'dead' : L.site === i && L.stage !== 'end' && !(by && L.stage === 'locked') ? 'locked' : by ? 'using' : L.site === i && L.why !== 'decrypted' && L.stage === 'end' ? 'locked' : this.opened === i ? 'open' : 'idle'; s.update(state, by ? by.using / L.need(by) : 0, hot, dt); });
     // hands on a server grind and tick for everyone near it
     for (const p of m.players) { if (p.using <= 0) { this.work.delete(p.id); continue; } const left = (this.work.get(p.id) ?? 0.3) - dt; if (left <= 0) sound.lock(p.team === L.attack ? 'work' : 'undo', p === me ? undefined : p); this.work.set(p.id, left <= 0 ? 1 : left); if (dt && Math.random() < dt * 9) { const s = L.sites[p.useAt]; if (s) this.fx.spray({ x: s.x - Math.sin(s.yaw) * 0.42 + Math.cos(s.yaw) * 0.16, y: s.y + 1.2, z: s.z - Math.cos(s.yaw) * 0.42 - Math.sin(s.yaw) * 0.16 }, 2, '#ffb45c', 1.6, 0.35, { x: 0, y: 0.5, z: 0 }); } }

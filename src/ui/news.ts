@@ -8,6 +8,10 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Down early? Watch your living teammates from behind, or through their eyes on better graphics.',
     'Three new medals: Key Turned, Cracked It and Last One Out.',
   ] },
+  { date: 'December 27', title: 'New map: Junction', lines: [
+    'Junction: a driverless train has stopped itself at the end of a quiet street, and it won\u2019t say why. The houses have locked everyone out.',
+    'Three lanes left to right: past the front gardens, through the train, or round by the checkpoint. Nolan\u2019s has a room upstairs and Bella Pizza has a roof terrace, each with two ways up.',
+  ] },
   { date: 'December 27', title: 'Xbox: lighter graphics, and sound', lines: [
     'The Xbox browser says it is a PC, so the game gave it PC graphics until it crashed. It is now recognised, and gets a version made for it.',
     'Sound on Xbox: every gun, hit and the music. The browser there couldn\u2019t read our old sound files.',
