@@ -283,7 +283,7 @@ export class Match {
       if (!q.alive || (q.team === by.team && q !== by)) continue; const amount = Math.max(reach(q.x, q.y + q.height * 0.6, q.z), reach(q.x, q.y + 0.25, q.z)) * (q === by ? self : 1) * (q === direct ? 1 : soaked(q, 'blast')); if (amount < 1) continue;
       const dx = q.x - at.x, dy = q.y + 0.9 - at.y, dz = q.z - at.z, l = Math.hypot(dx, dy, dz) || 1; if (q !== by) any = true; this.damage(q, by, this.tech.brace(q, at, amount), false, { x: (dx / l) * 1.9, y: 0.9, z: (dz / l) * 1.9 }, { x: q.x, y: q.y + 1, z: q.z }, l, b.name, true);
     }
-    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && (b.name === 'Virtual Bucker' || b.name === 'Eviction')) by.shotsHit++; if (!this.echo) { this.strikes.blast(at, by, damage, radius); this.tech.blast(at, by, damage, radius); }
+    this.targets.forEach((t, i) => { if (t.down > 0) return; const a = reach(t.x, t.y + 1, t.z); if (a > 1) { any = true; this.dent(i, by, a, false, 0); } }); if (any && (b.name === 'Virtual Bucker' || b.name === 'RL-44')) by.shotsHit++; if (!this.echo) { this.strikes.blast(at, by, damage, radius); this.tech.blast(at, by, damage, radius); }
   }
 
   /* ---------- equipment ---------- */
