@@ -15,6 +15,7 @@ import tubes from '../audio/tube.json';
 import tubesUrl from '../audio/tube.m4a?url';
 import four from '../audio/four.json';
 import fourUrl from '../audio/four.m4a?url';
+import { fetchTape, openTape } from './tape';
 import type { Vec3 } from '../sim/solid';
 
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
@@ -56,11 +57,10 @@ type Take = [at: number, long: number];
 const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl], reels = URLS.map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sounds')))).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
-  const raw = (await reels[k]) ?? (await fetch(URLS[k]).then((r) => r.arrayBuffer()).catch(() => null)); if (!raw) return;
-  const b = await new Promise<AudioBuffer>((ok, no) => { void c.decodeAudioData(raw, ok, no); }).catch(() => null); if (!b) return;
+  const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
   // some decoders add a sliver of silence at the front. There's a click at exactly 0.1 seconds: see where it landed
   const d = b.getChannelData(0), n = Math.floor(b.sampleRate * 0.35); let i = 0; while (i < n && Math.abs(d[i]) < 0.4) i++; shifts[k] = i < n ? i / b.sampleRate - 0.1 : 0; tapes[k] = b;
 }

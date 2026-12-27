@@ -8,7 +8,6 @@ export const LEVELS = ['Low', 'Medium', 'High', 'Ultra'];
 // Lite: for consoles and weak browsers. No offscreen effects at all, low resolution, simple light. Picked automatically on consoles.
 const weak = () => {
   if (window.__lent?.plain) return true;
-  if (/Xbox|PlayStation|Nintendo/i.test(navigator.userAgent)) return true;
   try {
     // ask the picture we already have: a browser only allows about sixteen, and kills the oldest to make room for more
     const g = R.getContext();
@@ -21,7 +20,6 @@ const guess = () => {
   const m = matchMedia('(pointer:coarse)').matches,
     c = navigator.hardwareConcurrency || 4,
     mem = navigator.deviceMemory || 4;
-  if (/Xbox|PlayStation|Nintendo/i.test(navigator.userAgent)) return 1;
   return m ? (c >= 6 && mem >= 4 ? 1 : 0) : c >= 8 ? 2 : 1;
 };
 let lv;
@@ -32,7 +30,7 @@ const A0 = lv == null || lv === 'auto',
   L0 = lv === 'lite' || !!window.__lent?.plain || (A0 && weak());
 export const Q = /** @type {any} */ ({ level: A0 || L0 ? (L0 ? 0 : guess()) : Math.max(0, Math.min(3, +lv || 0)), auto: A0, lite: L0, dyn: 1, trim: 0, rung: 0, fps: 0, moves: 0 });
 const PHONE = matchMedia('(pointer:coarse)').matches;
-export const MAXL = PHONE ? 1 : 3;
+export const MAXL = PHONE || window.__lent?.small ? 1 : 3;
 const apply = () => {
   if (Q.level > MAXL) Q.level = MAXL;
   const l = Q.level;
@@ -47,9 +45,10 @@ const apply = () => {
     parts: [0.4, 0.7, 1, 1][l],
   });
   if (Q.lite) Object.assign(Q, { tex: 128, shadow: 0, mirror: 0, bloom: false, ao: false, msaa: 0, scale: 1, parts: 0.3 });
+  if (Q.lite && window.__lent?.bare) Object.assign(Q, { parts: 0.2 });
   window.__lite = Q.lite;
   R.toneMapping = Q.lite ? T.ACESFilmicToneMapping : T.NoToneMapping;
-  R.setPixelRatio(Q.lite ? Math.min(window.devicePixelRatio || 1, 1) * 0.75 : Math.min(window.devicePixelRatio || 1, 1.75));
+  R.setPixelRatio(Q.lite ? Math.min(window.devicePixelRatio || 1, 1) * (window.__lent?.bare ? 0.55 : 0.75) : Math.min(window.devicePixelRatio || 1, 1.75));
   R.setSize(innerWidth, innerHeight, false);
   rungs = ladder();
   climb(0);

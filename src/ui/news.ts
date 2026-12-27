@@ -2,6 +2,11 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'Xbox: lighter graphics, and sound', lines: [
+    'The Xbox browser says it is a PC, so the game gave it PC graphics until it crashed. It is now recognised, and gets a version made for it.',
+    'Sound on Xbox: every gun, hit and the music. The browser there couldn\u2019t read our old sound files.',
+    'On any device: if the graphics crash, the game starts again by itself, lighter.',
+  ] },
   { date: 'December 26', title: 'Seven new guns, Smoke and the Winch Glove', lines: [
     'One new gun in every category. Swat 22: three-round burst rifle. Pollo 9: 64-round SMG. BRN: a machine gun that fires faster the longer you hold the trigger.',
     'Harrow 12: pump shotgun, loaded one shell at a time. Series Burner: sniper with a quick second shot. RSW PILA: a one-rocket launcher. Ricola: a heavy five-round revolver.',

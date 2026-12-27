@@ -31,7 +31,7 @@ import { cold, machines, traceOf } from '../sim/augments';
 import { STREAKS, STRIKE_KINDS, SX, streakOf, type Strike, type StreakId } from '../sim/streaks';
 import { animateStrike, heatMark, placeMark, setMark, strikeModel } from '../art/strikes';
 import { callTime } from '../art/callin';
-import { settings } from './settings';
+import { save, settings } from './settings';
 import { room, type Began } from '../net/room';
 import type { NetClient } from '../net/client';
 import { readKit, type Seat } from '../net/people';
@@ -40,6 +40,7 @@ import { GearFx } from './gearfx';
 import { forgetDoubles } from '../art/doubles';
 import { profile } from './profile';
 import { cue, hush, opening } from './music';
+import { fall, falls, lent, tell } from './lent';
 
 const FOE = 0xff5a2e, MATE = 0x6fb9d6;
 
@@ -433,7 +434,18 @@ function draw(dt: number, lookX: number, lookY: number) {
 export function resume() { if (!playing) return; paused = false; hud.show(true); input.pad.classList.add('live'); input.active = true; input.release(true); input.lock(); acc = 0; settle(60); }
 export function pause() { if (paused || !playing || match.phase === 'over') return; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); onPause(); }
 // phones take the graphics card away from a page left in the background. three.js sets itself up again; the map has to be built again too, under whatever is on screen
-canvas.addEventListener('webglcontextlost', () => { pause(); settle(120); });
+let shownAt = performance.now(); document.addEventListener('visibilitychange', () => { shownAt = performance.now(); });
+/** what this device draws with, and how much it was asked to do */
+export const load = () => { const g = R.getContext(), who = g.isContextLost() ? null : g.getExtension('WEBGL_debug_renderer_info'), i = R.info; return `${Q.lite ? 'lite' : 'level ' + Q.level}${lent().bare ? ' bare' : ''} | ${Math.round(Q.fps)} fps | pictures ${i.memory.textures} shapes ${i.memory.geometries} shaders ${i.programs?.length ?? 0} | ${playing ? `${gm.id} ${Math.round(match.time)}s` : 'menu'} | ${card || (card = who ? String(g.getParameter(who.UNMASKED_RENDERER_WEBGL)).slice(0, 90) : '')} | ${view.w}x${view.h} ${navigator.hardwareConcurrency} cores | ${Math.round(performance.now() / 1000)}s on the page`; }; let card = ''; load();
+// lost in full view is a crash, not a phone tidying up. Next time starts lighter, and if the browser doesn't hand the graphics back by itself, that is now. A console never carries on with what broke it
+canvas.addEventListener('webglcontextlost', () => {
+  const seen = !document.hidden && performance.now() - shownAt > 2500; pause(); settle(120); if (!seen) return;
+  tell('The graphics crashed while playing', `${falls() + 1} this week | ${load()} | ${navigator.userAgent}`); fall(); if (settings.graphics !== 'auto') { settings.graphics = 'auto'; save(); }
+  const e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;background:#14181a;color:#e9e6dc;font:500 22px/1.4 "Saira Condensed",sans-serif;text-align:center;padding:28px'; e.textContent = 'The graphics stopped. Starting again, lighter this time.'; document.body.append(e);
+  setTimeout(() => { if (lent().small || R.getContext().isContextLost()) location.reload(); else e.remove(); }, lent().small ? 1500 : 5000);
+});
+// consoles can't be tested here, so they say how it is going: once at the menu, once after a minute and a half of play
+if (lent().small) { let s = 0, said = 0; const hi = (t: string) => tell(t, `${load()} | sound ${lent().ogg ? 'opus' : 'aac'} | ${navigator.userAgent}`); setTimeout(() => hi('A console reached the menu'), 8000); setInterval(() => { if (playing && !paused && !document.hidden) s += 5; if ((s >= 20 && said === 0) || (s >= 90 && said === 1)) { said++; hi(`A console has played ${s} seconds`); } }, 5000); }
 canvas.addEventListener('webglcontextrestored', () => { forgetEnv(); forgetDoubles(); rebuild(); });
 function rebuild() { const old = world; scene.remove(stage); world = buildWorld(gm.id); scene = world.scene; settle_(); dropWorld(old); warm(scene, cam); if (playing) rehearse(); settle(120); onRestored(); }
 export let onRestored: () => void = () => {}; export const whenRestored = (f: () => void) => { onRestored = f; };

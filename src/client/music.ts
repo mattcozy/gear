@@ -1,5 +1,6 @@
 // The theme that plays behind the menus, and the short pieces around a match: how it opens, its last half minute, how it ends, and a new level.
 // Nothing plays in between. The short ones come from tools/music/cues.py. The theme itself: It is rendered from tools/music/theme.py: an original piece, written and played in code.
+import { openTape } from './tape';
 import url from '../audio/theme.m4a?url';
 import open1 from '../audio/cues/open1.m4a?url';
 import open2 from '../audio/cues/open2.m4a?url';
@@ -17,7 +18,7 @@ const loud = () => level * master * 0.85;
 
 function start() {
   const ac = context(); if (!want || playing || !ac || loud() <= 0 || (now && ac.currentTime < now.ends)) return;
-  if (!tune) { if (asking) return; asking = true; fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('music')))).then((b) => new Promise<AudioBuffer>((ok, no) => { void ac.decodeAudioData(b, ok, no); })).then((b) => { tune = b; asking = false; start(); }, () => { asking = false; }); return; }
+  if (!tune) { if (asking) return; asking = true; openTape(ac, url, 'theme').then((b) => { tune = b; asking = false; start(); }, () => { asking = false; }); return; }
   const src = ac.createBufferSource(), gain = ac.createGain(); src.buffer = tune; src.loop = true; src.loopStart = PAD / 2; src.loopEnd = PAD / 2 + LENGTH; gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(loud(), ac.currentTime + 2.2); src.connect(gain).connect(ac.destination); src.start(0, PAD); playing = { src, gain };
 }
 function stop(fade: number) { const ac = context(), p = playing; if (!ac || !p) return; playing = null; const t = ac.currentTime; p.gain.gain.cancelScheduledValues(t); p.gain.gain.setTargetAtTime(0, t, fade / 4); p.src.stop(t + fade * 1.5); p.src.onended = () => p.gain.disconnect(); }
@@ -26,7 +27,7 @@ function stop(fade: number) { const ac = context(), p = playing; if (!ac || !p) 
 const CUES = { open1, open2, open3, last, won, lost, level: level_, prestige }; export type Cue = keyof typeof CUES;
 /** only what this match still needs is kept unpacked: a phone has little room */
 const cans = new Map<Cue, AudioBuffer | null>(); let now: { id: Cue; src: AudioBufferSourceNode; gain: GainNode; ends: number } | null = null, opener = 0;
-function unpack(id: Cue): Promise<AudioBuffer | null> { const ac = context(), had = cans.get(id); if (had) return Promise.resolve(had); if (!ac) return Promise.resolve(null); return fetch(CUES[id]).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('music')))).then((b) => new Promise<AudioBuffer>((ok, no) => { void ac.decodeAudioData(b, ok, no); })).then((b) => { cans.set(id, b); return b; }).catch(() => null); }
+function unpack(id: Cue): Promise<AudioBuffer | null> { const ac = context(), had = cans.get(id); if (had) return Promise.resolve(had); if (!ac) return Promise.resolve(null); return openTape(ac, CUES[id], id).then((b) => { cans.set(id, b); return b; }).catch(() => null); }
 export function hush(fade = 1.2) { const ac = context(), p = now; now = null; if (!ac || !p) return; const t = ac.currentTime; p.gain.gain.cancelScheduledValues(t); p.gain.gain.setTargetAtTime(0, t, fade / 4); p.src.stop(t + fade * 1.5); }
 /** play one, `from` seconds in. It takes over from whatever was playing */
 export async function cue(id: Cue, from = 0) {
