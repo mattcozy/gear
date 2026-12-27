@@ -186,7 +186,7 @@ function startMatch() {
   const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) begin(); }); }, 120);
 }
 game.whenOver((m, me) => {
-  const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
+  const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.ladder ? m.scores[p.team] * 100 - p.deaths : m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
   const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.ladder ? `Step ${Math.min(STEPS.length, top + 1)} of ${STEPS.length}` : m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points, parts: [] };
   gain = bank(true); last.parts = gain?.parts ?? []; void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
