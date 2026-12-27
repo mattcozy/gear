@@ -11,6 +11,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
   { date: 'December 27', title: 'New map: Junction', lines: [
     'Junction: a driverless train has stopped itself at the end of a quiet street, and it won\u2019t say why. The houses have locked everyone out.',
     'Three lanes left to right: past the front gardens, through the train, or round by the checkpoint. Nolan\u2019s has a room upstairs and Bella Pizza has a roof terrace, each with two ways up.',
+  ] },
   { date: 'December 27', title: 'Smoother online, smoother everywhere', lines: [
     'Online, blood now means a hit that counted, unless they were already going down. Before, some of the hits you saw never happened.',
     'If the host\u2019s device stalls for a moment, everyone catches up in about a second. Before, your shots could stay half a second late for a long time.',

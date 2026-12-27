@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GEAR: Xbox check</title>
+<style>body{margin:0;background:#14181a;color:#e9e6dc;font:500 24px/1.45 "Segoe UI",system-ui,sans-serif;padding:32px 40px}h1{font-size:34px;margin:0 0 12px}#list div{display:flex;gap:18px;padding:5px 0;border-bottom:1px solid #2b3134}#list b{min-width:210px;font-weight:600}.good{color:#8fd694}.bad{color:#ff8b6b}#sum{font-size:28px;font-weight:700;margin:18px 0}a{display:inline-block;background:#d9a22a;color:#14181a;font-weight:700;font-size:28px;padding:14px 44px;border-radius:4px;text-decoration:none;margin-right:14px}a:focus{outline:4px solid #fff;outline-offset:3px}small{opacity:.65;font-size:16px;display:block;margin-top:18px;word-break:break-word}</style></head>
+<body><h1>Xbox check</h1><div id="list"></div><div id="sum">Checking…</div><a id="go" href="/">Play GEAR</a><small id="ua"></small>
+<script>
+(function () {
+  var lines = [], why = '', list = document.getElementById('list');
+  function row(k, ok, v) { lines.push(k + ' ' + (ok ? 'yes' : 'NO') + (v ? ' (' + v + ')' : '')); var d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = k; s.textContent = (ok ? 'Yes' : 'No') + (v ? ': ' + v : ''); s.className = ok ? 'good' : 'bad'; d.appendChild(b); d.appendChild(s); list.appendChild(d); return ok; }
+  function gl(kind) { why = ''; try { var c = document.createElement('canvas'); c.addEventListener('webglcontextcreationerror', function (e) { why = e.statusMessage || 'refused'; }); var g = c.getContext(kind); if (!g) return null; if (g.isContextLost()) { why = 'lost at once'; return null; } return g; } catch (e) { why = String(e.message || e); return null; } }
+  function card(g) { try { var x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).slice(0, 110) + ', ' + g.getParameter(g.MAX_TEXTURE_SIZE); } catch (e) { return 'unnamed'; } }
+  var two = gl('webgl2'), ok2 = row('3D the game uses', !!two, two ? card(two) : why || 'no reason given'), one = two ? null : gl('webgl'); if (!two) row('Older 3D', !!one, one ? card(one) : why || 'no reason given');
+  var A = document.createElement('audio'); row('AAC sound', !!A.canPlayType('audio/mp4; codecs="mp4a.40.2"')); row('Opus sound', !!A.canPlayType('audio/ogg; codecs=opus'));
+  var m = performance.memory; row('Screen', true, innerWidth + ' x ' + innerHeight + ', ' + (navigator.hardwareConcurrency || '?') + ' cores' + (m ? ', ' + Math.round(m.jsHeapSizeLimit / 1048576) + ' MB for the page' : ''));
+  var fell = ''; try { fell = ['gear.small', 'gear.fell', 'gear.starting'].map(function (k) { return k.slice(5) + '=' + localStorage.getItem(k); }).join(' '); } catch (e) { fell = 'no storage'; }
+  document.getElementById('ua').textContent = navigator.userAgent + ' | ' + fell + ' | ' + new Date().toLocaleString();
+  var sum = document.getElementById('sum'), go = document.getElementById('go'), txt = ok2 ? 'Good: 3D works here. Press Play GEAR.' : 'This browser is refusing 3D right now. Please take a photo of this screen.'; sum.textContent = txt; go.href = '/?t=' + Date.now(); if (!ok2) go.textContent = 'Try the game anyway'; go.focus();
+  fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Xbox check: 3D ' + (ok2 ? 'works' : 'refused'), who: 'automatic', info: (lines.join('; ') + ' | ' + fell + ' | ' + navigator.userAgent).slice(0, 390) }) }).then(function (r) { sum.textContent = txt + (r.ok ? ' Result sent.' : ' (Result not sent: ' + r.status + ')'); }, function () { sum.textContent = txt + ' (Result could not be sent.)'; });
+  var was = true; (function pad() { var l = navigator.getGamepads ? navigator.getGamepads() : [], down = false; for (var i = 0; i < l.length; i++) if (l[i] && l[i].buttons[0] && l[i].buttons[0].pressed) down = true; if (down && !was) location.href = go.href; was = down; requestAnimationFrame(pad); })();
+})();
+</script></body></html>
