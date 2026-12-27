@@ -12,7 +12,7 @@ export const DAILY = { /** requests a day, of the account's 100,000 */ all: 2000
 export const CLOSED = 4503;
 export const FRIENDS = 7, /** seconds a match may go on after the desk has closed for the day */ CREDIT = 660; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', today = () => Math.floor(Date.now() / 864e5);
 export interface Who { id: number; /** room they are in, and whether it is theirs */ room: string; host: boolean; /** lets a host who dropped off claim the same room */ key: string; playing: boolean; /** their match goes through here */ relay: boolean;
-  /** in a public room, and the room itself if it is theirs */ open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: 'tdm' | 'ffa'; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number }
+  /** in a public room, and the room itself if it is theirs */ /** a public host: when it was last asked if it is there, and when it last said so */ asked?: number; well?: number; open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: 'tdm' | 'ffa'; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number }
 
 export class Desk {
   readonly who = new Map<Socket, Who>(); private readonly pub: Public; private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
@@ -64,7 +64,7 @@ export class Desk {
     } else if (m?.t === 'sig') { const to = w.host ? this.find(m.to) : this.hostOf(w.room), t = to && this.who.get(to); if (to && t && w.room && t.room === w.room) this.say(to, { t: 'sig', from: w.id, d: m.d });
     } else if (m?.t === 'relay') { if (w.host || !w.room || (w.open && !this.pub.viaDesk)) return; if (this.relayFull) return this.say(s, { t: 'no', why: 'relay' }); this.keep(s, { ...w, relay: true }); this.say(s, { t: 'relay' }); this.say(this.hostOf(w.room), { t: 'relay', from: w.id });
     } else if (m?.t === 'kick') { if (!w.host) return; const g = this.find(m.to), v = g && this.who.get(g); if (g && v?.room === w.room) this.leave(g, v, 'gone');
-    } else if (m?.t === 'find') this.pub.find(s, w, m); else if (m?.t === 'state') this.pub.news(s, w, m); else if (m?.t === 'lost') this.pub.lost(s, w, m); else if (m?.t === 'back') this.pub.back(s, w, m); else if (m?.t === 'bytes') this.pub.settle(s, Number(m.n) || 0);
+    } else if (m?.t === 'find') this.pub.find(s, w, m); else if (m?.t === 'state') this.pub.news(s, w, m); else if (m?.t === 'lost') this.pub.lost(s, w, m); else if (m?.t === 'well') this.pub.well(s, w); else if (m?.t === 'back') this.pub.back(s, w, m); else if (m?.t === 'bytes') this.pub.settle(s, Number(m.n) || 0);
     else if (m?.t === 'leave') this.leave(s, w); else if (m?.t === 'play') { if (w.playing !== !!m.on) { this.keep(s, { ...w, playing: !!m.on }); this.count(); } }
   }
   leave(s: Socket, w: Who, why = '') { if (!w.room) return; if (w.open) { this.pub.settle(s); w = this.who.get(s)!; }

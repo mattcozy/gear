@@ -39,12 +39,20 @@ describe('public matches', () => {
     const f = await front(), P: S_[] = []; for (const fit of [9, 2, 8, 5]) { const s = await f.come(); P.push(s); await f.find(s, { fit }); } const hosts = () => [...f.D.who.values()].filter((w) => w.host), code = f.last(P[0], 'open').code, id = (s: S_) => f.D.who.get(s as never)!.id;
     f.say(P[0], { t: 'leave' }); await f.tick(); expect(hosts()).toHaveLength(1); expect(f.last(P[2], 'boss').code).toBe(code); expect(f.last(P[1], 'door').by).toBe(id(P[2])); expect(f.last(P[3], 'door').by).toBe(id(P[2])); vi.advanceTimersByTime(5000);
     // one voice of two is only their own line. Two are enough
-    f.say(P[1], { t: 'lost', of: id(P[2]) }); expect(f.last(P[1], 'stay')).toBeDefined(); expect(f.last(P[2], 'moved')).toBeUndefined(); f.say(P[3], { t: 'lost', of: id(P[2]) }); await f.tick(); expect(f.last(P[2], 'moved')).toBeDefined(); expect(f.last(P[3], 'boss')).toBeDefined(); expect(hosts()).toHaveLength(1);
+    f.say(P[1], { t: 'lost', of: id(P[2]) }); expect(f.last(P[2], 'well')).toBeDefined(); expect(f.last(P[1], 'stay')).toBeUndefined(); vi.advanceTimersByTime(1500); f.say(P[1], { t: 'lost', of: id(P[2]) }); expect(f.last(P[1], 'stay')).toBeDefined(); expect(f.last(P[2], 'moved')).toBeUndefined(); f.say(P[3], { t: 'lost', of: id(P[2]) }); await f.tick(); expect(f.last(P[2], 'moved')).toBeDefined(); expect(f.last(P[3], 'boss')).toBeDefined(); expect(hosts()).toHaveLength(1);
     // they asked to come back to it before they heard
     f.say(P[3], { t: 'join', code }); expect(f.last(P[3], 'no')).toBeUndefined(); expect(hosts()[0].id).toBe(id(P[3]));
     // word about the host before this one changes nothing
     f.say(P[1], { t: 'lost', of: id(P[2]) }); f.say(P[1], { t: 'lost', of: id(P[2]) }); expect(hosts()[0].id).toBe(id(P[3])); f.say(P[2], { t: 'host', key: 'key-2-0000', code, pub: { v: 18 } }); expect(hosts()).toHaveLength(1); vi.advanceTimersByTime(5000);
     f.D.webSocketClose(P[3] as never); expect(f.last(P[1], 'hostgone')).toBeDefined(); const thief = await f.come(); f.say(thief, { t: 'host', key: 'thief-thief-1', code, pub: { v: 18 } }); expect(f.last(thief, 'moved')).toBeDefined(); expect(hosts()).toHaveLength(0); f.say(P[1], { t: 'lost', of: 1 }); await f.tick(); expect(hosts()).toHaveLength(1); expect(f.last(P[1], 'boss')).toBeDefined();
+  });
+  it('a host that still answers is never replaced, however many say they lost it', async () => {
+    const f = await front(), P: S_[] = []; for (const fit of [9, 2, 8]) { const s = await f.come(); P.push(s); await f.find(s, { fit }); } const [h, a, b] = P, id = f.D.who.get(h as never)!.id, lost = (s: S_) => f.say(s, { t: 'lost', of: id });
+    for (let k = 0; k < 4; k++) { const asked = h.got.filter((m) => m.t === 'well').length; lost(a); lost(b); if (h.got.filter((m) => m.t === 'well').length > asked) f.say(h, { t: 'well' }); vi.advanceTimersByTime(1500); } expect(f.last(h, 'moved')).toBeUndefined(); expect(f.last(a, 'stay')).toBeDefined(); expect([a, b].some((s) => f.last(s, 'boss'))).toBe(false); f.say(a, { t: 'join', code: f.last(h, 'open').code }); await f.tick(); expect(f.last(a, 'door').by).toBe(id);
+    // it stops answering: now their word counts
+    vi.advanceTimersByTime(6000); lost(a); lost(b); expect(f.last(h, 'moved')).toBeUndefined(); vi.advanceTimersByTime(1500); lost(a); lost(b); await f.tick(); expect(f.last(h, 'moved')).toBeDefined(); expect([...f.D.who.values()].filter((w) => w.host)).toHaveLength(1);
+    // a guest can't answer for the host
+    const n = f.last(b, 'boss') ? a : b; f.say(n, { t: 'well' }); expect(f.D.who.get(n as never)!.well).toBeUndefined();
   });
   it('closes long before the free relay runs out, and counts the worst when nobody says', async () => {
     const day = Math.floor(Date.now() / 864e5), f = await front(ENV, { relayed: { [day - 40]: 900 * GB, [day - 20]: (MONTH.stop - 1) * GB } }), a = await f.come(), b = await f.come(); await f.find(a); await f.find(b); f.say(b, { t: 'bytes', n: 5e8 }); expect(f.last(b, 'shut')).toBeUndefined();

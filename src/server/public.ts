@@ -12,6 +12,8 @@ export const RATE = { guest: { least: 5000, worst: 25000 }, host: { least: 3500,
 export const LIMIT = { find: 60, open: 10, lend: 60, people: 16, span: 6e5 } as const;
 /** seconds a relay pass lasts. Longer than anybody stays, short enough that a copied one is soon worthless */
 const PASS = 7200, SILENT = 420;
+/** a host that answered this lately is well, and one that has said nothing for this long after being asked is not. Milliseconds */
+const WELL = 4000, ANSWER = 1200;
 /** what a host says about its room, for the list */
 export interface Pub { v: number; mode: 'tdm' | 'ffa'; map: string; live: boolean; /** when its match ends */ ends: number; /** people who could not get in */ bad: number }
 export interface Where { c: string; colo: string; lat: number; lon: number }
@@ -66,10 +68,16 @@ export class Public {
 
   /* ---------- a host's own news, and a new host ---------- */
   news(s: Socket, w: Who, m: any) { if (!w.host || !w.pub) return; this.d.keep(s, { ...w, pub: { ...w.pub, map: String(m.map ?? '').slice(0, 20), live: !!m.live, ends: Date.now() + num(m.left, 0, 7200) * 1000, bad: 0 } }); }
-  /** Someone can't hear their host any more. One person's word is only about their own line; when the host is gone from here too, or most say so, somebody else takes over. */
+  /** Someone can't hear their host any more. The host is asked first: while it still answers here it is never replaced, and whoever lost it is let in again. When it is gone from here too, or silent and most say so, somebody else takes over. */
   lost(s: Socket, w: Who, m: any) {
     if (w.host || !w.room || !w.open) return; const h = this.d.hostOf(w.room), H = h && this.d.who.get(h); if (h && H && H.id !== m.of) return void this.seat(s, w, h); const now = Date.now(); this.d.keep(s, { ...w, lost: now });
-    const G = this.d.guests(w.room), n = G.filter(([, g]) => now - (g.lost ?? 0) < 8000).length; if (!h || n * 2 > G.length) return this.elect(w.room); this.d.say(s, { t: 'stay' });
+    const G = this.d.guests(w.room), n = G.filter(([, g]) => now - (g.lost ?? 0) < 8000).length; if (!h || !H) return this.elect(w.room); if (now - (H.well ?? 0) < WELL) return this.d.say(s, { t: 'stay' });
+    // not a word from it since it was asked. They ask again every second and a half
+    const asked = H.asked ?? 0; if (asked > (H.well ?? 0) && now - asked >= ANSWER && now - asked < 10000) { if (n * 2 > G.length) return this.elect(w.room); return this.d.say(s, { t: 'stay' }); }
+    if (now - asked >= ANSWER) { this.d.keep(h, { ...H, asked: now }); this.d.say(h, { t: 'well' }); }
+  }
+  /** the host answers */
+  well(s: Socket, w: Who) { if (w.host && w.pub) this.d.keep(s, { ...w, well: Date.now() });
   }
   /** One place decides, one step at a time, so there is never more than one host. Playing people first, then the best device, then whoever has been here longest. */
   elect(room: string) {
