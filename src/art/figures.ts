@@ -33,12 +33,12 @@ export class Figure {
   private phase = 0; private crouch = 0; private slide = 0; private run = 0; private air = 0; private speed = 0; private mx = 0; private mz = 0; private hurt = 0;
   /** 1 = rifle held across the chest, standing easy (the menu) */
   ready = 0;
-  flinch() { this.hurt = 1; }
+  private fed = 0; flinch() { this.hurt = 1; }
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
     used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
     this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : p.rig >= 0 && p.kit.gear === 'ear' ? 1 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
-    this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);
+    this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);  this.fed += ((p.reload > 0 ? 0.8 : 0) - this.fed) * k(9);
     // movement direction as seen by the body, so strafing legs cross properly
     const lx = p.vx * cos - p.vz * sin, lz = p.vx * sin + p.vz * cos; if (sp > 0.3) { this.mx += (lx / sp - this.mx) * k(12); this.mz += (lz / sp - this.mz) * k(12); }
     const stride = 0.55 + this.speed * 0.13; this.phase += (this.speed * dt * Math.PI) / (stride * 1.25);
@@ -61,7 +61,7 @@ export class Figure {
     }
 
     // the rifle: shouldered, or carried across the chest while sprinting
-    const rn = Math.max(this.run, this.ready), two = !!p.weapon.parts?.includes('dual'), hold = holdOf(p.weapon.id), rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * (two ? 0.2 : 0.75);
+    const rn = Math.max(this.run, this.ready), two = !!p.weapon.parts?.includes('dual'), hold = holdOf(p.weapon.id), rl = p.weapon.shells ? this.fed : p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * (two ? 0.2 : 0.75);
     this.gunQuat.setFromEuler(EUL.set(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
     const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = two ? 0.19 : 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => vec(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = vec(0, -1, 0);
