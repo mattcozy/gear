@@ -9,7 +9,7 @@ import { sound } from './audio';
 import { EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { STREAKS, streakOf, type StreakId } from '../sim/streaks';
-import { HEALTH } from '../sim/tuning';
+import { HEALTH, LOCK } from '../sim/tuning';
 import { Q } from '../art/materials.js';
 import type { Act } from './onebutton';
 import { gunPicture, gunThumb } from '../art/gunpic';
@@ -131,8 +131,8 @@ export class Hud {
     for (const [k, e] of this.pics) e.classList.toggle('on', k === key); D.querySelector('.gun b')!.textContent = weapon; D.querySelector('.disc')!.innerHTML = gearIcon(G.id); D.querySelector('.has b')!.textContent = G.name;
   }
   /** points by the crosshair, medals under the score. Two medals at a time, the rest wait their turn. */
-  paid(medals: MedalId[]) {
-    this.paidSum = this.ptsT > 0.85 ? this.paidSum + KILL_POINTS : KILL_POINTS; this.pts.textContent = '+' + this.paidSum; this.ptsT = 1.1; if (medals.length) this.name.classList.remove('on'); this.pts.classList.remove('on'); void this.pts.offsetWidth; this.pts.classList.add('on');
+  paid(medals: MedalId[], points = KILL_POINTS * this.times) {
+    this.paidSum = this.ptsT > 0.85 ? this.paidSum + points : points; this.pts.textContent = '+' + this.paidSum; this.ptsT = 1.1; if (medals.length) this.name.classList.remove('on'); this.pts.classList.remove('on'); void this.pts.offsetWidth; this.pts.classList.add('on');
     for (const id of medals) { const at = this.shownMeds.findIndex((m) => m.id === id); if (at >= 0) this.dropMedal(at); if (!this.queue.includes(id)) this.queue.push(id); }
   }
   private dropMedal(i: number) { const [m] = this.shownMeds.splice(i, 1); this.badges.get(m.id)!.classList.remove('on'); }
@@ -143,6 +143,10 @@ export class Hud {
     while (this.queue.length && this.shownMeds.length < 2) { const id = this.queue.shift()!, e = this.badges.get(id)!; this.shownMeds.push({ id, t: 2.1 }); this.meds.append(e); e.classList.add('on'); }
   }
   private clearMedals() { this.queue = []; while (this.shownMeds.length) this.dropMedal(0); this.ptsT = 0; this.pts.classList.remove('on'); }
+  /** what this mode multiplies points by */
+  private times = 1; private worth(n: number) { if (n === this.times) return; this.times = n; for (const [id, e] of this.badges) e.querySelector('span')!.textContent = '+' + medalOf(id).points * n; }
+  /** a mode that draws on the radar too */
+  onRadar: ((g: CanvasRenderingContext2D, m: Match, me: Player, x: number, z: number, yaw: number) => void) | null = null;
   constructor(private gm: GameMap, private pad: HTMLElement) {
     const touch = pad;
     this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.hot, this.seat, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.spot, this.offerBox, this.box, this.hiss, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run off'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); } this.spot.children[2].addEventListener('pointerdown', (e) => { e.preventDefault(); this.onCancel(); });
@@ -175,7 +179,7 @@ export class Hud {
   empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number, far = false) { this.blips.set(p.id, { x: p.x, z: p.z, t: now, far }); }
-  reset(team: number, rules: Rules) { this.newMatch = true; this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
+  reset(team: number, rules: Rules) { this.newMatch = true; this.worth(rules.mode === 'lockout' ? LOCK.pay : 1); this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = rules.mode === 'ffa'; this.score.style.display = this.tdm && rules.mode !== 'lockout' ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
   scope(on: boolean, gun = '') { this.lens.classList.toggle('on', on); if (on && this.lens.dataset.gun !== gun) this.lens.dataset.gun = gun; }
   count(n: number) { if (n === this.counted) return; this.counted = n; this.timer.textContent = n > 0 ? String(n) : ''; if (n > 0 && n < 4) sound.tick(); }
   result(t: string, m: Match, me: Player) { this.say('', 0); this.clearMedals(); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }
@@ -231,6 +235,6 @@ export class Hud {
       // a satellite sees past the edge of the radar: those further off sit on its rim
       let X = b.x, Z = b.z, r = 1.05; if (b.far) { const c = Math.cos(yaw), s = Math.sin(yaw), u = (X - x) * c - (Z - z) * s, v = (X - x) * s + (Z - z) * c, q = Math.min(1, 16 / Math.abs(u || 1e-6), (v < 0 ? 18 : 14) / Math.abs(v || 1e-6)); if (q < 1) { X = x + (u * c + v * s) * q; Z = z + (-u * s + v * c) * q; r = 0.8; } }
       dot(X, Z, '#ff5a2e', Math.min(1, a * 1.6), r); }
-    g.restore(); g.save(); g.translate(px / 2, px * 0.56); g.scale(k, k); g.fillStyle = '#f4f2ea'; g.beginPath(); g.moveTo(0, -1.35); g.lineTo(0.95, 1.05); g.lineTo(0, 0.5); g.lineTo(-0.95, 1.05); g.fill(); g.restore();
+    this.onRadar?.(g, match, me, x, z, yaw); g.restore(); g.save(); g.translate(px / 2, px * 0.56); g.scale(k, k); g.fillStyle = '#f4f2ea'; g.beginPath(); g.moveTo(0, -1.35); g.lineTo(0.95, 1.05); g.lineTo(0, 0.5); g.lineTo(-0.95, 1.05); g.fill(); g.restore();
   }
 }

@@ -15,6 +15,8 @@ import tubes from '../audio/tube.json';
 import tubesUrl from '../audio/tube.m4a?url';
 import four from '../audio/four.json';
 import fourUrl from '../audio/four.m4a?url';
+import lock from '../audio/lock.json';
+import lockUrl from '../audio/lock.m4a?url';
 import { fetchTape, openTape } from './tape';
 import type { Vec3 } from '../sim/solid';
 
@@ -54,10 +56,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
@@ -91,7 +93,11 @@ const DEVICES: Record<string, [reach: number, wet: number, gain: number, wander?
   foam_toss: [16, 0.02, 0.7], foam_grow: [36, 0.12, 0.95], foam_hit: [30, 0.06, 0.8, 0.09], foam_down: [40, 0.2, 1], arm_shot: [60, 0.16, 0.62, 0.05], arm_servo: [14, 0.02, 0.42, 0.12], arm_fold: [16, 0.03, 0.7], winch_fire: [52, 0.14, 0.95, 0.03], winch_stop: [36, 0.1, 0.9, 0.03], winch_free: [34, 0.08, 0.8, 0.03], winch_miss: [10, 0.02, 0.7, 0.03], smoke_pop: [48, 0.2, 0.9, 0.03],
 };
 
+/** Lockout: how far each carries, how much of the place answers, how loud */
+const LOCKS: Record<string, [reach: number, wet: number, gain: number]> = { key: [22, 0.08, 0.75], drop: [30, 0.12, 0.8], in: [34, 0.15, 0.85], work: [27, 0.1, 0.5], undo: [27, 0.1, 0.5], off: [26, 0.1, 0.7], lock: [90, 0.35, 0.9], beat: [44, 0.15, 0.6], slam: [130, 0.55, 1], open: [80, 0.3, 0.85], round: [1, 0.2, 0.6] };
 export const sound = {
+  /** without a place it is in your own ears. work and undo last a second: play them end to end */
+  lock(name: string, at?: Vec3, gain = 1, rate = 1) { const [reach, wet, loud] = LOCKS[name]; hit(near(at, reach, wet), 'lk_' + name, loud * gain, { wander: name === 'work' || name === 'undo' ? 0 : 0.015, rate }); },
   device(name: string, at?: Vec3, gain = 1) { const d = DEVICES[name]; if (d) hit(near(at, d[0], d[1]), name, d[2] * gain, { wander: d[3] ?? 0.02 }); },
   /** through a silencer: the same gun with its crack taken off, a short cough of gas, and the weight of the action slamming home */
   hush(gun: string, at?: Vec3) {

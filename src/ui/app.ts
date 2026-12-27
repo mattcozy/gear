@@ -10,8 +10,8 @@ import { setQuality, MAXL } from '../art/materials.js';
 import { view } from '../art/renderer';
 import { OPERATORS, operatorOf } from '../art/operators';
 import { MAPS, mapOf } from '../sim/maps';
-import { LIMITS, LOBBY, Lobby, type Member, type Mode, type Setup } from '../sim/lobby';
-import { FFA, TDM, type Match, type Rules } from '../sim/match';
+import { LIMITS, LOBBY, Lobby, rulesFor, type Member, type Mode, type Setup } from '../sim/lobby';
+import { type Match } from '../sim/match';
 import type { Player } from '../sim/player';
 import type { Summary } from '../sim/levels';
 import { matchBank, matchBegin, start as startProgress, whenChanged, type Gain } from '../client/progress';
@@ -129,7 +129,7 @@ function resultsScreen() {
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
-const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves' };
+const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves', lockout: 'Lockout' };
 const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.refresh(); return; } lobby?.arrange(S); };
 const rulesLine = (s: Setup) => `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
 function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); }
@@ -143,7 +143,7 @@ function publicScreen() {
 }
 function lobbyScreen() {
   if (room.pub) return publicScreen(); back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
-  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode === 'tdm' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
+  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode !== 'ffa' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
     right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch, room.list.length > 1 ? 'Everyone here goes in together.' : 'Bots fill the empty places.')] });
 }
 /** who is on each side. People stand out from bots, and empty places say so */
@@ -163,10 +163,10 @@ const loadoutSheet = () => {
 function matchSheet() {
   let side: 'map' | 'rules' = 'map'; const box = h('div', { class: 'setup' }), num = <K extends 'mates' | 'foes' | 'rivals' | 'minutes'>(label: string, k: K, opts: [number, string][], note = '') => seg(label, () => S[k], (v) => { S[k] = v; keepSetup(); }, opts, note), plain = (...n: number[]): [number, string][] => n.map((x) => [x, String(x)]);
   const paint = () => { box.dataset.side = side; repaint(box, tabs<'map' | 'rules'>([['map', 'Map'], ['rules', 'Rules']], side, (v) => { side = v; paint(); }), mapPick(() => S.map, (id) => { S.map = id; keepSetup(); }), h('div', { class: 'rules' },
-    seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all']], S.mode === 'ffa' ? 'Everyone for themselves.' : 'Your side against theirs.'),
-    seg('Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
+    seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all'], ['lockout', 'Lockout']], S.mode === 'ffa' ? 'Everyone for themselves.' : S.mode === 'lockout' ? 'Encrypt one server, or stop it. One life a round.' : 'Your side against theirs.'),
+    seg(S.mode === 'lockout' ? 'Rounds to win' : 'Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
     ...(room.hosting ? [seg('Fill with bots', () => (S.mode === 'ffa' ? S.rivals : S.foes && Math.max(S.mates + 1, S.foes)), (v) => { if (S.mode === 'ffa') S.rivals = v; else { S.foes = v; S.mates = Math.max(0, v - 1); } keepSetup(); }, S.mode === 'ffa' ? [[0, 'None'], [3, 'To 4'], [5, 'To 6'], [7, 'To 8']] : [[0, 'None'], [2, '2v2'], [3, '3v3'], [4, '4v4']], 'Bots take the places your friends don’t.')] : S.mode === 'ffa' ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Bots with you', 'mates', plain(0, 1, 2, 3)), num('Bots against you', 'foes', plain(0, 1, 2, 3, 4))]),
-    seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy'], ['normal', 'Normal']], 'Easy bots earn 75% of the points.'), num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']]))); };
+    seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy'], ['normal', 'Normal']], 'Easy bots earn 75% of the points.'), ...(S.mode === 'lockout' ? [] : [num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']])]))); };
   paint(); modal('Match setup', [box], draw, { cls: 'wide setting-up' });
 }
 
@@ -176,7 +176,7 @@ let loads = 0;
 const showLoading = (map: string) => { closeSheets(); root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, rulesLine(room.setup && room.status !== 'off' ? room.setup : S)), h('em', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {}; };
 function startMatch() {
   if (room.hosting) return room.go();
-  const L = lobby!, map = S.map, rules: Rules = { ...(S.mode === 'ffa' ? FFA : TDM), limit: S.limit[S.mode], seconds: S.minutes ? S.minutes * 60 : Infinity }; L.arrange(S); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; });
+  const L = lobby!, map = S.map, rules = rulesFor(S); L.arrange(S); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; });
   const begin = () => { screen = 'match'; root.replaceChildren(); root.className = ''; matchBegin(); game.hud.badge = career.myBadge(); game.begin({ map, rules, you: { name: profile.name, team: 0, kit: kit() }, others: L.members.slice(1), skill: S.skill, targets: false }); };
   // building a map takes a moment, so put its picture up first and let the screen draw it
   screen = 'loading'; showLoading(map);
@@ -193,7 +193,7 @@ game.whenOver((m, me) => {
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume; const { match: m } = game.state();
-  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting && !room.pub ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
+  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), m.lock ? 'Changes arrive at the start of the next round.' : 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting && !room.pub ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
 const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.status !== 'off') room.leave(); lobby = null; last = null; game.end(); go('menu', 'play'); };

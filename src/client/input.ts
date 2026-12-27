@@ -4,8 +4,8 @@ import { actionIcon } from '../ui/icons';
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
 export type Device = 'touch' | 'mouse' | 'pad';
-export interface Wish { lookX: number; lookY: number; forward: number; right: number; jump: boolean; sprint: boolean; aim: boolean; fire: boolean; equip: boolean }
-export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee' | 's1' | 's2' | 's3' | 's4' | 'cheap' | 'best';
+export interface Wish { lookX: number; lookY: number; forward: number; right: number; jump: boolean; sprint: boolean; aim: boolean; fire: boolean; equip: boolean; /** Lockout: hands on a server */ use: boolean }
+export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee' | 's1' | 's2' | 's3' | 's4' | 'cheap' | 'best' | /** while you watch a teammate */ 'next' | 'eyes';
 
 const el = (cls: string, label = '', parent: HTMLElement | null = null) => { const e = document.createElement('button'); e.type = 'button'; e.tabIndex = -1; e.className = cls; e.innerHTML = label; parent?.append(e); return e; };
 
@@ -20,17 +20,17 @@ export class Input {
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
   private padBoard = false; tapBoard = false;
   private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; private mouseAim = false; private fresh = false;
-  private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private touchAct = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
+  private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private touchAct = false; private touchUse = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
   private padSprint = false; private padWas: boolean[] = []; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
   onLockLost: () => void = () => {};
 
   constructor(private surface: HTMLElement) {
-    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
+    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee', Space: 'eyes', ArrowRight: 'next' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release()); /* a controller that ran flat or was unplugged pauses, like a console does */ addEventListener('gamepaddisconnected', () => { if (this.active && this.device === 'pad') this.onLockLost(); });
     // a controller that drops out mid-match lets go of everything and pauses, so nothing it held stays held
     addEventListener('gamepaddisconnected', () => { if (this.device !== 'pad') return; this.release(true); this.padWas = []; if (this.active) this.onLockLost(); });
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
-    surface.addEventListener('mousedown', (e) => { if (!this.active || TOUCH) return; if (!this.locked) { if (!this.free) { this.lock(); return; } } this.device = 'mouse'; if (e.button === 0) this.mouseFire = true; if (e.button === 2) this.mouseAim = true; });
+    surface.addEventListener('mousedown', (e) => { if (!this.active || TOUCH) return; if (!this.locked) { if (!this.free) { this.lock(); return; } } this.device = 'mouse'; if (e.button === 0) { this.mouseFire = true; this.pressed.add('next'); } if (e.button === 2) this.mouseAim = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseFire = false; if (e.button === 2) this.mouseAim = false; });
     // the first reading after the mouse locks can be a huge fake jump
     document.addEventListener('pointerlockchange', () => { if (this.locked) { this.fresh = this.everLocked = true; this.lockTries = 0; } else if (this.active && !TOUCH) this.onLockLost(); });
@@ -46,7 +46,7 @@ export class Input {
   unlock() { if (this.locked) document.exitPointerLock(); }
 
   /** let go of everything: used on death, on pause and when the window loses focus */
-  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAct = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
+  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAct = this.touchUse = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
   /** a new life starts from the hip. A held aim button has to be let go first. */
   stopAiming() { this.touchAim = false; this.aimBtn?.classList.remove('on'); this.blockAim = true; }
   /** tests only */
@@ -57,10 +57,10 @@ export class Input {
   take(p: Press) { return this.pressed.delete(p); }
 
   poll(dt: number, scale: number): Wish {
-    const w: Wish = { lookX: 0, lookY: 0, forward: 0, right: 0, jump: false, sprint: false, aim: false, fire: false, equip: false }, K = this.keys, on = (c: string) => K.has(c), inv = settings.invert ? -1 : 1;
+    const w: Wish = { lookX: 0, lookY: 0, forward: 0, right: 0, jump: false, sprint: false, aim: false, fire: false, equip: false, use: false }, K = this.keys, on = (c: string) => K.has(c), inv = settings.invert ? -1 : 1;
     if (!this.active) { this.mx = this.my = 0; this.readPad(w, dt, scale, true); return w; }
     w.forward = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0); w.right = (on('KeyD') || on('ArrowRight') ? 1 : 0) - (on('KeyA') || on('ArrowLeft') ? 1 : 0);
-    w.jump = on('Space'); w.equip = on('KeyG') || on('KeyE') || this.touchEquip; w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; let aim = this.mouseAim;
+    w.jump = on('Space'); w.equip = on('KeyG') || on('KeyE') || this.touchEquip; w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; w.use = on('KeyF') || this.touchUse; let aim = this.mouseAim;
     if (TOUCH) { const s = this.stick; if (s.on) { w.forward = -s.sy; w.right = s.sx; if (s.sy < -0.93 && Math.abs(s.sx) < 0.5) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
     if (this.free && this.device === 'mouse') { const e = (v: number) => (v < 0.03 ? -1 : v > 0.97 ? 1 : 0); this.mx += e(this.cx) * 1.9 * dt; this.my += e(this.cy) * 0.9 * dt; }
     w.lookX = this.mx * settings.sens * scale; w.lookY = this.my * settings.sens * scale * inv; this.mx = this.my = 0;
@@ -77,7 +77,7 @@ export class Input {
     if (!menu) {
       if (lx || ly) { w.forward = -ly; w.right = lx; } if (hit(10)) this.padSprint = true; if (-ly < 0.4) this.padSprint = false; w.sprint ||= this.padSprint;
       const full = Math.hypot(rx, ry) > 0.97 ? 1.25 : 1; w.lookX += rx * 3.3 * full * dt * settings.sens * scale; w.lookY += ry * 2.3 * dt * settings.sens * scale * (settings.invert ? -1 : 1);
-      w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (hit(3)) this.pressed.add('swap'); this.padBoard = b(8) || b(12); if (hit(14)) this.pressed.add('cheap'); if (hit(15)) this.pressed.add('best'); if (hit(4)) this.pressed.add('gear'); if (b(5)) w.equip = true;
+      w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (b(2)) w.use = true; if (hit(7)) this.pressed.add('next'); if (hit(0)) this.pressed.add('eyes'); if (hit(3)) this.pressed.add('swap'); this.padBoard = b(8) || b(12); if (hit(14)) this.pressed.add('cheap'); if (hit(15)) this.pressed.add('best'); if (hit(4)) this.pressed.add('gear'); if (b(5)) w.equip = true;
     }
     if ((hit(9) || hit(13)) && !menu) this.pressed.add('pause'); const aim = b(6); this.padWas = g.buttons.map((_, i) => b(i)); return !menu && aim;
   }
@@ -91,7 +91,7 @@ export class Input {
     this.fingers.set(id, { kind: 'stick', x, y }); Object.assign(this.stick, { on: true, x, y, sx: 0, sy: 0 }); this.base.classList.add('held'); this.base.style.left = x + 'px'; this.base.style.top = y + 'px';
   }
   private down(id: number | string, x: number, y: number, target: Element | null, fresh: boolean) {
-    const b = fresh ? this.buttons.find((q) => target && q.node.contains(target)) : undefined; this.device = 'touch';
+    if (fresh) this.pressed.add('next'); const b = fresh ? this.buttons.find((q) => target && q.node.contains(target)) : undefined; this.device = 'touch';
     if (b) { this.fingers.set(id, { kind: 'button', x, y, b }); b.node.classList.add('down'); b.press(); }
     else if (x < innerWidth * 0.42 && !this.lookOnly) this.grabStick(id, x, y); else this.fingers.set(id, { kind: [...this.fingers.values()].some((f) => f.kind === 'look') ? 'idle' : 'look', x, y });
   }
@@ -145,13 +145,13 @@ export class Input {
     this.aimBtn = button('aim', 'Aim', actionIcon('aim'), () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
     const jump = button('jump', 'Jump', actionIcon('jump'), () => { this.touchJump = true; }, () => { this.touchJump = false; }); button('crouch', 'Slide or crouch', actionIcon('slide'), tap('crouch'));
     const gear = button('gear', 'GEAR', '', tap('gear')), equip = button('equip', 'Equipment', '', () => { this.touchEquip = true; }, () => { this.touchEquip = false; }), knife = button('knife', 'Knife', actionIcon('knife'), tap('melee'));
-    const act = button('act', 'Action', '', () => { this.touchAct = true; }, () => { this.touchAct = false; });
+    const act = button('act', 'Action', '', () => { this.touchAct = true; }, () => { this.touchAct = false; }), use = button('use', 'Use the server', '', () => { this.touchUse = true; }, () => { this.touchUse = false; });
     // one plate, two buttons: the gun's name swaps, its rounds reload
     const plate = document.createElement('div'); plate.className = 'plate'; P.append(plate);
     const swap = button('swap', 'Swap guns', '', tap('swap'), undefined, plate), reload = button('reload', 'Reload', '<b></b><i></i>', tap('reload'), undefined, plate);
-    button('pause', 'Pause', '<span></span><span></span>', tap('pause')); this.btn = { act, jump, gear, equip, knife, swap, reload };
+    button('pause', 'Pause', '<span></span><span></span>', tap('pause')); this.btn = { act, use, jump, gear, equip, knife, swap, reload };
   }
 }
-export type TouchButtons = Record<'act' | 'jump' | 'gear' | 'equip' | 'knife' | 'swap' | 'reload', HTMLElement>;
+export type TouchButtons = Record<'act' | 'use' | 'jump' | 'gear' | 'equip' | 'knife' | 'swap' | 'reload', HTMLElement>;
 interface Btn { node: HTMLElement; press: () => void; lift: () => void }
 interface Finger { kind: 'stick' | 'look' | 'button' | 'idle'; x: number; y: number; b?: Btn; /** when it last moved */ t?: number }

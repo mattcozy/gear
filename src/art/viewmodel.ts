@@ -38,6 +38,8 @@ export class ViewModel {
   /** between matches: keep the guns you came with and the last few you held, and free the rest. One is as heavy as a soldier */
   forget(most = 4) { for (const [k, h] of this.guns) { if (this.guns.size <= most) break; if (h === this.now) continue; for (const g of [h.gun, h.twin?.gun]) if (g) { g.removeFromParent(); g.traverse((o) => (o as T.Mesh).geometry?.dispose()); } this.guns.delete(k); } }
   /** bring a weapon into your hands. Each one is built the first time and kept. */
+  /** is this gun built already? */
+  holds(w: Weapon) { return this.guns.has(w.id + w.camo + '|' + (w.parts ?? []).join('+')); }
   hold(id: string, camo: Camo, parts?: readonly PartId[]) {
     // without a list of parts, whichever one you already have with that finish
     const bare = id + camo; if (!parts) { if (this.now && this.guns.get(this.key) === this.now && this.key.startsWith(bare + '|')) return; const had = [...this.guns.keys()].reverse().find((k) => k.startsWith(bare + '|')); if (had) parts = (had.split('|')[1] || '').split('+').filter(Boolean) as PartId[]; }
@@ -112,7 +114,7 @@ export class ViewModel {
     if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
     if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
     if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
-    this.slung += ((p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
+    this.slung += ((p.using > 0 || p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;

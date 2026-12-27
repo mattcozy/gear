@@ -74,7 +74,7 @@ describe('Lockout: the key', () => {
     const g = setup(); g.live(); const p = g.holder(), mate = g.side(true).find((q) => q !== p)!, d = g.side(false)[0], at = { x: p.x, z: p.z }; g.kill(p); g.step(1); expect(g.L.key.who).toBe(-1); expect(Math.hypot(g.L.key.x - at.x, g.L.key.z - at.z)).toBeLessThan(0.01); expect(g.said('drop')).toHaveLength(1);
     Object.assign(d, at); g.step(2); expect(g.L.key.who).toBe(-1); Object.assign(d, { x: at.x + 5 }); Object.assign(mate, at); g.step(1); expect(g.L.key.who).toBe(mate.id); expect(g.said('key')).toHaveLength(1);
   });
-  it('drops when its carrier leaves, and never goes over an edge', () => { const g = setup(6, 'rise'); g.live(); const p = g.holder(); g.sec(0.2); const at = { x: p.x, z: p.z }; Object.assign(p, { y: -7, grounded: false }); g.step(2); expect(p.alive).toBe(false); expect(g.L.key.y).toBeGreaterThan(-3); expect(Math.hypot(g.L.key.x - at.x, g.L.key.z - at.z)).toBeLessThan(0.5); const h = setup(); h.live(); h.m.remove(h.holder()); h.step(1); expect(h.L.key.who).toBe(-1); });
+  it('drops when its carrier leaves, and never goes over an edge', () => { const g = setup(6, 'rise'); g.live(); const p = g.holder(); g.sec(0.2); const at = { x: p.x, z: p.z }; let x = -30, z = -30; while (g.m.space.floor(x, 0, z) > -6.5) { x += 1; if (x > 30) { x = -30; z += 1; } } Object.assign(p, { x, z, y: -5.9, grounded: false }); g.sec(0.6); expect(p.alive).toBe(false); expect(g.L.key.y).toBeGreaterThan(-3); expect(Math.hypot(g.L.key.x - at.x, g.L.key.z - at.z)).toBeLessThan(0.5); const h = setup(); h.live(); h.m.remove(h.holder()); h.step(1); expect(h.L.key.who).toBe(-1); });
 });
 
 describe('Lockout: sides', () => {

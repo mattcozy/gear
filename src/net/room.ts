@@ -1,8 +1,9 @@
 // Playing with friends. This is the whole interface the screens need: host, join, leave, who is here, how it is going, and how many are online.
 import { MAPS, mapOf } from '../sim/maps';
-import { FFA, TDM, type GameEvent, type Rules } from '../sim/match';
+import { type GameEvent, type Rules } from '../sim/match';
 import type { MatchSheet } from '../sim/medals';
-import { SETUP, type Mode, type Setup } from '../sim/lobby';
+import { SETUP, rulesFor, type Mode, type Setup } from '../sim/lobby';
+import { SITES } from '../sim/sites';
 import type { Kit } from '../sim/kit';
 import { TICK } from '../sim/tuning';
 import { NetClient } from './client';
@@ -163,7 +164,7 @@ export class Room {
   }
   /** the host starts the match for everyone in the lobby */
   go() {
-    if (!this.hosting || !this.setup || !this.me) return; this.stopEngine(); if (this.pub) this.deal(); const S = this.setup, rules: Rules = { ...(S.mode === 'ffa' ? FFA : TDM), limit: S.limit[S.mode], seconds: S.minutes ? S.minutes * 60 : Infinity }, here = [...this.peers.values()].filter((p) => p.seat >= 0 && p.pipe).sort((a, b) => a.seat - b.seat), people = [{ me: this.me, team: this.hostTeam }, ...here]; this.held.clear(); this.tickets.clear(); this.mapReady.clear();
+    if (!this.hosting || !this.setup || !this.me) return; this.stopEngine(); if (this.pub) this.deal(); const S = this.setup, rules = rulesFor(S), here = [...this.peers.values()].filter((p) => p.seat >= 0 && p.pipe).sort((a, b) => a.seat - b.seat), people = [{ me: this.me, team: this.hostTeam }, ...here]; this.held.clear(); this.tickets.clear(); this.mapReady.clear();
     const E = (this.engine = new Engine(S.map, rules, arrange(people.map((p) => ({ name: p.me.name, team: p.team })), S).map((a, i) => ({ ...a, op: people[i]?.me.op ?? '', kit: people[i]?.me.kit ?? null })), S.skill));
     this.wire(E);
     here.forEach((p, i) => { p.body = i + 1; p.ready = false; this.held.set(mark(p.key), i + 1); this.ticket(p.key, true); }); const seats = E.seats(); for (const p of here) this.post(p, { t: 'start', map: S.map, rules: wireRules(rules), seats, body: p.body, ticket: this.ticket(p.key) }); this.start(S.map, rules, seats, 0, this.ticket(this.key, true)); if (this.pub) this.tell({ t: 'state', ...this.news() });
@@ -195,7 +196,7 @@ export class Room {
 
   /* ---------- the match on this device ---------- */
   private start(map: string, rules: Rules, seats: Seat[], body: number, ticket: string) {
-    if (!MAPS.some((m) => m.id === map)) return; rules = { mode: rules.mode === 'ffa' ? 'ffa' : 'tdm', limit: rules.limit, seconds: rules.seconds ?? Infinity, warmup: rules.warmup }; this.stopClient(); this.body = body; this.sheet = null; this.seats = seats; this.ticketMine = ticket; this.began = performance.now(); this.moving = false; this.vote = null; this.idle = 0; clearTimeout(this.next_); this.instant = []; this.toHost = []; this.toMe = []; this.status = 'starting'; const send = (a: Uint8Array) => { if (this.hosting) this.toHost.push({ at: performance.now() + this.fair, a }); else this.peers.get(0)?.pipe?.fast(a); }, every = () => (this.hosting || this.peers.get(0)?.pipe?.kind !== 'desk' ? NET.every : NET.slow);
+    if (!MAPS.some((m) => m.id === map)) return; if (rules.mode === 'lockout' && !SITES[map]) return; rules = { mode: rules.mode === 'ffa' || rules.mode === 'lockout' ? rules.mode : 'tdm', limit: rules.limit, seconds: rules.seconds ?? Infinity, warmup: rules.warmup }; this.stopClient(); this.body = body; this.sheet = null; this.seats = seats; this.ticketMine = ticket; this.began = performance.now(); this.moving = false; this.vote = null; this.idle = 0; clearTimeout(this.next_); this.instant = []; this.toHost = []; this.toMe = []; this.status = 'starting'; const send = (a: Uint8Array) => { if (this.hosting) this.toHost.push({ at: performance.now() + this.fair, a }); else this.peers.get(0)?.pipe?.fast(a); }, every = () => (this.hosting || this.peers.get(0)?.pipe?.kind !== 'desk' ? NET.every : NET.slow);
     this.client = new NetClient(mapOf(map), rules, seats.map((s) => ({ ...s, kit: readKit(s.kit) })), body, send, { now: () => performance.now() * 0.06, every }); this.client.match.sheet = () => this.sheet ?? { seconds: 0, points: 0, kills: 0, medals: {}, minutes: [], won: false, draw: false }; this.onStart({ map, rules, seats, client: this.client, ticket }); this.onChange();
   }
   private people(seats: Seat[]) { if (this.pub) for (const s of seats) s.name = decent(readName(s.name)); this.seats = seats; this.client?.people(seats.map((s) => ({ ...s, kit: readKit(s.kit) }))); this.onSeats(seats); }
