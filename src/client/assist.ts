@@ -3,6 +3,7 @@ import { wrap, type Vec3 } from '../sim/solid';
 import type { Match } from '../sim/match';
 import { aimOf, eyeOf, type Player } from '../sim/player';
 import type { Device, Wish } from './input';
+import { near as nearness } from './look';
 
 interface Mark { key: string; yaw: number; pitch: number; off: number; dist: number; size: number; sliding: boolean }
 export class Assist {
@@ -30,15 +31,16 @@ export class Assist {
     if (device === 'mouse' || !me.alive) { this.reset(); return false; }
     const t = this.find(match, me); if (!t) { this.last = null; this.charge = Math.max(0, this.charge - dt * 3); return false; }
     const same = this.last && this.last.key === t.key, dYaw = same ? wrap(t.yaw - this.last!.yaw) : 0, dPitch = same ? t.pitch - this.last!.pitch : 0; this.last = { key: t.key, yaw: t.yaw, pitch: t.pitch };
-    const aimed = me.aim > 0.6, a = aimOf(me), near = t.off < t.size * 2.4 + 0.02, fade = 1 / (1 + t.dist / 11);
+    const aimed = me.aim > 0.6, a = aimOf(me), on = nearness(t.off, t.size * 1.3, t.size * 3 + 0.03), fade = 1 / (1 + t.dist / 11);
     if (device === 'pad') {
-      if (near) { const slow = aimed ? 0.55 : 0.68; w.lookX *= slow; w.lookY *= slow; }
+      const slow = 1 - (aimed ? 0.45 : 0.32) * on; w.lookX *= slow; w.lookY *= slow;
       // tracking only helps while you are doing something yourself
-      if (near && (w.lookX || w.lookY || w.forward || w.right)) { const k = (aimed ? 0.42 : 0.28) * Math.max(0.35, 1 - t.dist / 45); w.lookX -= dYaw * k; w.lookY -= dPitch * k; }
+      if (on > 0 && (w.lookX || w.lookY || w.forward || w.right)) { const k = (aimed ? 0.42 : 0.28) * Math.max(0.35, 1 - t.dist / 45) * on; w.lookX -= dYaw * k; w.lookY -= dPitch * k; }
       return false;
     }
-    if (t.off < 0.2) { const slow = aimed ? 0.6 : 0.7; w.lookX *= slow; w.lookY *= slow; }
-    const pull = Math.min(1, dt * 2.6 * fade * (aimed ? 1.5 : 1) * (t.off < 0.2 ? 1 : 0.45)); w.lookX -= wrap(t.yaw - a.yaw) * pull; w.lookY -= (t.pitch - a.pitch) * pull;
+    // dragging towards them is slowed as you arrive. Dragging away never is, and nothing pulls against it
+    const toYaw = wrap(a.yaw - t.yaw), toPitch = a.pitch - t.pitch, away = w.lookX * toYaw + w.lookY * toPitch < 0 && t.off > t.size; if (!away) { const slow = 1 - (aimed ? 0.4 : 0.3) * nearness(t.off, 0.08, 0.24); w.lookX *= slow; w.lookY *= slow; }
+    const pull = Math.min(1, dt * 2.6 * fade * (aimed ? 1.5 : 1) * (away ? 0.15 : 0.45 + 0.55 * nearness(t.off, 0.12, 0.26))); w.lookX -= wrap(t.yaw - a.yaw) * pull; w.lookY -= (t.pitch - a.pitch) * pull;
     if (!autoFire) { this.charge = 0; return false; }
     const window = aimed ? Math.min(0.045, t.size * 1.1) : Math.min(0.075, t.size * 1.5), need = aimed ? 0.25 : 0.4, moving = Math.hypot(w.forward, w.right) > 0.25 ? 1.7 : 1;
     // a slide or a sharp strafe shakes it off

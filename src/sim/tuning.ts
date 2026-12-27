@@ -7,18 +7,20 @@ export const MOVE = {
   crouch: 2.6,
   aim: 2.7,
   backwards: 0.85,
-  groundGrip: 14,
+  groundGrip: 18,
   /** getting up to speed, and easing down from one speed to a slower one, are softer than turning around, so moves run into each other */
-  startGrip: 12.5,
-  easeGrip: 8.5,
+  startGrip: 16,
+  easeGrip: 9.5,
+  /** and never slower than this many metres a second, every second, so you really arrive at a speed or a stop instead of creeping up on it */
+  snap: 16,
   /** Air control. 14 would match the ground, 2 would be almost none. */
   airGrip: 9,
   gravity: 17,
   jump: 6.1,
   /** a jump pressed this long before landing, or this long after leaving a ledge, still counts */
-  jumpBuffer: 0.15,
+  jumpBuffer: 0.2,
   /** any other press (fire, swap, reload, knife, equipment) made this long before you are free still counts */
-  pressBuffer: 0.15,
+  pressBuffer: 0.2,
   coyote: 0.09,
 
   /** seconds of sprint from full, wait before it refills, and seconds to refill */
@@ -37,7 +39,9 @@ export const MOVE = {
   /** how the speed goes: 1 is a straight line, more spends it early and glides out */
   slideEase: 1.5,
   /** how hard a slide leans towards where you look or push, and how fast it gets going */
-  slideSteer: 1.5,
+  slideSteer: 3,
+  /** pushing this far back against a slide stops it, once `slideGun` seconds have gone */
+  slideBrake: 0.5,
   slideGrip: 20,
   /** wait after a slide ends, however it ends, before the next one */
   slideCooldown: 0.2,
@@ -49,7 +53,7 @@ export const MOVE = {
   slideTired: 7.45,
   /** firing or aiming in a slide: 'ends' it once `slideGun` seconds have gone, 'waits' until it is over, or is 'free' for everyone. Evasion is always free. */
   slideFire: 'ends' as 'ends' | 'waits' | 'free',
-  slideGun: 0.3,
+  slideGun: 0.14,
 
   radius: 0.32,
   height: 1.78,
@@ -68,7 +72,15 @@ export const MOVE = {
   mantleMin: 0.5,
   mantleMax: 1.42,
   mantleReach: 0.55,
+  /** seconds for the highest one, and for a knee-high one */
   mantleTime: 0.26,
+  mantleQuick: 0.17,
+  /** how squarely you have to be pushing at a ledge to climb it: 1 is dead on, 0 is along it */
+  mantlePush: 0.64,
+  /** you come off the top at a run, a walk, or nearly still, whichever you are asking for */
+  mantleRun: 6.4,
+  mantleWalk: 4.6,
+  mantleStop: 0.8,
 } as const;
 
 export const HEALTH = { max: 100, regenWait: 4, regenRate: 40, respawn: 2, protection: 1.1 } as const;

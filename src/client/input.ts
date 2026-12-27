@@ -1,5 +1,6 @@
 // Touch, mouse and keyboard, and controllers, all turned into the same small set of wishes.
 import { settings } from './settings';
+import { FEEL, round, runs, StickLook } from './look';
 import { actionIcon } from '../ui/icons';
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
@@ -18,6 +19,7 @@ export class Input {
   active = false;
   /** hold to see the scoreboard */
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
+  private readonly rightStick = new StickLook(); private running = false;
   private padBoard = false; tapBoard = false;
   private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; /** pressed since the last frame. A quick tap can begin and end between two frames of a slow device, and still counts */ private quickFire = false; private quickJump = false; private mouseAim = false; private fresh = false;
   private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private touchAct = false; private touchUse = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
@@ -61,7 +63,7 @@ export class Input {
     if (!this.active) { this.mx = this.my = 0; this.readPad(w, dt, scale, true); return w; }
     w.forward = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0); w.right = (on('KeyD') || on('ArrowRight') ? 1 : 0) - (on('KeyA') || on('ArrowLeft') ? 1 : 0);
     w.jump = on('Space'); w.equip = on('KeyG') || on('KeyE') || this.touchEquip; w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; w.use = on('KeyF') || this.touchUse; let aim = this.mouseAim;
-    if (TOUCH) { const s = this.stick; if (s.on) { w.forward = -s.sy; w.right = s.sx; if (s.sy < -0.93 && Math.abs(s.sx) < 0.5) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
+    if (TOUCH) { const s = this.stick; if (s.on) { const [x, y] = round(s.sx, s.sy, FEEL.glassDead, FEEL.glassFull); w.forward = -y; w.right = x; if (this.running) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
     w.fire ||= this.quickFire; w.jump ||= this.quickJump; this.quickFire = this.quickJump = false;
     if (this.free && this.device === 'mouse') { const e = (v: number) => (v < 0.03 ? -1 : v > 0.97 ? 1 : 0); this.mx += e(this.cx) * 1.9 * dt; this.my += e(this.cy) * 0.9 * dt; }
     w.lookX = this.mx * settings.sens * scale; w.lookY = this.my * settings.sens * scale * inv; this.mx = this.my = 0;
@@ -72,12 +74,11 @@ export class Input {
   private readPad(w: Wish, dt: number, scale: number, menu: boolean): boolean {
     const g = navigator.getGamepads?.().find((q) => q && q.connected && q.mapping === 'standard') ?? navigator.getGamepads?.().find((q) => q?.connected); if (!g) return false;
     const b = (i: number) => !!g.buttons[i]?.pressed || (g.buttons[i]?.value ?? 0) > 0.35, hit = (i: number) => b(i) && !this.padWas[i];
-    const stick = (x: number, y: number, dead: number, curve: number) => { const l = Math.hypot(x, y); if (l < dead) return [0, 0]; const m = Math.min(1, (l - dead) / (0.96 - dead)) ** curve; return [(x / l) * m, (y / l) * m]; };
-    const [lx, ly] = stick(g.axes[0] ?? 0, g.axes[1] ?? 0, 0.16, 1), [rx, ry] = stick(g.axes[2] ?? 0, g.axes[3] ?? 0, 0.11, 1.7); const any = lx || ly || rx || ry || g.buttons.some((q) => q.pressed);
+    const [lx, ly] = round(g.axes[0] ?? 0, g.axes[1] ?? 0, FEEL.walkDead, FEEL.walkFull), [rx, ry] = this.rightStick.turn(g.axes[2] ?? 0, g.axes[3] ?? 0, dt); const any = lx || ly || rx || ry || g.buttons.some((q) => q.pressed);
     if (any) this.device = 'pad';
     if (!menu) {
       if (lx || ly) { w.forward = -ly; w.right = lx; } if (hit(10)) this.padSprint = true; if (-ly < 0.4) this.padSprint = false; w.sprint ||= this.padSprint;
-      const full = Math.hypot(rx, ry) > 0.97 ? 1.25 : 1; w.lookX += rx * 3.3 * full * dt * settings.sens * scale; w.lookY += ry * 2.3 * dt * settings.sens * scale * (settings.invert ? -1 : 1);
+      w.lookX += rx * settings.sens * scale; w.lookY += ry * settings.sens * scale * (settings.invert ? -1 : 1);
       w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (b(2)) w.use = true; if (hit(7)) this.pressed.add('next'); if (hit(0)) this.pressed.add('eyes'); if (hit(3)) this.pressed.add('swap'); this.padBoard = b(8) || b(12); if (hit(14)) this.pressed.add('cheap'); if (hit(15)) this.pressed.add('best'); if (hit(4)) this.pressed.add('gear'); if (b(5)) w.equip = true;
     }
     if ((hit(9) || hit(13)) && !menu) this.pressed.add('pause'); const aim = b(6); this.padWas = g.buttons.map((_, i) => b(i)); return !menu && aim;
@@ -104,7 +105,7 @@ export class Input {
       const s = this.stick, R = 46; let dx = x - s.x, dy = y - s.y; const l = Math.hypot(dx, dy), slack = R * 1.35;
       // the stick trails a thumb that wanders, so turning back always answers at once
       if (l > slack) { s.x = x - (dx / l) * slack; s.y = y - (dy / l) * slack; dx = x - s.x; dy = y - s.y; this.base.style.left = s.x + 'px'; this.base.style.top = s.y + 'px'; }
-      let u = dx / R, v = dy / R; const m = Math.hypot(u, v); if (m > 1) { u /= m; v /= m; } s.sx = Math.abs(u) < 0.12 ? 0 : u; s.sy = Math.abs(v) < 0.12 ? 0 : v; this.nub.style.transform = `translate(${u * 40}px,${v * 40}px)`; this.base.classList.toggle('sprint', settings.thumbs === 'one' ? -v > 0.55 && Math.abs(u) < -v : v < -0.93 && Math.abs(u) < 0.5);
+      let u = dx / R, v = dy / R; const m = Math.hypot(u, v); if (m > 1) { u /= m; v /= m; } s.sx = u; s.sy = v; this.running = runs(u, v, this.running); this.nub.style.transform = `translate(${u * 40}px,${v * 40}px)`; this.base.classList.toggle('sprint', settings.thumbs === 'one' ? -v > 0.55 && Math.abs(u) < -v : this.running);
     } else if (f.kind !== 'idle') {
       // with the one-button set, slow drags stay exact and a flick turns further, so looking behind you takes one swipe
       const now = performance.now(), dx = x - f.x, dy = y - f.y, v = Math.hypot(dx, dy) / Math.max(4, now - (f.t ?? now - 16)), k = settings.thumbs === 'one' ? 1 + Math.min(1.5, Math.max(0, v - 0.3) * 1.2) : 1; f.t = now; this.mx += dx * 0.0058 * k; this.my += dy * 0.0048 * Math.min(k, 1.4);
@@ -116,7 +117,7 @@ export class Input {
     if (f.kind === 'stick') this.dropStick();
     if (f.b && ![...this.fingers.values()].some((q) => q.b === f.b)) { f.b.node.classList.remove('down'); f.b.lift(); }
   }
-  private dropStick() { this.stick.on = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'sprint'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
+  private dropStick() { this.stick.on = this.running = false; this.stick.sx = this.stick.sy = 0; this.base.classList.remove('held', 'sprint'); this.base.style.left = this.base.style.top = ''; this.nub.style.transform = ''; }
   private lift() { for (const id of [...this.fingers.keys()]) this.up(id); }
 
   private buildTouch() {
