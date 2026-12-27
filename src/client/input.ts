@@ -19,18 +19,18 @@ export class Input {
   /** hold to see the scoreboard */
   get board() { return this.active && (this.keys.has('Tab') || this.padBoard || this.tapBoard); }
   private padBoard = false; tapBoard = false;
-  private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; private mouseAim = false; private fresh = false;
+  private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; /** pressed since the last frame. A quick tap can begin and end between two frames of a slow device, and still counts */ private quickFire = false; private quickJump = false; private mouseAim = false; private fresh = false;
   private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private touchAct = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
   private padSprint = false; private padWas: boolean[] = []; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
   onLockLost: () => void = () => {};
 
   constructor(private surface: HTMLElement) {
-    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
+    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { if (e.code === 'Space') this.quickJump = true; const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release()); /* a controller that ran flat or was unplugged pauses, like a console does */ addEventListener('gamepaddisconnected', () => { if (this.active && this.device === 'pad') this.onLockLost(); });
     // a controller that drops out mid-match lets go of everything and pauses, so nothing it held stays held
     addEventListener('gamepaddisconnected', () => { if (this.device !== 'pad') return; this.release(true); this.padWas = []; if (this.active) this.onLockLost(); });
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
-    surface.addEventListener('mousedown', (e) => { if (!this.active || TOUCH) return; if (!this.locked) { if (!this.free) { this.lock(); return; } } this.device = 'mouse'; if (e.button === 0) this.mouseFire = true; if (e.button === 2) this.mouseAim = true; });
+    surface.addEventListener('mousedown', (e) => { if (!this.active || TOUCH) return; if (!this.locked) { if (!this.free) { this.lock(); return; } } this.device = 'mouse'; if (e.button === 0) this.mouseFire = this.quickFire = true; if (e.button === 2) this.mouseAim = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseFire = false; if (e.button === 2) this.mouseAim = false; });
     // the first reading after the mouse locks can be a huge fake jump
     document.addEventListener('pointerlockchange', () => { if (this.locked) { this.fresh = this.everLocked = true; this.lockTries = 0; } else if (this.active && !TOUCH) this.onLockLost(); });
@@ -46,7 +46,7 @@ export class Input {
   unlock() { if (this.locked) document.exitPointerLock(); }
 
   /** let go of everything: used on death, on pause and when the window loses focus */
-  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAct = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
+  release(keepKeys = false) { if (!keepKeys) this.keys.clear(); this.lift(); this.pressed.clear(); this.quickFire = this.quickJump = this.mouseFire = this.mouseAim = this.touchFire = this.touchAct = this.touchEquip = this.touchJump = this.padSprint = this.padBoard = this.tapBoard = false; this.mx = this.my = 0; this.stopAiming(); }
   /** a new life starts from the hip. A held aim button has to be let go first. */
   stopAiming() { this.touchAim = false; this.aimBtn?.classList.remove('on'); this.blockAim = true; }
   /** tests only */
@@ -62,6 +62,7 @@ export class Input {
     w.forward = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0); w.right = (on('KeyD') || on('ArrowRight') ? 1 : 0) - (on('KeyA') || on('ArrowLeft') ? 1 : 0);
     w.jump = on('Space'); w.equip = on('KeyG') || on('KeyE') || this.touchEquip; w.sprint = on('ShiftLeft') || on('ShiftRight'); w.fire = this.mouseFire; let aim = this.mouseAim;
     if (TOUCH) { const s = this.stick; if (s.on) { w.forward = -s.sy; w.right = s.sx; if (s.sy < -0.93 && Math.abs(s.sx) < 0.5) w.sprint = true; } w.fire ||= this.touchFire; w.jump ||= this.touchJump; aim ||= this.touchAim; }
+    w.fire ||= this.quickFire; w.jump ||= this.quickJump; this.quickFire = this.quickJump = false;
     if (this.free && this.device === 'mouse') { const e = (v: number) => (v < 0.03 ? -1 : v > 0.97 ? 1 : 0); this.mx += e(this.cx) * 1.9 * dt; this.my += e(this.cy) * 0.9 * dt; }
     w.lookX = this.mx * settings.sens * scale; w.lookY = this.my * settings.sens * scale * inv; this.mx = this.my = 0;
     aim = this.readPad(w, dt, scale * 1, false) || aim; if (!aim) this.blockAim = false; w.aim = aim && !this.blockAim; return w;
@@ -141,9 +142,9 @@ export class Input {
     addEventListener('pointermove', (e) => { const f = this.fingers.get('mouse'); if (f && e.pointerType !== 'touch') this.slideTo(f, e.clientX, e.clientY); }); addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') this.up('mouse'); });
 
     const button = (cls: string, label: string, art: string, press: () => void, lift: () => void = () => {}, parent = P) => { const node = el('tb ' + cls, art, parent); node.setAttribute('aria-label', label); this.buttons.push({ node, press, lift }); return node; }, tap = (p: Press) => () => { this.pressed.add(p); };
-    button('fire', 'Fire', actionIcon('fire'), () => { this.touchFire = true; }, () => { this.touchFire = false; });
+    button('fire', 'Fire', actionIcon('fire'), () => { this.touchFire = true; this.quickFire = settings.thumbs !== 'one'; }, () => { this.touchFire = false; });
     this.aimBtn = button('aim', 'Aim', actionIcon('aim'), () => { this.touchAim = !this.touchAim; this.aimBtn.classList.toggle('on', this.touchAim); });
-    const jump = button('jump', 'Jump', actionIcon('jump'), () => { this.touchJump = true; }, () => { this.touchJump = false; }); button('crouch', 'Slide or crouch', actionIcon('slide'), tap('crouch'));
+    const jump = button('jump', 'Jump', actionIcon('jump'), () => { this.touchJump = this.quickJump = true; }, () => { this.touchJump = false; }); button('crouch', 'Slide or crouch', actionIcon('slide'), tap('crouch'));
     const gear = button('gear', 'GEAR', '', tap('gear')), equip = button('equip', 'Equipment', '', () => { this.touchEquip = true; }, () => { this.touchEquip = false; }), knife = button('knife', 'Knife', actionIcon('knife'), tap('melee'));
     const act = button('act', 'Action', '', () => { this.touchAct = true; }, () => { this.touchAct = false; });
     // one plate, two buttons: the gun's name swaps, its rounds reload

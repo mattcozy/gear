@@ -8,7 +8,7 @@ import { packParts } from '../sim/parts';
 import { gearOut, GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
 
 interface Queued { seq: number; c: Command; /** where they said this left them */ claim: null | { x: number; y: number; z: number; sum: number; fix: number } }
-interface Seat { p: Player; /** when they last did anything, and where they last looked */ busy: number; look: number; born: number; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
+interface Seat { p: Player; /** when they last did anything, and where they last looked */ busy: number; look: number; born: number; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; /** ticks until it may hurry again */ rest: number; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
 
 export class NetHost {
   tick = 0; private seats = new Map<number, Seat>(); private past: Map<number, Pose>[] = []; private count = 0; private snaps = 0;
@@ -21,7 +21,7 @@ export class NetHost {
     if (options.rewind !== false) match.past = (viewer, q, seen) => (this.seats.has(viewer.id) ? this.seenAt(q, seen) : q);
   }
   /** a player on another device. `send` must not wait or retry: a late picture is worth nothing. */
-  join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, busy: this.tick, look: 0, born: 0, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], claim: null, fix: 1, fixed: 0, wasAlive: false, stilled: -1, events: [], packets: 0, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
+  join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, busy: this.tick, look: 0, born: 0, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], rest: 0, claim: null, fix: 1, fixed: 0, wasAlive: false, stilled: -1, events: [], packets: NET.burst, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
   /** seconds since they last touched anything. Being put at a spawn turns their view, and that isn't them */
   idle(p: Player) { const s = this.seats.get(p.id); return s ? (this.tick - s.busy) / 60 : 0; }
   on(p: Player) { return this.seats.has(p.id); }
@@ -33,7 +33,7 @@ export class NetHost {
 
   /** a packet from a player. Nothing in it is trusted: it holds only buttons, and a guess that is checked. */
   receive(p: Player, a: Uint8Array) {
-    const s = this.seats.get(p.id), i = getInput(a); if (!s || !i || ++s.packets > 6) return; s.quiet = 0; if (i.heard > s.heard && i.heard <= this.tick) { s.heard = i.heard; s.events = s.events.filter((e) => e.tick > i.heard); } s.fixed = i.fix;
+    const s = this.seats.get(p.id), i = getInput(a); if (!s || !i || s.packets <= 0) return; s.packets--; s.quiet = 0; if (i.heard > s.heard && i.heard <= this.tick) { s.heard = i.heard; s.events = s.events.filter((e) => e.tick > i.heard); } s.fixed = i.fix;
     // A jump of more than two seconds is somebody whose line went quiet, or who was in before this match began to run. Pick them up from here: refusing them would leave them standing still for good
     if (i.seq > s.got + 120 && s.got > 0) { s.queue.length = 0; s.got = Math.max(s.got, i.seq - i.commands.length); s.low.length = 0; this.correct(s); }
     i.commands.forEach((c, k) => { const back = i.commands.length - 1 - k, seq = i.seq - back; if (seq <= s.got) return; c.seq = seq; c.seen = Math.max(1, Math.min(this.tick, i.view - back)); s.queue.push({ seq, c, claim: back === 0 ? { ...i.at, sum: i.sum, fix: i.fix } : null }); s.got = seq; });
@@ -50,9 +50,9 @@ export class NetHost {
   step(local: Map<number, Command>) {
     const all = new Map<number, Command | Command[]>(local);
     for (const [id, s] of this.seats) {
-      s.packets = 0; s.quiet++; s.credit = Math.min(NET.credit, s.credit + 1); let n = Math.min(1, s.queue.length); if (!s.queue.length && s.got) s.stats.late++;
-      // if commands have been waiting for a whole second there is more delay than this connection needs: run one extra
-      s.low.push(s.queue.length - n); if (s.low.length > 60) { s.low.shift(); if (Math.min(...s.low) > 0) { n++; s.low.length = 0; } } n = Math.min(n, Math.floor(s.credit)); s.credit -= n;
+      /* a page that stood still gets everything that came meanwhile at once, and losing half of that would pull people back */ s.packets = Math.min(NET.burst, s.packets + 3); s.quiet++; s.credit = Math.min(NET.credit, s.credit + 1); let n = Math.min(1, s.queue.length); if (!s.queue.length && s.got) s.stats.late++;
+      // Buttons that have been waiting all of the last half second are more delay than this line needs. One spare goes now and then; a pile, left by a page that stood still, goes at up to double speed
+      s.low.push(s.queue.length - n); if (s.low.length > 30) s.low.shift(); const spare = s.low.length < 30 ? 0 : Math.min(...s.low), pile = s.low.length < 8 ? 0 : Math.min(...s.low.slice(-8)); s.rest--; if (s.queue.length > n && ((pile > 3 && s.rest <= 0) || (spare > 0 && s.rest <= -30))) { n++; s.rest = pile > 8 ? 1 : 2; s.low = s.low.map((v) => v - 1); } n = Math.min(n, Math.floor(s.credit)); s.credit -= n;
       const run = s.queue.splice(0, n); if (run.length || !this.away(s.p)) all.set(id, run.map((q) => q.c)); s.stats.ran += n;
       s.claim = null; if (run.length) { const last = run[run.length - 1]; s.ran = last.seq; s.claim = last.claim; }
     }

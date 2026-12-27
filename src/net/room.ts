@@ -4,11 +4,11 @@ import { FFA, TDM, type GameEvent, type Rules } from '../sim/match';
 import type { MatchSheet } from '../sim/medals';
 import { SETUP, type Mode, type Setup } from '../sim/lobby';
 import type { Kit } from '../sim/kit';
-import { TICK } from '../sim/tuning';
 import { NetClient } from './client';
 import { Engine, type Saved } from './engine';
 import { decent } from './names';
 import { NET } from './wire';
+import { HostClock } from './pace';
 import { about, oops } from './oops';
 import { arrange, plain, readKit, readName, sane, sideFor, type Facts, type Guest, type Seat } from './people';
 
@@ -186,7 +186,7 @@ export class Room {
   /** the match runs on a worker's clock: a page's own timers slow down when it is not in front */
   private run() {
     let w: Worker | null = null; try { w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),4)'], { type: 'text/javascript' }))); } catch { /* plain timer */ }
-    const E = this.engine!; let last = performance.now(), owed = 0; const go = () => { const now = performance.now(); owed = Math.min(owed + now - last, 250); last = now; for (; owed >= TICK * 1000; owed -= TICK * 1000) { try { E.tick(); } catch (e) { oops('The match on the host', e); } } this.mine(now); this.flush(); if (this.pub && now - this.savedAt > PUB.save) this.keep(); if (now - this.lastFacts > 5000) this.settle(); }; const t = w ? 0 : setInterval(go, 8); if (w) w.onmessage = go; this.running = true; this.clockStop = () => { this.running = false; w?.terminate(); clearInterval(t); };
+    const E = this.engine!; const post = new MessageChannel(); let then = () => {}; post.port1.onmessage = () => { if (this.engine === E && this.running) then(); }; const clock = new HostClock(() => { try { E.tick(); } catch (e) { oops('The match on the host', e); } }, (f) => { then = () => { this.mine(performance.now()); f(); this.flush(); }; post.port2.postMessage(0); }); const go = () => { const now = performance.now(); clock.run(now); this.mine(now); this.flush(); if (this.pub && now - this.savedAt > PUB.save) this.keep(); if (now - this.lastFacts > 5000) this.settle(); }; const t = w ? 0 : setInterval(go, 8); if (w) w.onmessage = go; this.running = true; this.clockStop = () => { this.running = false; w?.terminate(); clearInterval(t); post.port1.close(); };
   }
   /** The host plays through the same door as everyone else, with about the same delay as their friends, so hosting is no advantage */
   private toHost: { at: number; a: Uint8Array }[] = []; private toMe: { at: number; a: Uint8Array }[] = [];
