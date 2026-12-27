@@ -33,7 +33,7 @@ export const newTally = (): Tally => ({ points: 0, medals: {}, killedBy: -1, rec
 export interface KillFacts { victim: number; time: number; head: boolean; weapon: string; /** between the two players */ distance: number; /** the killer: health left (0 if already dead) and whether their GEAR is running */ health: number; geared: boolean; victimGeared: boolean }
 
 /** the medals this kill earns, rarest first. Also adds the points and remembers what the next kill needs. */
-export function award(t: Tally, k: KillFacts): { points: number; medals: MedalId[] } {
+export function award(t: Tally, k: KillFacts, /** what this mode multiplies it by */ times = 1): { points: number; medals: MedalId[] } {
   const got = new Set<MedalId>(), trap = TRAPS.includes(k.weapon);
   if (k.head) got.add('high'); if (k.distance >= MX.far && !trap) got.add('far'); if (KNIVES.includes(k.weapon)) got.add('close'); if (trap) got.add('deliver');
   if (t.killedBy === k.victim) { got.add('even'); t.killedBy = -1; }
@@ -41,12 +41,12 @@ export function award(t: Tally, k: KillFacts): { points: number; medals: MedalId
   // a kill counts towards one pair only, and three in a row pay as three, not as another pair
   t.recent = t.recent.filter((r) => k.time - r.t <= MX.room + 1e-6); const last = t.recent[t.recent.length - 1], now = { t: k.time, paired: false }; t.recent.push(now);
   if (t.recent.length >= 3) { got.add('room'); t.recent = []; } else if (last && !last.paired && k.time - last.t <= MX.two + 1e-6) { got.add('two'); last.paired = now.paired = true; }
-  const medals = MEDALS.filter((m) => got.has(m.id)).reverse(), points = medals.reduce((s, m) => s + m.points, KILL_POINTS); t.points += points; for (const m of medals) t.medals[m.id] = (t.medals[m.id] ?? 0) + 1;
+  const medals = MEDALS.filter((m) => got.has(m.id)).reverse(), points = medals.reduce((s, m) => s + m.points, KILL_POINTS) * times; t.points += points; for (const m of medals) t.medals[m.id] = (t.medals[m.id] ?? 0) + 1;
   return { points, medals: medals.map((m) => m.id) };
 }
 
 /** a medal for something other than a kill. Returns what it paid */
-export function honour(t: Tally, id: MedalId): number { const m = medalOf(id); t.points += m.points; t.medals[id] = (t.medals[id] ?? 0) + 1; return m.points; }
+export function honour(t: Tally, id: MedalId, times = 1): number { const m = medalOf(id); t.points += m.points * times; t.medals[id] = (t.medals[id] ?? 0) + 1; return m.points * times; }
 
 /** what levels need to know about one player's finished match */
 export interface MatchSheet { /** how long the match ran */ seconds: number; points: number; kills: number; medals: Partial<Record<MedalId, number>>; /** one entry a minute, true where they hurt an enemy */ minutes: boolean[]; won: boolean; draw: boolean }

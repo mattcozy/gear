@@ -20,7 +20,7 @@ export type LockEvent = { type: 'lock'; what: LockWhat; who: number; /** 0 is A,
 export const LYING = -1, SPENT = -2;
 
 /** what the rules need from a match */
-export interface Host { readonly map: GameMap; readonly space: Space; readonly players: Player[]; readonly random: () => number; events: GameEvent[]; scores: number[]; clock: number; echo: boolean; readonly rules: { limit: number }; reset(): void; finish(): void; honour(p: Player, medal: MedalId): void; paid(p: Player, points: number): void }
+export interface Host { readonly time: number; readonly map: GameMap; readonly space: Space; readonly players: Player[]; readonly random: () => number; events: GameEvent[]; scores: number[]; clock: number; echo: boolean; readonly rules: { limit: number }; reset(): void; finish(): void; honour(p: Player, medal: MedalId): void; paid(p: Player, points: number): void }
 
 /** how many times the sides have swapped by this round, counting from 1: every third round, and before the one that decides it */
 export const swapsBy = (round: number, limit: number) => { const n = Math.floor((round - 1) / LOCK.swap); return round === limit * 2 - 1 && (round - 1) % LOCK.swap ? n + 1 : n; };
@@ -33,9 +33,12 @@ export class Lockout {
   won = -1; why: Why | '' = '';
   readonly sites: [Site, Site];
   /** which site bots attack this round */
-  aim = 0;
+  aim = 0; /** when a defending bot last met somebody at each server: the others come to help */
+  met: [number, number] = [-99, -99];
+  /** the sides of each cabinet with room to stand */
+  private readonly sides: Vec3[][];
   private alone = [false, false]; private given = false; private safe: Vec3 = { x: 0, y: 0, z: 0 };
-  constructor(private m: Host) { this.sites = SITES[m.map.id].at; this.first = m.random() < 0.5 ? 0 : 1; this.aim = m.random() < 0.5 ? 0 : 1; }
+  constructor(private m: Host) { this.sites = SITES[m.map.id].at; this.sides = this.sites.map((s) => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw), top = { x: s.x, y: s.y + 2.1, z: s.z }; return [[0, 0.62], [0.75, 0], [-0.75, 0], [0, -0.62]].map(([side, out]) => ({ x: s.x + c * side - n * out, y: s.y + 1.2, z: s.z - n * side - c * out })).filter((v, i) => !i || m.space.clear(top, { ...v, y: s.y + 2.1 })); }); this.first = m.random() < 0.5 ? 0 : 1; this.aim = m.random() < 0.5 ? 0 : 1; }
 
   /** the team attacking now */
   get attack() { return this.first ^ (swapsBy(this.round, this.m.rules.limit) & 1); }
@@ -51,10 +54,10 @@ export class Lockout {
   /** the server this player could work on from where they stand, or -1 */
   offer(p: Player): number {
     if (!p.alive || (this.stage === 'play' ? this.key.who !== p.id || p.team !== this.attack : this.stage !== 'locked' || p.team === this.attack)) return -1;
-    for (const i of this.stage === 'locked' ? [this.site] : [0, 1]) { const s = this.sites[i]; if (s && Math.hypot(p.x - s.x, p.z - s.z) <= LOCK.reach && Math.abs(p.y - s.y) <= LOCK.tall && this.touches(p, s)) return i; } return -1;
+    for (const i of this.stage === 'locked' ? [this.site] : [0, 1]) { const s = this.sites[i]; if (s && Math.hypot(p.x - s.x, p.z - s.z) <= LOCK.reach && Math.abs(p.y - s.y) <= LOCK.tall && this.touches(p, i)) return i; } return -1;
   }
   /** no reaching through a wall */
-  private touches(p: Player, s: Site) { const e = eyeOf(p), c = Math.cos(s.yaw), n = Math.sin(s.yaw); return [[0, 0.62], [0.75, 0], [-0.75, 0], [0, -0.62]].some(([side, out]) => this.m.space.clear(e, { x: s.x + c * side - n * out, y: s.y + 1.2, z: s.z - n * side - c * out })); }
+  private touches(p: Player, i: number) { const e = eyeOf(p); return this.sides[i].some((v) => this.m.space.clear(e, v)); }
   private busy(p: Player) { return p.ready >= 0 || p.rig >= 0 || !!p.reel || !!p.mantle || !!p.cling || p.shove > 0 || p.knife > 0 || p.steer > 0 || p.slide > 0 || p.roll > 0 || !p.grounded; }
 
   /** one player's buttons, before they move. Hands on a server means nothing else happens until you let go */
@@ -95,7 +98,7 @@ export class Lockout {
   }
   /** a new round: everyone back at their own end with everything refilled */
   next() { this.round++; this.begin(); }
-  begin() { const m = this.m; this.stage = 'ready'; this.clock = LOCK.ready; this.site = -1; this.dead = false; this.won = -1; this.why = ''; this.alone = [false, false]; this.given = false; this.key = { who: LYING, x: 0, y: 0, z: 0 }; this.aim = m.random() < 0.5 ? 0 : 1; m.reset(); this.say('round', -1, -1, this.key); }
+  begin() { const m = this.m; this.stage = 'ready'; this.clock = LOCK.ready; this.site = -1; this.dead = false; this.won = -1; this.why = ''; this.alone = [false, false]; this.given = false; this.met = [-99, -99]; this.key = { who: LYING, x: 0, y: 0, z: 0 }; this.aim = m.random() < 0.5 ? 0 : 1; m.reset(); this.say('round', -1, -1, this.key); }
   /** a loadout picked while held arrives at once */
   private refit(p: Player) { this.m.events.push({ type: 'spawn', who: p.id }); this.swapKit(p); }
   /** set by the match: a fresh body on the same spot */

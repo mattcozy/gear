@@ -20,7 +20,7 @@ const posts = (m: Match, nav: Nav): Vec3[][] => {
 };
 
 export class LockPlan {
-  private post: Vec3 | null = null; private stay = 0; private was = ''; private lone = false; private wait = 0;
+  private post: Vec3 | null = null; private stay = 0; private was = ''; private lone = false; private wait = 0; private helping = false;
   constructor(private me: Player, private match: Match, private nav: Nav, private random: () => number) {}
   private any(l: Vec3[]) { return l[Math.floor(this.random() * l.length)]; }
   /** where I am among my side's living bots, always in the same order */
@@ -42,7 +42,12 @@ export class LockPlan {
       const by = this.match.get(K.who); if (by && !by.bot) { const d = L.sites.map((s) => Math.hypot(s.x - by.x, s.z - by.z)); if (Math.min(...d) < 22) L.aim = d[0] < d[1] ? 0 : 1; }
       return this.lone && L.clock > LOCK.round * 0.55 ? null : this.hold(L.aim, [3, 7], false);
     }
-    if (L.stage === 'play') { const site = (this.rank() + L.round) % 2; return this.hold(site, [5, 12], false); }
+    if (L.stage === 'play') {
+      const at = (this.rank() + L.round) % 2, now = this.match.time; if (foe) L.sites.forEach((s, i) => { if (Math.hypot(s.x - p.x, s.z - p.z) < 16) L.met[i] = now; });
+      // hands on a server make a noise you can hear across the building
+      for (const q of this.match.players) if (q.using > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 26) L.met[q.useAt] = now;
+      const help = now - L.met[1 - at] < 5 && now - L.met[at] > 5, site = help ? 1 - at : at; if (help !== this.helping) { this.helping = help; this.post = null; } return this.hold(site, help ? [2, 5] : [5, 12], help);
+    }
     if (attack) return this.hold(L.site, [5, 10], L.clock < 20);
     // somebody has to open it again, and the rest keep the way clear
     const s = L.sites[L.site], f = front(s), near = this.closest(f, (q) => q.bot || q.using > 0), hands = this.match.players.find((q) => q.alive && q.team === p.team && q.using > 0);

@@ -124,7 +124,7 @@ export class Match {
     const lived = new Map(this.players.map((p) => [p, p.alive ? p.streak : 0])); for (const p of this.players) p.alive = false; for (const p of this.players) { this.respawn(p); p.streak = lived.get(p)!; }
   }
   /** a medal or points for something other than a kill */
-  honour(p: Player, medal: MedalId) { this.fought(p); this.events.push({ type: 'medal', who: p.id, medal, points: honour(this.tally(p), medal) }); }
+  honour(p: Player, medal: MedalId) { this.fought(p); this.events.push({ type: 'medal', who: p.id, medal, points: honour(this.tally(p), medal, this.lock ? LOCK.pay : 1) }); }
   paid(p: Player, points: number) { this.tally(p).points += points; }
   finish() { this.phase = 'over'; this.ended = this.time; this.clock = 0; this.events.push({ type: 'phase', phase: 'over' }); }
 
@@ -418,7 +418,7 @@ export class Match {
     this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance }); if (!self) this.fought(by);
     if (!kill) return;
     // read what medals ask about now: death clears it
-    const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }); if (!self) this.tally(q).killedBy = by.id;
+    const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }, this.lock ? LOCK.pay : 1); if (!self) this.tally(q).killedBy = by.id;
     this.graves.push({ x: q.x, y: q.y, z: q.z, team: q.team, who: q.id, t: this.time }); this.implants.died(q, by); this.launched.delete(q.id); q.health = 0; q.alive = false; q.active = 0; q.guard = 0; q.armFoe = -1; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
     if (!self) { by.kills++; if (this.rules.mode !== 'practice') this.strikes.scored(by, weapon); if (head) by.headshots++; }
     // blowing yourself up gives the other side the point. On your own, it just costs you one

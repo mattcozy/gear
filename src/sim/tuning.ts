@@ -79,8 +79,8 @@ export const LOCK = {
   /** held in place, then the round, then the lockout clock once a server is encrypted, and the pause to take in the result */
   ready: 5, round: 120, lockout: 45, after: 5, /** the last result of a match */ last: 3,
   encrypt: 5, decrypt: 7.5,
-  /** points everyone on the winning side gets for a round */
-  win: 100,
+  /** points everyone on the winning side gets for a round; and one life makes every kill and medal worth this many times more, which keeps points a minute level with the other modes */
+  win: 250, pay: 2,
   /** how near a server's middle you have to be, and how far above or below it */
   reach: 1.75, tall: 1.3,
   /** walking over the key picks it up */
