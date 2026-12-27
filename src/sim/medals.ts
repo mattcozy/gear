@@ -1,7 +1,7 @@
 // Points and medals: what a kill is worth, and what each player did in this match.
 import { KNIFE } from './weapons';
 
-export type MedalId = 'high' | 'far' | 'close' | 'deliver' | 'even' | 'ingear' | 'unplug' | 'thread' | 'two' | 'room' | /** Lockout */ 'encrypt' | 'decrypt' | 'last';
+export type MedalId = 'high' | 'far' | 'close' | 'deliver' | 'even' | 'ingear' | 'unplug' | 'thread' | 'two' | 'room' | /** Lockout */ 'encrypt' | 'decrypt' | 'last' | /** Gun Ladder */ 'ladder';
 export interface Medal { id: MedalId; name: string; about: string; points: number }
 export const KILL_POINTS = 100;
 /** rarest last */
@@ -19,6 +19,7 @@ export const MEDALS: Medal[] = [
   { id: 'encrypt', name: 'Key Turned', about: 'Encrypt a server in Lockout', points: 100 },
   { id: 'decrypt', name: 'Cracked It', about: 'Decrypt a server in Lockout', points: 100 },
   { id: 'last', name: 'Last One Out', about: 'Win a round of Lockout as the last one alive', points: 100 },
+  { id: 'ladder', name: 'Knife’s Edge', about: 'Win a match of Gun Ladder', points: 200 },
 ];
 export const medalOf = (id: MedalId) => MEDALS.find((m) => m.id === id)!;
 export const MX = { far: 30, thread: 20, two: 4, room: 6 } as const;

@@ -1,20 +1,20 @@
 // The room before and between matches: who is in it and which side they are on. The host picks everything else. No screens in here.
-import { FFA, LOCKOUT, TDM, type Rules } from './match';
+import { FFA, GUN_LADDER, LOCKOUT, TDM, solo, type Rules } from './match';
 
 export interface Member { id: number; name: string; bot: boolean; team: number; score: number; kills: number; deaths: number }
-export type Mode = 'tdm' | 'ffa' | 'lockout';
-/** what the host has chosen. `mates` and `foes` count bots in Team Deathmatch and Lockout, `rivals` in Free-for-all. */
+export type Mode = 'tdm' | 'ffa' | 'lockout' | 'ladder';
+/** what the host has chosen. `mates` and `foes` count bots in Team Deathmatch and Lockout, `rivals` in Free-for-all and Gun Ladder. */
 export interface Setup { map: string; mode: Mode; mates: number; foes: number; rivals: number; skill: 'easy' | 'normal'; limit: Record<Mode, number>; minutes: number }
 
 export const LOBBY = { seats: 8 } as const;
 /** kills to win, or rounds in Lockout: what the lobby offers */
-export const LIMITS: Record<Mode, number[]> = { tdm: [50, 75, 100, 150], ffa: [20, 30, 40, 60], lockout: [4, 6, 8] };
+export const LIMITS: Record<Mode, number[]> = { tdm: [50, 75, 100, 150], ffa: [20, 30, 40, 60], lockout: [4, 6, 8], ladder: [GUN_LADDER.limit] };
 /** what each offer was before they all went up, so a saved lobby moves up with them */
-export const WERE: Record<Mode, number[]> = { tdm: [25, 50, 75, 100], ffa: [10, 15, 25, 40], lockout: [4, 6, 8] };
-export const SETUP: Setup = { map: 'dockyard', mode: 'tdm', mates: 3, foes: 4, rivals: 7, skill: 'normal', limit: { tdm: 75, ffa: 30, lockout: 6 }, minutes: 10 };
-export const MODE_NAMES: Record<Mode, string> = { tdm: 'Team Deathmatch', ffa: 'Free-for-all', lockout: 'Lockout' };
-/** the match these choices ask for. Lockout keeps its own clocks */
-export const rulesFor = (s: Setup): Rules => ({ ...(s.mode === 'ffa' ? FFA : s.mode === 'lockout' ? LOCKOUT : TDM), limit: s.limit[s.mode], seconds: s.minutes && s.mode !== 'lockout' ? s.minutes * 60 : Infinity });
+export const WERE: Record<Mode, number[]> = { tdm: [25, 50, 75, 100], ffa: [10, 15, 25, 40], lockout: [4, 6, 8], ladder: [GUN_LADDER.limit] };
+export const SETUP: Setup = { map: 'dockyard', mode: 'tdm', mates: 3, foes: 4, rivals: 7, skill: 'normal', limit: { tdm: 75, ffa: 30, lockout: 6, ladder: GUN_LADDER.limit }, minutes: 10 };
+export const MODE_NAMES: Record<Mode, string> = { tdm: 'Team Deathmatch', ffa: 'Free-for-all', lockout: 'Lockout', ladder: 'Gun Ladder' };
+/** the match these choices ask for. Lockout and Gun Ladder keep their own clocks */
+export const rulesFor = (s: Setup): Rules => (s.mode === 'ladder' ? { ...GUN_LADDER } : { ...(s.mode === 'ffa' ? FFA : s.mode === 'lockout' ? LOCKOUT : TDM), limit: s.limit[s.mode], seconds: s.minutes && s.mode !== 'lockout' ? s.minutes * 60 : Infinity });
 export const BOT_NAMES = ['Marlowe', 'Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brandt', 'Achebe', 'Kowalski', 'Moreau', 'Haddad', 'Varga'];
 
 export class Lobby {
@@ -26,7 +26,7 @@ export class Lobby {
 
   /** fill the seats the way the host asked. Bots keep their names and scores when they stay. */
   arrange(s: Setup) {
-    const teams = s.mode === 'ffa' ? Array.from({ length: s.rivals }, (_, i) => i + 1) : [...Array<number>(s.mates).fill(0), ...Array<number>(s.foes).fill(1)], bots = this.members.filter((m) => m.bot).slice(0, teams.length);
+    const teams = solo(s.mode) ? Array.from({ length: s.rivals }, (_, i) => i + 1) : [...Array<number>(s.mates).fill(0), ...Array<number>(s.foes).fill(1)], bots = this.members.filter((m) => m.bot).slice(0, teams.length);
     while (bots.length < teams.length) { const used = new Set([this.me.name, ...bots.map((m) => m.name)]); bots.push({ id: Math.max(0, ...bots.map((m) => m.id)) + 1, name: BOT_NAMES.find((x) => !used.has(x)) ?? 'Recruit', bot: true, team: 0, score: 0, kills: 0, deaths: 0 }); }
     this.me.team = 0; bots.forEach((b, i) => { b.team = teams[i]; }); this.members = [this.me, ...bots];
   }

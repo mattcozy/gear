@@ -3,7 +3,7 @@ import { EQUIPMENT, GEARS, kitOf, type AugmentId, type EquipId, type GearId, typ
 import { PRIMARIES, SECONDARIES, isCamo, withCamo, type Weapon } from '../sim/weapons';
 import { packParts, unpackParts, withParts } from '../sim/parts';
 import { BOT_NAMES, LOBBY, type Setup } from '../sim/lobby';
-import type { MatchFacts } from '../sim/match';
+import { solo, type MatchFacts } from '../sim/match';
 import { MEDALS, type MatchSheet } from '../sim/medals';
 
 /** someone in the lobby. `seat` 0 is the host */
@@ -28,8 +28,8 @@ export type Facts = [id: number, f: MatchFacts][];
 export const sideFor = (teams: number[]) => (teams.filter((t) => t === 1).length < teams.filter((t) => t === 0).length ? 1 : 0);
 /** who plays: every person, then bots up to what the host asked for */
 export function arrange(people: { name: string; team: number }[], s: Setup): { name: string; team: number; bot: boolean }[] {
-  const out = people.map((p, i) => ({ name: p.name, team: s.mode === 'ffa' ? i : p.team, bot: false })), used = new Set(people.map((p) => p.name)), bot = (team: number) => { const name = BOT_NAMES.find((n) => !used.has(n)) ?? 'Recruit'; used.add(name); out.push({ name, team, bot: true }); };
-  if (s.mode === 'ffa') { while (out.length < Math.min(LOBBY.seats, s.rivals + 1)) bot(out.length); return out; }
+  const out = people.map((p, i) => ({ name: p.name, team: solo(s.mode) ? i : p.team, bot: false })), used = new Set(people.map((p) => p.name)), bot = (team: number) => { const name = BOT_NAMES.find((n) => !used.has(n)) ?? 'Recruit'; used.add(name); out.push({ name, team, bot: true }); };
+  if (solo(s.mode)) { while (out.length < Math.min(LOBBY.seats, s.rivals + 1)) bot(out.length); return out; }
   // the host's own side is counted with them in it
   const mine = people[0]?.team ?? 0; for (const [team, size] of [[mine, s.mates + 1], [1 - mine, s.foes]] as const) for (let n = out.filter((p) => p.team === team).length; n < size && out.length < LOBBY.seats; n++) bot(team); return out;
 }

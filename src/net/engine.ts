@@ -1,5 +1,5 @@
 // The real match, on the host's device, with nothing drawn. The host's own screen is just another player of it.
-import { Match, type Rules } from '../sim/match';
+import { Match, solo, type Rules } from '../sim/match';
 import { newTally, type MatchSheet, type Tally } from '../sim/medals';
 import { mapOf } from '../sim/maps';
 import { Nav } from '../sim/nav';
@@ -14,7 +14,7 @@ const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR));
 /** a match on paper, small enough to send every other second: everything the next host needs that isn't already on their screen */
 export interface Saved { time: number; clock: number; scores: number[]; /** Lockout: who attacked first */ first?: number; skill: 'easy' | 'normal'; all: SavedOne[]; /** whose place is whose, by a mark made from their key */ held: [mark: string, id: number][] }
-type SavedOne = [id: number, kills: number, deaths: number, headshots: number, shotsFired: number, shotsHit: number, points: number, earned: number[], bonus: number, streak: number, medals: Tally['medals'], minutes: number[]];
+type SavedOne = [id: number, kills: number, deaths: number, headshots: number, shotsFired: number, shotsHit: number, points: number, earned: number[], bonus: number, streak: number, medals: Tally['medals'], minutes: number[], /** Gun Ladder */ step?: number];
 export interface Place { name: string; team: number; bot: boolean; op: string; kit: Kit | null }
 
 export class Engine {
@@ -24,9 +24,9 @@ export class Engine {
   constructor(readonly map: string, readonly rules: Rules, places: Place[], readonly skill: 'easy' | 'normal', from?: Saved) {
     const gm = mapOf(map); this.match = new Match(gm, Math.random, rules); if (from) this.match.resume(from); this.nav = new Nav(this.match.space, gm.spawns.slice(0, 1)); this.host = new NetHost(this.match); this.host.onKit = (p, n) => this.onKit(p.id, n, p.kit);
     for (const s of places) { const p = this.match.add(s.name, s.team, s.bot, s.kit ?? outfit(botKit(), this.skill, this.match.random)); this.ops.set(p.id, s.op); this.host.kitOf(p); this.bots.set(p.id, this.brain(p)); }
-    for (const [id, kills, deaths, headshots, shotsFired, shotsHit, points, earned, bonus, streak, medals, minutes] of from?.all ?? []) { const p = this.match.get(id); if (!p) continue; Object.assign(p, { kills, deaths, headshots, shotsFired, shotsHit, bonus, streak, earned: [0, 1, 2].map((i) => earned[i] ?? 0) }); Object.assign(this.match.tally(p), { ...newTally(), points, medals: { ...medals }, minutes: new Set(minutes) }); }
+    for (const [id, kills, deaths, headshots, shotsFired, shotsHit, points, earned, bonus, streak, medals, minutes, step] of from?.all ?? []) { const p = this.match.get(id); if (!p) continue; Object.assign(p, { kills, deaths, headshots, shotsFired, shotsHit, bonus, streak, earned: [0, 1, 2].map((i) => earned[i] ?? 0) }); Object.assign(this.match.tally(p), { ...newTally(), points, medals: { ...medals }, minutes: new Set(minutes) }); if (step !== undefined) this.match.ladder?.put(p, step); }
   }
-  save(held: [string, number][]): Saved { const m = this.match, r = (v: number) => Math.round(v * 10) / 10; return { time: r(m.sheet(m.players[0]).seconds), clock: Number.isFinite(m.clock) ? r(m.clock) : -1, scores: m.scores, ...(m.lock ? { first: m.lock.first } : {}), skill: this.skill, held, all: m.players.map((p) => { const t = m.tally(p); return [p.id, p.kills, p.deaths, p.headshots, p.shotsFired, p.shotsHit, t.points, p.earned, p.bonus, p.streak, t.medals, [...t.minutes]]; }) }; }
+  save(held: [string, number][]): Saved { const m = this.match, r = (v: number) => Math.round(v * 10) / 10; return { time: r(m.sheet(m.players[0]).seconds), clock: Number.isFinite(m.clock) ? r(m.clock) : -1, scores: m.scores, ...(m.lock ? { first: m.lock.first } : {}), skill: this.skill, held, all: m.players.map((p) => { const t = m.tally(p); return [p.id, p.kills, p.deaths, p.headshots, p.shotsFired, p.shotsHit, t.points, p.earned, p.bonus, p.streak, t.medals, [...t.minutes], ...(m.ladder ? [m.ladder.step(p)] : [])] as SavedOne; }) }; }
   /** Someone who was playing when the last host left, and isn't on this device's line yet. A bot minds them, and what it does isn't theirs */
   expect(id: number) { this.unplug(id); }
   private brain(p: Player) { return new Bot(p, this.match, this.nav, this.skill === 'easy' ? EASY : NORMAL); }
@@ -47,9 +47,9 @@ export class Engine {
 
   /** Drop In: a newcomer takes over a bot, or an empty place. `held` are bodies kept for people who dropped out. -1 when everyone here is a person. */
   seat(n: Place, held: number[]): number {
-    const m = this.match, ffa = this.rules.mode === 'ffa', count = (t: number) => m.players.filter((p) => !p.bot && p.team === t).length, bots = m.players.filter((p) => p.bot).sort((a, b) => +held.includes(a.id) - +held.includes(b.id) || (m.lock ? +a.alive - +b.alive : 0) || (ffa ? 0 : count(a.team) - count(b.team))); let p = bots[0];
+    const m = this.match, ffa = solo(this.rules.mode), count = (t: number) => m.players.filter((p) => !p.bot && p.team === t).length, bots = m.players.filter((p) => p.bot).sort((a, b) => +held.includes(a.id) - +held.includes(b.id) || (m.lock ? +a.alive - +b.alive : 0) || (ffa ? 0 : count(a.team) - count(b.team))); let p = bots[0];
     if (!p || (held.includes(p.id) && m.players.length < 8)) { if (m.players.length >= 8) return -1; const used = new Set(m.players.map((q) => q.team)); let team = 0; if (ffa) while (used.has(team)) team++; else team = m.players.filter((q) => q.team === 0).length > m.players.filter((q) => q.team === 1).length ? 1 : 0; p = m.add(n.name, team, false, n.kit ?? undefined); this.bots.set(p.id, this.brain(p)); }
-    else { this.left.delete(p.id); Object.assign(p, { kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, nextKit: n.kit }); m.forget(p); if (!this.sitOut(p)) m.respawn(p); }
+    else { this.left.delete(p.id); Object.assign(p, { kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, nextKit: n.kit }); m.forget(p); if (m.ladder) { p.alive = false; m.ladder.late(p); } if (!this.sitOut(p)) m.respawn(p); }
     p.name = n.name; p.bot = false; this.ops.set(p.id, n.op); this.onSeats(); return p.id;
   }
   tick() {

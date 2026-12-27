@@ -156,6 +156,12 @@ export const BUCKER: Weapon = {
   recoil: [[0.034, 0.003], [0.034, -0.004]], recoilLoop: 2, camo: 'gold',
 };
 
+/** Gun Ladder's last step: nothing but a knife in your hand, and light on your feet. Not a gun anyone can pick, so it is in none of the lists */
+export const BLADE: Weapon = {
+  id: 'blade', name: 'Knife', category: 'Pistol', auto: false, silenced: true, damage: 0, headMultiplier: 1, range: 0, falloff: 0, minDamage: 1, magazine: 0, reserve: 0, interval: 0.62, reload: 1, aimTime: 0.2, aimFov: 60,
+  moveScale: 1.12, hipSpread: 0, hipSpreadMoving: 0, hipSpreadMax: 0, aimSpread: 0, recoil: [[0, 0]], recoilLoop: 1, camo: 'obsidian',
+};
+
 export const PRIMARIES = [AMX27, RIPPER, S769, SNPR67, BUCKER, ...ARSENAL];
 export const SECONDARIES = [PISTOL, LAST_WORD];
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([...PRIMARIES, ...SECONDARIES].map((w) => [w.id, w]));

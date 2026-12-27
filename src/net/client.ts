@@ -7,6 +7,7 @@ import { WEAPONS } from '../sim/weapons';
 import { GX, AUG, PX, gearOf, type EquipId, type Kit } from '../sim/kit';
 import { bodyOf, standFoams } from '../sim/gear2';
 import { settled } from '../sim/augments';
+import { RUNGS, rung } from '../sim/ladder';
 import { STAGES, WHYS, type Lockout } from '../sim/lockout';
 import { MOVE } from '../sim/tuning';
 import { PILOTED, STRIKE_KINDS, type Strike } from '../sim/streaks';
@@ -33,7 +34,7 @@ export class NetClient {
   starved = false; /** you were put right: how far, whether it was a new life, and which way */ onFix: (jump: number, life: boolean, by: { x: number; y: number; z: number }) => void = () => {};
   /** people the host says you hit, whose hit you haven't been shown yet */ struck: number[] = []; private shown = new Map<number, number>();
   /** whoever your own gun or knife puts down falls as the news comes in, with the marker, the sound and the feed, and stays down until the rest of what you see has caught up */
-  private felled = new Map<number, number>(); private mine(e: GameEvent & { type: 'kill' }) { return e.by === this.me.id && (e.weapon === 'Knife' || this.me.carry.some((w) => !w.blast && w.name === e.weapon)); }
+  private felled = new Map<number, number>(); private mine(e: GameEvent & { type: 'kill' }) { return e.by === this.me.id && (e.weapon === 'Knife' || this.me.carry.some((w) => !w.blast && w.name === e.weapon) || /* by now you may hold the next one */ (!!this.match.ladder && !RUNGS.some(({ guns: [w] }) => w.blast && w.name === e.weapon))); }
   /** `now` is this device's clock in ticks. Without one, every frame() is one tick. `every` is how many ticks each of your packets covers */
   constructor(map: GameMap, rules: Rules, people: Person[], me: number, private send: (a: Uint8Array) => void, readonly options: { now?: () => number; every?: () => number } = {}) {
     this.match = new Match(map, Math.random, rules); this.match.echo = true; this.people(people); this.me = this.match.get(me)!;
@@ -44,7 +45,7 @@ export class NetClient {
   /** who is in the match. Call it again whenever someone comes, goes or takes over from a bot */
   people(list: Person[]) {
     const m = this.match; for (const p of [...m.players]) if (!list.some((q) => q.id === p.id)) m.remove(p);
-    for (const q of list) { let p = m.get(q.id); if (!p) { while (m.scores.length <= q.team) m.scores.push(0); p = makePlayer(q.id, q.name, q.team, q.bot, q.kit); m.players.push(p); this.worn.set(q.id, q.n ?? 1); } p.name = q.name; p.bot = q.bot; p.team = q.team; this.kit(q.id, q.n ?? 1, q.kit); }
+    for (const q of list) { let p = m.get(q.id); if (!p) { while (m.scores.length <= q.team) m.scores.push(0); p = makePlayer(q.id, q.name, q.team, q.bot, m.ladder ? rung(q.n ?? 0) : q.kit); m.players.push(p); this.worn.set(q.id, q.n ?? 1); } p.name = q.name; p.bot = q.bot; p.team = q.team; this.kit(q.id, q.n ?? 1, q.kit); }
   }
   /** Another device runs the match from now on. Forget where the old one was in it; keep the players, their numbers and the map */
   moved(list: Person[]) { const m = this.match; Object.assign(this, { waiting: [], snaps: [], late: [], delay: -1, heard: 0, ran: 0, fix: 0, had: new Set(), queue: [], seen: new Map(), still: [], view: 0, struck: [], shown: new Map(), felled: new Map(), drift: new Map(), starved: false, kits: new Map(), worn: new Map() }); m.things = []; m.rounds = []; m.drops = []; m.cans = []; m.doubles = []; m.foams = []; m.strikes.list = []; this.me.alive = false; this.me.respawn = 0; this.me.steer = 0; this.people(list); }
@@ -55,7 +56,7 @@ export class NetClient {
   /** give a new seat time to answer */ again() { this.ranAt = this.seq; }
   /** a loadout that someone will wear from now on */
   kit(id: number, n: number, k: Kit) { this.kits.set(id + ':' + n, k); }
-  private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.rested = k.guns.map(() => 0); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
+  private wear(p: Player, n: number) { if (this.worn.get(p.id) === n) return true; const k = this.match.ladder ? rung(n) : this.kits.get(p.id + ':' + n); if (!k) return false; this.worn.set(p.id, n); p.kit = k; p.carry = k.guns; p.mags = k.guns.map((w) => w.magazine); p.rested = k.guns.map(() => 0); p.weapon = k.guns[p.slot] ?? k.guns[0]; return true; }
 
   /** start a tick: move everyone else to where they are drawn now. `behind` is how many ticks late this one is being run. Returns what you should see and hear. */
   frame(behind = 0): GameEvent[] { this.ticks++; this.look(this.now - behind); const out = this.queue.filter((q) => q.tick <= this.view + 0.5).map((q) => q.e); if (out.length) this.queue = this.queue.filter((q) => q.tick > this.view + 0.5); out.forEach((e) => { this.note(e); if (e.type === 'shot') this.aimed(e); }); return out; }
@@ -80,9 +81,9 @@ export class NetClient {
   /** a packet from the host. Returns what you should know at once; the rest comes out of frame() when it reaches your screen. */
   receive(a: Uint8Array): GameEvent[] {
     const s = getSnap(a); if (!s) return []; const news: GameEvent[] = [], id = this.me.id;
-    for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || e.type === 'nape' || (e.type === 'kill' && (e.who === id || this.mine(e)))) { if (e.type === 'kill' && e.who !== id) this.felled.set(e.who, s.tick - age); this.note(e); news.push(e); if (e.type === 'hurt' && e.by === id && e.who !== id) { const n = this.shown.get(e.who) ?? 0; if (n > 0) this.shown.set(e.who, n - 1); else this.struck.push(e.who); } if (e.type === 'kill') this.shown.delete(e.who); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
+    for (const [n, age, e] of s.events) if (!this.had.has(n)) { this.had.add(n); if (e.type === 'phase' && e.phase === 'over') continue; if (e.type === 'hit' || e.type === 'hurt' || e.type === 'nape' || (e.type === 'ladder' && e.who === id) || (e.type === 'kill' && (e.who === id || this.mine(e)))) { if (e.type === 'kill' && e.who !== id) this.felled.set(e.who, s.tick - age); this.note(e); news.push(e); if (e.type === 'hurt' && e.by === id && e.who !== id) { const n = this.shown.get(e.who) ?? 0; if (n > 0) this.shown.set(e.who, n - 1); else this.struck.push(e.who); } if (e.type === 'kill') this.shown.delete(e.who); } else this.queue.push({ tick: s.tick - age, e }); } if (this.had.size > 4000) this.had = new Set([...this.had].slice(-2000)); if (this.queue.length > 400) this.queue.splice(0, this.queue.length - 400);
     this.late.push(this.now - s.tick); if (this.late.length > 60) this.late.shift(); const at = this.snaps.findIndex((x) => x.tick >= s.tick), shot: Shot = { tick: s.tick, poses: new Map(s.poses.map((p) => [p.id, p])), moving: new Map(s.moving.map((i) => [i.id, i])), doubles: new Map(s.out.doubles.map((d) => [d.id, d])) }; if (at < 0) this.snaps.push(shot); else if (this.snaps[at].tick !== s.tick) this.snaps.splice(at, 0, shot); if (this.snaps.length > 40) this.snaps.shift(); if (s.tick <= this.heard) return news;
-    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.lock && m.lock) this.locked(m.lock, s.lock); if (s.still) { this.still = s.still; for (const i of s.still) if (i.kind === 'smoke') { const t = this.seen.get(i.id), stuck = s.tick - i.b * 3; if (t) t.stuck = stuck; else this.seen.set(i.id, { first: stuck, stuck }); } } m.foams = s.out.foams; standFoams(m.space, m.foams, m.tech.held); this.own(me, s.out); if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
+    this.heard = s.tick; this.ran = s.seq; const m = this.match, me = this.me; if (m.phase !== 'over') m.phase = PHASES[Math.min(1, s.phase)]; m.clock = s.clock >= 6553 ? Infinity : s.clock; m.scores = s.scores; if (s.lock && m.lock) this.locked(m.lock, s.lock); if (m.ladder && s.won != null) m.ladder.won = s.won; if (s.still) { this.still = s.still; for (const i of s.still) if (i.kind === 'smoke') { const t = this.seen.get(i.id), stuck = s.tick - i.b * 3; if (t) t.stuck = stuck; else this.seen.set(i.id, { first: stuck, stuck }); } } m.foams = s.out.foams; standFoams(m.space, m.foams, m.tech.held); this.own(me, s.out); if (me.alive) { if (s.health < me.health) me.sinceHurt = 0; jolt(me, me.health - s.health); me.health = s.health; me.slowed = s.slowed; me.blind = s.blind; } me.streak = s.streak; me.earned = [0, 2, 4].map((k) => (s.earned >> k) & 3); me.bonus = s.bonus;
     if (s.fix && s.fix.id !== this.fix && this.wear(me, s.fix.kit)) { const was = me.alive; this.putRight(s.fix.id, s.fix.put, s.seq); if (me.alive && !was) news.push({ type: 'spawn', who: id }); }
     return news;
   }

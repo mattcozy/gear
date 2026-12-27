@@ -8,7 +8,7 @@ import { packParts } from '../sim/parts';
 import { lockNow, gearOut, GUNS, NET, PAINTS, PHASES, concerns, getInput, look, matters, putSnap, sumOf, type Item, type Pose } from './wire';
 
 interface Queued { seq: number; c: Command; /** where they said this left them */ claim: null | { x: number; y: number; z: number; sum: number; fix: number } }
-interface Seat { p: Player; /** when they last did anything, and where they last looked */ busy: number; look: number; born: number; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; /** ticks until it may hurry again */ rest: number; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
+interface Seat { p: Player; /** when they last did anything, and where they last looked */ busy: number; look: number; born: number; /** ticks between pictures. It changes when their line does */ every: () => number; /** ticks since they were last heard */ quiet: number; send: (a: Uint8Array) => void; queue: Queued[]; /** newest command taken in, and newest one run */ got: number; ran: number; heard: number; credit: number; low: number[]; /** ticks until it may hurry again */ rest: number; claim: Queued['claim']; fix: number; fixed: number; wasAlive: boolean; /** the step their screen was last told of */ rung: number; stilled: number; events: { n: number; e: GameEvent; /** when it happened */ at: number; /** first picture that holds it */ tick: number }[]; packets: number; stats: { ran: number; late: number; fixes: number; dropped: number } }
 
 export class NetHost {
   tick = 0; private seats = new Map<number, Seat>(); private past: Map<number, Pose>[] = []; private count = 0; private snaps = 0;
@@ -21,14 +21,14 @@ export class NetHost {
     if (options.rewind !== false) match.past = (viewer, q, seen) => (this.seats.has(viewer.id) ? this.seenAt(q, seen) : q);
   }
   /** a player on another device. `send` must not wait or retry: a late picture is worth nothing. */
-  join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, busy: this.tick, look: 0, born: 0, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], rest: 0, claim: null, fix: 1, fixed: 0, wasAlive: false, stilled: -1, events: [], packets: NET.burst, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
+  join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, busy: this.tick, look: 0, born: 0, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], rest: 0, claim: null, fix: 1, fixed: 0, wasAlive: false, rung: 0, stilled: -1, events: [], packets: NET.burst, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
   /** seconds since they last touched anything. Being put at a spawn turns their view, and that isn't them */
   idle(p: Player) { const s = this.seats.get(p.id); return s ? (this.tick - s.busy) / 60 : 0; }
   on(p: Player) { return this.seats.has(p.id); }
   leave(p: Player) { this.seats.delete(p.id); }
   /** has this player gone silent for long enough that a bot should step in? */
   away(p: Player) { const s = this.seats.get(p.id); return !!s && s.got > 0 && s.quiet > NET.quiet; }
-  kitOf(p: Player) { let k = this.kits.get(p.id); if (!k || k.kit !== p.kit) { this.kits.set(p.id, (k = { kit: p.kit, n: ((k?.n ?? 0) + 1) % 256 })); this.onKit(p, k.n); } return k.n; }
+  kitOf(p: Player) { /* a step on the ladder is a loadout everyone already has */ if (this.match.ladder) return this.match.ladder.step(p); let k = this.kits.get(p.id); if (!k || k.kit !== p.kit) { this.kits.set(p.id, (k = { kit: p.kit, n: ((k?.n ?? 0) + 1) % 256 })); this.onKit(p, k.n); } return k.n; }
   stats(p: Player) { return this.seats.get(p.id)?.stats; }
 
   /** a packet from a player. Nothing in it is trusted: it holds only buttons, and a guess that is checked. */
@@ -62,8 +62,8 @@ export class NetHost {
     for (const e of this.events) { if (e.type === 'spawn') this.lives.set(e.who, (this.lives.get(e.who) ?? 0) + 1); const n = this.count++; for (const s of this.seats.values()) if (concerns(e, s.p.id) && !(e.type === 'decoy' && m.get(e.who)?.team === s.p.team)) s.events.push({ n, e, at: this.tick, tick: this.tick }); }
     const now = new Map<number, Pose>(); for (const p of m.players) now.set(p.id, { id: p.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, height: p.height, flags: look(p), gear: gearOut(p), kit: this.kitOf(p), life: this.lives.get(p.id) ?? 0 }); this.past[this.tick % 64] = now;
     for (const s of this.seats.values()) {
-      const p = s.p, c = s.claim;
-      if (p.alive !== s.wasAlive) { s.wasAlive = p.alive; this.correct(s); }
+      const p = s.p, c = s.claim, up = this.match.ladder?.step(p) ?? 0;
+      if (p.alive !== s.wasAlive || up !== s.rung) { s.rung = up; s.wasAlive = p.alive; this.correct(s); }
       else if (c && c.fix === s.fix && (Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) > 0.03 || c.sum !== sumOf(p))) this.correct(s);
     }
     this.tell([...now.values()]);
@@ -76,7 +76,7 @@ export class NetHost {
     const doubles = m.doubles.map((d) => ({ id: d.id, who: d.who, x: d.body.x, y: d.body.y, z: d.body.z, yaw: d.body.yaw, health: d.health, age: d.age }));
     for (const s of due) {
       const full = s.stilled !== this.snaps; s.stilled = this.snaps; s.events = s.events.filter((e) => this.tick - e.at < (matters(e.e) ? 240 : s.every() * 2));
-      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), bonus: s.p.bonus, clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, lock: m.lock && lockNow(m.lock, m.players), poses: poses.filter((p) => p.id !== s.p.id), out: { mine: s.p.active > 0, own: gearOut(s.p), doubles, foams: m.foams }, moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
+      const left: number[] = []; s.send(putSnap({ tick: this.tick, seq: s.ran, health: s.p.health, blind: Math.max(0, s.p.blind), slowed: Math.max(0, s.p.slowed), streak: s.p.streak, earned: s.p.earned.reduce((n, v, i) => n | Math.min(3, v) << (i * 2), 0), bonus: s.p.bonus, clock: m.clock, phase: PHASES.indexOf(m.phase), scores: m.scores, lock: m.lock && lockNow(m.lock, m.players), won: m.ladder ? m.ladder.won : null, poses: poses.filter((p) => p.id !== s.p.id), out: { mine: s.p.active > 0, own: gearOut(s.p), doubles, foams: m.foams }, moving, still: full ? still : null, events: s.events.map((e) => [e.n, this.tick - e.at, e.e]) }, s.fixed === s.fix ? null : { id: s.fix, kit: this.kitOf(s.p), p: s.p }, left)); for (const e of s.events) if (left.includes(e.n)) e.tick = this.tick + 1;
     }
   }
 }

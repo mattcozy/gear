@@ -85,6 +85,14 @@ export const MOVE = {
 
 export const HEALTH = { max: 100, regenWait: 4, regenRate: 40, respawn: 2, protection: 1.1 } as const;
 
+/** Gun Ladder */
+export const LADDER = {
+  /** the most a match can last, in seconds, and how long the next gun takes to come up */
+  seconds: 600, swap: 0.35,
+  /** what kills and medals are multiplied by, which keeps points a minute level with the other modes */
+  pay: 1,
+} as const;
+
 /** Lockout. Seconds and metres */
 export const LOCK = {
   rounds: 6, swap: 3,

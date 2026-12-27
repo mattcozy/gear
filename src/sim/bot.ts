@@ -2,11 +2,12 @@
 import { TICK } from './tuning';
 import { clamp, wrap, type Vec3 } from './solid';
 import { eyeOf, idle, slideTime, type Command, type Player } from './player';
-import type { Match } from './match';
+import { ROUND_FALL, type Match } from './match';
 import type { Nav } from './nav';
 import { AUGMENTS, BOT_AUGS, BOT_PARTS, PX, GX, PLACES, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
+import { BLADE, KNIFE } from './weapons';
 import { LockPlan, views, type Task } from './bot_lock';
 
 export interface Skill {
@@ -26,6 +27,8 @@ export const EASY: Skill = { react: [0.5, 0.85], aside: 0.8, afar: 0.25, view: 0
 export const NORMAL: Skill = { react: [0.36, 0.62], aside: 0.7, afar: 0.2, view: 0.95, turn: 6.6, error: 0.075, settle: 1.3, steady: 0.3, cross: 0.125, range: 0.12, hold: 0.45, burst: [4, 7], rest: [0.25, 0.5], chain: [2.5, 7] };
 /** this many bots shoot at one person at a time. The rest keep moving, unless they are the one being shot at or it is happening in their face */
 const CROWD = 2, FACE = 7;
+/** nearer than this they don't fire a launcher: it would take them along */
+const BOT_BLAST = 5.5;
 /** who each bot is shooting at, in each match */
 const onto = new WeakMap<Match, Map<number, number>>();
 /** Attachments for a bot's guns, now and then. Pass the match's own chance, so the same match always arms them the same.
@@ -80,17 +83,24 @@ export class Bot {
       wantYaw = Math.atan2(-dx, -dz) + this.errYaw * size; wantPitch = Math.atan2(chest - eye.y, flat) + this.errPitch * size * 0.6 - p.punchUp * S.hold; turn = S.turn;
       const off = Math.abs(wrap(wantYaw - p.yaw)), w = p.weapon, slow = w.scope ? 0.45 : 0, close = !!w.pellets;
       if (p.ammo === 0 && p.spare[p.slot] === 0 && p.swap <= 0 && p.carry.some((_, i) => i !== p.slot && (p.mags[i] > 0 || p.spare[i] > 0))) c.swap = true;
+      const bare = w === BLADE || (p.ammo === 0 && p.spare[p.slot] === 0 && !!this.match.ladder), v = w.blast;
+      if (v) { // lob it at their feet, where they will be
+        const t = flat / v.speed, x = dx + f.vx * t, z = dz + f.vz * t, far = Math.hypot(x, z) || 1, g = v.rocket ? 0 : ROUND_FALL, k = v.speed * v.speed, y = f.y + 0.2 - eye.y, root = k * k - g * (g * far * far + 2 * y * k); wantYaw = Math.atan2(-x, -z) + this.errYaw * size; wantPitch = (g && root > 0 ? Math.atan((k - Math.sqrt(root)) / (g * far)) - 0.035 : Math.atan2(y, far)) + this.errPitch * size * 0.3;
+      }
       // knife anyone who gets right in their face
-      if (flat < 1.7 && p.knife <= 0 && this.seen > this.react + 0.15) c.melee = this.random() < 0.06;
+      if (bare) c.melee = flat < KNIFE.lunge && p.knife <= 0 && this.seen > this.react * 0.5; else if (flat < 1.7 && p.knife <= 0 && this.seen > this.react + 0.15) c.melee = this.random() < 0.06;
       const wait = this.crowded(f, flat); if (wait) this.marks.delete(p.id); else this.marks.set(p.id, f.id);
-      if (this.seen > this.react + slow && !wait) {
+      if (this.seen > this.react + slow && !wait && !bare && !(v && flat < BOT_BLAST)) {
         c.aim = flat > (close ? 9 : 7);
         if (this.rest > 0) this.rest -= TICK;
         else if (w.auto) { if (off < 0.12) { c.fire = true; if ((this.burst -= TICK / w.interval) <= 0) this.pause(); } }
-        else if (off < (w.scope ? 0.05 : 0.1) && (!w.scope || p.aim > 0.97) && (!close || flat < 13) && p.fireWait <= 0 && !p.triggerHeld && (this.wait -= TICK) <= 0) { c.fire = true; this.wait = 0.1 + this.random() * 0.14; this.pause(w.scope ? 0.2 : close ? 0.05 : 0.02); }
+        else if (off < (w.scope ? 0.05 : 0.1) && (!w.scope || p.aim > 0.97) && (!close || flat < 13) && (!v || flat < 32) && p.fireWait <= 0 && !p.triggerHeld && (this.wait -= TICK) <= 0) { c.fire = true; this.wait = 0.1 + this.random() * 0.14; this.pause(w.scope ? 0.2 : close ? 0.05 : 0.02); }
       } else if (w.scope) c.aim = true;
       if ((this.strafeT -= TICK) <= 0) { this.strafeT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
       c.right = this.strafe * 0.85; c.forward = p.weapon.pellets ? (flat > 5 ? 1 : 0) : p.weapon.scope ? (flat < 14 ? -0.7 : 0) : p.weapon.range < 16 ? (flat > 9 ? 1 : 0) : flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0; if (p.weapon.scope && this.seen < this.react + 0.8) c.right = 0;
+      if (v) c.forward = flat < 4 ? 1 : flat < BOT_BLAST + 2 ? -1 : flat > 20 ? 0.8 : 0;
+      // all that is left is the blade: get in there, weaving on the way
+      if (bare && p.knife <= 0) { c.aim = false; c.forward = 1; c.right = flat > 4 ? this.strafe * 0.45 : 0; c.sprint = flat > 5 && this.seen > this.react * 0.5; if (c.sprint) c.right = this.strafe * 0.3; }
       if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (wearing(p, 'knees') && p.health < 65 && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
       this.path = []; this.hide(f);
     } else {
