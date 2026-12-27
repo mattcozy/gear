@@ -160,7 +160,7 @@ export const sound = {
   winch(at: Vec3 | undefined, long: number) { for (let t = 0; t < long; t += 1.04) hit(near(at, 40, 0.06), 'winch_haul', at ? 0.7 : 0.55, { when: 0.08 + t, wander: 0, cut: Math.min(1.06, long - t) }); },
   whiz() { hit(near(undefined, 1, 0.06), 'whiz', 0.9, { wander: 0.14 }); }, target(at: Vec3) { hit(near(at, 60, 0.3), 'target', 0.9); },
   /** your own hits, in your own ears: into a body, into the head, or stopped by a shield. And the one that puts them down */
-  hit(head: boolean, block = false) { hit(near(undefined, 1, 0), block ? 'ht_block' : head ? 'ht_head' : 'ht_body', block ? 0.5 : head ? 0.95 : 0.85, { wander: 0.05 }); }, kill(head = false) { hit(near(undefined, 1, 0.06), head ? 'ht_killhead' : 'ht_kill', 1.1, { wander: 0.02 }); },
+  hit(head: boolean, block = false) { hit(near(undefined, 1, 0), block ? 'ht_block' : head ? 'ht_head' : 'ht_body', block ? 0.5 : head ? 0.66 : 0.62, { wander: 0.05 }); }, kill(head = false) { hit(near(undefined, 1, 0.06), head ? 'ht_killhead' : 'ht_kill', 0.82, { wander: 0.02 }); },
   hurt() { hit(near(undefined, 1, 0), 'hurt', 0.95, { wander: 0.08 }); }, died() { hit(near(undefined, 1, 0.2), 'died', 1); },
 
   /** putting GEAR on: the recordings are timed to the animations */
