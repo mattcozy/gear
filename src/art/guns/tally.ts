@@ -1,6 +1,6 @@
 // Tally: three rounds to a pull. A slab with bone-grey plates screwed to it, a short square hand guard, and three machined counters behind little windows that step over one after another as a burst leaves.
 import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { assemble, bared, Bench, brushed, coat, inks, painted, ring, type Live, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, brushed, coat, inks, moulded, painted, ring, type Live, type Maker, type P2 } from './forge';
 
 /** brings nought to the window */
 const TURN = 7 * 0.6283185;
@@ -13,7 +13,7 @@ function numbers() {
 }
 
 export const tally: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.088, body = coat(camo, brushed('#4a5055', 2.2)), bone = coat(camo, painted('#8b8778', lite)), dull = brushed('#6b7378', 2), { black, blued, grey, pale, hole, rubber, polymer, white } = R;
+  const I = inks(), R = { ...I, polymer: moulded(I.polymer), rubber: moulded(I.rubber), olive: moulded(I.olive), hole: moulded(I.hole) }, g = new Bench(lite), long = parts.includes('mag'), y = 0.02, sy = 0.088, body = coat(camo, brushed('#4a5055', 2.2)), bone = coat(camo, painted('#8b8778', lite)), dull = brushed('#6b7378', 2), { black, blued, grey, pale, hole, rubber, polymer, white } = R;
   // barrel, and a square muzzle block with three slots a side
   g.C(blued, [[0.25, 0], [0.25, 0.0112], [0.32, 0.0112], [0.324, 0.0096], [0.43, 0.0096], [0.43, 0]], y); g.C(grey, [[0.424, 0], [0.424, 0.0132], [0.434, 0.0132], [0.434, 0]], y, 0, 6);
   g.F(black, [[-0.0135, y - 0.0135], [0.0135, y - 0.0135], [0.0135, y + 0.0135], [-0.0135, y + 0.0135]], 0.433, 0.492, { r: 0.004, b: 0.0018, holes: lite ? [] : [ring(0, y, 0.0064, 16)] }); if (!lite) { g.R(hole, 0.0063, 0.476, 0.478, y, 0, 14); for (let i = 0; i < 3; i++) { g.BB(hole, 0.0016, 0.0148, 0.0072, 0.0131, y, 0.481 - i * 0.0142, 0.0008); g.B(hole, 0.0128, 0.0016, 0.0052, 0, y + 0.0131, 0.481 - i * 0.0142, 0.0008); } g.pins(pale, [[0.4395, y - 0.006]], 0.0137, 0.0024, hole); }
@@ -43,9 +43,9 @@ export const tally: Maker = (camo, lite, parts = []) => {
     g.F(body, [[-0.0172, f - 0.004], [0.0172, f - 0.004], [0.0172, top, 0.001], [0.0132, top, 0.001], [0.0132, f + 0.002, 0.002], [-0.0132, f + 0.002, 0.002], [-0.0132, top, 0.001], [-0.0172, top, 0.001]], 0.272, -0.098, { r: 0.001, b: 0.0008 }); for (const [u, l] of [[0.255, 0.024], [0.13, 0.02], [0.03, 0.022], [-0.08, 0.026]]) g.P(black, [[u + l / 2, y + 0.027], [u + l / 2 - 0.003, f - 0.002], [u - l / 2 + 0.003, f - 0.002], [u - l / 2, y + 0.027]], 0.028, { r: 0.0015, b: 0.0015 });
     if (!lite) { for (let i = 0; i < 9; i++) g.BB(hole, 0.0012, 0.0052, 0.019, 0.0171, (f + top) / 2 - 0.001, 0.236 - i * 0.0375, 0.0006); for (let i = 0; i < 22; i++) g.B(hole, 0.0225, 0.0006, 0.0026, 0, f + 0.0022, 0.25 - i * 0.0155, 0.0002); g.pins(pale, [[0.262, f - 0.0005], [-0.09, f - 0.0005]], 0.0174, 0.0024, hole); }
     // front: three uprights, like a count of three. The middle one is the sight
-    const u = 0.262; for (const q of [-1, 1]) g.P(black, [[u + 0.01, top - 0.003], [u + 0.005, sy + 0.0075, 0.002], [u - 0.004, sy + 0.0075, 0.002], [u - 0.01, top - 0.003]], 0.0036, { x: q * 0.0152, r: 0.001, b: 0.0007 }); g.P(black, [[u + 0.007, f], [u + 0.0035, sy], [u - 0.0025, sy], [u - 0.006, f]], 0.0026, { r: 0.0003, b: 0.0004 }); g.B({ ...white, c: white.c.clone().multiplyScalar(1.4) }, 0.0016, 0.0085, 0.0006, 0, sy - 0.0052, u - 0.0034, 0.0001, 0.12);
+    const u = 0.262; for (const q of [-1, 1]) g.P(black, [[u + 0.01, top - 0.003], [u + 0.005, sy + 0.0075, 0.002], [u - 0.004, sy + 0.0075, 0.002], [u - 0.01, top - 0.003]], 0.0036, { x: q * 0.0152, r: 0.001, b: 0.0007 }); g.P(black, [[u + 0.007, f], [u + 0.0035, sy], [u - 0.0025, sy], [u - 0.006, f]], 0.0038, { r: 0.0003, b: 0.0004 }); g.B({ ...white, c: white.c.clone().multiplyScalar(2.1) }, 0.0036, 0.0064, 0.0008, 0, sy - 0.0033, u - 0.0032, 0.0001, -0.08);
     // rear: two square ears and a square gap, a pale line down each
-    const b = -0.082, eg = 0.0092; for (const q of [-1, 1]) { g.F(black, ([[q * eg, f], [q * 0.0208, f], [q * 0.0208, sy - 0.001], [q * 0.017, sy + 0.0032], [q * eg, sy + 0.0032]] as P2[]).map(([p, v]) => [p, v, 0.0006] as P2), b + 0.006, b - 0.005, { b: 0.0008 }); if (!lite) g.B({ ...white, c: white.c.clone().multiplyScalar(1.2) }, 0.0013, 0.0085, 0.0005, q * 0.0126, sy - 0.0044, b - 0.0051, 0.0001); g.X(grey, 0.005, 0.004, q * 0.0222, f + 0.0085, b, 16); if (!lite) g.X(hole, 0.0018, 0.0046, q * 0.0222, f + 0.0085, b, 6); }
+    const b = -0.082, eg = 0.0112; for (const q of [-1, 1]) { g.F(black, ([[q * eg, f], [q * 0.0218, f], [q * 0.0218, sy - 0.001], [q * 0.017, sy + 0.0032], [q * eg, sy + 0.0032]] as P2[]).map(([p, v]) => [p, v, 0.0006] as P2), b + 0.006, b - 0.005, { b: 0.0008 }); if (!lite) g.B({ ...white, c: white.c.clone().multiplyScalar(1.2) }, 0.0013, 0.0085, 0.0005, q * 0.0142, sy - 0.0044, b - 0.0051, 0.0001); g.X(grey, 0.005, 0.004, q * 0.0232, f + 0.0085, b, 16); if (!lite) g.X(hole, 0.0018, 0.0046, q * 0.0232, f + 0.0085, b, 6); }
   }
   // moving parts
   const mag = new Bench(lite, [0, y - 0.07, -0.064]); mag.mag(polymer, polymer, bone, R, 0.064, y - 0.05, ...(long ? [0.232, 0.044] : [0.166, 0.022]) as [number, number], 0.062, 0.0275, { ribs: [-0.3, 0.3], across: long ? 3 : 2, straight: 0.3, bottom: 0.014 });

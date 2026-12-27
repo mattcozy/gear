@@ -1,11 +1,11 @@
 // Slowburn: it wakes up slowly. A barrel buried in cooling fins that glow a dull red when they have had enough, a flywheel on the right of the receiver that winds up with the trigger, and two spools of rounds slung side by side below.
 import { Color, CylinderGeometry, Mesh, MeshBasicMaterial } from 'three';
-import { assemble, bared, Bench, brushed, coat, inks, ring, type Live, type Maker, type P2 } from './forge';
+import { assemble, bared, Bench, brushed, coat, inks, moulded, ring, type Live, type Maker, type P2 } from './forge';
 
 /** a round-ended box with a waist: the casing round both spools */
 const twin = (a: number, b: number, v: number, r: number, waist: number): P2[] => { const n = 10, q = 1.05, m = (a + b) / 2, arc = (c: number, t0: number, t1: number) => Array.from({ length: n + 1 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / n; return [c + Math.cos(t) * r, v + Math.sin(t) * r, 0.003] as P2; }); return [...arc(b, q - Math.PI, Math.PI - q), [m, v + waist, 0.01], ...arc(a, q, Math.PI * 2 - q), [m, v - waist, 0.01]]; };
 export const slowburn: Maker = (camo, lite, parts = []) => {
-  const R = inks(), g = new Bench(lite), y = 0.02, sy = 0.102, body = coat(camo, brushed('#555b58', 2.1)), wrap = coat(camo, R.polymer), fin = brushed('#3c4145', 2.4), dull = brushed('#70777a', 1.9), { black, blued, grey, pale, hole, rubber, polymer, brass, white, ash } = R, bare = bared(parts), worn = { ...R.brass, c: R.brass.c.clone().multiplyScalar(0.5) }, shell = { ...R.brass, c: R.brass.c.clone().multiplyScalar(0.72) };
+  const I = inks(), R = { ...I, polymer: moulded(I.polymer), rubber: moulded(I.rubber), olive: moulded(I.olive), hole: moulded(I.hole) }, g = new Bench(lite), y = 0.02, sy = 0.102, body = coat(camo, brushed('#555b58', 2.1)), wrap = coat(camo, R.polymer), fin = brushed('#3c4145', 2.4), dull = brushed('#70777a', 1.9), { black, blued, grey, pale, hole, rubber, polymer, brass, white, ash } = R, bare = bared(parts), worn = { ...R.brass, c: R.brass.c.clone().multiplyScalar(0.5) }, shell = { ...R.brass, c: R.brass.c.clone().multiplyScalar(0.72) };
   // the jacket: a dark core and a stack of thick fins, held front and back by a collar, three long bolts running through
   const J0 = 0.192, J1 = 0.424, N = lite ? 6 : 15, step = (J1 - J0 - 0.022) / N; g.C(blued, [[J0 - 0.01, 0], [J0 - 0.01, 0.0285], [J1, 0.0285], [J1, 0]], y, 0, 24);
   for (let i = 0; i < N; i++) { const u = J0 + 0.011 + (i + 0.5) * step, r = 0.0402 - (i / N) * 0.0032, h = step * (lite ? 0.36 : 0.19); g.C(fin, [[u - h, 0.027], [u - h * 0.72, r], [u + h * 0.72, r], [u + h, 0.027]], y, 0, 30); }

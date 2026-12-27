@@ -1,5 +1,6 @@
 // How each new gun is drawn, fired and reloaded, pose by pose. Times run from 0 to 1. Distances are metres on the gun: +x right, +y up, -z toward the muzzle.
 import type { Clip, Key, Moves } from './rig';
+import { OPEN } from './lastword';
 
 /** a shove along the gun and back, for parts that jump with each shot */
 const jolt = (secs: number, parts: Clip['parts'], eject?: Clip['eject']): Clip => ({ secs, parts, eject });
@@ -32,6 +33,8 @@ const lean = (c: Clip, parts: Clip['parts'], tail: Key[]): Clip => ({ ...c, part
 const reach = (c: Clip, x: number, y: number, z: number): Clip => ({ ...c, parts: { ...c.parts, gun: c.parts.gun.map(([t, a, b, d, ...q]) => (t > 0.1 && t < 0.7 ? [t, a + x, b + y, d + z, ...q] : t >= 0.7 && t < 1 ? [t, a + x * 0.4, b + y * 0.4, d + z * 0.4, ...q] : [t, a, b, d, ...q]) as Key) } });
 const heave = (o: number, x: number, b: number, s: number): Clip['parts'] => ({ bolt: [[0, 0, 0, 0], [o, 0, 0, 0], [o + 0.07 * s, 0, 0, 0, 0, 0, LIFT], [o + 0.2 * s, 0, 0, IB, 0, 0, LIFT], [x, 0, 0, IB, 0, 0, LIFT], [x + 0.16 * s, 0, 0, 0, 0, 0, LIFT], [b, 0, 0, 0], [1, 0, 0, 0]], right: [go(0, IR), go(o - 0.1 * s, IR), go(o, I1, 0, 0, 0, ...HI), go(o + 0.07 * s, I2, 0, 0, 0, ...HI), go(o + 0.2 * s, I2, 0, 0, IB, ...HI), go(x, I2, 0, 0, IB, ...HI), go(x + 0.16 * s, I2, 0, 0, 0, ...HI), go(b, I1, 0, 0, 0, ...HI), go(Math.min(1, b + 0.13 * s), IR), [1, ...IR]] });
 const BL: P3 = [0, -0.01, -0.3], BH: P3 = [-0.078, 0.062, -0.095];
+const OL: P3 = [0, 0.024, -0.255], OR: P3 = [0, -0.04, 0.1], OH: P3 = [0.046, 0.052, -0.066];
+const VL: P3 = [-0.016, -0.056, 0.036], V1: P3 = [-0.052, -0.01, -0.005], V2: P3 = [-0.04, -0.03, -0.085], V3: P3 = [-0.045, -0.04, 0.075];
 const TL: P3 = [0, 0.002, -0.208], TIP: Key[] = [[0.76, -0.01, 0.03, 0, 0.14, 0.1, 0.2], [0.83, -0.01, 0.028, 0.02, 0.2, 0.1, 0.24], [0.88, -0.008, 0.026, -0.006, 0.12, 0.08, 0.18], [1, 0, 0, 0]];
 export const MOVES: Record<string, Moves> = {
   m4: {
@@ -122,10 +125,23 @@ export const MOVES: Record<string, Moves> = {
   },
   tally: { shot: kick(0.055, 0.026), draw: { secs: 0.68, parts: { gun: [[0, 0.02, -0.03, 0.02, 0.1, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.14, 0.06, 0.2], [1, 0, 0, 0]], ...right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.055, 0.2, 0.62) } }, reload: reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), empty: lean(reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.058, 0.76, 0.9), TIP) },
   slowburn: { shot: kick(0.07, 0.022), draw: ready(BL, BH, 0.07, 0.95), reload: reach(swap(BL, [0, -0.128, -0.102], 0.95), 0.03, 0.01, -0.19), empty: reach(swap(BL, [0, -0.128, -0.102], 0.95, { at: BH, pull: 0.085 }), 0.03, 0.01, -0.19) },
+  opinion: { shot: kick(0.085, 0.045, 'long'), draw: { secs: 0.72, parts: { gun: [[0, 0.02, -0.04, 0.02, 0.06, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.1, 0.06, 0.2], [1, 0, 0, 0]], ...right(OR, OH, 0.06, 0.2, 0.62) } }, reload: reach(swap(OL, [0, -0.062, -0.05], 0.85), 0.03, 0.01, -0.12), empty: lean(reach(swap(OL, [0, -0.062, -0.05], 0.85), 0.03, 0.01, -0.12), right(OR, OH, 0.062, 0.76, 0.9), TIP) },
+  // five shots. The hammer falls and is drawn back, which turns the cylinder. To load: swing it out, strike the rod, five on a loader, and a flick of the wrist
+  lastword: {
+    spare: ['load'],
+    shot: { secs: 0.24, parts: { ham: [[0, 0, 0, 0, -0.62], [0.22, 0, 0, 0, -0.62], [0.72, 0, 0, 0, 0.05], [1, 0, 0, 0]] } },
+    draw: { secs: 0.5, parts: { gun: [[0, 0.02, -0.06, 0.03, 0.35, 0.1, -0.5], [0.55, 0, 0.012, 0, 0.07, 0, 0.05], [1, 0, 0, 0]], ham: [[0, 0, 0, 0, -0.62], [0.5, 0, 0, 0, -0.62], [0.66, 0, 0, 0, 0.05], [0.8, 0, 0, 0]] } },
+    reload: { only: { load: [[0.4, 0.8]] }, parts: {
+      gun: [[0, 0, 0, 0], [0.09, 0, 0.05, -0.03, 0.2, 0.2, -0.3], [0.18, 0.02, 0.03, -0.03, 0.26, 0.22, -0.2], [0.25, 0.035, -0.012, -0.03, 0.55, 0.2, -0.15], [0.275, 0.035, 0.01, -0.03, 0.63, 0.2, -0.15], [0.32, 0.03, -0.005, -0.03, 0.52, 0.2, -0.15], [0.44, 0, 0.045, -0.03, 0.02, 0.24, -0.26], [0.6, 0, 0.045, -0.03, 0, 0.24, -0.28], [0.645, 0, 0.045, -0.045, -0.02, 0.24, -0.28], [0.7, 0, 0.05, -0.03, 0.1, 0.2, -0.42], [0.765, 0.01, 0.055, -0.02, 0.16, 0.12, -0.5], [0.8, 0, 0.05, -0.02, 0.12, 0.08, 0.22], [0.86, 0, 0.03, -0.01, 0.08, 0.05, 0.08], [1, 0, 0, 0]],
+      ham: [[0, 0, 0, 0], [0.06, 0, 0, 0, -0.62], [0.84, 0, 0, 0, -0.62], [0.92, 0, 0, 0, 0.05], [0.96, 0, 0, 0], [1, 0, 0, 0]],
+      crane: [[0, 0, 0, 0], [0.115, 0, 0, 0], [0.165, 0, 0, 0, 0, 0, OPEN + 0.08], [0.19, 0, 0, 0, 0, 0, OPEN], [0.768, 0, 0, 0, 0, 0, OPEN], [0.8, 0, 0, 0], [1, 0, 0, 0]],
+      load: [[0, -0.12, -0.34, 0.16, 0, 0, OPEN], [0.4, -0.12, -0.34, 0.16, 0.5, 0, OPEN], [0.56, -0.039, -0.03, 0.085, 0.04, 0, OPEN], [0.6, -0.0375, -0.0265, 0.045, 0, 0, OPEN], [0.65, -0.0375, -0.0265, 0, 0, 0, OPEN], [0.67, -0.0375, -0.0265, 0.004, 0, 0, OPEN], [0.7, -0.06, -0.07, 0.05, 0.4, 0, 2.4], [0.8, -0.12, -0.4, 0.1, 1.6, 0, 3.2]],
+      left: [go(0, VL), go(0.09, V1), go(0.165, V1, -0.03, -0.01), go(0.23, V2), go(0.255, V2, 0, 0, -0.01), go(0.285, V2, 0, 0, 0.028), go(0.4, V3, -0.08, -0.31, 0.09, 0.3), go(0.56, V3, 0, -0.004, 0.085), go(0.6, V3, 0, 0, 0.045), go(0.65, V3), go(0.68, V3, -0.01, 0, 0.02), go(0.78, V3, -0.06, -0.06, 0.03), go(0.94, VL), [1, ...VL]] } },
+  },
 };
 
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'corkscrew': 'fpsmc', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOVES[id] ??= MOVES[like];
+for (const [id, like] of Object.entries({'corkscrew': 'fpsmc', 'landlord': 'quad', 'eviction': 'warmonger'})) MOVES[id] ??= MOVES[like];
 /** Dual wield, one gun at a time: tip it out, let the magazine fall, push it down onto the next one at your belt, bring it back up and let the bolt go. The view mirrors it for the left hand */
 export const PAIR_MOVES: Moves = {
   shot: { secs: 0.075, eject: [[0, 'brass', 1]], parts: { ch: [[0, 0, 0, 0.014], [1, 0, 0, 0]] } },

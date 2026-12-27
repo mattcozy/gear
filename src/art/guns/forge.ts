@@ -51,6 +51,16 @@ export const inks = () => ({
 export type Inks = ReturnType<typeof inks>;
 /** does this gun lose its own sights? */
 export const bared = (parts: readonly PartId[], scope = false) => parts.includes('dot') || parts.includes('holo') || (!scope && parts.includes('lens'));
+/** moulded plastic and rubber: a fine, shallow pebble that reads as texture, never as creases. The first guns' matte is coarser */
+let pebble: CanvasTexture | null = null;
+function stipple() {
+  if (pebble) return pebble; const n = 256, c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = c.height = n; const d = x.createImageData(n, n), h = new Float32Array(n * n); let seed = 23; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, at = (a: number, b: number) => h[((b + n) % n) * n + ((a + n) % n)];
+  for (let i = 0; i < 5200; i++) { const a = Math.floor(r() * n), b = Math.floor(r() * n), k = 0.35 + r() * 0.65; for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const w = Math.max(0, 1 - Math.hypot(p, q) / 2.4) * k, j = ((b + q + n) % n) * n + ((a + p + n) % n); if (w > h[j]) h[j] = w; } }
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const j = (b * n + a) * 4; d.data[j] = 128 + (at(a - 1, b) - at(a + 1, b)) * 70; d.data[j + 1] = 128 + (at(a, b + 1) - at(a, b - 1)) * 70; d.data[j + 2] = 235; d.data[j + 3] = 255; }
+  x.putImageData(d, 0, 0); pebble = new CanvasTexture(c); pebble.wrapS = pebble.wrapT = RepeatWrapping; pebble.repeat.set(3.2, 3.2); pebble.anisotropy = 8; return pebble;
+}
+const mouldedOf = () => shared('moulded', () => { const m = poly(BASE, 0.62).clone() as T.MeshStandardMaterial; if (m.normalMap || m.bumpMap) { m.bumpMap = null; m.normalMap = stipple(); m.normalScale.set(0.42, 0.42); } return m; });
+export const moulded = (k: Ink): Ink => ({ ...k, mat: mouldedOf() });
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
 export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: stir(shared('camo' + camo, () => CAMO(camo)), camo), c: new T.Color(1, 1, 1), edge: isEarned(camo) ? COATS[camo].edge : camo === 'walnut' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });

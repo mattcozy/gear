@@ -33,9 +33,11 @@ const MOUNTS: Record<string, Mount> = {
   pistol: { sight: { y: 0.048, u: -0.026, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.032, u: 0.142, r: 0.0085, can: 0.0165, long: 0.15, look: 'round', bar: 0.085, style: 'comp' }, laser: [0.082, -0.0135, 0] },
   tally: { sight: { y: 0.0687, u: -0.01, w: 0.032 }, muzzle: { y: 0.02, u: 0.437, r: 0.0138, can: 0.0215, long: 0.19, look: 'slab', bar: 0.12, style: 'chambers' }, gyro: [0.206, -0.016, 0], feed: { at: [0.065, -0.05, 0], w: 0.055, l: 0.096 } },
   slowburn: { sight: { y: 0.0707, u: 0.005, w: 0.034 }, muzzle: { y: 0.02, u: 0.53, r: 0.0158, can: 0.0245, long: 0.2, look: 'ribbed', bar: 0.14, style: 'heavy' }, gyro: [0.35, -0.04, 0], bipod: [0.412, -0.02, 0] },
+  opinion: { sight: { y: 0.0837, u: -0.03, w: 0.032, eye: 0.34 }, muzzle: { y: 0.042, u: 0.626, r: 0.0152, can: 0.0225, long: 0.24, look: 'plain', bar: 0.12, style: 'chambers' }, feed: { at: [0.05, -0.012, 0], w: 0.052, l: 0.1 }, scope: { y: 0.136, u: 0.186, r: 0.0282 } },
+  lastword: { sight: { y: 0.0709, u: 0.012, w: 0.022, eye: 0.42, k: 0.86 }, muzzle: { y: 0.0433, u: 0.2, r: 0.0138, can: 0.02, long: 0.12, look: 'square', bar: 0.06, style: 'comp' }, laser: [0.12, -0.0045, 0] },
 };
 /** stand-ins, as in index.ts */
-for (const [id, like] of Object.entries({'corkscrew': 'fpsmc', 'landlord': 'quad', 'opinion': 'intermission', 'eviction': 'warmonger', 'lastword': 'strgr'})) MOUNTS[id] ??= MOUNTS[like];
+for (const [id, like] of Object.entries({'corkscrew': 'fpsmc', 'landlord': 'quad', 'eviction': 'warmonger'})) MOUNTS[id] ??= MOUNTS[like];
 const RISE = 0.0355, WARM = '#ff8b2e';
 
 /* ---------- glass and light: every piece shares these, so a new sight never needs a new shader ---------- */
