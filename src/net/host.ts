@@ -52,7 +52,9 @@ export class NetHost {
     for (const [id, s] of this.seats) {
       /* a page that stood still gets everything that came meanwhile at once, and losing half of that would pull people back */ s.packets = Math.min(NET.burst, s.packets + 3); s.quiet++; s.credit = Math.min(NET.credit, s.credit + 1); let n = Math.min(1, s.queue.length); if (!s.queue.length && s.got) s.stats.late++;
       // Buttons that have been waiting all of the last half second are more delay than this line needs. One spare goes now and then; a pile, left by a page that stood still, goes at up to double speed
-      s.low.push(s.queue.length - n); if (s.low.length > 30) s.low.shift(); const spare = s.low.length < 30 ? 0 : Math.min(...s.low), pile = s.low.length < 8 ? 0 : Math.min(...s.low.slice(-8)); s.rest--; if (s.queue.length > n && ((pile > 3 && s.rest <= 0) || (spare > 0 && s.rest <= -30))) { n++; s.rest = pile > 8 ? 1 : 2; s.low = s.low.map((v) => v - 1); } n = Math.min(n, Math.floor(s.credit)); s.credit -= n;
+      s.low.push(s.queue.length - n); if (s.low.length > 30) s.low.shift(); const spare = s.low.length < 30 ? 0 : Math.min(...s.low), pile = s.low.length < 8 ? 0 : Math.min(...s.low.slice(-8)); s.rest--; if (s.queue.length > n && ((pile > 3 && s.rest <= 0) || (spare > 0 && s.rest <= -30))) { n++; s.rest = pile > 8 ? 1 : 2; s.low = s.low.map((v) => v - 1); } /* More waiting than anyone may ever catch up on: buttons from before the match ran, or from time this page lost. Let the oldest go and put them right once, instead of leaving them late for the whole match */
+      if (spare > 4 && s.credit < 2) { s.stats.dropped += spare; s.queue.splice(0, spare); s.low.length = 0; this.correct(s); }
+      n = Math.min(n, Math.floor(s.credit)); s.credit -= n;
       const run = s.queue.splice(0, n); if (run.length || !this.away(s.p)) all.set(id, run.map((q) => q.c)); s.stats.ran += n;
       s.claim = null; if (run.length) { const last = run[run.length - 1]; s.ran = last.seq; s.claim = last.claim; }
     }

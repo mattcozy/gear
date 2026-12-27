@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'Smoother online, smoother everywhere', lines: [
+    'Online, blood now means a hit that counted, unless they were already going down. Before, some of the hits you saw never happened.',
+    'If the host\u2019s device stalls for a moment, everyone catches up in about a second. Before, your shots could stay half a second late for a long time.',
+    'Other players no longer freeze or leap when the line drops something, and corrections to where you stand are eased in.',
+    'Everywhere: stairs no longer jolt your view, recoil and aiming are smooth on fast screens, quick taps always fire or jump, and slow devices play at full speed.',
+  ] },
   { date: 'December 27', title: 'Xbox: lighter graphics, and sound', lines: [
     'The Xbox browser says it is a PC, so the game gave it PC graphics until it crashed. It is now recognised, and gets a version made for it.',
     'Sound on Xbox: every gun, hit and the music. The browser there couldn\u2019t read our old sound files.',
