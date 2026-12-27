@@ -1,3 +1,4 @@
+import { RUNGS, TOP } from '../sim/ladder';
 import { stepOf } from './ladderview';
 import { solo } from '../sim/match';
 import { smokeBetween } from '../sim/smoke';
@@ -31,6 +32,8 @@ const RETICLE: Record<string, string> = {
   hotwire: '<path d="M-14 12L0 0 14 12"/><path d="M-9 24L0 15 9 24M-6 35l6-6 6 6" class="fine"/><path d="M-84-52V-64H-72M84-52V-64H72M-84 52V64H-72M84 52V64H72"/>',
 };
 
+/** the gun behind a kill. On the ladder it has already been handed in for the next one */
+const gunIn = (by: Player, name: string) => by.kit.guns.find((w) => w.name === name) ?? RUNGS.slice(0, TOP).map((k) => k.guns[0]).find((w) => w.name === name);
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path class="x" d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/><path class="h" d="M17 1.5v5M17 32.5v-5M1.5 17h5M32.5 17h-5"/><path class="b" d="M9 9h5M9 9v5M25 9h-5M25 9v5M9 25h5M9 25v-5M25 25h-5M25 25v-5"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
@@ -128,7 +131,7 @@ export class Hud {
   }
   /** who got you, with what, and the GEAR they carry. Gone the moment you are back. */
   died(by: Player, me: Player, weapon: string) {
-    const self = by === me, D = this.dead, gun = by.kit.guns.find((w) => w.name === weapon), key = gun ? gun.id + gun.camo : EQUIPMENT.find((e) => e.name === weapon)?.id ?? (weapon === gearOf('magnet').name ? 'magnet' : STREAKS.find((s) => s.name === weapon)?.id ?? 'knife'), G = gearOf(by.kit.gear), nm = D.querySelector<HTMLElement>('.nm')!;
+    const self = by === me, D = this.dead, gun = gunIn(by, weapon), key = gun ? gun.id + gun.camo : EQUIPMENT.find((e) => e.name === weapon)?.id ?? (weapon === gearOf('magnet').name ? 'magnet' : STREAKS.find((s) => s.name === weapon)?.id ?? 'knife'), G = gearOf(by.kit.gear), nm = D.querySelector<HTMLElement>('.nm')!;
     D.querySelector('.by')!.textContent = self ? 'Your own' : 'Killed by'; nm.textContent = self ? weapon : by.name; nm.style.setProperty('--len', String(Math.max(5, nm.textContent.length))); D.classList.toggle('self', self);
     for (const [k, e] of this.pics) e.classList.toggle('on', k === key); D.querySelector('.gun b')!.textContent = weapon; D.querySelector('.disc')!.innerHTML = gearIcon(G.id); D.querySelector('.has b')!.textContent = G.name;
   }
@@ -175,7 +178,7 @@ export class Hud {
   } private killT = -999;
   kill(by: Player, who: Player, weapon: string, head: boolean, me: Player) {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
-    const gun = by.kit.guns.find((g) => g.name === weapon), art = by === who ? null : gun ? gunThumb(gun.id, gun.camo, true, gun.parts) : null, id = EQUIPMENT.find((q) => q.name === weapon)?.id, G = GEARS.find((g) => g.name === weapon), K = STREAKS.find((s) => s.name === weapon), icon = by === who || art ? '' : id ? equipIcon(id) : G ? gearIcon(G.id) : K ? streakIcon(K.id) : weapon === 'Knife' ? actionIcon('knife') : '';
+    const gun = gunIn(by, weapon), art = by === who ? null : gun ? gunThumb(gun.id, gun.camo, true, gun.parts) : null, id = EQUIPMENT.find((q) => q.name === weapon)?.id, G = GEARS.find((g) => g.name === weapon), K = STREAKS.find((s) => s.name === weapon), icon = by === who || art ? '' : id ? equipIcon(id) : G ? gearIcon(G.id) : K ? streakIcon(K.id) : weapon === 'Knife' ? actionIcon('knife') : '';
     if (art || icon) { w.className = 'how'; w.textContent = ''; w.setAttribute('role', 'img'); w.setAttribute('aria-label', weapon + (head ? ', headshot' : '')); if (art) w.append(art); else w.innerHTML = icon; if (head) w.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" class="hs"><circle cx="12" cy="12" r="7"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7"/></svg>'); }
     if (by === who) w.textContent = weapon === FELL.name ? 'fell' : 'blew themselves up'; e.append(n(by), w); if (by !== who) e.append(n(who)); this.feed.append(e); while (this.feed.children.length > 4) this.feed.firstChild!.remove(); setTimeout(() => e.remove(), 5000);
   }
