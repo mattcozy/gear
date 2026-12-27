@@ -168,7 +168,7 @@ function handle(e: GameEvent) {
   } else if (e.type === 'pulse') {
     const p = match.get(e.who); if (!p) return; sound.pulse(p === me ? undefined : p); fx.pulse(e.from, e.dir, e.far); if (p === me) { hands.gear.release(); shake = Math.min(2, shake + 0.9); if (e.hit < 0) hud.say('Missed', 1); } else if (e.hit === me.id) { shake = 2.2; hud.say(`${p.name} threw you`, 1.6); }
   } else if (e.type === 'round') {
-    const p = match.get(e.who); if (!p) return; const mine = p === me; sound.shoot('bucker', mine ? undefined : p); if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.5); } else if (p.team !== me.team) heardAt(p, match.time);
+    const p = match.get(e.who); if (!p) return; const mine = p === me, tube = !!p.weapon.blast?.rocket; sound.shoot(tube ? p.weapon.id : 'bucker', mine ? undefined : p); if (tube) fx.backblast(e.from, mine ? yaw : p.yaw, mine ? pitch : p.pitch); if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.5); } else if (p.team !== me.team) heardAt(p, match.time);
   } else if (e.type === 'bounce') sound.bounce(e.at, e.speed);
   else if (e.type === 'boom') { fx.boom(e.at); sound.boom(e.at); const d = Math.hypot(e.at.x - me.x, e.at.y - me.y - 1, e.at.z - me.z); shake = Math.min(2.4, shake + Math.max(0, 2.4 - d * 0.2)); }
   else if (e.type === 'pickup') { if (e.who === me.id) { if (e.what === 'radio') { sound.radio(); hud.say('Listening to their radio', 1.4); } else { sound.ammo(); hud.say(e.what === 'knife' ? 'Knife back' : e.what === 'kit' ? `Ammo and ${EQUIPMENT.find((q) => q.id === me.kit.equipment)!.name.toLowerCase()}` : 'Ammo', 0.9); } } }
@@ -258,6 +258,7 @@ const bin = (g: T.Group) => { stage.remove(g); };
 /** draw everything a match can show, once, behind the loading picture: abilities and what they leave, smoke, flashes, both guns, whatever anyone can throw.
     A picture or shape met for the first time mid-fight has to be sent to the graphics card on the spot, and phones hitch on that. */
 /** the new guns say themselves when a casing leaves */
+hands.noise = (name) => sound.gun(name);
 hands.eject = (kind, n, side = 1) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < n; i++) { const r = kind === 'red' ? (Math.random() - 0.5) * 0.12 : side < 0 ? -0.1 : 0.16, d = kind === 'red' ? 0.3 : 0.34; fx.shell({ x: me.x + c * r - s * d, y: me.y + me.eye - (kind === 'red' ? 0.16 : 0.1), z: me.z - s * r - c * d }, yaw, me.y, kind); } };
 let heat: T.Object3D | null = null;
 function rehearse() {
