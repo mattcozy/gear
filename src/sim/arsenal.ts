@@ -71,19 +71,19 @@ export const STRGR: Weapon = {
 /* ---------- one more of each kind ---------- */
 /** Three rounds to a pull. All three on the chest is a kill. */
 export const TALLY: Weapon = {
-  id: 'tally', name: 'BR-31', category: 'Assault rifle', auto: false, silenced: false, damage: 34, headMultiplier: 1.4, range: 22, falloff: 0.022, minDamage: 0.6,
+  id: 'tally', name: 'Swat 22', category: 'Assault rifle', auto: false, silenced: false, damage: 34, headMultiplier: 1.4, range: 22, falloff: 0.022, minDamage: 0.6,
   magazine: 30, reserve: 90, interval: 0.42, opener: { rounds: 3, interval: 0.06, rest: 0.42 }, reload: 2.15, reloadEmpty: 2.55, aimTime: 0.19, aimFov: 48, moveScale: 0.99, hipSpread: 0.026, hipSpreadMoving: 0.014, hipSpreadMax: 0.06, aimSpread: 0.0009,
   recoil: [[0.0118, 0.001], [0.0112, -0.0016], [0.0106, 0.0018]], recoilLoop: 3, camo: 'issue',
 };
 /** Sixty-four rounds in a spiral tube under the barrel. Steady, with a little less punch. */
 export const CORKSCREW: Weapon = {
-  id: 'corkscrew', name: 'HX-64', category: 'SMG', auto: true, silenced: false, damage: 22, headMultiplier: 1.35, range: 13, falloff: 0.038, minDamage: 0.5,
+  id: 'corkscrew', name: 'Pollo 9', category: 'SMG', auto: true, silenced: false, damage: 22, headMultiplier: 1.35, range: 13, falloff: 0.038, minDamage: 0.5,
   magazine: 64, reserve: 128, interval: 0.082, reload: 2.7, reloadEmpty: 3.1, aimTime: 0.19, aimFov: 55, moveScale: 1.02, hipSpread: 0.022, hipSpreadMoving: 0.01, hipSpreadMax: 0.05, aimSpread: 0.0024,
   recoil: [[0.0066, 0.0006], [0.006, -0.0008], [0.0056, -0.0014], [0.0052, -0.0004], [0.0048, 0.0012], [0.0044, 0.0018], [0.0042, 0.0006], [0.0042, -0.0012], [0.0042, -0.0018], [0.0042, -0.0004], [0.0042, 0.0014]], recoilLoop: 6, camo: 'issue',
 };
 /** Starts slow and speeds up while you hold the trigger. */
 export const SLOWBURN: Weapon = {
-  id: 'slowburn', name: 'MG-80', category: 'LMG', auto: true, silenced: false, damage: 34, headMultiplier: 1.35, range: 34, falloff: 0.017, minDamage: 0.68,
+  id: 'slowburn', name: 'BRN', category: 'LMG', auto: true, silenced: false, damage: 34, headMultiplier: 1.35, range: 34, falloff: 0.017, minDamage: 0.68,
   magazine: 80, reserve: 160, interval: 0.068, ramp: { from: 0.15, rounds: 14 }, reload: 3.7, reloadEmpty: 4.3, aimTime: 0.34, aimFov: 50, moveScale: 0.89, hipSpread: 0.034, hipSpreadMoving: 0.018, hipSpreadMax: 0.07, aimSpread: 0.0014,
   recoil: [[0.0105, 0.001], [0.0095, -0.0012], [0.0085, -0.0016], [0.0075, 0.0006], [0.0066, 0.0018], [0.006, 0.0022], [0.0055, 0.0006], [0.005, -0.0018], [0.0046, -0.0028], [0.0044, -0.001], [0.0044, 0.0018], [0.0044, 0.003], [0.0044, 0.0012], [0.0044, -0.0018]], recoilLoop: 8, camo: 'issue',
 };
@@ -95,19 +95,19 @@ export const LANDLORD: Weapon = {
 };
 /** Semi-automatic marksman's rifle. Two hits, one to the head. */
 export const SECOND_OPINION: Weapon = {
-  id: 'opinion', name: 'SR-62', category: 'Sniper', auto: false, silenced: false, damage: 62, headMultiplier: 1.7, range: 60, falloff: 0.008, minDamage: 0.82, scope: true,
+  id: 'opinion', name: 'Series Burner', category: 'Sniper', auto: false, silenced: false, damage: 62, headMultiplier: 1.7, range: 60, falloff: 0.008, minDamage: 0.82, scope: true,
   magazine: 10, reserve: 40, interval: 0.27, reload: 2.4, reloadEmpty: 2.8, aimTime: 0.25, aimFov: 27, moveScale: 0.97, hipSpread: 0.075, hipSpreadMoving: 0.03, hipSpreadMax: 0.12, aimSpread: 0,
   recoil: [[0.026, 0.004], [0.027, -0.005], [0.028, 0.002]], recoilLoop: 2, camo: 'issue',
 };
 /** One rocket at a time, dead straight. */
 export const EVICTION: Weapon = {
-  id: 'eviction', name: 'RL-44', category: 'Launcher', auto: false, silenced: false, damage: 0, headMultiplier: 1, range: 0, falloff: 0, minDamage: 1, blast: { damage: 210, radius: 4.3, speed: 44, fuse: 4, self: 0.7, rocket: true },
+  id: 'eviction', name: 'RSW PILA', category: 'Launcher', auto: false, silenced: false, damage: 0, headMultiplier: 1, range: 0, falloff: 0, minDamage: 1, blast: { damage: 210, radius: 4.3, speed: 44, fuse: 4, self: 0.7, rocket: true },
   magazine: 1, reserve: 3, interval: 0.8, reload: 3, aimTime: 0.36, aimFov: 50, moveScale: 0.9, hipSpread: 0.03, hipSpreadMoving: 0.012, hipSpreadMax: 0.05, aimSpread: 0.0008,
   recoil: [[0.05, 0.006]], recoilLoop: 1, camo: 'issue',
 };
 /** A heavy revolver, carried in place of the Sidearm. Five rounds, two hits. */
 export const LAST_WORD: Weapon = {
-  id: 'lastword', name: 'R5 Magnum', category: 'Pistol', auto: false, silenced: false, damage: 58, headMultiplier: 1.75, range: 17, falloff: 0.03, minDamage: 0.5,
+  id: 'lastword', name: 'Ricola', category: 'Pistol', auto: false, silenced: false, damage: 58, headMultiplier: 1.75, range: 17, falloff: 0.03, minDamage: 0.5,
   magazine: 5, reserve: 20, interval: 0.36, reload: 2.5, aimTime: 0.17, aimFov: 56, moveScale: 1.03, hipSpread: 0.026, hipSpreadMoving: 0.012, hipSpreadMax: 0.06, aimSpread: 0.0016,
   recoil: [[0.046, 0.005], [0.046, -0.006]], recoilLoop: 2, camo: 'issue',
 };

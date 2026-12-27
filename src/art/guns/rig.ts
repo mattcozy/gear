@@ -36,7 +36,7 @@ export class Rig {
   /** which hands are drawn: both, or only the left (-1) or right (1) one */
   solo: -1 | 0 | 1 = 0; private t = 0; private dt = 0;
   /** screens, belts and dots, once the gun is where it will be drawn */
-  settle(p: Player, cam: T.Camera) { this.made.live?.({ ammo: p.ammo, most: p.weapon.magazine, reload: this.t, dt: this.dt, aim: p.aim, cam, since: p.sinceShot, drawn: this.drawn }); }
+  settle(p: Player, cam: T.Camera) { this.made.live?.({ ammo: p.ammo, most: p.weapon.magazine, reload: this.t, dt: this.dt, aim: p.aim, cam, since: p.sinceShot, drawn: this.drawn, pull: p.pull, ramp: p.weapon.ramp?.rounds }); }
   draw() { this.drawn = 0; this.up = 0; this.open = false; }
   private add(c: Clip, t: number) {
     for (const [k, keys] of Object.entries(c.parts)) { const w = this.want.get(k)!; if (!w) continue; const s = sample(keys, t), r = k === 'left' || k === 'right' ? this.rest.get(k)! : [0, 0, 0]; for (let j = 0; j < 6; j++) w[j] += s[j] - (j < 3 ? r[j] : 0); }
