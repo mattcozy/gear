@@ -52,7 +52,7 @@ export function traceOf(p: Player, from: Vec3, impacts: readonly Impact[]): Vec3
   return at;
 }
 /** Machine Sense: everything of theirs that runs on a battery or a fuse, and how big it is: across and up */
-export const MACHINES: Record<string, [wide: number, high: number]> = { frag: [0.2, 0.2], flash: [0.2, 0.24], thermite: [0.2, 0.26], glass: [0.9, 0.12], tknife: [0.3, 0.12], mine: [0.36, 0.14], round: [0.22, 0.22], stray: [0.6, 0.35], rats: [0.6, 0.4], turncoat: [0.7, 1.3], hotwire: [0.95, 1.25], gridlock: [0.5, 1.9], hound: [0.9, 0.95], overclock: [1.5, 2.6], care: [1.2, 1.1], double: [0.6, 1.7] };
+export const MACHINES: Record<string, [wide: number, high: number]> = { frag: [0.2, 0.2], flash: [0.2, 0.24], thermite: [0.2, 0.26], smoke: [0.2, 0.24], glass: [0.9, 0.12], tknife: [0.3, 0.12], mine: [0.36, 0.14], round: [0.22, 0.22], stray: [0.6, 0.35], rats: [0.6, 0.4], turncoat: [0.7, 1.3], hotwire: [0.95, 1.25], gridlock: [0.5, 1.9], hound: [0.9, 0.95], overclock: [1.5, 2.6], care: [1.2, 1.1], double: [0.6, 1.7] };
 export interface Sensed extends Vec3 { wide: number; high: number }
 export function machines(m: Match, p: Player): Sensed[] {
   const out: Sensed[] = [], R = AUG.machine.range; if (!has(p, 'machine') || !p.alive) return out;
@@ -77,7 +77,7 @@ export class Implants {
     for (const q of m.players) {
       if (!q.alive || q.team === p.team || q.protection > 0) continue; const dx = q.x - p.x, dz = q.z - p.z, far = Math.hypot(dx, dz); if (far > N.range) continue; const r = wrap(Math.atan2(-dx, -dz) - p.yaw); if (Math.abs(r) < N.view) continue;
       const e = eyeOf(q), chest = { x: p.x, y: p.y + p.height * 0.65, z: p.z }, x = chest.x - e.x, y = chest.y - e.y, z = chest.z - e.z, l = Math.hypot(x, y, z) || 1, f = forwardOf(q.yaw, q.pitch), off = Math.acos(Math.max(-1, Math.min(1, (x * f.x + y * f.y + z * f.z) / l)));
-      if (off < N.cone + 0.35 / l && m.space.clear(e, chest)) { by = q; rel = r; break; }
+      if (off < N.cone + 0.35 / l && m.sees(e, chest)) { by = q; rel = r; break; }
     }
     w.t = by ? w.t + TICK : 0; if (by && w.t >= N.hold - 1e-9 && m.time >= w.next) { w.next = m.time + N.again; m.events.push({ type: 'nape', who: p.id, side: Math.abs(rel) > 2.36 ? 2 : rel > 0 ? 0 : 1 }); this.hint(p, by); } this.watch.set(p.id, w);
   }
@@ -99,11 +99,11 @@ export class Implants {
     }
   }
   /** bots with Trace turn towards the gun */
-  shot(by: Player, from: Vec3, impacts: readonly Impact[]) { for (const p of this.m.players) if (p.bot && p.alive && p.team !== by.team && has(p, 'trace') && traceOf(p, from, impacts)) this.hint(p, from); }
+  shot(by: Player, from: Vec3, impacts: readonly Impact[]) { for (const p of this.m.players) if (p.bot && p.alive && p.team !== by.team && has(p, 'trace') && traceOf(p, from, impacts) && this.m.sees(eyeOf(p), from)) this.hint(p, from); }
 
   /** Reflex Arm: slap it back where it came from */
   bat(t: Thing, by: Player) {
-    if (t.stuck >= 0 || (t.kind !== 'frag' && t.kind !== 'flash' && t.kind !== 'thermite' && t.kind !== 'glass') || Math.hypot(t.vx, t.vy, t.vz) < 1.5) return; const m = this.m, R = AUG.reflex;
+    if (t.stuck >= 0 || (t.kind !== 'frag' && t.kind !== 'flash' && t.kind !== 'thermite' && t.kind !== 'glass' && t.kind !== 'smoke') || Math.hypot(t.vx, t.vy, t.vz) < 1.5) return; const m = this.m, R = AUG.reflex;
     for (const p of m.players) {
       if (!p.alive || p.team === by.team || !has(p, 'reflex') || (this.ready.get(p.id) ?? 0) > m.time) continue; const c = { x: p.x, y: p.y + p.height * 0.7, z: p.z }, dx = t.x - c.x, dy = t.y - c.y, dz = t.z - c.z;
       if (Math.hypot(dx, dy, dz) > R.reach || t.vx * dx + t.vy * dy + t.vz * dz > 0 || Math.abs(wrap(Math.atan2(-dx, -dz) - p.yaw)) > R.front || !m.space.clear(c, t)) continue;

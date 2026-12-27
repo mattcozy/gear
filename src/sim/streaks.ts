@@ -164,7 +164,7 @@ export class Strikes {
     }
     const n = this.foes(p).length; const all = this.perches!; let best = all[0], top = -1; for (const q of all) { const v = this.count(p, q.at) + q.share * Math.max(2, n * 0.6); if (v > top) { top = v; best = q; } } return { ...best.at };
   }
-  private sees(from: Vec3, q: Player, range: number) { return !cold(q) && Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range * q.veil && this.m.space.clear(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
+  private sees(from: Vec3, q: Player, range: number) { return !cold(q) && Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z) < range * q.veil && this.m.sees(from, { x: q.x, y: q.y + q.height * 0.6, z: q.z }); }
   /** bursts at whoever it can see. It lags behind anyone who keeps moving */
   private strafe(s: Strike, by: Player, from: Vec3, G: Gun, ready: (q: Player) => boolean = () => true) {
     if ((s.wait -= TICK) > 0) return; const id = s.kind as StreakId;

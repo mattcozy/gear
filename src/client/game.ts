@@ -76,7 +76,7 @@ export let onPause: () => void = () => {}; export const whenPaused = (f: () => v
 /** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 const botGun = (w: Weapon) => (w.camo === 'issue' && Math.random() < 0.45 ? w : withCamo(w, any(CAMOS)[0]));
-const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(BOT_GEAR), [any(STREAKS.slice(0, 5)), any(STREAKS.slice(5, 11)), any(STREAKS.slice(11, 16))].map((s) => s.id));
+const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR), [any(STREAKS.slice(0, 5)), any(STREAKS.slice(5, 11)), any(STREAKS.slice(11, 16))].map((s) => s.id));
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {

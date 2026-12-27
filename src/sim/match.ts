@@ -11,6 +11,7 @@ import { AUG, FX, GX, PX, equipOf, gearOf, kitOf, type EquipId, type Kit } from 
 import { KNIFE_OFFER, award, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
 import { Gear2, shieldHit, type Can, type Double, type Foam, type Gear2Event } from './gear2';
 import { Implants, gearMost, passThrough, soaked } from './augments';
+import { puffsAt, smokeBetween, type Cloud, type Puff } from './smoke';
 import type { GameMap, Spawn } from './dockyard';
 
 export type GameEvent = Gear2Event
@@ -23,6 +24,8 @@ export type GameEvent = Gear2Event
   | { type: 'toss'; who: number; kind: EquipId }
   | { type: 'land'; kind: EquipId; at: Vec3; speed: number }
   | { type: 'flash'; at: Vec3 }
+  | { type: 'smoke'; at: Vec3 }
+  | { type: 'hook'; who: number; /** what the Winch Glove bit */ at: Vec3 }
   | { type: 'crunch'; who: number; at: Vec3 }
   | { type: 'beep'; at: Vec3 }
   | { type: 'pulse'; who: number; hit: number; from: Vec3; dir: Vec3; far: number }
@@ -118,7 +121,7 @@ export class Match {
       Lines of sight cost the most to work out and can only lower a place's score, so places are tried from the best down until nothing left can win. */
   pickSpawn(p: Player) {
     const now = this.time, S = SPAWN, first = now < 1 && this.rules.mode !== 'ffa', foes = this.players.filter((q) => q !== p && q.alive && q.team !== p.team), friends = this.players.filter((q) => q !== p && q.alive && q.team === p.team); this.graves = this.graves.filter((f) => now - f.t < S.fell); this.came = this.came.filter((c) => now - c.t < S.came);
-    const flat = (a: { x: number; z: number }, s: Spawn) => Math.hypot(a.x - s.x, a.z - s.z), danger = [...this.things.filter((t) => t.kind !== 'tknife' && t.kind !== 'flash' && this.get(t.who)?.team !== p.team), ...this.rounds.filter((t) => this.get(t.who)?.team !== p.team)];
+    const flat = (a: { x: number; z: number }, s: Spawn) => Math.hypot(a.x - s.x, a.z - s.z), danger = [...this.things.filter((t) => t.kind !== 'tknife' && t.kind !== 'flash' && t.kind !== 'smoke' && this.get(t.who)?.team !== p.team), ...this.rounds.filter((t) => this.get(t.who)?.team !== p.team)];
     const all = (first ? this.map.spawns.slice(0, this.map.home * 2) : this.map.spawns).map((s) => {
       let v = this.random() * 4, near = 99; if (first) v += (p.team === 0 ? -s[this.map.side] : s[this.map.side]) * 2;
       for (const f of foes) { const d = flat(f, s) + Math.abs(f.y - s.y) * 2; near = Math.min(near, d); if (d < S.close) v -= (S.close - d) ** 2 * 0.22; }
@@ -151,6 +154,11 @@ export class Match {
   /** online: a copy of the match on a player's own device. It moves and fires at once, and only the real match does harm. */
   echo = false;
 
+  /** Smoke that is standing, with the shape each cloud took where it landed */
+  get clouds(): Cloud[] { const out: Cloud[] = []; for (const t of this.things) if (t.kind === 'smoke' && t.stuck >= 0) { let puffs = this.puffs.get(t.id); if (!puffs) { if (this.puffs.size > 24) this.puffs.clear(); this.puffs.set(t.id, (puffs = puffsAt(this.space, t))); } out.push({ id: t.id, x: t.x, y: t.y, z: t.z, puffs, age: t.stuck }); } return out; } private puffs = new Map<number, Puff[]>();
+  /** Can eyes at `a` see `b`? Walls and smoke both stop them. For anything that looks: bullets and blasts ask the space instead */
+  sees(a: Vec3, b: Vec3): boolean { return this.space.clear(a, b) && !(this.things.some((t) => t.kind === 'smoke' && t.stuck >= 0) && smokeBetween(this.space, this.clouds, a, b) >= 1); }
+
   /** a list of commands runs all of them this tick, in order: an online player's can arrive late or two at a time */
   step(commands: Map<number, Command | Command[]>) {
     this.time += TICK; if (this.phase === 'over') return; this.clock -= TICK;
@@ -170,7 +178,7 @@ export class Match {
     if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; }
     // flying a missile, your body just stands there
     if (!this.echo && c.streak) this.strikes.press(p, c.streak - 1, c.yaw, c.pitch); if (p.steer) { if (!this.echo) this.strikes.steer(p, c); c = idle(p.yaw, p.pitch); }
-    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); else if (!this.echo) this.tech.moved(p, what); }, () => this.coverFor(p));
+    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); else if (!this.echo) { this.tech.moved(p, what); if (what === 'hook') this.events.push({ type: 'hook', who: p.id, at: { ...p.reel!.hook! } }); } }, () => this.coverFor(p));
     this.keepIn(p); if (this.map.fall !== undefined && p.y < this.map.fall) return this.fell(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
     if (p.knife > 0) this.stab(p);
     if (p.ready >= 0) this.hold(p, c.equip);
@@ -180,7 +188,7 @@ export class Match {
   /** boots, gloves and magnets can lift you over a wall, but never out of the map */
   private keepIn(p: Player) { const X = this.map.halfX - MOVE.radius, Z = this.map.halfZ - MOVE.radius; if (Math.abs(p.x) > X) { p.x = Math.sign(p.x) * X; p.vx = 0; if (p.shove > 0) p.shove = 0; } if (Math.abs(p.z) > Z) { p.z = Math.sign(p.z) * Z; p.vz = 0; if (p.shove > 0) p.shove = 0; } if (p.y > 9 && p.vy > 0) p.vy = 0; }
   /** Teflon Knees: where the suit would take you right now. Null means nowhere near hides you */
-  coverFor(p: Player): Vec3 | null { const seen = this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map((q) => { const at = this.pose(p, q) ?? q; return eyeOf({ ...q, x: at.x, y: at.y, z: at.z }); }).filter((e) => this.space.clear(e, eyeOf(p))), all = threats(p, seen);
+  coverFor(p: Player): Vec3 | null { const seen = this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map((q) => { const at = this.pose(p, q) ?? q; return eyeOf({ ...q, x: at.x, y: at.y, z: at.z }); }).filter((e) => this.sees(e, eyeOf(p))), all = threats(p, seen);
     // with nobody about, somewhere you can see beats somewhere behind you
     return (seen.length ? null : findCover(p, this.space, all, true)) ?? findCover(p, this.space, all); }
   /** who threw whom, and from where */
@@ -302,14 +310,14 @@ export class Match {
     this.things = this.things.filter((t) => {
       const by = this.get(t.who); if (!by) return false; t.age += TICK; const at = { x: t.x, y: t.y, z: t.z }, foe = (q: Player) => q.alive && q !== by && q.team !== by.team, near = (q: Player, r: number) => Math.hypot(q.x - t.x, q.z - t.z) < r && t.y > q.y - 0.4 && t.y < q.y + q.height + 0.2;
       if (t.stuck < 0) {
-        this.implants.bat(t, by); t.vy -= equipOf(t.kind).gravity * TICK; this.tech.deflect(t, by); const sticks = t.kind !== 'frag' && t.kind !== 'flash';
+        this.implants.bat(t, by); t.vy -= equipOf(t.kind).gravity * TICK; this.tech.deflect(t, by); const sticks = t.kind !== 'frag' && t.kind !== 'flash' && t.kind !== 'smoke'; if (t.kind === 'smoke' && t.tick > 0) t.tick += TICK;
         this.fly(t, 1.42, 0.62, (speed, n, d) => {
-          if (speed > 1.5) this.events.push({ type: 'land', kind: t.kind, at: { x: t.x, y: t.y, z: t.z }, speed }); if (!sticks) return false;
+          if (speed > 1.5) this.events.push({ type: 'land', kind: t.kind, at: { x: t.x, y: t.y, z: t.z }, speed }); if (!sticks) { if (n.y > 0.6 && !t.tick) t.tick = TICK; return false; }
           if (t.kind === 'tknife') { t.yaw = Math.atan2(-d.x, -d.z); t.pitch = Math.asin(clampOne(d.y)); t.stuck = 0; return true; }
           // everything else has to end up on a floor: off a wall it drops straight down
           if (n.y < 0.6) { t.vx *= 0.05; t.vz *= 0.05; return false; } t.stuck = 0; return true;
         });
-        const low = this.space.ground(t.x, t.z) + 0.05; if (t.y < low) { t.y = low; if (sticks) t.stuck = Math.max(0, t.stuck); else t.vy = Math.abs(t.vy) * 0.3; }
+        const low = this.space.ground(t.x, t.z) + 0.05; if (t.y < low) { t.y = low; if (sticks) t.stuck = Math.max(0, t.stuck); else { t.vy = Math.abs(t.vy) * 0.3; t.tick ||= TICK; } }
         if (t.kind === 'tknife') {
           const q = this.players.find((q) => foe(q) && Math.hypot(q.x - t.x, q.z - t.z) < 0.46 && t.y > q.y && t.y < q.y + q.height + 0.05), sp = Math.hypot(t.vx, t.vz) || 1; if (q && t.stuck < 0 && sp > 4) { this.damage(q, by, 1000, false, { x: t.vx / sp, y: 0.2, z: t.vz / sp }, at, Math.hypot(by.x - q.x, by.z - q.z), 'Throwing knife'); if (q.protection <= 0) { t.vx = t.vz = 0; } }
           const i = this.targets.findIndex((g) => g.down <= 0 && Math.hypot(g.x - t.x, g.z - t.z) < 0.4 && t.y > g.y && t.y < g.y + 1.8); if (i >= 0 && t.stuck < 0) { this.dent(i, by, 1000, false, 0); t.vx *= -0.1; t.vz *= -0.1; }
@@ -318,6 +326,10 @@ export class Match {
       switch (t.kind) {
         case 'frag': if (t.age < FX.frag.fuse) return true; this.explode({ ...at, y: t.y + 0.12 }, by, { ...FX.frag, self: 1, name: 'Frag' }); return false;
         case 'flash': if (t.age < FX.flash.fuse) return true; this.dazzle({ ...at, y: t.y + 0.1 }, by); return false;
+        case 'smoke': {
+          const S = FX.smoke; if (t.stuck >= 0) return t.stuck < S.time + S.fade; const y = this.space.floor(t.x, t.y, t.z, 0.05, 0.05) + 0.05; if (t.tick < S.fuse || (t.y - y > 0.6 && t.age < 8)) return true;
+          t.y = y; t.vx = t.vy = t.vz = 0; t.stuck = 0; t.pitch = 0; const up = this.things.filter((q) => q.kind === 'smoke' && q !== t && q.stuck >= 0 && q.stuck < S.time).sort((a, b) => b.stuck - a.stuck); for (const q of up.slice(0, Math.max(0, up.length - S.clouds + 1))) q.stuck = S.time; this.events.push({ type: 'smoke', at: { x: t.x, y: t.y, z: t.z } }); return true;
+        }
         case 'tknife': {
           if (t.stuck < 0) return true; const K = FX.tknife;
           // stuck where nobody can reach: it works itself loose and drops
@@ -356,7 +368,7 @@ export class Match {
   /** the closest enemy in front of you that a blade could get to */
   private prey(p: Player, reach: number, cone: number = KNIFE.cone): Player | null { let best: Player | null = null, bd = reach; for (const q of this.players) { if (!q.alive || q.team === p.team || q.protection > 0) continue; const a = this.pose(p, q); if (!a) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && Math.abs(a.y - p.y) < 1.3 && Math.abs(wrap(Math.atan2(-(a.x - p.x), -(a.z - p.z)) - p.yaw)) < (d < 0.8 ? 1.2 : cone) && this.space.clear(eyeOf(p), { x: a.x, y: a.y + a.height * 0.7, z: a.z })) { best = q; bd = d; } } return best; }
   /** is an enemy (or a practice plate) close enough to be worth offering the knife? */
-  knifeNear(p: Player) { return p.alive && (!!this.prey(p, KNIFE_OFFER, 0.9) || this.targets.some((t) => t.down <= 0 && Math.hypot(t.x - p.x, t.z - p.z) < KNIFE_OFFER && Math.abs(wrap(Math.atan2(-(t.x - p.x), -(t.z - p.z)) - p.yaw)) < 0.9)); }
+  knifeNear(p: Player) { const q = p.alive && this.prey(p, KNIFE_OFFER, 0.9); return p.alive && ((!!q && this.sees(eyeOf(p), { x: q.x, y: q.y + q.height * 0.7, z: q.z })) || this.targets.some((t) => t.down <= 0 && Math.hypot(t.x - p.x, t.z - p.z) < KNIFE_OFFER && Math.abs(wrap(Math.atan2(-(t.x - p.x), -(t.z - p.z)) - p.yaw)) < 0.9)); }
   private stab(p: Player) {
     const since = KNIFE.time - p.knife, prey = (reach: number) => this.prey(p, reach);
     if (p.knifeDone) return;

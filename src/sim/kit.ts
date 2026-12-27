@@ -2,7 +2,7 @@
 import type { PartId } from './parts';
 import { AMX27, PISTOL, type Weapon } from './weapons';
 
-export type EquipId = 'frag' | 'tknife' | 'thermite' | 'flash' | 'mine' | 'glass';
+export type EquipId = 'frag' | 'tknife' | 'thermite' | 'flash' | 'mine' | 'glass' | 'smoke';
 export interface Equipment { id: EquipId; name: string; short: string; about: string; /** metres per second, and extra lift */ throw: number; lift: number; gravity: number }
 export const EQUIPMENT: Equipment[] = [
   { id: 'frag', name: 'Frag', short: 'FRAG', about: 'Hold to cook it. Goes off 2.6 seconds after you pull the pin, in your hand if you wait.', throw: 17, lift: 3, gravity: 13 },
@@ -11,12 +11,14 @@ export const EQUIPMENT: Equipment[] = [
   { id: 'flash', name: 'Flashbang', short: 'FLASH', about: 'Blinds anyone looking its way, you included.', throw: 18, lift: 3, gravity: 13 },
   { id: 'mine', name: 'Landmine', short: 'MINE', about: 'Arms after a second, then waits for a foot.', throw: 7, lift: 1, gravity: 13 },
   { id: 'glass', name: 'Broken glass', short: 'GLASS', about: 'A noisy patch that slows and cuts for 14 seconds.', throw: 12, lift: 2, gravity: 13 },
+  { id: 'smoke', name: 'Smoke', short: 'SMOKE', about: 'Fills a room with thick grey smoke for 11 seconds. Nobody sees through it, and nor do machines. Bullets still get through.', throw: 18, lift: 3, gravity: 13 },
 ];
 export const equipOf = (id: string) => EQUIPMENT.find((e) => e.id === id) ?? EQUIPMENT[0];
 
 export const FX = {
   frag: { fuse: 2.6, damage: 150, radius: 5.2 }, flash: { fuse: 1.5, radius: 18 }, thermite: { time: 4.5, radius: 2.3, perSecond: 36 },
   mine: { arm: 1.2, trigger: 1.4, damage: 130, radius: 4, life: 90 }, glass: { time: 14, radius: 2, cut: 4, every: 0.5, slow: 0.55 }, tknife: { life: 60, /** seconds stuck before it can be taken, and before one out of reach drops */ rest: 0.15, loose: 0.7, near: 1.5, reach: 2 },
+  smoke: { /** seconds after it first touches a floor */ fuse: 1.1, time: 11, fade: 1.5, grow: 0.9, radius: 3.8, /** clouds in a match at once: past this the oldest starts to thin out */ clouds: 4, /** how far a puff stays off a wall */ off: 0.3, /** nearer to your eyes than this a puff is part of the grey around you. That grey, for each metre you look through, and the most of it */ near: 0.6, fog: 0.6, most: 1.3 },
 } as const;
 
 /* Augments: one implant in the body, one in the hands, one in the head. They work all match and never need a button. Each is strong in one situation and does nothing in the rest: that is the balance. Numbers are here, what each does is where it happens (look for `has(p,`). */
@@ -55,7 +57,7 @@ export const AUG = {
 } as const;
 
 /* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
-export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'ear' | 'foam' | 'arm';
+export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'ear' | 'foam' | 'arm' | 'winch';
 export interface Gear { id: GearId; name: string; short: string; about: string; /** seconds to put it on, gun down */ rig: number; time: number }
 export const GEARS: Gear[] = [
   { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
@@ -71,6 +73,7 @@ export const GEARS: Gear[] = [
   { id: 'ear', name: 'Ground Ear', short: 'EAR', about: 'Slam your palm down. For 10 seconds a sensor in the glove reads the floor, and every enemy step nearby ripples through floors and walls. Crouch-walking makes none.', rig: 0.75, time: 10 },
   { id: 'foam', name: 'Hard Foam', short: 'FOAM', about: 'Throw a canister that grows into a wall in half a second. It stops bullets and people for 20 seconds, or until it breaks.', rig: 0.55, time: 20 },
   { id: 'arm', name: 'Third Arm', short: 'ARM', about: 'A machine arm unfolds over your shoulder for 12 seconds and fires your sidearm at whoever is in front of you, while you use your own gun.', rig: 0.9, time: 12 },
+  { id: 'winch', name: 'Winch Glove', short: 'WINCH', about: 'A motor on your forearm fires a steel hook and hauls you to whatever it bites, up to 28 meters away. Three hauls in 15 seconds. Jump to let go early.', rig: 0.7, time: 15 },
 ];
 export const gearOf = (id: string) => GEARS.find((g) => g.id === id) ?? GEARS[0];
 export const GX = {
@@ -88,6 +91,7 @@ export const GX = {
   ear: { range: 28, /** metres to a step */ stride: 1.7, run: 2.3, /** slower than this is no step */ least: 1.2, walk: 0.45, sprint: 0.8, land: 1 },
   foam: { throw: 11, lift: 2, gravity: 13, grow: 0.5, wide: 3.4, high: 2.1, thick: 0.6, health: 420, life: 20, /** how wide a panel is, more or less */ panel: 0.68, /** blasts count this many times over */ blast: 3 },
   arm: { range: 24, half: 0.7, every: 0.34, damage: 12, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
+  winch: { range: 28, speed: 16, hauls: 3, /** what is left of the speed at each end, and the metres it takes to get to and from full */ ease: 0.3, away: 1.5, close: 2.2, /** shooting with one hand */ spread: 0.03, /** letting go: how much speed you keep, the hop on top, the most of it that goes up and how long it carries you */ keep: 0.75, hop: 3, up: 7, glide: 0.6, /** how far under the bite you hang, how high you can end up, and the shortest haul worth firing for */ hang: 1.35, top: 7.5, least: 1, /** how much higher than usual it can help you over a ledge */ boost: 0.9, /** it won't leave you hanging over a drop deeper than this */ drop: 12, /** metres hauled before the button fires again */ again: 1 },
 } as const;
 
 /** what bots bring */
