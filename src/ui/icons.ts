@@ -78,6 +78,7 @@ const M: Record<MedalId, string> = {
   room: '<path d="M12 44V5h24v39M4 44h40"/><path d="M12 5l13 6v33"/><path d="M31 15v0M31 25v0M31 35v0" class="w" style="stroke-width:5.5"/>',
   // a server rack with a closed lock, an open one, and one man left of four
   encrypt: '<path d="M6 5h24v38H6zM6 17h24M6 29h13"/><path d="M12 11h6M12 23h6"/><path d="M25 32v-4a6 6 0 0 1 12 0v4M22 32h18v12H22z" class="w"/>',
+  ladder: '<path d="M14 5v38M34 5v38M14 13h20M14 22h20M14 31h20"/><path d="M24 2l6 9v17H18V11zM15 28h18M24 28v12" class="w"/>',
   decrypt: '<path d="M6 5h24v38H6zM6 17h24M6 29h13"/><path d="M12 11h6M12 23h6"/><path d="M25 32v-6a6 6 0 0 1 11-3M22 32h18v12H22z" class="w"/>',
   last: '<circle cx="24" cy="13" r="6" class="w"/><path d="M14 44V31c0-6 4-9 10-9s10 3 10 9v13" class="w"/><path d="M4 20l6 6M10 20l-6 6M38 20l6 6M44 20l-6 6"/>',
 };

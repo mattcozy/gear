@@ -1,4 +1,5 @@
 // Which model belongs to which weapon id, and how each one is held and reloaded.
+import { itemModel } from './items';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO, sketchGun, stillCamo } from './guns.js';
@@ -84,11 +85,13 @@ export const GUNS_KEPT = 16;
 /** between matches, when nobody is holding one: let go of all but the newest */
 export function forgetGuns() { for (const [k, g] of cache) { if (cache.size <= GUNS_KEPT) break; (g.children[0] as T.Mesh).geometry.dispose(); cache.delete(k); } }
 export const gunsKept = () => cache.size;
+/** Gun Ladder's last step, in somebody else's hand */
+const carriedKnife = () => { const g = new T.Group(), k = itemModel('tknife').clone(); k.scale.setScalar(1.5); k.position.z = -0.04; g.add(k); return g; };
 /** the gun as other people carry it: squeezed into one mesh so a full lobby stays cheap to draw */
 export function worldGun(id: string, camo: Camo, parts: Parts = []): T.Group {
   const key = id + camo + parts.join('+'); let made = cache.get(key);
   if (!made) {
-    const src = buildGun(id, camo, true, parts), pieces: T.BufferGeometry[] = [], c = new T.Color(); src.updateMatrixWorld(true);
+    const src = id === 'blade' ? carriedKnife() : buildGun(id, camo, true, parts), pieces: T.BufferGeometry[] = [], c = new T.Color(); src.updateMatrixWorld(true);
     src.traverse((o) => {
       const m = o as T.Mesh; if (!m.isMesh) return; const mat = m.material as T.MeshStandardMaterial, g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld), n = g.attributes.position.count, a = new Float32Array(n * 3);
       const own = g.attributes.color, plain = !own && id === 'pistol', coated = !!mat.userData.camo && camo !== 'issue' && mat.map === CAMO(camo).map, uv = g.attributes.uv; c.copy(coated ? new T.Color(1, 1, 1) : plain ? new T.Color('#33383b') : own ? tone(mat).multiply(SHADE) : mat.color); if (own && !coated && mat.userData.camo) c.set(WOOD); else if (mat.emissiveIntensity > 1.5 && mat.emissive.r + mat.emissive.g > 0.2) c.copy(mat.emissive);

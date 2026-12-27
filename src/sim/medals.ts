@@ -19,7 +19,7 @@ export const MEDALS: Medal[] = [
   { id: 'encrypt', name: 'Key Turned', about: 'Encrypt a server in Lockout', points: 100 },
   { id: 'decrypt', name: 'Cracked It', about: 'Decrypt a server in Lockout', points: 100 },
   { id: 'last', name: 'Last One Out', about: 'Win a round of Lockout as the last one alive', points: 100 },
-  { id: 'ladder', name: 'Knife’s Edge', about: 'Win a match of Gun Ladder', points: 200 },
+  { id: 'ladder', name: 'Knife’s Edge', about: 'Win a match of Gun Ladder', points: 100 },
 ];
 export const medalOf = (id: MedalId) => MEDALS.find((m) => m.id === id)!;
 export const MX = { far: 30, thread: 20, two: 4, room: 6 } as const;

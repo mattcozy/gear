@@ -51,7 +51,9 @@ export class Ladder {
   }
   private win(p: Player) { this.won = p.team; this.say('won', p); this.m.honour(p, 'ladder'); }
   /** out of time: furthest up, then fewest deaths. Level on both and nobody has it */
-  judge() { if (this.won >= 0) return; const [a, b] = this.order(); if (a && (!b || this.m.scores[a.team] !== this.m.scores[b.team] || a.deaths !== b.deaths)) this.win(a); }
+  judge() { if (this.won >= 0) return; const t = this.best(), p = this.m.players.find((q) => q.team === t); if (p) this.win(p); }
+  /** the team in front, or -1 when two are level on both */
+  best(): number { const [a, b] = this.order(); return a && (!b || this.m.scores[a.team] !== this.m.scores[b.team] || a.deaths !== b.deaths) ? a.team : -1; }
 
   /** one player's buttons, before they move */
   drive(p: Player, c: Command): Command {

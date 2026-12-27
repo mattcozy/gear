@@ -1,5 +1,7 @@
 // Every screen outside the match: title, menu tabs, lobby, settings and pause.
 // The look blends Matt's two sketches: operator in the middle and tabs on top, a plain list menu, and the player list with its countdown.
+import { solo } from '../sim/match';
+import { STEPS } from '../sim/ladder';
 import { forgive } from '../client/lent';
 import { h, move, PadNav } from './dom';
 import { ask, closeSheets, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
@@ -129,9 +131,9 @@ function resultsScreen() {
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
-const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves', lockout: 'Lockout' };
+const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves', lockout: 'Lockout', ladder: 'Gun Ladder' };
 const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.refresh(); return; } lobby?.arrange(S); };
-const rulesLine = (s: Setup) => `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
+const rulesLine = (s: Setup) => s.mode === 'ladder' ? 'Gun Ladder, first to the top' : `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
 function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); }
 function leaveLobby() { const out = () => { lobby = null; last = null; room.leave(); go('menu', 'play'); }; if (room.status === 'off' || room.pub) out(); else ask('Leave the lobby?', room.hosting ? 'You are the host, so this closes it for everyone.' : 'You can come back with the same code.', 'Leave', 'Stay', out); }
 /** the loadout button, with what is on the gun */
@@ -143,12 +145,12 @@ function publicScreen() {
 }
 function lobbyScreen() {
   if (room.pub) return publicScreen(); back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
-  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && G.mode !== 'ffa' ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
+  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, G.mode === 'ladder' ? null : carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && !solo(G.mode) ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
     right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch, room.list.length > 1 ? 'Everyone here goes in together.' : 'Bots fill the empty places.')] });
 }
 /** who is on each side. People stand out from bots, and empty places say so */
 function sides(L: Lobby, scores = false) {
-  const mine = L.me.team, ffa = S.mode === 'ffa' && !online.guest() || (online.guest() && room.setup?.mode === 'ffa'), all = scores ? L.sorted() : L.members;
+  const mine = L.me.team, ffa = solo(S.mode) && !online.guest() || (online.guest() && !!room.setup && solo(room.setup.mode)), all = scores ? L.sorted() : L.members;
   const line = (m: Member) => h('div', { class: 'p' + (m === L.me ? ' self' : '') + (m.bot ? ' bot' : '') }, m === L.me ? svg(career.myBadge(), 'mark-rank') : null, h('span', {}, m.name), h('small', {}, m === L.me ? 'You' : m.bot ? 'Bot' : online.how(m.id)), scores ? h('b', {}, `${m.kills} / ${m.deaths}`) : null);
   const side = (title: string, cls: string, who: Member[], places: number) => h('section', { class: cls }, h('h3', {}, title, scores ? h('small', {}, 'K / D') : null), ...who.map(line), ...Array.from({ length: Math.max(0, places - who.length) }, () => h('div', { class: 'p open' }, h('span', {}, 'Open'))));
   if (ffa) return [side(scores ? 'Final table' : `${all.length} players`, 'solo', all, room.status === 'off' ? 0 : LOBBY.seats)];
@@ -163,10 +165,10 @@ const loadoutSheet = () => {
 function matchSheet() {
   let side: 'map' | 'rules' = 'map'; const box = h('div', { class: 'setup' }), num = <K extends 'mates' | 'foes' | 'rivals' | 'minutes'>(label: string, k: K, opts: [number, string][], note = '') => seg(label, () => S[k], (v) => { S[k] = v; keepSetup(); }, opts, note), plain = (...n: number[]): [number, string][] => n.map((x) => [x, String(x)]);
   const paint = () => { box.dataset.side = side; repaint(box, tabs<'map' | 'rules'>([['map', 'Map'], ['rules', 'Rules']], side, (v) => { side = v; paint(); }), mapPick(() => S.map, (id) => { S.map = id; keepSetup(); }), h('div', { class: 'rules' },
-    seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all'], ['lockout', 'Lockout']], S.mode === 'ffa' ? 'Everyone for themselves.' : S.mode === 'lockout' ? 'One life a round. Encrypt, or protect.' : 'Your side against theirs.'),
-    seg(S.mode === 'lockout' ? 'Rounds to win' : 'Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
-    ...(room.hosting ? [seg('Fill with bots', () => (S.mode === 'ffa' ? S.rivals : S.foes && Math.max(S.mates + 1, S.foes)), (v) => { if (S.mode === 'ffa') S.rivals = v; else { S.foes = v; S.mates = Math.max(0, v - 1); } keepSetup(); }, S.mode === 'ffa' ? [[0, 'None'], [3, 'To 4'], [5, 'To 6'], [7, 'To 8']] : [[0, 'None'], [2, '2v2'], [3, '3v3'], [4, '4v4']], 'Bots take the places your friends don’t.')] : S.mode === 'ffa' ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Bots with you', 'mates', plain(0, 1, 2, 3)), num('Bots against you', 'foes', plain(0, 1, 2, 3, 4))]),
-    seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy'], ['normal', 'Normal']], 'Easy bots earn 75% of the points.'), ...(S.mode === 'lockout' ? [] : [num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']])]))); };
+    seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all'], ['lockout', 'Lockout'], ['ladder', 'Gun Ladder']], S.mode === 'ladder' ? 'Every kill gives you the next gun. The last one is a knife.' : S.mode === 'ffa' ? 'Everyone for themselves.' : S.mode === 'lockout' ? 'One life a round. Encrypt, or protect.' : 'Your side against theirs.'),
+    S.mode === 'ladder' ? null : seg(S.mode === 'lockout' ? 'Rounds to win' : 'Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
+    ...(room.hosting ? [seg('Fill with bots', () => (solo(S.mode) ? S.rivals : S.foes && Math.max(S.mates + 1, S.foes)), (v) => { if (solo(S.mode)) S.rivals = v; else { S.foes = v; S.mates = Math.max(0, v - 1); } keepSetup(); }, solo(S.mode) ? [[0, 'None'], [3, 'To 4'], [5, 'To 6'], [7, 'To 8']] : [[0, 'None'], [2, '2v2'], [3, '3v3'], [4, '4v4']], 'Bots take the places your friends don’t.')] : solo(S.mode) ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Bots with you', 'mates', plain(0, 1, 2, 3)), num('Bots against you', 'foes', plain(0, 1, 2, 3, 4))]),
+    seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy'], ['normal', 'Normal']], 'Easy bots earn 75% of the points.'), ...(S.mode === 'lockout' || S.mode === 'ladder' ? [] : [num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']])]))); };
   paint(); modal('Match setup', [box], draw, { cls: 'wide setting-up' });
 }
 
@@ -186,14 +188,14 @@ function startMatch() {
 game.whenOver((m, me) => {
   const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
-  const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points, parts: [] };
+  const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.ladder ? `Step ${Math.min(STEPS.length, top + 1)} of ${STEPS.length}` : m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points, parts: [] };
   gain = bank(true); last.parts = gain?.parts ?? []; void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
   leaving = setTimeout(() => { if (room.status !== 'off') return room.again(); if (screen !== 'match') return; game.end(); home(); }, 7000);
 });
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
 function pauseScreen() {
   back = resume; const { match: m } = game.state();
-  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), m.lock ? 'Changes arrive at the start of the next round.' : 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting && !room.pub ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
+  return h('div', { class: 'pause' }, h('h2', {}, 'Paused'), h('p', {}, mapOf(m.map.id).name + (room.status === 'off' ? '' : '. The match goes on without you.')), h('div', { class: 'menu-list' }, m.ladder ? null : carrying(item('Loadout', () => loadoutSheet(), m.lock ? 'Changes arrive at the start of the next round.' : 'Changes arrive with your next life.')), item('Settings', settingsSheet), item('Report a bug', reportSheet), item('Leave match', () => ask('Leave this match?', room.hosting && !room.pub ? 'You are the host, so this ends it for everyone.' : 'It won’t count on your record. You keep the points you earned.', 'Leave', 'Keep playing', quit))), h('div', { class: 'foot' }, main('Resume', resume)));
 }
 const resume = () => { screen = 'match'; root.replaceChildren(); root.className = ''; game.resume(); };
 const quit = () => { clearTimeout(leaving); if (game.state().match.phase === 'live') bank(); if (room.status !== 'off') room.leave(); lobby = null; last = null; game.end(); go('menu', 'play'); };

@@ -2,6 +2,11 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'New mode: Gun Ladder', lines: [
+    'Everyone for themselves, up to eight. Every kill puts the next gun in your hands at once, with a full magazine.',
+    'Eighteen steps, the same for everyone: SMGs and rifles first, the Ricola second to last, and a knife at the top. The first knife kill there wins.',
+    'Get knifed and you drop a step. No loadouts, GEAR or killstreaks. Pick it in a private match, with bots or friends.',
+  ] },
   { date: 'December 27', title: 'Moving feels right, and fairer bots', lines: [
     'You start, stop and turn as soon as you ask. Same top speed.',
     'Slides steer where you push. Pull back to stop one, and fire or aim out of one in half the time. Slide also works if you let go of the run a moment too soon.',

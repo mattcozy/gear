@@ -22,6 +22,7 @@ npm run build    # type check and build into dist/
 - Movement numbers: `src/sim/tuning.ts`. Air control is `airGrip`.
 - Stick, thumb and dead zone numbers: `src/client/look.ts`. How hard bots are: `EASY` and `NORMAL` in `src/sim/bot.ts`.
 - How it feels, measured: `tools/feel/run.sh move`, `bots normal 3` (a scripted average player against the bots) and `lockout 60`.
+- Gun Ladder: rules and the order of guns in `src/sim/ladder.ts`, numbers in `LADDER` (`src/sim/tuning.ts`), the screen in `src/client/ladderview.ts`, how long bots take in `tools/feel/ladder.ts`.
 - Lockout: rules in `src/sim/lockout.ts`, server places in `src/sim/sites.ts`, numbers in `LOCK` (`src/sim/tuning.ts`), what bots want in `src/sim/bot_lock.ts`, the screen in `src/client/lockview.ts`, models in `src/art/server.ts`.
 - Weapon numbers: `src/sim/weapons.ts`, the only place they exist.
 - Equipment, Augments and GEAR numbers: `src/sim/kit.ts`. What GEAR does: `src/sim/gear.ts`; how it looks going on: `src/art/gearview.ts`. Maps: `src/sim/maps.ts` for the rules, `src/art/worlds.ts` for the look, `src/ui/maps` for the menu pictures.

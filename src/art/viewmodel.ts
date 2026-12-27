@@ -41,6 +41,8 @@ export class ViewModel {
   /** is this gun built already? */
   holds(w: Weapon) { return this.guns.has(w.id + w.camo + '|' + (w.parts ?? []).join('+')); }
   hold(id: string, camo: Camo, parts?: readonly PartId[]) {
+    // nothing but the knife: the last gun stays out of sight
+    if (id === 'blade') { if (!this.bare) { this.bare = true; this.raise = 1; } if (this.now) return; id = 'pistol'; camo = 'obsidian'; parts = []; } else if (this.bare) { this.bare = false; this.raise = 1; }
     // without a list of parts, whichever one you already have with that finish
     const bare = id + camo; if (!parts) { if (this.now && this.guns.get(this.key) === this.now && this.key.startsWith(bare + '|')) return; const had = [...this.guns.keys()].reverse().find((k) => k.startsWith(bare + '|')); if (had) parts = (had.split('|')[1] || '').split('+').filter(Boolean) as PartId[]; }
     const key = (this.key = bare + '|' + (parts ?? []).join('+')); let h = this.guns.get(key);
@@ -63,6 +65,7 @@ export class ViewModel {
   readonly gear = new GearView(); readonly call = new CallIn(); private toss = new T.Group(); private item: T.Mesh | null = null; private itemKind = ''; private up = 0; private away = 0; private slung = 0;
   /** the hand that just let go */
   threw() { this.away = 1; if (this.item) this.item.visible = false; }
+  /** Gun Ladder's last step */ private bare = false;
   private blade = new T.Group(); private drum = 0; private drumTo = 0;
   private buildKnife() {
     const steel = flatMetal('#9aa1a6', 0.28, 0.75), dark = flatMetal('#1f2325', 0.8, 0), sh = new T.Shape(); sh.moveTo(-0.013, 0); sh.lineTo(0.014, 0); sh.lineTo(0.015, 0.1); sh.quadraticCurveTo(0.013, 0.15, -0.012, 0.178); sh.closePath();
@@ -117,8 +120,9 @@ export class ViewModel {
     this.slung += ((p.using > 0 || p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
-    const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;
-if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
+    const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9 || this.bare;
+if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ');
+      if (this.bare) { const r = 1 - ramp(0.55, 1, kt), at = this.blade.position, up = this.raise * 0.35, run = this.run * 0.06, tall = this.cam.aspect < 1 ? 0.5 : 1; at.set(at.x * r + (-0.2 * tall + bx * 1.4) * (1 - r), at.y * r + (-0.27 + by * 1.4 - run - up) * (1 - r), at.z * r + (-0.42 + run) * (1 - r)); const q = this.blade.rotation; q.set(q.x * r + (-0.5 - this.run * 0.35 - this.sy) * (1 - r), q.y * r + (0.12 + this.sx) * (1 - r), q.z * r - 0.18 * (1 - r), 'YXZ'); } }
 
     const tall = this.cam.aspect < 1 ? (H.tilt && !W ? 0.76 : 0.62) : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1, tl = H.tilt ?? LEVEL, hip = (1 - a) * (1 - tip) * (1 - this.run * 0.6);
     // with a gun in each hand, whatever the left hand is busy with sends that gun down out of sight
@@ -132,7 +136,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
-    if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); if (W) W.gun.visible = this.stow < 0.97; this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4((W && this.side ? W.gun : g).matrixWorld);
+    if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !this.bare && !(p.weapon.scope && p.aim > 0.86); if (W) W.gun.visible = !this.bare && this.stow < 0.97; this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4((W && this.side ? W.gun : g).matrixWorld);
     this.attached(p, dt, N, a, speed); const O = this.gear.worn; O.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, W ? [N.gun, W.gun, this.toss, this.gear.root, this.blade] : [N.gun, this.toss, this.gear.root, this.blade], this.calm, N.rig?.grab.visible ? N.rig.grab : N.left); if (this.oneHand !== O.busy) { this.oneHand = O.busy; for (const h of this.guns.values()) h.left.visible = !O.busy; }
   }
   /** sights, wheels, legs and lights on whatever is in your hands */
@@ -140,7 +144,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     const { fitted: f, live } = N.whole, r = p as Player & { zoom?: number; bipod?: number; fed?: number }; this.squeeze = fitted(p.weapon, 'lens') ? r.zoom ?? 0 : 0;
     N.rig?.settle(p, this.cam); if (f || live) { const s = { ammo: p.ammo, most: p.weapon.magazine, reload: p.reload > 0 ? 1 - p.reload / p.reloadAll : 0, dt, aim: p.aim, cam: this.cam, since: p.sinceShot, drawn: 9, far: this.far, still: p.alive && (r.bipod !== undefined ? r.bipod > 0 : p.crouching && p.grounded && speed < 0.25), pulled: (r.fed ?? 9) < 0.08, fired: this.fired, squeeze: this.squeeze }; live?.(s); f?.live(s); N.twin?.whole.fitted?.live(s); } this.fired = false;
     // the beam runs from the box to exactly what is under the crosshair. It goes out while the gun is busy or up at your eye
-    const L = f?.laser; if (!L || !p.alive || p.aim > 0.35 || p.reload > 0 || this.run > 0.3 || this.raise > 0.12 || this.slung > 0.2 || p.knife > 0 || p.ready >= 0 || this.wall > 0.4 || !N.gun.visible) { this.laser.hide(); return; }
+    const L = f?.laser; if (!L || this.bare || !p.alive || p.aim > 0.35 || p.reload > 0 || this.run > 0.3 || this.raise > 0.12 || this.slung > 0.2 || p.knife > 0 || p.ready >= 0 || this.wall > 0.4 || !N.gun.visible) { this.laser.hide(); return; }
     this.from.set(L.at[0], L.at[1], L.at[2]); const ride = L.on ? N.rig?.made.parts[L.on] ?? N.mag : null; this.from.applyMatrix4(N.gun.matrixWorld); if (ride) ride.updateWorldMatrix(true, false); this.cam.worldToLocal(this.from); this.laser.set(this.from, this.to.set(0, 0, -Math.min(this.far, 45) + 0.03), this.far < 45);
   }
 }

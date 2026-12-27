@@ -16,6 +16,8 @@ import tubesUrl from '../audio/tube.m4a?url';
 import four from '../audio/four.json';
 import fourUrl from '../audio/four.m4a?url';
 import lock from '../audio/lock.json';
+import ladder from '../audio/ladder.json';
+import ladderUrl from '../audio/ladder.m4a?url';
 import lockUrl from '../audio/lock.m4a?url';
 import blows from '../audio/hits.json';
 import blowsUrl from '../audio/hits.m4a?url';
@@ -58,10 +60,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
@@ -99,6 +101,8 @@ const DEVICES: Record<string, [reach: number, wet: number, gain: number, wander?
 const LOCKS: Record<string, [reach: number, wet: number, gain: number]> = { key: [22, 0.08, 0.75], drop: [30, 0.12, 0.8], in: [34, 0.15, 0.85], work: [27, 0.1, 0.5], undo: [27, 0.1, 0.5], off: [26, 0.1, 0.7], lock: [90, 0.35, 0.9], beat: [44, 0.15, 0.6], slam: [130, 0.55, 1], open: [80, 0.3, 0.85], round: [1, 0.2, 0.6] };
 export const sound = {
   /** without a place it is in your own ears. work and undo last a second: play them end to end */
+  /** `k` runs from 0 at the bottom to 1 at the top: an octave of climb */
+  ladder(name: 'up' | 'down' | 'knife', k = 0) { hit(near(undefined, 1, name === 'knife' ? 0.25 : 0.05), 'ld_' + name, name === 'knife' ? 0.8 : 0.72, { wander: 0, rate: 2 ** (k - 0.25) }); },
   lock(name: string, at?: Vec3, gain = 1, rate = 1) { const [reach, wet, loud] = LOCKS[name]; hit(near(at, reach, wet), 'lk_' + name, loud * gain, { wander: name === 'work' || name === 'undo' ? 0 : 0.015, rate }); },
   device(name: string, at?: Vec3, gain = 1) { const d = DEVICES[name]; if (d) hit(near(at, d[0], d[1]), name, d[2] * gain, { wander: d[3] ?? 0.02 }); },
   /** through a silencer: the same gun with its crack taken off, a short cough of gas, and the weight of the action slamming home */
