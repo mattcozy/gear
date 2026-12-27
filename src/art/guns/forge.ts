@@ -191,7 +191,7 @@ export class Bench {
 /** what a finished gun hands over */
 export interface Made { group: T.Group; parts: Record<string, T.Group>; sy: number; mz: V3; lh: V3; rh: V3; lm?: string; rm?: string; /** how far sideways from the barrel the sight line is */ sx?: number; /** how wide the front hand has to open */ span?: number; /** where the front arm's elbow is, from its wrist */ elbow?: V3; live?: (s: Live) => void }
 /** what a gun is told every frame while you hold it */
-export interface Live { ammo: number; most: number; reload: number; dt: number; aim: number; cam: T.Camera; since: number; drawn: number }
+export interface Live { ammo: number; most: number; reload: number; dt: number; aim: number; cam: T.Camera; since: number; drawn: number; /** rounds fired on this pull, and how many it takes the gun to reach its speed */ pull?: number; ramp?: number }
 export type Maker = (camo: Camo, lite: boolean, parts?: readonly PartId[]) => Made;
 /** put the moving parts on the body */
 export function assemble(body: Bench, parts: Record<string, Bench>, rest: Omit<Made, 'group' | 'parts'>): Made {
