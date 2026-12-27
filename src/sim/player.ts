@@ -261,9 +261,10 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   // no headroom (just climbed up, let go, or been reeled in): duck before moving, or the ceiling shoves you out sideways through every wall on the way
   if (p.height > MOVE.crouchHeight && !canStand(p, space, p.height)) { p.crouching = true; p.height = MOVE.crouchHeight; }
   const step = p.grounded ? MOVE.step : 0.16;
-  p.x += p.vx * dt; p.z += p.vz * dt;
+  const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt;
   const bx = p.x, bz = p.z;
-  space.resolve(p, p.height, step);
+  // two walls meeting in a corner can push you from one into the other and out of its far side: from somewhere with room you never step to somewhere without
+  if (!space.resolve(p, p.height, step) && !space.blocked(ox, p.y, oz, p.height, step, MOVE.radius - 0.02)) { p.x = ox; p.z = oz; p.vx = p.vz = 0; }
   // walls take away the speed you were pushing into them with
   const px = p.x - bx, pz = p.z - bz, pl = Math.hypot(px, pz);
   if (pl > 1e-5) { const nx = px / pl, nz = pz / pl, into = p.vx * nx + p.vz * nz; if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; } }
