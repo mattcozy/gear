@@ -46,8 +46,8 @@ export class Figure {
     const c = this.crouch, s = this.slide, run = this.run, m = Math.min(1, this.speed / 3), bob = Math.abs(Math.sin(this.phase)) * 0.045 * m;
     const headY = p.height > 1.5 && c < 0.5 ? 1.63 : 0, hy = (headY || 1.63) * (1 - Math.max(c, s)) + 1.05 * c * (1 - s) + 0.85 * s - bob * 0.5, lean = 0.05 + run * 0.2 + this.speed * 0.012 - s * 0.32 + this.hurt * (this.hx || this.hz ? 0 : -0.08), jx = this.hx * this.hurt, jz = this.hz * this.hurt;
     const j = this.joints, L = (i: number, X: number, Y: number, Z: number) => j[i].set(x + X * cos + Z * sin, y + Y, z - X * sin + Z * cos);
-    const pelvisY = 1.0 * (1 - Math.max(c, s)) + 0.52 * c * (1 - s) + 0.3 * s - bob, tw = 0.35 * (1 - Math.max(run, this.ready) * 0.6) + this.ht * this.hurt * 0.2 * (jx || jz ? 1 : 0), sway = Math.sin(this.phase) * 0.05 * m;
-    L(J.pelvis, 0, pelvisY, 0.03 + c * 0.1 + s * 0.05); L(J.neck, 0, hy - 0.19, -lean + 0.02); L(J.head, 0, hy, -lean - 0.05); const snap = 0.1 + this.hh * 0.09; j[J.head].x += jx * snap; j[J.head].z += jz * snap; j[J.head].y -= this.hurt * 0.025; j[J.neck].x += jx * 0.085; j[J.neck].z += jz * 0.085;
+    const pelvisY = 1.0 * (1 - Math.max(c, s)) + 0.52 * c * (1 - s) + 0.3 * s - bob, tw = 0.35 * (1 - Math.max(run, this.ready) * 0.6) + this.ht * this.hurt * 0.34 * (jx || jz ? 1 : 0), sway = Math.sin(this.phase) * 0.05 * m;
+    L(J.pelvis, 0, pelvisY, 0.03 + c * 0.1 + s * 0.05); L(J.neck, 0, hy - 0.19, -lean + 0.02); L(J.head, 0, hy, -lean - 0.05); const snap = 0.1 + this.hh * 0.09; j[J.head].x += jx * snap; j[J.head].z += jz * snap; j[J.head].y -= this.hurt * 0.04; j[J.neck].x += jx * 0.085; j[J.neck].z += jz * 0.085;
     const shY = hy - 0.225, shZ = -lean + 0.03; L(J.shL, -0.19 * Math.cos(tw), shY - sway * 0.3, shZ - 0.19 * Math.sin(tw)); L(J.shR, 0.19 * Math.cos(tw), shY + sway * 0.3, shZ + 0.19 * Math.sin(tw)); for (const i of [J.shL, J.shR]) { j[i].x += jx * 0.08; j[i].z += jz * 0.08; }
     L(J.hipL, -0.1, pelvisY - 0.06, 0.03 + c * 0.1); L(J.hipR, 0.1, pelvisY - 0.06, 0.03 + c * 0.1);
 
@@ -95,7 +95,7 @@ export class Corpse {
   joints: Joints; age = 0; private prev: Joints; private rest: number[];
   constructor(from: Joints, public accent: number, public op: OperatorId, vel: Vec3, dir: Vec3, head: boolean) {
     this.joints = from.map((v) => v.clone()); const dt = 1 / 60, turn = Math.random() < 0.5 ? -1 : 1;
-    this.prev = this.joints.map((v, i) => { const side = i === J.shL || i === J.elL || i === J.haL ? -1 : i === J.shR || i === J.elR || i === J.haR ? 1 : 0, hit = head ? (i === 0 ? 6.4 : i === J.neck ? 3.4 : side ? 2.2 : 0.3) : i === 0 ? 2.6 : i === J.neck ? 3.6 : side ? 3.8 + side * turn * 1.3 : i === J.pelvis ? 2.2 : i === J.hipL || i === J.hipR ? 1.8 : 0.35; return new V(v.x - (vel.x * 0.8 + dir.x * hit) * dt, v.y - (vel.y * 0.4 + 0.5 + (head && i === 0 ? 1.2 : 0)) * dt, v.z - (vel.z * 0.8 + dir.z * hit) * dt); });
+    this.prev = this.joints.map((v, i) => { const side = i === J.shL || i === J.elL || i === J.haL ? -1 : i === J.shR || i === J.elR || i === J.haR ? 1 : 0, hit = head ? (i === 0 ? 7.5 : i === J.neck ? 4.6 : side ? 3.2 : i < 11 ? 1.6 : 0.2) : i === 0 ? 4 : i === J.neck ? 5.6 : side ? 5.4 + side * turn * 1.8 : i < 11 ? 3.8 : 0.9; return new V(v.x - (vel.x * 0.8 + dir.x * hit) * dt, v.y - (vel.y * 0.4 + 0.9 + (head && i === 0 ? 1.2 : 0)) * dt, v.z - (vel.z * 0.8 + dir.z * hit) * dt); });
     this.rest = STICKS.map(([a, b]) => this.joints[a].distanceTo(this.joints[b]));
   }
   step(space: Space, dt: number) {
