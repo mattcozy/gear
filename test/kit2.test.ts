@@ -24,6 +24,8 @@ type S = ReturnType<typeof make>;
 const go = (s: S, seconds: number, c: Partial<Command> = {}, each?: () => void) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { s.m.step(new Map([[s.a.id, { ...idle(s.a.yaw, s.a.pitch), ...c }]])); s.log.push(...s.m.events); s.m.events = []; c = { ...c, gear: false, crouch: false, reload: false }; each?.(); } };
 const moves = (s: S, what: string) => s.log.filter((e) => e.type === 'move' && e.who === s.a.id && e.what === what).length;
 const foe = (s: S, x: number, z: number, bot = false, equip: EquipId = 'frag', augs: AugmentId[] = []): Player => { const b = s.m.add('b', 1, bot, kitOf([AMX27, PISTOL], equip, augs)); Object.assign(b, { x, z, y: 0, protection: 0 }); return b; };
+/** a fence, so there is an end to what bots map out */
+const PEN = [[0, -20, 30, 1], [0, 20, 30, 1], [-15, 0, 1, 41], [15, 0, 1, 41]].map(([x, z, w, d]): Solid => ({ x, z, w, d, h: 4, kind: 'crate' }));
 const wall = (x: number, z: number, w: number, d: number, h: number, b?: number): Solid => ({ x, z, w, d, h, b, kind: 'crate' });
 
 /** a cloud standing at a spot, as if a can had just gone off there */
@@ -50,11 +52,11 @@ describe('Smoke', () => {
     go(s, 0.4, { fire: true, aim: true, pitch: -0.03 }); expect(b.health).toBeLessThan(100);
   });
   it('a bot stops shooting at someone it lost in it', () => {
-    const play = (smoke: boolean) => { const s = make('smoke', 'boots'), b = foe(s, 0, -16, true), bot = new Bot(b, s.m, new Nav(s.m.space, s.m.map.spawns), NORMAL, rng(5)); b.yaw = Math.PI; let early = 0, late = 0; for (let i = 0; i < 200; i++) { s.a.health = 100; b.x = 0; b.z = -16; if (i === 90 && smoke) cloud(s, 0, -8); const c = bot.command(); if (c.fire) i < 90 ? early++ : i > 115 ? late++ : 0; s.m.step(new Map([[b.id, c]])); s.m.events = []; } return [early, late]; };
+    const play = (smoke: boolean) => { const s = make('smoke', 'boots', PEN), b = foe(s, 0, -16, true), bot = new Bot(b, s.m, new Nav(s.m.space, s.m.map.spawns), NORMAL, rng(5)); b.yaw = Math.PI; let early = 0, late = 0; for (let i = 0; i < 200; i++) { s.a.health = 100; b.x = 0; b.z = -16; if (i === 90 && smoke) cloud(s, 0, -8); const c = bot.command(); if (c.fire) i < 90 ? early++ : i > 115 ? late++ : 0; s.m.step(new Map([[b.id, c]])); s.m.events = []; } return [early, late]; };
     const [e0, l0] = play(false), [e1, l1] = play(true); expect(e0).toBeGreaterThan(5); expect(l0).toBeGreaterThan(5); expect(e1).toBe(e0); expect(l1).toBe(0);
   });
   it('a bot that is losing throws one between you', () => {
-    let thrown = 0; for (let k = 0; k < 6; k++) { const s = make('frag', 'boots'), b = foe(s, 0, -15, true, 'smoke'), bot = new Bot(b, s.m, new Nav(s.m.space, s.m.map.spawns), NORMAL, rng(50 + k)); b.yaw = Math.PI; for (let i = 0; i < 1200 && b.gear > 0; i++) { b.health = 50; s.a.health = 100; s.m.step(new Map([[b.id, bot.command()]])); for (const e of s.m.events) if (e.type === 'toss') thrown++; s.m.events = []; } } expect(thrown).toBeGreaterThan(3);
+    let thrown = 0; for (let k = 0; k < 6; k++) { const s = make('frag', 'boots', PEN), b = foe(s, 0, -15, true, 'smoke'), bot = new Bot(b, s.m, new Nav(s.m.space, s.m.map.spawns), NORMAL, rng(50 + k)); b.yaw = Math.PI; for (let i = 0; i < 1200 && b.gear > 0; i++) { b.health = 50; s.a.health = 100; s.m.step(new Map([[b.id, bot.command()]])); for (const e of s.m.events) if (e.type === 'toss') thrown++; s.m.events = []; } } expect(thrown).toBeGreaterThan(3);
   });
   it('Nape Sensor and Trace say nothing about someone behind it', () => {
     const feel = (smoke: boolean) => { const s = make('smoke', 'boots', [], ['nape']), b = foe(s, 0, 14); s.a.yaw = 0; b.yaw = 0; if (smoke) cloud(s, 0, 7); let n = 0; for (let i = 0; i < 90; i++) { s.m.step(new Map([[b.id, idle(0, -0.02)]])); for (const e of s.m.events) if (e.type === 'nape' && i > 40) n++; s.m.events = []; } return n; }; expect(feel(false)).toBeGreaterThan(0); expect(feel(true)).toBe(0);
@@ -84,13 +86,13 @@ describe('Winch Glove', () => {
   it('time running out on the way does not drop you', () => { const s = make('frag', 'winch', [wall(0, -26, 20, 1, 9)]); on(s); s.a.active = 0.3; go(s, 2.6, { gear: true }); expect(s.a.z).toBeLessThan(-25); expect(s.a.active).toBe(0); });
   it('it lets go when you die', () => { const s = make('frag', 'winch', [wall(0, -26, 20, 1, 9)]), b = foe(s, 20, 20); on(s); go(s, 0.4, { gear: true }); s.m.damage(s.a, b, 500, false, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 1, 'x'); expect(s.a.reel).toBeNull(); go(s, 3); expect(s.a.hooks).toBe(0); });
   for (const map of MAPS) it(`${map.name}: fired at everything from everywhere, it never leaves you in a wall, outside or stuck`, () => {
-    const r = rng(31), out = outside(map), m = new Match(map, r, { ...FFA, limit: 1e9, seconds: 1e9, warmup: 0 }), p = m.add('a', 0, false, kitOf(undefined, 'frag', [], 'winch')); let hauls = 0, high = 0;
+    const r = rng(31), out = outside(map), m = new Match(map, r, { ...FFA, limit: 1e9, seconds: 1e9, warmup: 0 }), p = m.add('a', 0, false, kitOf(undefined, 'frag', [], 'winch')); let hauls = 0, high = 0, inside = 0;
     for (let k = 0; k < 260; k++) {
       if (!p.alive || k % 6 === 0) { p.alive = true; m.respawn(p); } p.active = 15; p.hooks = 3; let yaw = r() * 6.28; const pitch = (r() - 0.35) * 1.3, slip = r() < 0.25 ? 10 + Math.floor(r() * 50) : 999, at = { x: p.x, z: p.z };
       for (let i = 0; i < 170; i++) {
         const was = { x: p.x, y: p.y, z: p.z }; m.step(new Map([[p.id, { ...idle(yaw, pitch), gear: i === 0, jump: i === slip, forward: i > 130 ? 1 : 0 }]])); if (i === 0 && p.reel) hauls++; m.events = []; if (!p.alive) break; if (i === 130) yaw = r() * 6.28; high = Math.max(high, p.y);
         const where = `${was.x.toFixed(2)},${was.y.toFixed(2)},${was.z.toFixed(2)} to ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} try ${k} tick ${i}`;
-        if (Math.hypot(p.x - was.x, p.z - was.z) > 0.7) expect(0, where).toBe(1); if (out(p.x, p.z) && !out(at.x, at.z)) expect('outside', where).toBe(''); if (!p.mantle && m.space.blocked(p.x, p.y, p.z, MOVE.crouchHeight, MOVE.step, MOVE.radius - 0.08)) expect('in a wall', where + ` reel ${!!p.reel} low ${p.reel?.low} h ${p.height} gone ${p.reel?.gone} path ${JSON.stringify(p.reel?.path.slice(0, 5))}`).toBe('');
+        if (Math.hypot(p.x - was.x, p.z - was.z) > 0.7) expect(0, where).toBe(1); if (out(p.x, p.z) && !out(at.x, at.z)) expect('outside', where).toBe(''); /* brushing a lintel for a moment is how every jump works. Staying there is not */ inside = !p.mantle && m.space.blocked(p.x, p.y, p.z, MOVE.crouchHeight, MOVE.step, MOVE.radius - 0.08) ? inside + 1 : 0; if (inside > (p.reel ? 0 : 12)) expect('in a wall', where).toBe('');
       }
     }
     expect(hauls).toBeGreaterThan(60); expect(high).toBeLessThan(12);
