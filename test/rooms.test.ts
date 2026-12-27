@@ -18,6 +18,12 @@ describe('friends whose devices are nothing alike', () => {
   it('asleep for a while in the lobby, in a match, as host and as guest', async () => {
     for (const ms of [6000, 20000, 45000]) for (const who of ['h', 'ana', 'ben'] as const) for (const when of ['lobby', 'match']) { const t = await three(), { w, h, G } = t; if (when === 'match') { w.go(h); await w.run(12000); } nap(t[who], ms); await w.run(ms + 1000); if (when === 'lobby') { await w.run(9000); w.go(h); } await w.run(20000); expect(await working(w, h, G), `${who} ${when} ${ms}: ${[h, ...G].map((p) => p.notes.at(-1)).join('|')}`).toEqual([]); shut(); }
   }, 120000);
+  it('a public match: a page that stands still for 20 seconds, loading or playing, rejoins the host it had', async () => {
+    for (const early of [true, false]) {
+      const w = await world({ public: true }), h = w.person('Matt'), g = w.person('Danny', early ? { load: 20000 } : {}); w.as(h, () => h.room.find('tdm', w.me('Matt'))); await w.run(6000); w.as(g, () => g.room.find('tdm', w.me('Danny'))); await w.run(early ? 3000 : 8000); if (!early) nap(g, 20500, false);
+      await w.run(45000); expect([early, h.room.hosting, h.room.status, g.room.hosting, g.room.status, g.room.moving, g.room.code === h.room.code]).toEqual([early, true, 'playing', false, 'playing', false, true]); expect((h.room as any).engine.match.players.filter((p: any) => !p.bot)).toHaveLength(2);
+    }
+  }, 200000);
   it('the network goes away and comes back', async () => {
     for (const ms of [3000, 12000, 30000]) for (const who of ['h', 'ana', 'ben'] as const) for (const when of ['lobby', 'match']) { const t = await three(), { w, h, G } = t; if (when === 'match') { w.go(h); await w.run(12000); } outage(t[who], ms); await w.run(ms + 1000); if (when === 'lobby') { await w.run(25000); w.go(h); } await w.run(30000); expect(await working(w, h, G), `${who} ${when} ${ms}: ${[h, ...G].map((p) => p.notes.at(-1)).join('|')}`).toEqual([]); shut(); }
   }, 120000);
