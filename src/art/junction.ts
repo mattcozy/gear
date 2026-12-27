@@ -11,7 +11,7 @@ import { HOMED, homes } from './junction_homes';
 import { BARRED, eateries } from './junction_bar';
 import { STREETED, street } from './junction_street';
 
-const KNOWN = new Set(['edge', 'lintel', ...TRAINED, ...HOMED, ...BARRED, ...STREETED]);
+const KNOWN = new Set(['edge', 'lintel', 'post', ...TRAINED, ...HOMED, ...BARRED, ...STREETED]);
 export function junction(s: T.Scene) {
   const b = new Batch(), low = !(Q.level > 0); s.background = new T.Color('#d3bf9b'); s.fog = new T.FogExp2('#cdb996', 0.0042); s.add(skyDome(skyPicture()));
   ground(b); train(b); homes(b); eateries(b); street(b);

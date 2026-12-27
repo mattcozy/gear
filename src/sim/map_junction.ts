@@ -107,6 +107,8 @@ const V0 = SILVER.v, V1 = RUST.v;
 const railway: Solid[] = railed([
   ...car(SILVER, 'silver'), S(SILVER.cab, SILVER.u1 - 0.12, V0 - 1.38, V0 + 1.38, SILVER.in, 'control', { b: DECK }), ...[[-9.9, -1], [-4.6, -1], [-1.6, -1], [-9.9, 1], [-4.6, 1], [-1.6, 1]].map(([u, s]) => S(u - 0.75, u + 0.75, V0 + s * 1.13 - 0.25, V0 + s * 1.13 + 0.25, DECK + 0.46, 'seat', { b: DECK })),
   ...car(RUST, 'rust'), on(-2.4, V1 - 0.6, 1.5, 1.3, 0, 'cargo', { b: DECK, h: DECK + 1.3 }), on(7.8, V1 + 0.5, 1.7, 1.5, 0, 'cargo', { b: DECK, h: DECK + 1.5 }), on(5.7, V1 - 0.95, 0.9, 0.7, 0, 'cargo', { b: DECK, h: DECK + 0.8 }),
+  // crossing barriers and signal posts
+  ...[[-12.4, -5.2], [12.6, 5.2], [12.6, -5.4], [-12.4, 5.4], [-25, -5.2], [25, 5.2]].map(([u, v]) => on(u, v, 0.3, 0.3, 3, 'post')),
   // no room to crouch on top of the tall loads
   S(-3.38, -1.6, V1 - 1.4, V1 + 0.1, RUST.in, 'edge', { b: DECK + 1.3, soft: true }), S(6.9, 8.88, V1 - 0.3, V1 + 1.4, RUST.in, 'edge', { b: DECK + 1.5, soft: true }),
   on(-14.6, 0, 2.6, 3.06, 2.4, 'relay'), on(14.4, 0, 3, 3.06, 2.1, 'trolley'), on(-20.2, 3, 5.4, 2.7, 2.9, 'works'), S(-23.1, -17.3, 1.4, 4.6, 16, 'edge', { b: 2.9, soft: true }), on(20.2, -3, 5.4, 2.7, 2.9, 'works'), S(17.3, 23.1, -4.6, -1.4, 16, 'edge', { b: 2.9, soft: true }), on(0.4, 0.1, 1.5, 0.7, 0.95, 'sleepers'),
