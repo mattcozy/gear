@@ -1,6 +1,6 @@
 // Smoke and the Winch Glove, alone, in a whole match, and online.
 import { describe, expect, it } from 'vitest';
-import { AMX27, PISTOL } from '../src/sim/weapons';
+import { AMX27, PISTOL, WEAPONS } from '../src/sim/weapons';
 import { MOVE, TICK } from '../src/sim/tuning';
 import { eyeOf, idle, spreadOf, type Command, type Player } from '../src/sim/player';
 import { EQUIPMENT, FX, GEARS, GX, gearOf, kitOf, type AugmentId, type EquipId, type GearId } from '../src/sim/kit';
@@ -119,5 +119,10 @@ describe('online', () => {
   it('smoke stands for as long on your screen as it does for the host, and hides the same people', () => {
     const L = link(kitOf([AMX27, PISTOL], 'smoke', [], 'boots'), []), [a, b] = L.cs; let host = 0, seen = 0, wrong = 0; L.run(1000, (i) => ({ equip: i < 20, pitch: -0.3, seen: 0 }), () => { const h = L.m.clouds[0], c = b.match.clouds[0]; if (h) host++; if (c) seen++; if (h && c && Math.abs(h.age - c.age) > 0.4) wrong++; if (h && h.age > 1.5 && h.age < 10.5) { const e = eyeOf(b.me), t = { x: h.x * 2 - e.x, y: 1, z: h.z * 2 - e.z }; if (b.match.sees(e, t) !== L.m.sees(e, t) || L.m.sees(e, t)) wrong++; } });
     expect(host).toBeGreaterThan(740); expect(Math.abs(seen - host)).toBeLessThan(20); expect(wrong).toBe(0); expect(a.match.things).toHaveLength(0); void NET; void Space;
+  });
+  it('a rocket is seen flying by everyone, and lands where the host says', () => {
+    const L = link(kitOf([WEAPONS.eviction, PISTOL], 'frag', [], 'boots'), [wall(0, -22, 20, 1, 9)]), [a, b] = L.cs; Object.assign(L.ps[1], { x: 0, z: -18 }); L.run(90, () => ({})); let host = 0, seen = 0, near = 9; const off = { x: 0, z: -18 };
+    L.run(120, (i) => ({ fire: i < 3 }), () => { if (L.m.rounds.some((r) => r.rocket)) host++; for (const r of b.match.rounds) if (r.rocket) { seen++; near = Math.min(near, Math.hypot(r.x - off.x, r.z - off.z)); } });
+    expect(host).toBeGreaterThan(10); expect(seen).toBeGreaterThan(5); expect(near).toBeLessThan(6); expect(L.ps[1].deaths).toBe(1); expect(a.match.get(L.ps[0].id)!.kills).toBe(1); expect(a.match.rounds).toHaveLength(0);
   });
 });
