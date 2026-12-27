@@ -70,7 +70,7 @@ export class Bot {
       if ((this.strafeT -= TICK) <= 0) { this.strafeT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
       c.right = this.strafe * 0.85; c.forward = p.weapon.pellets ? (flat > 5 ? 1 : 0) : p.weapon.scope ? (flat < 14 ? -0.7 : 0) : p.weapon.range < 16 ? (flat > 9 ? 1 : 0) : flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0; if (p.weapon.scope && this.seen < this.react + 0.8) c.right = 0;
       if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (wearing(p, 'knees') && p.health < 65 && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
-      this.path = [];
+      this.path = []; this.hide(f);
     } else {
       this.seen = 0;
       if (p.ammo < p.weapon.magazine * 0.51) c.reload = true; if (p.slot !== 0 && p.swap <= 0 && (p.mags[0] > 0 || p.spare[0] > 0)) c.swap = true;
@@ -109,10 +109,12 @@ export class Bot {
 
   /** they just ducked out of sight: put something where they went */
   private tryLob(at: Vec3) {
-    const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
-    this.lobWait = 9; let best = 0, miss = Infinity; for (let a = -0.1; a < 0.9; a += 0.05) { const vx = Math.cos(a) * e.throw, vy = Math.sin(a) * e.throw + e.lift, t = (vy + Math.sqrt(vy * vy + 2 * e.gravity * 1.6)) / e.gravity, m = Math.abs(vx * t - d * 0.85); if (m < miss) { miss = m; best = a; } }
+    const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite', 'smoke'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
+    this.lobWait = 9; let best = 0, miss = Infinity; for (let a = -0.1; a < 0.9; a += 0.05) { const vx = Math.cos(a) * e.throw, vy = Math.sin(a) * e.throw + e.lift, t = (vy + Math.sqrt(vy * vy + 2 * e.gravity * 1.6)) / e.gravity, m = Math.abs(vx * t - d * (e.id === 'smoke' ? 0.45 : 0.85)); if (m < miss) { miss = m; best = a; } }
     this.lob = { yaw: Math.atan2(-(at.x - p.x), -(at.z - p.z)), pitch: best, t: 0, hold: e.id === 'frag' ? 0.9 : 0.3 };
   }
+  /** hurt and in the open: put a cloud between us */
+  private hide(f: Player) { if (this.me.kit.equipment === 'smoke' && this.me.health < 65 && this.seen > 0.6 && this.lobWait <= 0) this.tryLob(f); }
   private pause(rest?: number) { const S = this.skill; this.burst = this.between(S.burst); this.rest = rest ?? this.between(S.rest); this.errYaw = this.random() * 2 - 1; this.errPitch = this.random() * 2 - 1; }
 
   private look() {
@@ -122,7 +124,7 @@ export class Bot {
       if (q === p || !q.alive || q.team === p.team || q.protection > 0.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z), off = Math.abs(wrap(Math.atan2(-(q.x - p.x), -(q.z - p.z)) - p.yaw));
       const sees = (off < 1.05 || q === this.foe || (d < 5 && off < 1.8)) && (q.veil >= 1 || d < GX.hood.sight * q.veil);
-      if (sees && d < bd && (this.match.space.clear(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.space.clear(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
+      if (sees && d < bd && (this.match.sees(eye, { x: q.x, y: q.y + q.height * 0.68, z: q.z }) || this.match.sees(eye, { x: q.x, y: q.y + q.height - 0.15, z: q.z }))) { best = q; bd = d; }
       // gunfire nearby gives away roughly where you are
       else if (!best && d < PX.loud[q.weapon.parts?.includes('brake') ? 1 : 0] && this.match.time - q.pinged < 0.3 && this.random() < 0.25) { this.lastSeen = q.decoy ? { ...q.decoy } : { x: q.x, y: q.y, z: q.z }; this.path = []; }
     }

@@ -45,7 +45,7 @@ export class ViewModel {
     if (!h) {
       const whole = wholeGun(id, camo, false, parts), { made, group: gun, mz } = whole;
       if (made) {
-        const two = !!parts?.includes('dual'), rig = new Rig(made, two ? PAIR_MOVES : MOVES[id], '#4a5250'), none = new T.Group(); rig.eject = (k, n) => this.eject(k, n); made.group.traverse((o) => { o.castShadow = false; }); h = { gun: made.group, mag: none, bolt: none, left: rig.left, right: rig.right, whole, mz, hold: heldOf({ id, parts: parts as PartId[] }), pistol: false, rig };
+        const two = !!parts?.includes('dual'), rig = new Rig(made, two ? PAIR_MOVES : MOVES[id], '#4a5250'), none = new T.Group(); rig.eject = (k, n) => this.eject(k, n); made.group.traverse((o) => { o.castShadow = false; /* your own sight's dot shows in smoke. Theirs must not */ if (o.renderOrder === 3) o.renderOrder = 7; }); h = { gun: made.group, mag: none, bolt: none, left: rig.left, right: rig.right, whole, mz, hold: heldOf({ id, parts: parts as PartId[] }), pistol: false, rig };
         if (two) { const w2 = wholeGun(id, camo, false, parts), m2 = w2.made!, r2 = new Rig({ ...m2, lh: [-m2.rh[0], m2.rh[1], m2.rh[2]], lm: 'grip' }, PAIR_MOVES, '#4a5250'); rig.solo = 1; r2.solo = -1; r2.eject = (k, n) => this.eject(k, n, -1); m2.group.traverse((o) => { o.castShadow = false; }); h.twin = { gun: m2.group, rig: r2, whole: w2 }; this.root.add(m2.group); }
       }
       else { const u = gun.userData, left = arm(u, '#4a5250', -1) as T.Group, right = arm(u, '#4a5250', 1) as T.Group; gun.add(right, left); gun.traverse((o) => { o.castShadow = false; });
@@ -112,7 +112,7 @@ export class ViewModel {
     if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
     if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
     if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
-    this.slung += ((p.roll > 0 || p.reel || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
+    this.slung += ((p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9;
@@ -131,7 +131,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !(p.weapon.scope && p.aim > 0.86); if (W) W.gun.visible = this.stow < 0.97; this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4((W && this.side ? W.gun : g).matrixWorld);
-    this.attached(p, dt, N, a, speed); const O = this.gear.worn; O.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, W ? [N.gun, W.gun, this.toss, this.gear.root, this.blade] : [N.gun, this.toss, this.gear.root, this.blade], this.calm); if (this.oneHand !== O.busy) { this.oneHand = O.busy; for (const h of this.guns.values()) h.left.visible = !O.busy; }
+    this.attached(p, dt, N, a, speed); const O = this.gear.worn; O.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, W ? [N.gun, W.gun, this.toss, this.gear.root, this.blade] : [N.gun, this.toss, this.gear.root, this.blade], this.calm, N.rig?.grab.visible ? N.rig.grab : N.left); if (this.oneHand !== O.busy) { this.oneHand = O.busy; for (const h of this.guns.values()) h.left.visible = !O.busy; }
   }
   /** sights, wheels, legs and lights on whatever is in your hands */
   private attached(p: Player, dt: number, N: Held, a: number, speed: number) {

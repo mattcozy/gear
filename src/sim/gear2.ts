@@ -201,7 +201,7 @@ export class Gear2 {
     let best: Player | null = null, near: number = A.range;
     for (const q of [...m.players, ...m.doubles.map((d) => d.body)]) {
       if (!q.alive || q.team === p.team || q.protection > 0) continue; const c = { x: q.x, y: q.y + q.height * 0.62, z: q.z }, dx = c.x - from.x, dy = c.y - from.y, dz = c.z - from.z, l = Math.hypot(dx, dy, dz) || 1;
-      if (l < near && l < A.range * q.veil && Math.acos(clamp((dx * look.x + dy * look.y + dz * look.z) / l, -1, 1)) < A.half && m.space.clear(from, c)) { best = q; near = l; }
+      if (l < near && l < A.range * q.veil && Math.acos(clamp((dx * look.x + dy * look.y + dz * look.z) / l, -1, 1)) < A.half && m.sees(from, c)) { best = q; near = l; }
     }
     if (best && best.id !== p.armFoe) p.armWait = Math.max(p.armWait, A.swing); p.armFoe = best ? best.id : -1; const k = 1 - Math.exp(-A.turn * TICK), to = best ? { x: best.x - from.x, y: best.y + best.height * 0.62 - from.y, z: best.z - from.z } : look, yaw = Math.atan2(-to.x, -to.z), pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)); p.armYaw = wrap(p.armYaw + wrap(yaw - p.armYaw) * k); p.armPitch += (pitch - p.armPitch) * k;
     if (!best || p.armWait > 0 || p.sprinting || p.protection > 0 || p.steer) return; p.armWait = A.every; p.pinged = m.time; const r = Math.sqrt(this.random()) * A.spread, th = this.random() * Math.PI * 2; this.round(p, from, forwardOf(yaw + Math.cos(th) * r, pitch + Math.sin(th) * r));

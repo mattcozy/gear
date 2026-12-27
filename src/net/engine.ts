@@ -11,7 +11,7 @@ import { NetHost } from './host';
 import { plain, type Facts, type Seat } from './people';
 
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
-export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite'] as EquipId[]), [], any(BOT_GEAR));
+export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR));
 /** a match on paper, small enough to send every other second: everything the next host needs that isn't already on their screen */
 export interface Saved { time: number; clock: number; scores: number[]; skill: 'easy' | 'normal'; all: SavedOne[]; /** whose place is whose, by a mark made from their key */ held: [mark: string, id: number][] }
 type SavedOne = [id: number, kills: number, deaths: number, headshots: number, shotsFired: number, shotsHit: number, points: number, earned: number[], bonus: number, streak: number, medals: Tally['medals'], minutes: number[]];

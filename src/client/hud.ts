@@ -1,3 +1,4 @@
+import { smokeBetween } from '../sim/smoke';
 import { FELL, type Match, type Rules } from '../sim/match';
 import * as T from 'three';
 import type { Player } from '../sim/player';
@@ -39,8 +40,8 @@ export class Hud {
     const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, key = state + left + G.id + device, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
     for (const e of all) e.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; const time = on ? String(left) : '';
     slot.children[0].innerHTML = gearIcon(G.id); slot.children[1].textContent = time; if (this.btn) this.btn.gear.innerHTML = gearIcon(G.id) + (on ? `<em>${time}</em>` : '');
-    // the belt is the one thing you press twice, so it stays lit
-    for (const e of all) { e.setAttribute('aria-label', G.name); e.classList.remove('rigging', 'on', 'have', 'spent', 'again'); e.classList.add(state); e.classList.toggle('again', on && G.id === 'snapback'); }
+    // the belt and the winch are pressed again and again, so they stay lit
+    for (const e of all) { e.setAttribute('aria-label', G.name); e.classList.remove('rigging', 'on', 'have', 'spent', 'again'); e.classList.add(state); e.classList.toggle('again', on && (G.id === 'snapback' || (G.id === 'winch' && me.hooks > 0))); }
   }
   /** a tap on the score opens the scoreboard on phones */
   onScoreTap: () => void = () => {}; /** a tap on one of the killstreaks */ onStreak: (i: number) => void = () => {};
@@ -190,7 +191,8 @@ export class Hud {
   }
   /** teammates' names float over their heads. Enemies get nothing. */
   names(m: Match, me: Player, cam: T.PerspectiveCamera, w: number, h: number) {
-    let i = 0; const v = this.v; if (m.phase !== 'over') for (const p of m.players) { if (p === me || p.team !== me.team || !p.alive || i >= this.tags.length) continue; v.set(p.x, p.y + p.height + 0.28, p.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const t = this.tags[i++], d = Math.hypot(p.x - me.x, p.z - me.z), mid = Math.hypot(v.x * w, v.y * h) / 2; if (t.textContent !== p.name) t.textContent = p.name; t.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; t.style.opacity = String((mid < 40 && me.aim > 0.5 ? 0.25 : 1) * (d > 30 ? 0.55 : 0.9)); }
+    // walls don't hide a teammate's name, but smoke does, or it would show you who is where in it
+    let i = 0; const v = this.v, C = m.clouds, smoky = (p: Player) => C.length > 0 && smokeBetween(m.space, C, cam.position, { x: p.x, y: p.y + p.height * 0.7, z: p.z }) >= 1; if (m.phase !== 'over') for (const p of m.players) { if (p === me || p.team !== me.team || !p.alive || i >= this.tags.length || smoky(p)) continue; v.set(p.x, p.y + p.height + 0.28, p.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const t = this.tags[i++], d = Math.hypot(p.x - me.x, p.z - me.z), mid = Math.hypot(v.x * w, v.y * h) / 2; if (t.textContent !== p.name) t.textContent = p.name; t.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; t.style.opacity = String((mid < 40 && me.aim > 0.5 ? 0.25 : 1) * (d > 30 ? 0.55 : 0.9)); }
     for (; i < this.tags.length; i++) this.tags[i].style.opacity = '0';
   }
   private v = new T.Vector3();

@@ -225,7 +225,48 @@ export class ThirdArm {
 }
 const E0 = new T.Vector3(), aim = (o: T.Object3D, to: T.Vector3, from: T.Vector3 | null) => { const d = to.clone().sub(from ?? E0); o.rotation.set(Math.atan2(d.y, Math.hypot(d.x, d.z)), Math.atan2(-d.x, -d.z), 0, 'YXZ'); };
 
+/* ---------- Winch Glove ---------- */
+/** the hook: a shank, an eye the cable is swaged into, and three claws. Points along -z, the cable comes off at +z */
+let hookG: { steel: G; dark: G } | null = null, winchG: Record<'dark' | 'shell' | 'steel' | 'paint' | 'rubber' | 'drum' | 'wound' | 'lamp', G> | null = null;
+export function hookModel(): T.Group {
+  const m = M(); if (!hookG) {
+    // each claw leaves the nose, sweeps out and back, and ends in a barb
+    const claw = (a: number) => { const arc = new T.TorusGeometry(0.03, 0.0038, 7, 12, Math.PI * 0.56) as G; arc.applyMatrix4(new T.Matrix4().makeBasis(new T.Vector3(0, 1, 0), new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0)).setPosition(0, 0.001, -0.02)); return [at(arc, 0, 0, 0, 0, 0, a), at(at(new T.ConeGeometry(0.0055, 0.02, 7) as G, 0, 0.0305, -0.011, Math.PI / 2 + 0.12), 0, 0, 0, 0, 0, a)]; };
+    hookG = { steel: join([at(cyl(0.0058, 0.0085, 0.066, 10), 0, 0, -0.014, -Math.PI / 2), at(new T.ConeGeometry(0.0085, 0.02, 10) as G, 0, 0, -0.057, -Math.PI / 2), ...[0.3, 2.394, 4.489].flatMap(claw)], hookM()).geometry as G, dark: join([at(cyl(0.0102, 0.0102, 0.022, 12), 0, 0, 0.026, Math.PI / 2), at(cyl(0.0075, 0.0075, 0.012, 10), 0, 0, 0.042, Math.PI / 2), at(new T.TorusGeometry(0.0095, 0.002, 6, 14) as G, 0, 0, 0.014)], m.dark).geometry as G }; }
+  const g = new T.Group(); g.add(new T.Mesh(hookG.steel, hookM()), new T.Mesh(hookG.dark, m.dark)); return g;
+}
+/** a motor, a drum of cable and a hook in its cradle, strapped along the top of a forearm. The hand is at -z, the arm runs through the middle */
+export class Winch {
+  readonly root = new T.Group(); private drum = new T.Group(); readonly hook = hookModel(); /** where the cable leaves it */ readonly mouth = new T.Vector3(0, 0.092, -0.115); private speed = 0;
+  constructor() {
+    const m = M(), g = (l: G[], k: T.Material) => join(l, k).geometry as G, P = Math.PI / 2, band = (z: number, r: number) => at(new T.TorusGeometry(r, 0.0065, 6, 28).scale(1, 1, 2.3) as G, 0, 0, z), bolts = (x: number, y: number, z: number, r: number, n: number) => Array.from({ length: n }, (_, i) => at(cyl(0.0028, 0.0028, 0.004, 6), x, y + Math.sin((i / n) * 6.283) * r, z + Math.cos((i / n) * 6.283) * r, 0, 0, P));
+    winchG ??= {
+      // saddle over the sleeve, two straps, the cheek plates that hold the drum, the gearbox
+      dark: g([band(-0.052, 0.057), band(0.058, 0.0705), at(box(0.064, 0.012, 0.17, 0.004), 0, 0.058, 0), at(box(0.0075, 0.062, 0.078, 0.003), -0.0275, 0.087, 0), at(box(0.0075, 0.062, 0.078, 0.003), 0.0275, 0.087, 0), at(box(0.02, 0.05, 0.062, 0.006), 0.04, 0.089, 0.002), at(cyl(0.0185, 0.0185, 0.012, 14), -0.036, 0.084, 0.093, P)], m.dark),
+      shell: g([at(cyl(0.0205, 0.0205, 0.092, 16), -0.036, 0.084, 0.06 + 0.012, P), at(box(0.03, 0.02, 0.06, 0.005), 0.012, 0.074, 0.062), at(box(0.036, 0.01, 0.075, 0.003), 0, 0.07, -0.075), at(box(0.006, 0.036, 0.05, 0.002), -0.0175, 0.09, -0.058), at(box(0.006, 0.036, 0.05, 0.002), 0.0175, 0.09, -0.058)], m.shell),
+      // cooling fins, the guide the hook sits in, rollers, bolts, an axle end
+      steel: g([...[0, 1, 2, 3, 4, 5].map((i) => at(cyl(0.0225, 0.0225, 0.0035, 16), -0.036, 0.084, 0.045 + i * 0.0085, P)), at(new T.TorusGeometry(0.0135, 0.0032, 7, 18) as G, 0, 0.092, -0.11), at(box(0.006, 0.02, 0.012, 0.002), 0, 0.078, -0.11), at(cyl(0.0042, 0.0042, 0.032, 8), 0, 0.104, -0.075, 0, 0, P), at(cyl(0.0042, 0.0042, 0.032, 8), 0, 0.08, -0.075, 0, 0, P), at(cyl(0.0095, 0.0095, 0.006, 12), 0.0525, 0.092, 0.004, 0, 0, P), ...bolts(0.0515, 0.089, 0.002, 0.0195, 4), ...bolts(-0.0322, 0.092, 0, 0.03, 5), at(box(0.018, 0.008, 0.012, 0.002), -0.05, 0.026, -0.052, 0, 0, 0.5), at(box(0.018, 0.008, 0.012, 0.002), -0.066, 0.026, 0.058, 0, 0, 0.5)], m.steel),
+      paint: g([at(box(0.0085, 0.012, 0.05, 0.002), 0.0278, 0.1125, 0), at(cyl(0.0208, 0.0208, 0.009, 16), -0.036, 0.084, 0.03, P)], m.paint),
+      // the lead from the motor, stapled down the saddle
+      rubber: g([new T.TubeGeometry(new T.CatmullRomCurve3([[-0.036, 0.084, 0.118], [-0.03, 0.09, 0.132], [-0.004, 0.084, 0.126], [0.012, 0.078, 0.1], [0.012, 0.076, 0.09]].map(([x, y, z]) => new T.Vector3(x, y, z))), 18, 0.0042, 6) as unknown as G], m.rubber),
+      drum: g([at(cyl(0.032, 0.032, 0.0035, 22), -0.0205, 0, 0, 0, 0, P), at(cyl(0.032, 0.032, 0.0035, 22), 0.0205, 0, 0, 0, 0, P), ...[0, 1, 2, 3, 4].map((i) => at(box(0.005, 0.022, 0.004, 0.001), -0.0228, Math.cos(i * 1.257) * 0.018, Math.sin(i * 1.257) * 0.018, i * 1.257)), ...[0, 1, 2, 3, 4].map((i) => at(box(0.005, 0.022, 0.004, 0.001), 0.0228, Math.cos(i * 1.257) * 0.018, Math.sin(i * 1.257) * 0.018, i * 1.257))], m.steel),
+      wound: g([at(cyl(0.021, 0.021, 0.038, 14), 0, 0, 0, 0, 0, P), ...Array.from({ length: 9 }, (_, i) => at(new T.TorusGeometry(0.0248, 0.0026, 5, 22) as G, -0.0168 + i * 0.0042, 0, 0, 0, P + 0.05))], m.dark), lamp: g([at(new T.SphereGeometry(0.0032, 8, 6) as G, 0.04, 0.115, -0.018)], m.amber),
+    };
+    const w = winchG; for (const k of ['dark', 'shell', 'steel', 'paint', 'rubber'] as const) this.root.add(new T.Mesh(w[k], k === 'steel' ? trim() : m[k])); this.root.add(new T.Mesh(w.lamp, m.amber)); this.drum.add(new T.Mesh(w.drum, trim()), new T.Mesh(w.wound, wire())); this.drum.position.set(0, 0.092, 0); this.hook.position.set(0, 0.092, -0.115); this.root.scale.setScalar(0.88); this.root.add(this.drum, this.hook); this.root.traverse((o) => { o.castShadow = Q.level > 1; });
+  }
+  /** `run`: how fast the drum turns, in radians a second, out or in. `home`: is the hook in its cradle? */
+  set(run: number, home: boolean, dt: number) { this.speed += (run - this.speed) * Math.min(1, dt * 14); this.drum.rotation.x += this.speed * dt; this.hook.visible = home; }
+  /** strap it on to an arm made by hands.ts, wherever that arm is hung */
+  strap(limb: T.Object3D) { let f: { at: number[]; to: number[] } | null = null, on: T.Object3D = limb; limb.traverse((o) => { if (!f && o.userData.fore) { f = o.userData.fore; on = o; } }); if (!f || this.root.parent === on) return; const { at: a, to } = f as { at: number[]; to: number[] }; on.add(this.root); this.root.position.set(a[0], a[1], a[2]); lie(this.root.quaternion, new T.Vector3(to[0], to[1], to[2]), new T.Vector3(-0.25, 1, 0.35)); }
+}
+let wireM: T.Material | null = null, trimM: T.Material | null = null, clawM: T.Material | null = null;
+/** cable, the machine's bare metal, and the hook: oiled steel, a good deal darker than the bright steel on a gun's bolt */
+const wire = () => (wireM ??= flatMetal('#4c5154', 0.5, 0.7)), trim = () => (trimM ??= flatMetal('#6b7174', 0.42, 0.75)), hookM = () => (clawM ??= flatMetal('#5b6063', 0.38, 0.8));
+const LX = new T.Vector3(), LY = new T.Vector3(), LZ = new T.Vector3(), LM = new T.Matrix4();
+/** turned so that -z runs along `to` and +y is as near `up` as it can be */
+export function lie(q: T.Quaternion, to: T.Vector3, up: T.Vector3) { LZ.copy(to).normalize().negate(); LX.crossVectors(up, LZ).normalize(); LY.crossVectors(LZ, LX); return q.setFromRotationMatrix(LM.makeBasis(LX, LY, LZ)); }
+
 /** one of each, for the hidden frame before a match. Everything they use has been seen by the graphics card after that */
 export function showpieces(): T.Object3D[] {
-  const s = new Shield(); s.hit(0, 0); s.set(1, 1, 0.01); const s2 = new Shield(); s2.set(0.8, 0, 0.01); const r = new Ripples(); r.add({ x: 0, y: 0, z: 0 }, 1); r.update(0.1, new T.Vector3()); const f = new Foam(); f.harm(1); const c = new T.Mesh(hoodShape(), cloak()); return [s.root, s2.root, r.mesh, f.root, c, canister()];
+  const s = new Shield(); s.hit(0, 0); s.set(1, 1, 0.01); const s2 = new Shield(); s2.set(0.8, 0, 0.01); const r = new Ripples(); r.add({ x: 0, y: 0, z: 0 }, 1); r.update(0.1, new T.Vector3()); const f = new Foam(); f.harm(1); const c = new T.Mesh(hoodShape(), cloak()); return [new Winch().root, hookModel(), s.root, s2.root, r.mesh, f.root, c, canister()];
 }

@@ -29,7 +29,7 @@ export class GearView {
   readonly root = new T.Group(); private left = new T.Group(); private right = new T.Group(); private sets = new Map<GearId, { g: T.Group; tick: (u: number, inn: number, p: Player, t: number) => void }>(); private t = 0; private was = -1; private after = 0; private fist = 0; private punch = 0;
   private halo: T.Sprite; /** hung on the camera, not on the hands: a light that comes and goes makes every surface in the map rebuild its shader */ readonly lamp = new T.PointLight(COLD, 0, 3, 1.6);
   constructor() {
-    const hand = (s: number) => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group; this.left.add(hand(-1)); this.right.add(hand(1)); this.root.add(this.left, this.right); this.root.visible = false;
+    const hand = (s: number) => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group; const l = hand(-1); this.left.add(l); this.left.userData.along = l.userData.fore; this.right.add(hand(1)); this.root.add(this.left, this.right); this.root.visible = false;
     this.halo = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color(COLD).multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.root.add(this.halo);
   }
   /** what the newer ones leave on you while they run. It hangs beside the hands, not in them */
