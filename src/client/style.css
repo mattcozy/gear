@@ -28,7 +28,7 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 .map { left: calc(14px + var(--l)); top: calc(14px + var(--t)); width: 164px; height: 164px; border-radius: 4px; }
 .feed { right: calc(16px + var(--r)); top: calc(16px + var(--t)); display: grid; gap: 4px; justify-items: end; font-size: 17px; }
 .feed div { background: #14181ab8; padding: 1px 9px 2px; border-radius: 3px; display: flex; gap: 8px; align-items: center; animation: in .12s ease-out; }
-/* a long name gives way before it reaches anything else */ .feed { width: max-content; max-width: 46vw; grid-template-columns: minmax(0, 1fr); } #hud.ladder.touching .feed { top: calc(84px + var(--t)); } .feed div { max-width: 100%; box-sizing: border-box; white-space: nowrap; } .feed div > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .feed div > :is(small, .how) { flex: none; }
+/* a long name gives way before it reaches anything else */ .feed { width: max-content; max-width: calc(50vw - 170px); grid-template-columns: minmax(0, 1fr); } @media (orientation: landscape) and (max-width: 900px) { .feed { max-width: 46vw; top: calc(84px + var(--t)); } } @media (orientation: portrait) and (max-width: 820px) { .feed { max-width: calc(100vw - 32px); top: calc(186px + var(--t)); } .feed div:nth-last-child(n + 3) { display: none; } } #hud.ladder.touching .feed { top: calc(84px + var(--t)); } .feed div { max-width: 100%; box-sizing: border-box; white-space: nowrap; } .feed div > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .feed div > :is(small, .how) { flex: none; }
 .feed .mate { color: var(--mate); } .feed .foe { color: var(--foe); } .feed small { font-size: 14px; color: #c9c6bb; }
 @keyframes in { from { transform: translateX(14px); opacity: 0; } }
 
@@ -99,7 +99,7 @@ body { font: 500 17px/1.35 'Saira Condensed', sans-serif; color: var(--paper); u
 /* a controller in your hands clears the glass; the first touch brings the buttons back */
 #hud:not(.touching) .touch > :not(.zone) { display: none; }
 #hud.touching :is(.slots, .ammo) { display: none; } #hud.touching .map { width: 116px; height: 116px; left: calc(10px + var(--l)); top: calc(10px + var(--t)); }
-#hud.touching .feed { top: calc(64px + var(--t)); right: calc(10px + var(--r)); font-size: 16px; } #hud.touching .feed small { font-size: 14px; } #hud.touching .feed div { background: #14181acc; } #hud.touching .feed div:nth-last-child(n + 3) { display: none; }
+#hud.touching .feed { max-width: 46vw; top: calc(64px + var(--t)); right: calc(10px + var(--r)); font-size: 16px; } #hud.touching .feed small { font-size: 14px; } #hud.touching .feed div { background: #14181acc; } #hud.touching .feed div:nth-last-child(n + 3) { display: none; }
 #hud.touching .score { top: calc(10px + var(--t)); height: 44px; font-size: 22px; background: #14181acc; } #hud.touching .score b { min-width: 42px; padding: 0 6px; line-height: 41px; } #hud.touching .score time { font-size: 18px; min-width: 52px; } #hud.touching .score time:empty { min-width: 8px; }
 @media (orientation: portrait) {
   .touch { --z: 1; } .stick { left: calc(82px + var(--l)); top: calc(100% - 118px - var(--bb)); }
