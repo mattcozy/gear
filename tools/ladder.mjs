@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright'), out = process.argv[2], URL_ = `http://localhost:${process.argv[3] ?? 4496}/?debug`;
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-for (const [name, width, height, touch, graphics] of [['pc', 1600, 900, false, '2'], ['console', 1280, 639, false, 'lite'], ['side', 844, 390, true, 'lite'], ['up', 390, 844, true, 'lite']]) {
+for (const [name, width, height, touch, graphics] of [['pc', 1600, 900, false, '1'], ['console', 1280, 639, false, 'lite'], ['side', 844, 390, true, 'lite'], ['up', 390, 844, true, 'lite']].filter(([n]) => !process.argv[4] || process.argv[4].split(',').includes(n))) {
   const c = await b.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch }), p = await c.newPage(); p.setDefaultTimeout(150000); p.on('pageerror', (e) => console.log(name, 'ERROR', e.message));
   await c.addInitScript((g) => { localStorage.setItem('gear.profile.v1', JSON.stringify({ name: 'Matt', named: true })); localStorage.setItem('gear.settings.v2', JSON.stringify({ graphics: g, raised: true, setup: { map: 'store', mode: 'ladder', rivals: 7, skill: 'normal' } })); }, graphics);
   await p.goto(URL_); await p.waitForSelector('.title'); await p.click('.title'); await p.click('.way.private'); await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${name}-lobby.png` });
