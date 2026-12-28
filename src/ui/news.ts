@@ -1,4 +1,4 @@
-// "What's New?" and "Report a bug". Only big, cool changes go at the top of NEWS: a new map, a mode, guns, a new look for the whole game, in one or two short lines a player would use. Small fixes stay out.
+// "What's New?" and "Report a bug". Only big, cool changes go at the top of NEWS: a map, a mode, guns, a new look, in one or two short lines a player would use. Small fixes stay out.
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
@@ -25,7 +25,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Most guns need fewer hits, and every hit looks and sounds like one.',
   ] },
   { date: 'December 27', title: 'New map: Junction', lines: [
-    'A driverless train has stopped itself at the end of a quiet street. Run through it, or fight around it.',
+    'Wildfire has closed in on a quiet street, and a driverless train has stopped itself at the end of it. Run through it, or fight around it.',
   ] },
   { date: 'December 26', title: 'Seven new guns', lines: [
     'Swat 22, Pollo 9, BRN, Harrow 12, Series Burner, RSW PILA and Ricola.',

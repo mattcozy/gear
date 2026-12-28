@@ -1,6 +1,6 @@
 // The ground of Junction and everything past it: circle, kerbs, tracks, level crossings, desert, pylons, sky.
 import * as T from 'three';
-import { Q, noise, rng, ss, uvBox } from './materials.js';
+import { Q, rng, uvBox } from './materials.js';
 import { cyl } from './pieces.js';
 import { K, bevel, quad, rod, wire, bush, type P2, type P3 } from './kit_out';
 import { CIRCLE, HX, ROAD, TILT, TRACK, line } from '../sim/map_junction';
@@ -8,13 +8,6 @@ import { asphalt, ballast, boarded, along, fine, flat, lawn, level, paving, sand
 import { at } from './pieces.js';
 
 export const SUN = new T.Vector3(-46, 40, 38);
-/** a warm afternoon with thin cloud, table hills along the edge */
-export function skyPicture(): T.CanvasTexture {
-  const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), n = noise(256, 4, 6, 57), f = noise(256, 10, 5, 23), s = SUN.clone().normalize(), g = (a: Float32Array, u: number, v: number) => a[(((v % 256) + 256) % 256 | 0) * 256 + (((u % 256) + 256) % 256 | 0)], top = [92, 128, 160], mid = [158, 176, 180], low = [222, 198, 156];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const th = (i / w) * 2 * Math.PI, sy = Math.sin((0.5 - j / h) * Math.PI), el = Math.max(0, sy), k0 = Math.sqrt(1 - Math.min(1, el) ** 2), X = -Math.cos(th) * k0, Z = Math.sin(th) * k0, d = Math.max(0, X * s.x + sy * s.y + Z * s.z), k = 26 / (el + 0.14), cl = ss(0.5, 0.78, g(n, X * k + 40, Z * k * 2.2 + 30) * 0.7 + g(f, X * k * 1.6, Z * k * 3) * 0.34) * ss(0.03, 0.16, el) * 0.7, a = ss(0, 0.22, el), e = ss(0.14, 0.8, el), o = (j * w + i) * 4; for (let q = 0; q < 3; q++) { const b = (low[q] * (1 - a) + mid[q] * a) * (1 - e) + top[q] * e; im.data[o + q] = b * (1 - cl) + [236, 224, 204][q] * cl + d ** 340 * 200 + d ** 10 * [46, 34, 16][q]; } im.data[o + 3] = 255; }
-  x.putImageData(im, 0, 0); const r = rng(5); for (const [y0, col, num] of [[15, '#b9a084', 9], [8, '#a28a6c', 13]] as const) for (let i = 0; i < num; i++) { const X = r() * w, W = 30 + r() * 90, H = y0 * (0.5 + r() * 0.8); x.fillStyle = col; for (const o of [-w, 0, w]) { x.beginPath(); x.moveTo(X + o - W * 0.68, h / 2 + 3); x.lineTo(X + o - W * 0.44, h / 2 - H * 0.6); x.lineTo(X + o - W * 0.38, h / 2 - H); x.lineTo(X + o + W * 0.34, h / 2 - H * 0.96); x.lineTo(X + o + W * 0.42, h / 2 - H * 0.55); x.lineTo(X + o + W * 0.7, h / 2 + 3); x.fill(); } }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t;
-}
 /** a flat ring or disc, its picture in world metres */
 const disc = (r0: number, r1: number, y: number, s: number, a0 = 0, a1 = Math.PI * 2, seg = 64) => { const g = new T.RingGeometry(r0, r1, seg, 1, a0, a1 - a0).rotateX(-Math.PI / 2).translate(0, y, 0), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * s, p.getZ(i) * s); return g; };
 /** a strip of ground between two points */
