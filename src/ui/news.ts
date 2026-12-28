@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 28', title: 'Every mode in public matches', lines: [
+    'Press Public match and pick Any mode, Team Deathmatch, Free-for-all, Lockout or Gun Ladder.',
+    'Any mode is the quickest way in, and you vote on the next mode and map after every match. Pick one mode and it stays that mode.',
+    'Join Lockout halfway and you watch until the next round. Join Gun Ladder halfway and you start one step under whoever is last.',
+    'When the host leaves, the match carries on where it was: same score, same key, same server clock, same step.',
+  ] },
   { date: 'December 27', title: 'New map: Last Call', lines: [
     'Harlow is the last normal town: a sunny station yard with The Rusty Tap on one side and Bella Pizza on the other. Something new has started to be put in.',
     'There is a real ladder. Walk into it to climb, look down to go down, jump to let go. It takes you up to the billboard, where you see the whole yard and the whole yard sees you.',

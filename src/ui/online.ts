@@ -7,7 +7,7 @@ import { arrange } from '../net/people';
 import { kit, profile } from '../client/profile';
 import { operatorOf } from '../art/operators';
 import { TOUCH } from '../client/input';
-import { Lobby, MODE_NAMES, SETUP, type Setup } from '../sim/lobby';
+import { Lobby, MODE_NAMES, SETUP, type Mode, type Setup } from '../sim/lobby';
 import { mapOf } from '../sim/maps';
 import type { Match } from '../sim/match';
 
@@ -22,14 +22,15 @@ export const how = (seat: number) => { const g = room.list.find((x) => x.seat ==
 export const crowd = () => (room.status === 'off' || !room.list.length ? '' : `${room.list.length} ${room.list.length === 1 ? 'person' : 'people'}`);
 export const swap = () => { const me = room.list.find((g) => g.seat === room.seat || (room.hosting && g.host)); if (me) room.side(1 - me.team); };
 
-let count: HTMLElement | null = null; const said = () => (room.count ? `${room.count.online} playing now` : '');
-/** public matches. When there is no way to reach other people, or their share of the free relay is used up, the button says so and offers bots */
+let count: HTMLElement | null = null; /** the true count of people with the game open. Too few to be worth saying, and nothing is said */ const said = () => (room.count && room.count.online >= COUNTS ? `${room.count.online} playing now` : ''), COUNTS = 12;
+/** Public matches. When they can't be reached, or the free relay's share is used up, the button says so and offers a private match. Nothing about them ever says bots, and nothing says that everybody is a person: Settings has the one line about that */
 const open = () => room.count?.pub === 1;
-export const publicNote = () => (open() || (!room.count && performance.now() < 12000) ? 'Other players, with bots in any empty places.' : room.count?.pub ? 'Full for now. It opens again soon.' : 'Can\u2019t reach other players right now.');
+export const publicNote = () => (open() || (!room.count && performance.now() < 12000) ? 'Straight into a match. Four modes, and every map.' : room.count?.pub ? 'Full for now. It opens again soon.' : 'Can\u2019t be reached right now.');
 /** pressed before the line is up: give it a moment before saying nobody can be reached */
-export const goPublic = (tries = 12): void => { if (!open() && !room.count && tries > 0) { const at = app.screen(); return void setTimeout(() => { if (app.screen() === at && !document.querySelector('.modal')) goPublic(tries - 1); }, 250); } if (!open()) room.connect(); if (open()) findSheet(); else app.alone(room.count?.pub ? 'Public matches are full' : 'Can\u2019t reach other players', room.count?.pub ? 'They open again soon. You can play against bots until then.' : 'Check your connection and try again. You can play against bots until then.'); };
+export const goPublic = (tries = 12): void => { if (!open() && !room.count && tries > 0) { const at = app.screen(); return void setTimeout(() => { if (app.screen() === at && !document.querySelector('.modal')) goPublic(tries - 1); }, 250); } if (!open()) room.connect(); if (open()) findSheet(); else app.alone(room.count?.pub ? 'Public matches are full' : 'Can\u2019t reach public matches', room.count?.pub ? 'They open again soon. You can start a private match until then.' : 'Check your connection and try again. You can start a private match until then.'); };
 const found = (mode: Want, done: () => void) => () => { done(); room.find(mode, card()); };
-function findSheet() { const done: () => void = app.modal('Public match', [h('div', { class: 'menu-list' }, app.item('Teams', found('tdm', () => done()), `Four against four. First to ${SETUP.limit.tdm}.`), app.item('Free-for-all', found('ffa', () => done()), `Eight players, no teams. First to ${SETUP.limit.ffa}.`)), h('p', { class: 'help' }, 'Bots fill any empty places.')], () => app.draw(), { done: 'Back', plain: true }); }
+const PICKS: [Mode, string][] = [['tdm', `Four against four. First to ${SETUP.limit.tdm}.`], ['ffa', `Everyone for themselves. First to ${SETUP.limit.ffa}.`], ['lockout', `One life a round. First to ${SETUP.limit.lockout}.`], ['ladder', 'Every kill gives you the next gun.']];
+function findSheet() { const done: () => void = app.modal('Public match', [h('button', { class: 'way any', 'data-first': true, onclick: app.tap(found('any', () => done())) }, h('b', {}, 'Any mode'), h('span', {}, 'The quickest way in. New modes and maps to pick from after every match.')), h('div', { class: 'menu-list' }, ...PICKS.map(([m, note]) => app.item(MODE_NAMES[m], found(m, () => done()), note)))], () => app.draw(), { done: 'Back', plain: true, cls: 'finding' }); }
 /** what stands in the lobby's left column during public play: the search, or the vote for the next map */
 export function between(pic: (map: string) => string): HTMLElement[] {
   const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : room.finding || room.status === 'joining' ? 'Finding a match' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : room.finding || room.status === 'joining' ? `${room.want === 'any' ? 'Any mode' : MODE_NAMES[room.want]}. This takes a few seconds.` : 'It starts by itself.'))];
@@ -64,7 +65,7 @@ export function joinSheet() {
 }
 /** the player list, from who is really here plus the bots the host asked for */
 function sync() {
-  const L = app.lobby(); if (!L || room.status === 'off' || !room.setup || !room.list.length) return; const was = new Map(L.members.map((m) => [m.name, m])), all = arrange(room.list, room.setup); L.mine = room.hosting ? 0 : room.seat;
+  const L = app.lobby(); if (!L || room.status === 'off' || !room.setup || !room.list.length) return; const was = new Map(L.members.map((m) => [m.name, m])), all = room.pub ? [...room.list.map((g) => ({ name: g.name, team: g.team, bot: false })), ...room.others.map((name) => ({ name, team: 0, bot: true }))] : arrange(room.list, room.setup); L.mine = room.hosting ? 0 : room.seat;
   L.members = all.map((a, i) => { const o = was.get(a.name); return { id: i < room.list.length ? room.list[i].seat : 100 + i, name: a.name, bot: a.bot, team: a.team, score: o?.score ?? 0, kills: o?.kills ?? 0, deaths: o?.deaths ?? 0 }; });
 }
 export function scores(L: Lobby, m: Match) { for (const p of m.players) { const q = L.members.find((x) => x.name === p.name); if (q) { q.kills = p.kills; q.deaths = p.deaths; q.score = m.ladder ? m.scores[p.team] * 100 - p.deaths : m.tally(p).points; } } }
@@ -79,7 +80,7 @@ export function setup(a: App) {
     // somebody else's lobby is gone, or never opened: nothing to stay in, so back to the menu with the reason
     if (mine && room.status === 'off') { mine = false; if (room.note && app.screen() === 'lobby') { out = true; key = ''; return app.menu(room.note); } } if (room.status !== 'off') mine = guest() || room.pub;
     if (room.count?.pub !== shown) { shown = room.count?.pub; if (app.screen() === 'menu' && !document.querySelector('.modal')) app.redraw(); }
-    if (count) count.textContent = said(); void awake(room.status === 'playing' || room.hosting); if (room.status !== 'off' && !app.lobby()) app.setLobby(new Lobby(profile.name)); const off = room.status === 'off', L = app.lobby(); if (off && !out && L) { L.mine = 0; L.members = L.members.filter((m) => !m.bot).slice(0, 1); L.members[0].id = 0; L.members[0].name = profile.name; L.arrange(game.lastSetup()); } out = off; sync(); const now = [room.status, room.code, room.note, room.list.length, JSON.stringify(room.setup), room.finding, room.moving, JSON.stringify(room.vote)].join(); if (now === key) return; const was = key; key = now;
+    if (count) count.textContent = said(); void awake(room.status === 'playing' || room.hosting); if (room.status !== 'off' && !app.lobby()) app.setLobby(new Lobby(profile.name)); const off = room.status === 'off', L = app.lobby(); if (off && !out && L) { L.mine = 0; L.members = L.members.filter((m) => !m.bot).slice(0, 1); L.members[0].id = 0; L.members[0].name = profile.name; L.arrange(game.lastSetup()); } out = off; sync(); const now = [room.status, room.code, room.note, room.list.length, JSON.stringify(room.setup), room.finding, room.moving, room.others.join(), JSON.stringify(room.vote)].join(); if (now === key) return; const was = key; key = now;
     if (guest() && app.screen() === 'menu') return app.go('lobby'); if (was) app.redraw();
   };
   room.onStart = (b) => { app.stopLeaving(); game.end(); app.loading(b.map, () => { if (room.client !== b.client) return; app.begun(b.ticket); game.beginOnline(b); room.ready(); }); };
