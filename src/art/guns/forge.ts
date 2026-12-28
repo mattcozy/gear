@@ -19,7 +19,11 @@ const made = new Map<string, T.Material>();
 const shared = (key: string, from: () => T.Material, set: Partial<T.MeshStandardMaterial> = {}) => { let m = made.get(key); if (!m) { m = from().clone(); Object.assign(m, { vertexColors: true }, set); made.set(key, m); } return m; };
 const steelOf = () => shared('steel', () => drawn(0.4), { metalness: 0.62, envMapIntensity: 1.6 }), matteOf = () => shared('matte', () => poly(BASE, 0.7)), clothOf = () => shared('cloth', () => cloth(BASE));
 const tone = (hex: string) => new T.Color(hex).multiplyScalar(LIFT);
-const steel = (hex: string, edge = 1.9): Ink => ({ mat: steelOf(), c: tone(hex).multiplyScalar(0.94), edge: edge * 1.25 }), matte = (hex: string, edge = 1.45): Ink => ({ mat: matteOf(), c: tone(hex), edge });
+/** an Obsidian gun is black from end to end: while one is being built every metal, plastic and wood comes out as polished black */
+let night = false;
+export function inBlack<R>(on: boolean, build: () => R): R { const was = night; night = on; try { return build(); } finally { night = was; } }
+const jet = (hex: string): Ink => { const c = new T.Color(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, k = (0.006 + 0.022 * Math.sqrt(l)) * LIFT; return { mat: steelOf(), c: new T.Color(k, k, k * 1.05), edge: 2.6 }; };
+const steel = (hex: string, edge = 1.9): Ink => night ? jet(hex) : ({ mat: steelOf(), c: tone(hex).multiplyScalar(0.94), edge: edge * 1.25 }), matte = (hex: string, edge = 1.45): Ink => night && hex !== '#8e231a' && hex !== '#cfd0ca' ? jet(hex) : ({ mat: matteOf(), c: tone(hex), edge });
 /** bare steel drawn out along the gun: fine brush lines and a few long scratches, no blotches */
 let grain: CanvasTexture | null = null;
 function brushLines() {
@@ -29,9 +33,10 @@ function brushLines() {
   grain = new CanvasTexture(c); grain.colorSpace = SRGBColorSpace; grain.wrapS = grain.wrapT = RepeatWrapping; grain.anisotropy = 8; return grain;
 }
 const drawn = (rough: number) => { const m = gunmetal(BASE, rough).clone() as T.MeshStandardMaterial; if (m.map) m.map = brushLines(); m.normalScale?.set(0.12, 0.12); m.bumpScale = 0.1; return m; };
-export const brushed = (hex: string, edge = 2): Ink => ({ mat: shared('brushed', () => drawn(0.36), { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
+export const brushed = (hex: string, edge = 2): Ink => night ? jet(hex) : ({ mat: shared('brushed', () => drawn(0.36), { metalness: 0.62, envMapIntensity: 1.5 }), c: tone(hex).multiplyScalar(0.68), edge: edge * 1.32 });
 /** real paint over steel: a dull coat, thin where it has been handled, with small chips down to the metal, scratches and oily dirt. Chipped bare along its edges */
 export function painted(hex: string, lite = false): Ink {
+  if (night) return jet(hex);
   if (lite) return { ...brushed(hex, 1.2), c: tone(hex) };
   return { mat: shared('paint' + hex, () => {
     const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d')!; let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, all = (f: (a: number, b: number) => void, a: number, b: number) => { for (const p of [0, -n, n]) for (const q of [0, -n, n]) if (a + p > -90 && a + p < n + 90 && b + q > -90 && b + q < n + 90) f(a + p, b + q); };
@@ -60,10 +65,10 @@ function stipple() {
   x.putImageData(d, 0, 0); pebble = new CanvasTexture(c); pebble.wrapS = pebble.wrapT = RepeatWrapping; pebble.repeat.set(3.2, 3.2); pebble.anisotropy = 8; return pebble;
 }
 const mouldedOf = () => shared('moulded', () => { const m = poly(BASE, 0.62).clone() as T.MeshStandardMaterial; if (m.normalMap || m.bumpMap) { m.bumpMap = null; m.normalMap = stipple(); m.normalScale.set(0.42, 0.42); } return m; });
-export const moulded = (k: Ink): Ink => ({ ...k, mat: mouldedOf() });
+export const moulded = (k: Ink): Ink => night ? k : ({ ...k, mat: mouldedOf() });
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
 export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: stir(shared('camo' + camo, () => CAMO(camo)), camo), c: new T.Color(1, 1, 1), edge: isEarned(camo) ? COATS[camo].edge : camo === 'walnut' || camo === 'obsidian' ? 1.25 : 1.5 };
-export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });
+export const timber = (): Ink => night ? jet('#4a4a4a') : ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });
 
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z), UP = V(0, 1, 0), TAU = Math.PI * 2;
 function trace<S extends T.Path>(pts: P2[], r: number, s: S): S {

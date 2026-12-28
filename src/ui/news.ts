@@ -6,9 +6,6 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Press Public match and pick Any mode, Team Deathmatch, Free-for-all, Lockout or Gun Ladder.',
     'When the host leaves, the match carries on where it was.',
   ] },
-  { date: 'December 28', title: 'Teflon Knees, rebuilt', lines: [
-    'Look at cover and your suit marks the spot. Slide, and you roll straight into it with your gun up.',
-  ] },
   { date: 'December 28', title: 'Clearer Augments', lines: [
     'Plainer names, so you know what each one does.',
     'New: Resupply. Every second kill gives you back a piece of equipment.',

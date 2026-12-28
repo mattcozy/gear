@@ -298,18 +298,19 @@ export function CAMO(k) {
       N,
       { roughness: 0.46, metalness: 0.2 },
     );
-  // obsidian: volcanic glass. Black all the way through and polished, with only faint ripples where it was chipped
+  // obsidian: volcanic glass. Black all the way through and polished, with long gleams running across it
   if (k === 'obsidian')
     m = paint(
       (x, w, h) =>
         pixels(x, w, h, (u, v) => {
-          const a = 0.5 + 0.5 * Math.sin(TAU * (3 * v + 2 * warp(u, v))),
-            b = 0.5 + 0.5 * Math.sin(TAU * (2 * u + 2 * warp(v, u)));
-          return mix([4, 4, 5], [15, 16, 18], a * a * 0.6 + b * b * b * 0.4);
+          const d = u + v + 0.05 * warp(u, v),
+            g = Math.pow(0.5 + 0.5 * Math.sin(TAU * d), 26),
+            h = Math.pow(0.5 + 0.5 * Math.sin(TAU * (d + 0.1)), 420);
+          return mix([13, 13, 15], [140, 146, 156], Math.min(1, g * 0.34 + h * 0.6));
         }),
       N,
       N,
-      { roughness: 0.1, metalness: 0.35, envMapIntensity: 1.5 },
+      { roughness: 0.1, metalness: 0.6, envMapIntensity: 2.6 },
     );
   // walnut: long grain running down the gun, fine fibres and a satin oil finish
   if (k === 'walnut')
