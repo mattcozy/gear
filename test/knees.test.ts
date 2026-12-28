@@ -9,7 +9,7 @@ import type { GameMap } from '../src/sim/dockyard';
 import { wrap, type Solid } from '../src/sim/solid';
 import { Match, PRACTICE, TDM } from '../src/sim/match';
 import { Nav } from '../src/sim/nav';
-import { coversOf, lane } from '../src/sim/cover';
+import { coversOf, wayTo } from '../src/sim/cover';
 import { NetHost } from '../src/net/host';
 import { NetClient } from '../src/net/client';
 
@@ -62,7 +62,7 @@ describe('Teflon Knees', () => {
         s.a.mark = 0; step(s); expect(s.a.mark).toBe(mark);
         const x0 = s.a.x, z0 = s.a.z;
         // a metre's walk in any direction, swaying ten degrees. It may only change when the way is shut, or you end up next to it
-        const dir = (k + i) % 4; walks++; for (let t = 0; t < 40 && Math.hypot(s.a.x - x0, s.a.z - z0) < 1; t++) { step(s, { yaw: yaw + Math.sin(t / 5) * 0.175, forward: dir === 0 ? 1 : dir === 1 ? -1 : 0, right: dir === 2 ? 1 : dir === 3 ? -1 : 0 }); if (s.a.mark !== mark) { if (s.a.grounded && Math.abs(s.a.y - y) < 0.1 && lane(space, s.a, all[mark - 1])) changed++; else lost++; break; } }
+        const dir = (k + i) % 4; walks++; for (let t = 0; t < 40 && Math.hypot(s.a.x - x0, s.a.z - z0) < 1; t++) { step(s, { yaw: yaw + Math.sin(t / 5) * 0.175, forward: dir === 0 ? 1 : dir === 1 ? -1 : 0, right: dir === 2 ? 1 : dir === 3 ? -1 : 0 }); if (s.a.mark !== mark) { if (s.a.grounded && Math.abs(s.a.y - y) < 0.1 && wayTo(space, s.a, all[mark - 1]) !== null) changed++; else lost++; break; } }
         // the roll
         put(s, q.x, y, q.z, yaw); expect(s.a.mark).toBe(mark); step(s, { yaw, crouch: true }); expect(s.a.roll).toBeGreaterThan(0); let t = 0; while (s.a.roll > 0 && t++ < 120) { step(s, { yaw }); if (space.blocked(s.a.x, s.a.y, s.a.z, s.a.height, MOVE.step, MOVE.radius - 0.02)) throw new Error(`${id}: inside something at ${s.a.x} ${s.a.y} ${s.a.z} h ${s.a.height} left ${s.a.roll}, from ${q.x} ${y} ${q.z} to ${JSON.stringify(at)}: ${JSON.stringify(space.solids.filter((b) => s.a.y < b.h - MOVE.step && s.a.y + s.a.height > b.bottom && Math.hypot(b.x - s.a.x, b.z - s.a.z) < 1.5))}`); }
         worst = Math.max(worst, Math.hypot(s.a.x - at.x, s.a.y - at.y, s.a.z - at.z)); expect(s.a.crouching).toBe(at.low); const shots = s.a.shotsFired; let w = 0; while (s.a.shotsFired === shots && w++ < 30) step(s, { yaw, fire: true }); slowest = Math.max(slowest, w * TICK); expect(Math.hypot(s.a.x - at.x, s.a.z - at.z)).toBeLessThan(0.01);

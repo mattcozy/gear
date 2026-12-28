@@ -2,7 +2,7 @@
 import { MOVE } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
 import { GX, gearOf } from './kit';
-import type { Cover } from './cover';
+import { under, wayTo as rollTo, type Cover } from './cover';
 import { aimOf, eyeOf, forwardOf, slotTo, tryMantle, type Command, type MoveEvent, type Player } from './player';
 
 /** is it switched on right now? */
@@ -102,16 +102,17 @@ export function letGo(p: Player, on: (e: MoveEvent) => void) {
 
 /* ---------- Teflon Knees ---------- */
 /** off to the marked spot. The way there was checked when the mark was, one step ago */
-export function startRoll(p: Player, to: Cover) {
-  const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz) || 1, K = GX.knees; p.slideX = dx / l; p.slideZ = dz / l; p.rollFar = l; p.roll = p.rollAll = K.time + l * K.metre;
+export function startRoll(p: Player, to: Cover, space: Space): boolean {
+  const bend = rollTo(space, p, to); if (bend === null) return false;
+  const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz) || 1, K = GX.knees; p.slideX = dx / l; p.slideZ = dz / l; p.rollFar = l; p.rollBend = bend; p.roll = p.rollAll = K.time + l * K.metre;
   // it picks up from the speed you already had
-  p.rollPush = clamp(((p.vx * p.slideX + p.vz * p.slideZ) * p.rollAll) / l, K.slow, K.quick); p.slide = 0; p.sprinting = p.crouching = p.hop = p.slideAsked = false; p.jumpWait = 0; p.thrust = 0;
+  p.rollPush = clamp(((p.vx * p.slideX + p.vz * p.slideZ) * p.rollAll) / l, K.slow, K.quick); p.slide = 0; p.sprinting = p.crouching = p.hop = p.slideAsked = false; p.jumpWait = 0; p.thrust = 0; return true;
 }
 /** how much of the way is behind you, 0 to 1: away at `push`, and eased to a stop */
 export const rolled = (u: number, push: number) => u * u * (3 - 2 * u) + push * u * (1 - u) * (1 - u);
 /** one tick of it. Measured back from the spot, so it can only end there. Something put up in the way since stops you short. True when it is over */
 export function stepRoll(p: Player, to: Cover, dt: number, space: Space): boolean {
-  p.roll -= dt; const end = p.roll <= dt * 0.01, left = end ? 0 : p.rollFar * (1 - rolled(1 - p.roll / p.rollAll, p.rollPush)), x = to.x - p.slideX * left, z = to.z - p.slideZ * left, y = space.floor(x, p.y, z); p.sprinting = false; p.sprintOut = 0; p.grounded = true; p.airTime = 0; p.vy = 0;
+  p.roll -= dt; const end = p.roll <= dt * 0.01, s = end ? 1 : rolled(1 - p.roll / p.rollAll, p.rollPush), left = p.rollFar * (1 - s), o = p.rollBend * 2 * s * (1 - s), x = to.x - p.slideX * left - p.slideZ * o, z = to.z - p.slideZ * left + p.slideX * o, y = under(space, x, p.y, z); p.sprinting = false; p.sprintOut = 0; p.grounded = true; p.airTime = 0; p.vy = 0;
   if (space.inExtra(x, y, z, MOVE.slideHeight)) { p.roll = p.vx = p.vz = 0; p.mark = 0; return true; }
   p.vx = (x - p.x) / dt; p.vz = (z - p.z) / dt; p.x = x; p.y = y; p.z = z; if (!end) return false; p.roll = p.vx = p.vz = 0; p.crouching = to.low; return true;
 }

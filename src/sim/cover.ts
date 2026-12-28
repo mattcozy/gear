@@ -58,11 +58,17 @@ function hides(space: Space, among: Entry[], x: number, y: number, z: number, nx
 }
 
 /* ---------- which one ---------- */
-/** a straight way there that a tucked-up body fits through, all of it. `r` is how wide */
-export function lane(space: Space, p: Vec3, to: Vec3, r: number = MOVE.radius): boolean {
-  const l = Math.hypot(to.x - p.x, to.z - p.z), n = Math.max(1, Math.ceil(l / 0.2)); let y = p.y;
-  for (let i = 1; i <= n; i++) { const x = p.x + ((to.x - p.x) * i) / n, z = p.z + ((to.z - p.z) * i) / n, f = space.floor(x, y, z); if (Math.abs(f - y) > MOVE.step + 0.01) return false; y = f; if (space.blocked(x, y, z, MOVE.slideHeight, MOVE.step, i === n ? MOVE.radius : r)) return false; }
+/** the floor under all of a body, so it never steps down with a hip still in the edge */
+export const under = (space: Space, x: number, y: number, z: number) => space.floor(x, y, z, MOVE.step, MOVE.radius);
+/** a way there that a tucked-up body fits through, all of it. `r` is how wide, `bend` how far it bows out to the side: 0 is dead straight */
+export function lane(space: Space, p: Vec3, to: Vec3, r: number = MOVE.radius, bend = 0): boolean {
+  const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.ceil((l + Math.abs(bend)) / 0.2)); let y = p.y;
+  for (let i = 1; i <= n; i++) { const s = i / n, o = (bend * 2 * s * (1 - s)) / l, x = p.x + dx * s - dz * o, z = p.z + dz * s + dx * o, f = under(space, x, y, z); if (Math.abs(f - y) > MOVE.step + 0.01) return false; y = f; if (space.blocked(x, y, z, MOVE.slideHeight, MOVE.step, Math.min(r, MOVE.radius + (l * Math.min(i, n - i)) / n))) return false; }
   return Math.abs(y - to.y) < 0.05;
+}
+/** the straightest one, as its bend. Null: there is none */
+export function wayTo(space: Space, p: Vec3, to: Vec3, r: number = MOVE.radius): number | null {
+  const most = Math.hypot(to.x - p.x, to.z - p.z) * K.bent; for (const b of K.bends) if (Math.abs(b) <= most && lane(space, p, to, r, b)) return b; return null;
 }
 const offView = (p: Player, c: Vec3) => Math.abs(wrap(Math.atan2(p.x - c.x, p.z - c.z) - p.yaw)), away = (p: Vec3, c: Vec3) => Math.hypot(c.x - p.x, c.z - p.z);
 /** you are already in it: crouch is just crouch, and nothing else is offered until you leave */
@@ -70,7 +76,7 @@ const settled = (p: Player, c: Cover) => away(p, c) < K.home && Math.abs(p.y - c
 /** still good? It holds on much longer than it takes to be picked, so it never flickers */
 function keeps(p: Player, c: Cover, space: Space) {
   if (Math.abs(wrap(c.yaw - p.yaw)) > K.turned) return false; if (settled(p, c)) return true; const l = away(p, c);
-  return l < K.lose && offView(p, c) < K.drop + K.close * clamp((4.5 - l) / 2, 0, 1) && lane(space, p, c);
+  return l < K.lose && offView(p, c) < K.drop + K.close * clamp((4.5 - l) / 2, 0, 1) && wayTo(space, p, c) !== null;
 }
 /** after every step: keep the one you have, or find the best near the middle of your view. `p.mark` counts from 1, and 0 is none */
 export function stepMark(p: Player, space: Space, on: boolean, covers: () => Cover[]) {
@@ -80,7 +86,9 @@ export function stepMark(p: Player, space: Space, on: boolean, covers: () => Cov
     const c = all[i]; if (Math.abs(c.x - p.x) > K.reach || Math.abs(c.z - p.z) > K.reach) continue; const l = away(p, c); if (l > K.reach || l < K.near || Math.abs(c.y - p.y) > K.climb) continue;
     const off = offView(p, c), face = Math.abs(wrap(c.yaw - p.yaw)); if (off > K.pick || face > K.face) continue; near.push([off + face * 0.3 + Math.abs(l - K.best) * 0.03, i]);
   }
-  near.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (const [, i] of near) if (lane(space, p, all[i], MOVE.radius + K.spare)) { p.mark = i + 1; return; }
+  near.sort((a, b) => a[0] - b[0] || a[1] - b[1]); let best = Infinity;
+  // a way with room to wander beats a tight one, which the next step could shut
+  for (const [score, i] of near) { if (score >= best) return; const b = wayTo(space, p, all[i], MOVE.radius + K.spare); if (b === null) continue; const s = score + Math.abs(b) * 0.12 + (lane(space, p, all[i], MOVE.radius + K.wide, b) ? 0 : K.tight); if (s < best) { best = s; p.mark = i + 1; } }
 }
 /** the spot a slide would take you to right now */
 export const markOf = (p: Player, covers: () => Cover[]): Cover | null => { const c = p.mark > 0 ? covers()[p.mark - 1] : null; return c && (p.roll > 0 || !settled(p, c)) ? c : null; };
