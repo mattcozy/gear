@@ -12,7 +12,7 @@ import { sound } from './audio';
 import { EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { STREAKS, streakOf, type StreakId } from '../sim/streaks';
-import { HEALTH, LOCK } from '../sim/tuning';
+import { LADDER, HEALTH, LOCK } from '../sim/tuning';
 import { Q } from '../art/materials.js';
 import type { Act } from './onebutton';
 import { gunPicture, gunThumb } from '../art/gunpic';
@@ -187,7 +187,7 @@ export class Hud {
   empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
   ping(p: Player, now: number, far = false) { this.blips.set(p.id, { x: p.x, z: p.z, t: now, far }); }
-  reset(team: number, rules: Rules) { this.newMatch = true; this.worth(rules.mode === 'lockout' ? LOCK.pay : 1); this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = solo(rules.mode); this.score.style.display = this.tdm && rules.mode !== 'lockout' && rules.mode !== 'ladder' ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
+  reset(team: number, rules: Rules) { this.newMatch = true; this.worth(rules.mode === 'lockout' ? LOCK.pay : rules.mode === 'ladder' ? LADDER.pay : 1); this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = solo(rules.mode); this.score.style.display = this.tdm && rules.mode !== 'lockout' && rules.mode !== 'ladder' ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
   scope(on: boolean, gun = '') { this.lens.classList.toggle('on', on); if (on && this.lens.dataset.gun !== gun) this.lens.dataset.gun = gun; }
   count(n: number) { if (n === this.counted) return; this.counted = n; this.timer.textContent = n > 0 ? String(n) : ''; if (n > 0 && n < 4) sound.tick(); }
   result(t: string, m: Match, me: Player) { this.say('', 0); this.clearMedals(); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = m.ladder ? `Step ${stepOf(m.scores[me.team])} of ${m.rules.limit}` : `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }

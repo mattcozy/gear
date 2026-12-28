@@ -90,7 +90,7 @@ export const LADDER = {
   /** the most a match can last, in seconds, and how long the next gun takes to come up */
   seconds: 600, swap: 0.35,
   /** what kills and medals are multiplied by, which keeps points a minute level with the other modes */
-  pay: 1,
+  pay: 1.2,
 } as const;
 
 /** Lockout. Seconds and metres */
