@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>GEAR: players</title>
+<style>body{margin:0;background:#14181a;color:#e9e6dc;font:500 16px/1.4 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:20px 16px}h1{font-size:22px;margin:0 0 14px}.n{display:flex;gap:28px;margin-bottom:16px}.n b{display:block;font-size:34px;line-height:1.1}.n span{opacity:.7;font-size:14px}nav{display:flex;gap:8px;margin-bottom:12px}button{font:inherit;color:inherit;background:#232a2d;border:0;border-radius:4px;padding:10px 16px}button.on{background:#d9a22a;color:#14181a}svg{display:block;width:100%;height:300px;touch-action:pan-y}#tip{min-height:24px;margin:8px 0}.k{font-size:14px;opacity:.85}.k i{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 6px 0 0;vertical-align:-1px}.k i+i,.k span+i{margin-left:16px}</style></head>
+<body><main><h1>Players over time</h1><div class="n"><div><b id="a">–</b><span>on now</span></div><div><b id="b">–</b><span>in a match</span></div><div><b id="c">–</b><span>most at once</span></div></div>
+<nav><button data-d="1">24 hours</button><button data-d="7">7 days</button><button data-d="30">30 days</button></nav><svg id="g"></svg><div id="tip"></div><div class="k"><i style="background:#d9a22a"></i><span>Game open</span><i style="background:#4f9fc4"></i><span>In a match</span></div></main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, key = location.hash.slice(1), days = 1, data = null, mem = '';
+  try { if (key) { localStorage.setItem('gear.owner', key); history.replaceState(null, '', location.pathname); } else key = localStorage.getItem('gear.owner') || ''; } catch (e) { /* private window */ }
+  function when(t) { var d = new Date(t * 1000); return d.toLocaleString([], days > 1 ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' }); }
+  function at(t) { var r = null, m = data.marks; for (var i = 0; i < m.length && m[i][0] <= t; i++) r = m[i]; return r; }
+  function draw() {
+    if (!data) return; var W = $('g').clientWidth, H = 300, L = 30, B = 24, T = 8, to = data.now, from = to - days * 86400, first = at(from), m = data.marks.filter(function (q) { return q[0] > from; }); if (first) m.unshift([from, first[1], first[2]]);
+    var top = m.reduce(function (a, q) { return Math.max(a, q[1]); }, 0); $('a').textContent = data.online; $('b').textContent = data.playing; $('c').textContent = top; var step = Math.max(1, Math.ceil(top / 4)), max = Math.max(4, step * 4), o = '';
+    var X = function (t) { return L + (W - L - 4) * (t - from) / (to - from); }, Y = function (n) { return T + (H - T - B) * (1 - n / max); };
+    for (var n = 0; n <= max; n += Math.max(1, max / 4)) o += '<line x1="' + L + '" x2="' + W + '" y1="' + Y(n) + '" y2="' + Y(n) + '" stroke="#2b3134"/><text x="' + (L - 8) + '" y="' + (Y(n) + 4) + '" fill="#e9e6dc" opacity=".7" font-size="12" text-anchor="end">' + n + '</text>';
+    for (var i = 0; i < 4; i++) { var t = from + (to - from) * i / 4; o += '<text x="' + X(t) + '" y="' + (H - 6) + '" fill="#e9e6dc" opacity=".7" font-size="12">' + new Date(t * 1000).toLocaleString([], days > 1 ? { month: 'short', day: 'numeric' } : { hour: 'numeric' }) + '</text>'; }
+    [[1, '#d9a22a'], [2, '#4f9fc4']].forEach(function (s) { if (!m.length) return; var d = 'M' + X(m[0][0]) + ' ' + Y(0); m.forEach(function (q, j) { d += 'V' + Y(q[s[0]]) + 'H' + X(j + 1 < m.length ? m[j + 1][0] : to); }); o += '<path d="' + d + 'V' + Y(0) + 'Z" fill="' + s[1] + '" fill-opacity=".25" stroke="' + s[1] + '" stroke-width="2"/>'; });
+    $('g').setAttribute('viewBox', '0 0 ' + W + ' ' + H); $('g').innerHTML = o; $('g').onpointermove = $('g').onpointerdown = function (e) { var t = from + (e.clientX - $('g').getBoundingClientRect().left - L) / (W - L - 4) * (to - from), q = at(t); $('tip').textContent = when(Math.max(from, Math.min(to, t))) + ': ' + (q ? q[1] + ' on, ' + q[2] + ' in a match' : 'not counted yet'); };
+    if (!mem) $('tip').textContent = mem = data.marks.length ? 'Counting since ' + new Date(data.marks[0][0] * 1000).toLocaleDateString() + '. Touch the graph for any moment.' : 'Counting starts now.';
+  }
+  function load() { fetch('/api/online?history=31', { headers: { 'x-key': key } }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (j) { data = j; draw(); }).catch(function (e) { $('tip').textContent = e === 403 ? 'This device is not set up. Open your private link once.' : 'Can\u2019t reach the server right now.'; }); }
+  [].forEach.call(document.querySelectorAll('button'), function (b) { b.onclick = function () { days = +b.dataset.d; [].forEach.call(document.querySelectorAll('button'), function (q) { q.className = q === b ? 'on' : ''; }); draw(); }; }); document.querySelector('button').className = 'on'; addEventListener('resize', draw); load(); setInterval(function () { if (!document.hidden) load(); }, 60000);
+})();
+</script></body></html>

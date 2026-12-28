@@ -1,6 +1,7 @@
 // The front desk: gives out room codes, introduces players to each other and counts who is online. It never runs a match.
 // Everything it does counts against the account's free daily allowance, which another live game shares, so it stops itself long before that runs out.
 import type { Mode } from '../sim/lobby';
+import { Log, owner } from './log';
 import { Public, readMode, readWhere, type Pub, type Where } from './public';
 export interface Socket { send(d: string | ArrayBuffer | Uint8Array): void; close(code?: number, why?: string): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }
 export interface State { acceptWebSocket(s: Socket): void; getWebSockets(): Socket[]; storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> }; blockConcurrencyWhile(f: () => Promise<void>): void }
@@ -16,10 +17,10 @@ export interface Who { id: number; /** room they are in, and whether it is their
   /** in a public room, and the room itself if it is theirs */ /** a public host: when it was last asked if it is there, and when it last said so */ asked?: number; well?: number; open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: Mode; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number }
 
 export class Desk {
-  readonly who = new Map<Socket, Who>(); private readonly pub: Public; private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
+  readonly who = new Map<Socket, Who>(); private readonly pub: Public; private readonly log: Log; private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
   private readonly most: number; private readonly mostRelay: number;
   constructor(readonly state: State, env: DeskEnv = {}) {
-    this.pub = new Public(this, env); this.most = Math.min(DAILY.all, Math.max(1, Number(env.DAILY) || DAILY.all)); this.mostRelay = this.most * DAILY.relay / DAILY.all;
+    this.pub = new Public(this, env); this.log = new Log(state.storage); this.most = Math.min(DAILY.all, Math.max(1, Number(env.DAILY) || DAILY.all)); this.mostRelay = this.most * DAILY.relay / DAILY.all;
     // after a nap the sockets are still here, and each remembers who it is
     for (const s of state.getWebSockets()) { const w = s.deserializeAttachment() as Who | null; if (w) this.who.set(s, w); }
     state.blockConcurrencyWhile(async () => { const u = await state.storage.get<{ day: number; used: number; relayed: number }>('use'); if (u?.day === this.day) { this.saved = u.used; this.used = u.used + 1; this.relayed = u.relayed; } this.pub.load(await state.storage.get('relayed')); });
@@ -28,15 +29,17 @@ export class Desk {
       Cost in requests: the page's visit to the Worker, this object's own, and a twentieth for each message */
   private spend(n: number, relay = false) { const d = today(); if (d !== this.day) { this.day = d; this.used = this.saved = this.relayed = 0; } this.used += n; if (relay) this.relayed += n; if (this.used - this.saved >= 1) { this.saved = this.used; void this.state.storage.put('use', { day: this.day, used: this.used, relayed: this.relayed }); } if (this.full) this.shut(); }
   /** the day's share is gone: hang up on everyone, because every message they send still costs. Matches on direct lines carry on without us */
-  private shut() { this.pub.final(); for (const s of [...this.who.keys()]) { this.who.delete(s); try { s.close(CLOSED, 'full'); } catch { /* gone */ } } this.pace.clear(); }
+  private shut() { this.pub.final(); for (const s of [...this.who.keys()]) { this.who.delete(s); try { s.close(CLOSED, 'full'); } catch { /* gone */ } } this.pace.clear(); this.note(); }
   get busy() { return this.day === today() && this.used >= this.most * DAILY.open; }
   private get full() { return this.day === today() && this.used >= this.most; }
   private get relayFull() { return this.full || (this.day === today() && this.relayed >= this.mostRelay); }
 
   async fetch(req: Request): Promise<Response> {
-    this.spend(1); if (req.url && new URL(req.url).searchParams.has('status')) return Response.json(this.status()); if (this.full) return new Response('full', { status: 503 }); const pair = new WebSocketPair(), s = pair[1]; this.state.acceptWebSocket(s); let id: number; do id = 1 + Math.floor(Math.random() * 65534); while ([...this.who.values()].some((w) => w.id === id));
+    this.spend(1); if (req.url && new URL(req.url).searchParams.has('status')) return Response.json(this.status()); const past = req.url && new URL(req.url).searchParams.get('history'); if (past) return Response.json(await this.history(Math.max(1, Math.min(31, Number(past) || 1)))); if (this.full) return new Response('full', { status: 503 }); const pair = new WebSocketPair(), s = pair[1]; this.state.acceptWebSocket(s); let id: number; do id = 1 + Math.floor(Math.random() * 65534); while ([...this.who.values()].some((w) => w.id === id));
     this.keep(s, { id, room: '', host: false, key: '', playing: false, relay: false, from: req.headers?.get('x-from') ?? '', where: readWhere(req.headers?.get('x-where')) }); this.count(); return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
+  private note() { void this.log.note(this.who.size, [...this.who.values()].filter((w) => w.playing).length); }
+  private async history(days: number) { this.note(); const { online, playing } = this.status(); return { now: Math.floor(Date.now() / 1000), online, playing, marks: await this.log.read(days) }; }
   private status() { const W = [...this.who.values()]; return { online: W.length, playing: W.filter((w) => w.playing).length, 'public': ['off', 'open', 'closed'][this.pub.state], publicRooms: W.filter((w) => w.pub).length, publicPeople: W.filter((w) => w.open).length, relayGB: Math.round(this.pub.used / 1e8) / 10, requestsToday: Math.round(this.used), requestsMost: this.most }; }
   /** a code nobody is using */
   fresh() { let code = ''; do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); while (this.hostOf(code)); return code; }
@@ -46,7 +49,7 @@ export class Desk {
   guests(room: string) { return [...this.who].filter(([, w]) => w.room === room && !w.host); }
   find(id: number) { for (const [s, w] of this.who) if (w.id === id) return s; return undefined; }
   /** tell everyone how many are here, at most once a second */
-  count() { if (this.soon) return; const go = () => { this.soon = false; this.told = Date.now(); const m = { t: 'count', online: this.who.size, playing: [...this.who.values()].filter((w) => w.playing).length, ...(this.pub.state ? { pub: this.pub.state } : {}) }; for (const s of this.who.keys()) this.say(s, m); }; if (Date.now() - this.told > 1000) go(); else { this.soon = true; setTimeout(go, 1000); } }
+  count() { this.note(); if (this.soon) return; const go = () => { this.soon = false; this.told = Date.now(); const m = { t: 'count', online: this.who.size, playing: [...this.who.values()].filter((w) => w.playing).length, ...(this.pub.state ? { pub: this.pub.state } : {}) }; for (const s of this.who.keys()) this.say(s, m); }; if (Date.now() - this.told > 1000) go(); else { this.soon = true; setTimeout(go, 1000); } }
 
   webSocketMessage(s: Socket, raw: string | ArrayBuffer) {
     const w = this.who.get(s); if (!w) return; const now = Date.now(), p = this.pace.get(s); if (!p || now - p.t > 5000) this.pace.set(s, { t: now, n: 1 }); else if (++p.n > 150) { s.close(1008, 'too fast'); return this.webSocketClose(s); }
@@ -92,7 +95,7 @@ let fullOn = 0;
 /** answers /api/online. Null means it is not for the desk. */
 export async function online(req: Request, env: DeskEnv): Promise<Response | null> {
   const url = new URL(req.url); if (url.pathname !== '/api/online') return null; const from = req.headers.get('Origin'), no = (n: number, why: string) => new Response(why, { status: n, headers: { 'Cache-Control': 'no-store' } });
-  if (env.ONLINE === 'off' || !env.DESK) return no(503, 'off'); if (from && from !== url.origin) return no(403, 'not from here'); if (url.searchParams.has('status')) return status(req, env.DESK); if (req.headers.get('Upgrade') !== 'websocket') return no(426, 'websocket only'); if (fullOn === today()) return no(503, 'full');
+  if (env.ONLINE === 'off' || !env.DESK) return no(503, 'off'); if (from && from !== url.origin) return no(403, 'not from here'); if (url.searchParams.has('status')) return status(req, env.DESK); if (url.searchParams.has('history')) return (await owner(req.headers.get('x-key') ?? '')) ? env.DESK.get(env.DESK.idFromName('front')).fetch(req) : no(403, 'no'); if (req.headers.get('Upgrade') !== 'websocket') return no(426, 'websocket only'); if (fullOn === today()) return no(503, 'full');
   const r = await env.DESK.get(env.DESK.idFromName('front')).fetch(await from_(req)); if (r.status === 503) fullOn = today(); return r;
 }
 /** What the desk needs to know about where someone is: a scrambled address for its limits, new every day, and a rough place. The address itself is not kept */
