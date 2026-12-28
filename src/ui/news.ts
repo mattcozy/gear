@@ -19,6 +19,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Most guns need fewer hits now, above all from further away. Every SMG drops someone in four up close, and a hit to the head counts for more.',
     'The Pollo 9 is worth picking: it hits harder and further than before, and it still has 64 rounds.',
     'Hits look and sound like hits. Bodies jerk away from the round, blood and dust come off them, and the last shot throws them. There is a new mark for the body, the head, a shield and a kill.',
+    'Public matches: someone joining on a slow device no longer takes the match over from its host.',
     'Online, whoever you shoot down falls at the same moment you see the mark and the message. Controllers give a small knock where the browser allows it.',
   ] },
   { date: 'December 27', title: 'New mode: Lockout', lines: [
