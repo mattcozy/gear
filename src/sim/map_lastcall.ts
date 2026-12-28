@@ -3,7 +3,7 @@
 import type { Solid } from './solid';
 import type { Spawn, TargetSpot } from './dockyard';
 
-export const HX = 30.2, HZ = 19.2, ROOM = 3.4, D = 2.4, YARD = 9, TALL = 8.6;
+export const HX = 30.2, HZ = 19.2, ROOM = 3.4, D = 2.4, YARD = 9, TALL = 7.4;
 export type Box = readonly [x0: number, x1: number, z0: number, z1: number];
 export const BAR: Box = [9, 30, -15, 5], PIZZA: Box = [-30, -9, -5, 15];
 /** doors, from/to. The pizzeria's are the same turned half round */
@@ -19,11 +19,11 @@ export const KITCHEN: Box = [-21.2, -13.2, 3.7, 9.3], OVEN: Box = [-21.2, -17.9,
 /** the passenger car, along z */
 export const DECK = 0.9, CAR = { x: 3.7, w: 3, z0: -15.7, z1: -3.3, doors: [[-13, -11], [-7.2, -5.4]], in: 3.2, top: 3.75 } as const;
 /** the turntable, and the boxcar across it */
-export const TABLE = { x: -0.5, z: 4.5, r: 6.2, turn: (38 * Math.PI) / 180 }, FREIGHT = { l: 10, w: 3, door: 1.3, in: 3.2, top: 3.6 } as const;
+export const TABLE = { x: -0.5, z: 4.5, r: 6.2, turn: (38 * Math.PI) / 180 }, FREIGHT = { l: 10, w: 3, door: 1.6, in: 3.2, top: 3.6 } as const;
 /** the billboard: catwalk, the picture's own thickness, the ladder and the open end you drop from */
 export const WALKWAY = { x0: -8.2, x1: -1.4, z0: -17.2, z1: -15.2, y: 4.5, rail: 1.05, drop: [-16.9, -15.6] } as const, LADDER = { x: -7.3, w: 0.56 } as const, LEGS: [number, number][] = [[-7.95, -17], [-1.65, -17], [-7.95, -15.4], [-1.65, -15.4]];
 /** the billboard's face, tall enough to see over the boxcar from the south gate */
-export const PICTURE = { y0: 5, top: 11, x0: -8.2, x1: -1.4 } as const;
+export const PICTURE = { y0: 5.2, top: 11.8, x0: -8.2, x1: -1.4 } as const;
 /** gates the two tracks leave by, from/to along x */
 export const GATE_N = [1.8, 5.6] as const, GATE_S = [-2.5, 1.5] as const;
 const cs = Math.cos(TABLE.turn), sn = Math.sin(TABLE.turn);
@@ -66,7 +66,7 @@ export const COVER: Solid[] = [
   // Bella Pizza: the order counter, and four booths down the wall
   S(-21.2, -17.7, -bz1 + T, -3.75, 1.1, 'order'), ...[-12.6, -14.9, -17.2, -19.5].map((x) => on(x, 14.05, 1.1, 1.6, 0.76, 'booth')),
   // the yard: a parcel trolley before the gate, the turntable's own control box, and what the boxcar still carries
-  on(1.9, 15.6, 2.6, 1.1, 1.3, 'trolley'), on(-5.9, -0.5, 1, 0.8, 1.95, 'control', { r: 0.5 }), { ...on(0, 0, 1.6, 1.3, DECK + 1.3, 'cargo', { b: DECK, r: TABLE.turn }), ...(([x, z]) => ({ x, z }))(onTable(-3.7, -0.6)) },
+  on(1.9, 15.6, 2.6, 1.1, 1.3, 'trolley'), on(-5.9, -0.5, 1, 0.8, 1.95, 'control', { r: 0.5 }), { ...on(0, 0, 1.6, 1.3, DECK + 1.3, 'cargo', { b: DECK, r: TABLE.turn }), ...(([x, z]) => ({ x, z }))(onTable(-2.95, -0.72)) },
 ];
 const seats: Solid[] = [-11.45, -13.75, -16.05, -18.35, -20.65].map((x) => [S(x - 0.5, x + 0.5, 13.25, 14.85, 0.46, 'bench'), S(x - 0.07, x + 0.07, 13.25, 14.85, 1.2, 'benchback')]).flat();
 
@@ -81,7 +81,10 @@ const car: Solid[] = [
   ...[-1, 1].map((s) => on(C.x + s * 1.1, -9.1, 0.55, 3.2, DECK + 0.46, 'seat', { b: DECK })),
 ];
 const F = FREIGHT;
+/** white machines racked across both ends of the boxcar */
+export const RACKS = 3.9;
 const freight: Solid[] = [
+  ...[-1, 1].map((s) => S(s * (F.l / 2 + RACKS) / 2 - (F.l / 2 - RACKS) / 2, s * (F.l / 2 + RACKS) / 2 + (F.l / 2 - RACKS) / 2, -F.w / 2 + 0.12, F.w / 2 - 0.12, F.in, 'machine', { b: DECK })),
   S(-F.l / 2, F.l / 2, -F.w / 2, F.w / 2, DECK, 'boxdeck'), ...[-1, 1].flatMap((s) => side(-F.l / 2, F.l / 2, [[-F.door, F.door]], F.in, 'box', (p, q) => S(p, q, s * (F.w / 2 - 0.06) - 0.06, s * (F.w / 2 - 0.06) + 0.06, 0, ''))), ...[-1, 1].map((s) => S(s * (F.l / 2 - 0.06) - 0.06, s * (F.l / 2 - 0.06) + 0.06, -F.w / 2 + 0.12, F.w / 2 - 0.12, F.in, 'box', { b: DECK })),
   S(-F.l / 2, F.l / 2, -F.w / 2, F.w / 2, F.top, 'boxroof', { b: F.in }), lid(-F.l / 2 - 0.1, F.l / 2 + 0.1, -F.w / 2 - 0.1, F.w / 2 + 0.1, F.top), ...[-1, 1].flatMap((s) => [0, 1].map((i) => S(-F.door + 0.05, F.door - 0.05, s * (F.w / 2 + 0.18 + 0.36 * (1 - i)) - 0.18, s * (F.w / 2 + 0.18 + 0.36 * (1 - i)) + 0.18, 0.3 * (i + 1), 'boxstep'))),
 ].map((s) => { const [x, z] = onTable(s.x, s.z); return { ...s, x, z, r: TABLE.turn }; });
@@ -93,7 +96,10 @@ const billboard: Solid[] = [
   on(L.x, W.z1 + 0.05, L.w, 0.1, Y, 'ladder', { soft: true, climb: true }),
 ];
 const N = -19, SO = 19, wallN = (a: number, b: number) => S(a, b, N - 0.2, N + T, TALL, 'city'), wallS = (a: number, b: number) => S(a, b, SO - T, SO + 0.2, TALL, 'city');
+/** two lamp posts against the east wall: the old one, and the one that is replacing it */
+export const POLES: [number, number][] = [[8.55, 9.4], [8.55, 13.2]];
 const yard: Solid[] = [
+  ...POLES.map(([x, z]) => on(x, z, 0.24, 0.24, 6, 'pole')),
   wallN(-YARD - 0.2, GATE_N[0]), wallN(GATE_N[1], YARD + 0.2), wallS(-YARD - 0.2, GATE_S[0]), wallS(GATE_S[1], YARD + 0.2),
   ...[[...GATE_N, N - 0.2, N + 0.05], [...GATE_S, SO - 0.05, SO + 0.2]].flatMap(([a, b, c, d]) => [S(a, b, c, d, 3.6, 'gate'), S(a, b, c, d, TALL, 'city', { b: 3.6 })]),
   S(-YARD - 0.2, -YARD + T, N, PIZZA[2] - T, TALL, 'city'), S(YARD - T, YARD + 0.2, N, BAR[2] - T, TALL, 'city'), S(YARD - T, YARD + 0.2, BAR[3] + T, SO, TALL, 'city'), S(-YARD - 0.2, -YARD + T, PIZZA[3] + T, SO, TALL, 'city'),

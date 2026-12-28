@@ -1,14 +1,26 @@
-// What Last Call looks like.
+// What Last Call looks like: a station yard in the last normal town on a sunny day, a bar one side of it and a pizzeria the other, and the first new things being put in.
+// Sky and light here; the town round the yard in lastcall_town.ts, both rail cars and the turntable in lastcall_train.ts, the two rooms in lastcall_rooms.ts, shared surfaces and signs in lastcall_bits.ts.
 import * as T from 'three';
-import { Batch, Q, flatMetal, uvBox } from './materials.js';
+import { Batch, Q, noise, ss, uvBox } from './materials.js';
+import { K } from './kit_out';
+import { skyDome } from './mujin_sky';
 import { LASTCALL } from '../sim/maps';
+import { TRAINED, train } from './lastcall_train';
+import { TOWNED, town } from './lastcall_town';
 
+const SUN = new T.Vector3(-27, 62, 24), KNOWN = new Set(['edge', ...TRAINED, ...TOWNED]);
+/** clear blue with a few fat summer clouds */
+function skyPicture(): T.CanvasTexture {
+  const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), n = noise(256, 3, 6, 57), f = noise(256, 11, 5, 23), s = SUN.clone().normalize(), g = (a: Float32Array, u: number, v: number) => a[(((v % 256) + 256) % 256 | 0) * 256 + (((u % 256) + 256) % 256 | 0)], top = [58, 118, 186], mid = [120, 172, 214], low = [206, 222, 226];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const th = (i / w) * 2 * Math.PI, sy = Math.sin((0.5 - j / h) * Math.PI), el = Math.max(0, sy), k0 = Math.sqrt(1 - Math.min(1, el) ** 2), X = -Math.cos(th) * k0, Z = Math.sin(th) * k0, d = Math.max(0, X * s.x + sy * s.y + Z * s.z), k = 34 / (el + 0.22), q = g(n, X * k + 40, Z * k + 90) * 0.72 + g(f, X * k * 1.7, Z * k * 1.7) * 0.32, cl = ss(0.56, 0.68, q) * ss(0.05, 0.2, el), sh = ss(0.6, 0.86, q) * 0.22, a = ss(0, 0.26, el), e = ss(0.18, 0.85, el), o = (j * w + i) * 4; for (let t = 0; t < 3; t++) { const b = (low[t] * (1 - a) + mid[t] * a) * (1 - e) + top[t] * e; im.data[o + t] = b * (1 - cl) + [250, 248, 243][t] * (1 - sh) * cl + d ** 500 * 200 + d ** 12 * [30, 26, 18][t]; } im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t;
+}
 export function lastcall(s: T.Scene) {
-  const b = new Batch(), low = !(Q.level > 0); s.background = new T.Color('#8fbbe0');
-  const COL: Record<string, string> = { wall: '#b98d74', front: '#b98d74', iwall: '#c9bda8', screen: '#7a5a3a', upper: '#a86a50', ceiling: '#d8cfc0', bar: '#7a4a28', backbar: '#5a3a24', kitchen: '#c9c2b4', oven: '#a24a34', post: '#5a3a24', pool: '#2f6a4a', booth: '#8a5a38', bench: '#a33a30', benchback: '#a33a30', car: '#aab6bc', cardeck: '#6d787d', carroof: '#c4ccd0', box: '#a34a36', boxdeck: '#6b4a3a', boxroof: '#8a4234', control: '#22282c', catwalk: '#5d676c', picture: '#f2b632', leg: '#4a5358', gate: '#5b6a58', city: '#b07a60', order: '#c98a5a', kegs: '#98a2a6' };
-  b.add(flatMetal('#a9a79c', 0.9, 0), uvBox(80, 0.1, 60), 0, -0.05, 0);
-  for (const q of LASTCALL.solids) if (q.kind !== 'edge') b.add(flatMetal(COL[q.kind] ?? '#9a948a', 0.8, 0), uvBox(q.w, q.h - Math.max(0, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(0, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
+  const b = new Batch(), low = !(Q.level > 0); s.background = new T.Color('#b9d3e0'); s.fog = new T.FogExp2('#c4d8e2', 0.0026); s.add(skyDome(skyPicture()));
+  town(b); train(b);
+  // anything nobody has drawn shows as a plain block, so nothing solid is ever invisible
+  for (const q of LASTCALL.solids) if (!KNOWN.has(q.kind)) b.add(K.concrete(), uvBox(q.w, q.h - Math.max(0, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(0, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s);
-  s.add(new T.HemisphereLight('#cfe0f2', '#a5917a', low ? 2.4 : 2)); const l = new T.DirectionalLight('#fff0d0', 4); l.position.set(-34, 60, 30); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -40, right: 40, top: 32, bottom: -32, near: 5, far: 150 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
+  s.add(new T.HemisphereLight('#d3e4f4', '#b89f7c', low ? 2.2 : 1.7)); const l = new T.DirectionalLight('#fff0d2', Q.shadow ? 4.4 : 2.6); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -36, right: 36, top: 26, bottom: -26, near: 5, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
   return { moving: [] as T.Object3D[], tick(_dt: number) {} };
 }
