@@ -9,7 +9,7 @@ import { has, type Player } from '../sim/player';
 import { itemModel } from './items';
 import { GearView } from './gearview';
 import { CallIn } from './callin';
-import type { EquipId } from '../sim/kit';
+import { GX, type EquipId } from '../sim/kit';
 
 const HAND_FOV = 58, LEVEL = [0, 0.02, 0];
 interface Held { gun: T.Group; mag: T.Group; bolt: T.Group; left: T.Group; right: T.Group; whole: Whole; mz: number[]; hold: Hold; pistol: boolean; rig?: Rig; /** Dual wield: the one in your left hand */ twin?: { gun: T.Group; rig: Rig; whole: Whole } }
@@ -131,7 +131,7 @@ export class ViewModel {
     if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
     if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
     if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
-    this.slung += ((p.using > 0 || p.climb > 0 || p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
+    this.slung += ((p.using > 0 || p.climb > 0 || p.roll > GX.knees.up || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9 && !this.bare; this.held.visible = this.bare;

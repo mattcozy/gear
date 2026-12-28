@@ -90,10 +90,10 @@ describe('a press slightly early still counts', () => {
 });
 
 describe('GEAR with chained movement', () => {
-  const wear = (gear: GearId) => { const s = make([], [], gear); step(s, { gear: true }); go(s, 1.1, {}); expect(s.a.active).toBeGreaterThan(8); s.log.length = 0; return s; };
+  const wear = (gear: GearId, solids: Solid[] = []) => { const s = make([], solids, gear); step(s, { gear: true }); go(s, 1.1, {}); expect(s.a.active).toBeGreaterThan(8); s.log.length = 0; return s; };
   it('Stim Slide and Teflon Knees also start on landing', () => {
     const a = wear('stim'); go(a, 0.5); step(a, { ...RUN, jump: true }); step(a, { ...RUN, crouch: true }); go(a, 0.8); expect(count(a, 'boost')).toBe(1);
-    const b = wear('knees'); go(b, 0.5); step(b, { ...RUN, jump: true }); step(b, { ...RUN, crouch: true }); go(b, 0.8); expect(count(b, 'roll')).toBe(1);
+    const b = wear('knees', [{ x: 0, z: -9, w: 3, d: 0.6, h: 1.2, kind: 'barrier' }]); go(b, 0.2, {}); step(b, { ...RUN, jump: true }); step(b, { ...RUN, crouch: true }); expect(count(b, 'roll')).toBe(0); go(b, 1.6); expect(count(b, 'roll')).toBe(1); expect(b.a.z).toBeCloseTo(-8.33, 2);
   });
   it('letting go of a wall or being thrown forgets a slide you asked for', () => { const s = make(); go(s, 0.7); step(s, { ...RUN, jump: true }); step(s, { ...RUN, crouch: true }); expect(s.a.slideAsked).toBe(true); Object.assign(s.a, { shove: 0.2, shoveX: 0, shoveZ: 1, shoveY: 1 }); go(s, 1.2); expect(count(s, 'slide')).toBe(0); });
 });

@@ -5,7 +5,8 @@ import { wrap } from './solid';
 import { aimOf, eyeOf, forwardOf, has, idle, jolt, kick, makePlayer, spawn, spreadOf, stepPlayer, tryFire, type Command, type MoveEvent, type Player } from './player';
 import { BLADE, KNIFE, THROW_TIME, WEAPONS, damageAt } from './weapons';
 import { Strikes, type StreakId } from './streaks';
-import { findCover, flying, kickback, switchOff, threats, wearing } from './gear';
+import { flying, kickback, switchOff, wearing } from './gear';
+import { coversOf, markOf, type Cover } from './cover';
 import { has as fitted, type PartId } from './parts';
 import { AUG, FX, GX, PX, equipOf, gearOf, kitOf, type EquipId, type Kit } from './kit';
 import { KNIFE_OFFER, award, honour, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
@@ -204,7 +205,7 @@ export class Match {
     if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; } else if (this.lock) c = this.lock.drive(p, c); if (this.ladder) c = this.ladder.drive(p, c);
     // flying a missile, your body just stands there
     if (!this.echo && c.streak) this.strikes.press(p, c.streak - 1, c.yaw, c.pitch); if (p.steer) { if (!this.echo) this.strikes.steer(p, c); c = idle(p.yaw, p.pitch); }
-    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); else if (!this.echo) { this.tech.moved(p, what); if (what === 'hook') this.events.push({ type: 'hook', who: p.id, at: { ...p.reel!.hook! } }); } }, () => this.coverFor(p));
+    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); else if (!this.echo) { this.tech.moved(p, what); if (what === 'hook') this.events.push({ type: 'hook', who: p.id, at: { ...p.reel!.hook! } }); } }, this.covers);
     this.keepIn(p); if (this.map.fall !== undefined && p.y < this.map.fall) return this.fell(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
     if (p.knife > 0) this.stab(p);
     if (p.ready >= 0) this.hold(p, c.equip);
@@ -213,10 +214,8 @@ export class Match {
 
   /** boots, gloves and magnets can lift you over a wall, but never out of the map */
   private keepIn(p: Player) { const X = this.map.halfX - MOVE.radius, Z = this.map.halfZ - MOVE.radius; if (Math.abs(p.x) > X) { p.x = Math.sign(p.x) * X; p.vx = 0; if (p.shove > 0) p.shove = 0; } if (Math.abs(p.z) > Z) { p.z = Math.sign(p.z) * Z; p.vz = 0; if (p.shove > 0) p.shove = 0; } if (p.y > 9 && p.vy > 0) p.vy = 0; }
-  /** Teflon Knees: where the suit would take you right now. Null means nowhere near hides you */
-  coverFor(p: Player): Vec3 | null { const seen = this.players.filter((q) => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 45).map((q) => { const at = this.pose(p, q) ?? q; return eyeOf({ ...q, x: at.x, y: at.y, z: at.z }); }).filter((e) => this.sees(e, eyeOf(p))), all = threats(p, seen);
-    // with nobody about, somewhere you can see beats somewhere behind you
-    return (seen.length ? null : findCover(p, this.space, all, true)) ?? findCover(p, this.space, all); }
+  /** Teflon Knees: every place on this map worth rolling to, and the one your next slide takes you to. Null: slide is just a slide */
+  readonly covers = (): Cover[] => coversOf(this.map); markOf(p: Player): Cover | null { return wearing(p, 'knees') ? markOf(p, this.covers) : null; }
   /** who threw whom, and from where */
   private thrown = new Map<number, { by: Player; x: number; z: number }>();
   /** the last throw each player took, for `fell` */

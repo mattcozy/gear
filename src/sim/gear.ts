@@ -2,12 +2,13 @@
 import { MOVE } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
 import { GX, gearOf } from './kit';
+import type { Cover } from './cover';
 import { aimOf, eyeOf, forwardOf, slotTo, tryMantle, type Command, type MoveEvent, type Player } from './player';
 
 /** is it switched on right now? */
 export const wearing = (p: Player, id: string) => p.active > 0 && p.kit.gear === id;
-/** both hands are busy: putting it on, holding up a charged fist, rolling or being reeled in */
-export const gearHands = (p: Player) => p.rig >= 0 || wearing(p, 'magnet') || p.roll > 0 || (!!p.reel && !p.reel.hook);
+/** both hands are busy: putting it on, holding up a charged fist, rolling or being reeled in. The last of a roll has the gun coming up already */
+export const gearHands = (p: Player) => p.rig >= 0 || wearing(p, 'magnet') || p.roll > GX.knees.up || (!!p.reel && !p.reel.hook);
 
 /** the button, the putting-on and the clock. Runs every tick you are alive. */
 export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void, space: Space) {
@@ -16,6 +17,7 @@ export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) =
     p.active -= dt; if (g.id === 'snapback' && !p.reel) leaveTrail(p);
     if (c.gear && g.id === 'snapback' && p.anchor && !p.reel && p.trail.length > 4 && !p.mantle && p.shove <= 0) { startReel(p); on('snap'); }
     if (g.id === 'winch') { if (p.reel) p.active = Math.max(p.active, 0.01); if (p.early.gear > 0 && p.active > 0 && p.hooks > 0 && (!p.reel || p.reel.gone > GX.winch.again) && !p.mantle && p.shove <= 0) { p.early.gear = 0; fire(p, space, on); } }
+    if (g.id === 'knees' && p.roll > 0) p.active = Math.max(p.active, 0.01);
     if (c.gear && g.id === 'sleeve') { on('folded'); switchOff(p, on); return; } if (c.gear && g.id === 'double' && p.active > 0) on('turned');
     if (p.active <= 0 && !p.reel) switchOff(p, on); return;
   }
@@ -99,32 +101,20 @@ export function letGo(p: Player, on: (e: MoveEvent) => void) {
 }
 
 /* ---------- Teflon Knees ---------- */
-/** nearest spot you can roll straight to where none of `foes` can see you crouched */
-export function findCover(p: Player, space: Space, foes: Vec3[], inView = false): Vec3 | null {
-  if (!foes.length) return null;
-  for (let r = 1; r <= GX.knees.reach; r += 0.5) {
-    let best: Vec3 | null = null, score = Infinity; const n = Math.max(12, Math.round(r * 7));
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (inView && -Math.cos(a) * Math.sin(p.yaw) - Math.sin(a) * Math.cos(p.yaw) < 0.4) continue; const y = space.floor(x, p.y, z);
-      if (Math.abs(y - p.y) > 0.45 || space.blocked(x, y, z, MOVE.crouchHeight)) continue;
-      if (foes.some((f) => [0.95, 0.35].some((h) => space.clear(f, { x, y: y + h, z })))) continue; if (!lane(p, x, z, space)) continue;
-      // of the equally close ones, the least like running at them
-      const v = foes.reduce((m, f) => m - Math.hypot(f.x - x, f.z - z), 0); if (v < score) { score = v; best = { x, y, z }; }
-    }
-    if (best) return best;
-  }
-  return null;
+/** off to the marked spot. The way there was checked when the mark was, one step ago */
+export function startRoll(p: Player, to: Cover) {
+  const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz) || 1, K = GX.knees; p.slideX = dx / l; p.slideZ = dz / l; p.rollFar = l; p.roll = p.rollAll = K.time + l * K.metre;
+  // it picks up from the speed you already had
+  p.rollPush = clamp(((p.vx * p.slideX + p.vz * p.slideZ) * p.rollAll) / l, K.slow, K.quick); p.slide = 0; p.sprinting = p.crouching = p.hop = p.slideAsked = false; p.jumpWait = 0; p.thrust = 0;
 }
-function lane(p: Player, x: number, z: number, space: Space) { const l = Math.hypot(x - p.x, z - p.z), n = Math.ceil(l / 0.3); let y = p.y; for (let i = 1; i <= n; i++) { const X = p.x + ((x - p.x) * i) / n, Z = p.z + ((z - p.z) * i) / n; if (space.blocked(X, y, Z, MOVE.slideHeight)) return false; const f = space.floor(X, y, Z); if (Math.abs(f - y) > 0.46) return false; y = f; } return true; }
-export function startRoll(p: Player, c: Command, cover: Vec3 | null) {
-  let dx: number, dz: number, l: number;
-  if (cover) { dx = cover.x - p.x; dz = cover.z - p.z; l = Math.hypot(dx, dz) || 1; }
-  else { const s = Math.sin(p.yaw), k = Math.cos(p.yaw), f = Math.hypot(c.forward, c.right) > 0.1 ? c.forward : 1, r = f === 1 && Math.hypot(c.forward, c.right) <= 0.1 ? 0 : c.right; dx = r * k - f * s; dz = -r * s - f * k; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m; l = GX.knees.plain; dx *= l; dz *= l; }
-  p.slideX = dx / l; p.slideZ = dz / l; p.roll = p.rollAll = l / GX.knees.speed; p.rollCover = !!cover; p.slideCooldown = p.roll + GX.knees.wait; p.sprinting = false; p.reload = 0; p.aim = 0; p.crouching = false;
+/** how much of the way is behind you, 0 to 1: away at `push`, and eased to a stop */
+export const rolled = (u: number, push: number) => u * u * (3 - 2 * u) + push * u * (1 - u) * (1 - u);
+/** one tick of it. Measured back from the spot, so it can only end there. Something put up in the way since stops you short. True when it is over */
+export function stepRoll(p: Player, to: Cover, dt: number, space: Space): boolean {
+  p.roll -= dt; const end = p.roll <= dt * 0.01, left = end ? 0 : p.rollFar * (1 - rolled(1 - p.roll / p.rollAll, p.rollPush)), x = to.x - p.slideX * left, z = to.z - p.slideZ * left, y = space.floor(x, p.y, z); p.sprinting = false; p.sprintOut = 0; p.grounded = true; p.airTime = 0; p.vy = 0;
+  if (space.inExtra(x, y, z, MOVE.slideHeight)) { p.roll = p.vx = p.vz = 0; p.mark = 0; return true; }
+  p.vx = (x - p.x) / dt; p.vz = (z - p.z) / dt; p.x = x; p.y = y; p.z = z; if (!end) return false; p.roll = p.vx = p.vz = 0; p.crouching = to.low; return true;
 }
-
-/** what the suit looks for cover from: whoever can see you, or else whatever lies ahead */
-export const threats = (p: Player, seen: Vec3[]): Vec3[] => (seen.length ? seen : [{ x: p.x - Math.sin(p.yaw) * GX.knees.ahead, y: p.y + MOVE.eye, z: p.z - Math.cos(p.yaw) * GX.knees.ahead }]);
 
 /* ---------- Kickback Gloves ---------- */
 /** in the air and firing at the ground: the shot is fuel */

@@ -14,7 +14,7 @@ import { forgetGuns, heldOf, holdOf, laserAt, LaserLine, muzzleAt, worldGun } fr
 import { has as fitted, type PartId } from '../sim/parts';
 import { OPERATORS, operatorOf, type OperatorId } from '../art/operators';
 import { MAPS, mapOf, type GameMap } from '../sim/maps';
-import { BOT_GEAR, AUG, EQUIPMENT, GX, kitOf, type EquipId, type Kit } from '../sim/kit';
+import { BOT_GEAR, AUG, EQUIPMENT, kitOf, type EquipId, type Kit } from '../sim/kit';
 import { wearing } from '../sim/gear';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
 import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
@@ -165,7 +165,7 @@ function handle(e: GameEvent) {
     else if (e.what === 'geared') { sound.geared(p.kit.gear, at); if (p.kit.gear === 'stick') dropJacket(p); }
     else if (e.what === 'gearoff') { if (mine && me.alive) sound.gearoff(); }
     else if (e.what === 'softland') { if (mine) hands.land(false); } else if (e.what === 'pump') { if (mine) { sound.pump(); beatT = 0; } }
-    else if (e.what === 'boost') sound.boost(at); else if (e.what === 'roll') { sound.roll(at); fx.ring(p, '#9a9488', 0.7); if (mine && spot) hud.say('Moving to cover', 0.6); } else if (e.what === 'leap') { sound.spring(at); sound.unstick(at); fx.ring(p, '#8d9a8a', 0.9); if (mine) shake = Math.min(1.2, shake + 0.3); }
+    else if (e.what === 'boost') sound.boost(at); else if (e.what === 'roll') { sound.roll(at); fx.ring(p, '#9a9488', 0.7); } else if (e.what === 'leap') { sound.spring(at); sound.unstick(at); fx.ring(p, '#8d9a8a', 0.9); if (mine) shake = Math.min(1.2, shake + 0.3); }
     else if (e.what === 'stick') { sound.stick(at); if (mine) { shake = Math.min(1.4, shake + 0.35); } } else if (e.what === 'unstick') sound.unstick(at);
     else if (e.what === 'snap') { sound.reel(at); fx.ring(p, '#9a9488', 0.8); } else if (e.what === 'snapped') { sound.snapped(at); fx.ring(p, '#9a9488', 1); if (mine) { shake = Math.min(1.4, shake + 0.6); hands.land(true); } }
     else if (e.what === 'thud') { sound.thud(at); fx.ring({ x: p.x, y: p.y + 0.8, z: p.z }, '#b5b0a4', 0.8); if (mine) shake = Math.min(2.2, shake + 1.4); }
@@ -289,7 +289,7 @@ let heat: T.Object3D | null = null;
 function rehearse() {
   match.strikes.ready(); senses.parade(true); lockup.parade(true);
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
-  const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), (mark ??= coverMark()), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
+  const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), (mark ??= coverMark()), /* and the places it can go are found now, not at the first scan */ ...(match.covers() && []), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   smoke.parade(true, cam); hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
@@ -309,15 +309,13 @@ function partsWork(eye: { x: number; y: number; z: number }, a: { yaw: number; p
   if (w === hadGun && me.alive) { if (me.fed < hadFed) sound.feed(); if (me.bipod >= 1 !== hadBipod >= 1) sound.legs(me.bipod >= 1); if (me.zoom > 0 && hadZoom <= 0) sound.bend(); } hadGun = w; hadFed = me.fed; hadBipod = me.bipod; hadZoom = me.zoom;
 }
 function dropJacket(p: Player) { const g = jacketModel(); g.position.set(p.x, match.space.floor(p.x, p.y, p.z), p.z); g.rotation.y = p.yaw + 0.5; g.traverse((o) => { o.receiveShadow = true; }); /* flat on the floor, so no shadow: a two-sided one needs its own shader */ stage.add(g); jackets.push({ g, t: 15 }); while (jackets.length > 4) bin(jackets.shift()!.g); }
-/** Teflon Knees: the suit sweeps the floor around you and marks the spot it would take you to */
-let mark: T.Group | null = null, scanT = 0, sweep = 0, spot: { x: number; y: number; z: number } | null = null;
+/** Teflon Knees: draws the spot the rules have marked for you, which is exactly where a slide goes */
+let mark: T.Group | null = null, markT = 0, marked = 0, told = false;
 function scan(dt: number) {
-  const on = playing && me.alive && wearing(me, 'knees'); if (!on) { if (mark) mark.visible = false; spot = null; scanT = sweep = 0; return; }
-  if (!mark) mark = coverMark(); if (!mark.parent) stage.add(mark); mark.visible = true; sweep = (sweep + dt / 0.9) % 1;
-  if (me.roll <= 0 && (scanT -= dt) <= 0) { scanT = 0.25; const was = !!spot; spot = match.coverFor(me); if (spot && !was) hud.say('Cover marked. Slide to go', 1.2); }
-  const [ring, pad, beam] = mark.children as T.Mesh[], glow = (m: T.Mesh, v: number) => { (m.material as T.MeshBasicMaterial).opacity = v; };
-  ring.position.set(me.x, match.space.floor(me.x, me.y, me.z) + 0.05, me.z); ring.scale.setScalar(0.4 + sweep * GX.knees.reach); glow(ring, (1 - sweep) * 0.5);
-  pad.visible = beam.visible = !!spot; if (spot) { const beat = 1 + Math.sin(clock * 9) * 0.08; pad.position.set(spot.x, spot.y + 0.06, spot.z); pad.scale.setScalar(0.42 * beat); pad.rotation.y = clock * 1.6; beam.position.set(spot.x, spot.y + 0.75, spot.z); glow(pad, 0.95); glow(beam, 0.22 + Math.sin(clock * 9) * 0.05); }
+  const on = playing && me.alive && wearing(me, 'knees'), spot = on ? match.markOf(me) : null; if (!on) told = false; if (!spot) { if (mark) mark.visible = false; marked = 0; return; }
+  if (!mark) mark = coverMark(); if (!mark.parent) stage.add(mark); mark.visible = true; if (me.mark !== marked) { marked = me.mark; markT = 0; if (!told) { told = true; hud.say('Cover marked. Slide to go', 1.6); } }
+  // a new one closes in on its place once, then holds still
+  markT = Math.min(1, markT + dt / 0.16); mark.position.set(spot.x, spot.y + 0.025, spot.z); mark.rotation.y = spot.yaw; mark.scale.setScalar(1 + (1 - markT) ** 2 * 0.5); mark.children[1].scale.y = (spot.low ? 0.4 : 0.95) * markT;
 }
 /* ---------- killstreaks ---------- */
 interface Flown { o: T.Group; x: number; y: number; z: number; puff: number; snd: number; yaw: number }
@@ -382,7 +380,7 @@ function feelings(dt: number) {
   const on = playing && me.alive, still = on && cold(me), rush = on ? Math.max(0, me.rush) : 0; if (rush > 0 && dt && (beatT -= dt) <= 0) { beatT = 0.44; sound.beat(Math.min(1, 0.45 + rush / 4)); } if (!still) breathT = 0; else if (dt && (breathT -= dt) <= 0) { breathT = 3.6; sound.breath(); }
   senses.update(cam, view.h, dt, on && !me.steer && match.phase !== 'over' ? machines(match, me) : [], still, rush, clock);
 }
-function clearGear() { clearStrikes(); smoke.clear(scene.fog); kitfx.clear(); hands.gear.worn.reset(); senses.clear(); if (mark) { mark.visible = false; mark.removeFromParent(); } spot = null; for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }
+function clearGear() { clearStrikes(); smoke.clear(scene.fog); kitfx.clear(); hands.gear.worn.reset(); senses.clear(); if (mark) { mark.visible = false; mark.removeFromParent(); } marked = 0; for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }
 function drawGear(dt: number, x: number, y: number, z: number, eye: number) {
   line.visible = false; scan(dt);
   for (const p of match.players) {
@@ -419,11 +417,11 @@ function draw(dt: number, lookX: number, lookY: number) {
   if (me.alive && me.grounded && me.slide <= 0 && me.roll <= 0 && !paused) { stepped += speed * dt; if (stepped > (me.sprinting ? 2.35 : 1.75)) { stepped = 0; if (gm.wet?.(me.x, me.z)) { sound.splash(me.sprinting); splash(me); } else if (!me.crouching) sound.step(me.sprinting, decks(me.y)); } }
   const a = aimOf(me), dead = me.alive ? 0 : Math.min(1, deathT * 3.2);
   if (killer && !me.alive) { const w = Math.atan2(-(killer.x - x), -(killer.z - z)); yaw += wrap(w - yaw) * Math.min(1, dt * 5); }
-  // a roll dips and tips the view, a wall leans it. Reduced-motion settings get a hint of it.
-  const ru = me.roll > 0 ? Math.sin((1 - me.roll / me.rollAll) * Math.PI) : 0, lean = me.cling && me.cling.y === 0 ? (me.cling.x * Math.cos(yaw) - me.cling.z * Math.sin(yaw)) * -0.13 : 0; tipR += (ru * (me.slideX * Math.cos(yaw) - me.slideZ * Math.sin(yaw) < 0 ? 1 : -1) * 0.42 * calm + lean - tipR) * Math.min(1, dt * 16);
+  // a roll leans the view a touch when it goes sideways, never more: you are already looking where you want to shoot. A wall leans it too. Reduced-motion settings get a hint of it.
+  const ru = me.roll > 0 ? Math.sin((1 - me.roll / me.rollAll) * Math.PI) : 0, lean = me.cling && me.cling.y === 0 ? (me.cling.x * Math.cos(yaw) - me.cling.z * Math.sin(yaw)) * -0.13 : 0; tipR += (ru * (me.slideX * Math.cos(yaw) - me.slideZ * Math.sin(yaw)) * -0.07 * calm + lean - tipR) * Math.min(1, dt * 16);
   // the view rolls into a slide, further the harder it turns, and comes back up as gently
   slideR += ((me.slide > 0 ? 0.035 * calm + Math.max(-0.05, Math.min(0.05, (me.slideX * Math.cos(yaw) - me.slideZ * Math.sin(yaw)) * -0.06)) * calm : 0) - slideR) * Math.min(1, dt * 9);
-  const kn = kitfx.kneel(me); cam.position.set(x, y + eye * (1 - dead) + 0.32 * dead - kn * (0.25 + 0.4 * calm), z); cam.rotation.set((me.alive ? pitch + E.up - ru * 0.22 * calm - kn * 0.42 * calm * (pitch < -0.6 ? 0.2 : 1) : pitch * (1 - dead) + 0.1) + j(), (me.alive ? yaw - E.right : yaw) + j(), dead * 0.7 + j() * 2 + tipR - (me.alive ? ((me.vx * Math.cos(yaw) - me.vz * Math.sin(yaw)) / 4.5) * 0.011 : 0) + slideR);
+  const kn = kitfx.kneel(me); cam.position.set(x, y + eye * (1 - dead) + 0.32 * dead - kn * (0.25 + 0.4 * calm), z); cam.rotation.set((me.alive ? pitch + E.up - kn * 0.42 * calm * (pitch < -0.6 ? 0.2 : 1) : pitch * (1 - dead) + 0.1) + j(), (me.alive ? yaw - E.right : yaw) + j(), dead * 0.7 + j() * 2 + tipR - (me.alive ? ((me.vx * Math.cos(yaw) - me.vz * Math.sin(yaw)) / 4.5) * 0.011 : 0) + slideR);
   const base = baseFov(), ads = E.aim * E.aim * (3 - 2 * E.aim), open = base + (me.sprinting ? 4 : 0) + (me.slide > 0 ? (wearing(me, 'stim') ? 14 : 4 + 5 * Math.min(1, speed / MOVE.slideSpeed)) : 0) + (me.reel || me.shove > 0 ? 14 : 0) + (me.roll > 0 ? 6 : 0); /* the wide end eases by itself, so raising the gun out of a run or a slide never snaps the view */ openFov = openFov ? openFov + (open - openFov) * Math.min(1, dt * 12) : open; const want = openFov + (sightFov() - openFov) * ads; cam.fov = want; cam.aspect = view.w / view.h;
   const ride = flying(); if (ride) { const g = flown.get(ride.id), e = net ? 1 : f, up = ride.kind === 'hotwire' ? 1.02 : ride.kind === 'gunner' ? -1.15 : 0, still = ride.kind === 'hellfall' ? 0.35 : 0; cam.position.set(g ? g.x + (ride.x - g.x) * e : ride.x, (g ? g.y + (ride.y - g.y) * e : ride.y) + up, g ? g.z + (ride.z - g.z) * e : ride.z); cam.rotation.set(pitch + j() * 3, yaw + j() * 3, 0); cam.fov = ride.kind === 'nest' ? (gm.gaps ? 44 : 24) : ride.kind === 'gunner' ? 42 : ride.kind === 'hotwire' ? 74 : 62; shake = Math.max(shake, still); }
   const watch = lockup.look(match, me, deathT, dt, (p) => { const g = ghosts.get(p.id); return g ? { x: g.px + (p.x - g.px) * f, y: g.py + (p.y - g.py) * f, z: g.pz + (p.z - g.pz) * f, yaw: g.pyaw + wrap(p.yaw - g.pyaw) * f, pitch: g.ppitch + (p.pitch - g.ppitch) * f } : p; }), seer = watch?.first ? watch.who : me; if (watch) { cam.position.set(watch.x, watch.y, watch.z); cam.rotation.set(watch.pitch, watch.yaw, 0); cam.fov = base - (watch.first ? (base - aimFovOf(watch.who)) * watch.who.aim : 6); }

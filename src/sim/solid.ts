@@ -141,8 +141,8 @@ export class Space {
     return low;
   }
 
-  /** first thing a bullet hits. `d` must be a unit vector. */
-  ray(o: Vec3, d: Vec3, max = 120): RayHit {
+  /** first thing a bullet hits. `d` must be a unit vector. `among`: only these can be hit, for short looks when there are thousands to do */
+  ray(o: Vec3, d: Vec3, max = 120, among: Entry[] = this.solids): RayHit {
     let best = max, hit: Entry | null = null, axis = 1, sign = 1;
     let ground = false, gx = 0, gz = 0;
     if (d.y < -1e-9 || o.y < 0.02) {
@@ -155,7 +155,7 @@ export class Space {
         t += 0.04;
       }
     }
-    for (const s of this.solids) {
+    for (const s of among) {
       if (s.soft) continue;
       const dx = o.x - s.x, dz = o.z - s.z;
       const ox = dx * s.cos - dz * s.sin, oz = dx * s.sin + dz * s.cos;

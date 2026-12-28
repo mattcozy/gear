@@ -45,11 +45,6 @@ describe('GEAR', () => {
   it('Sentry Stick lets go when you walk away from the wall, but not when you lean on it', () => {
     const s = make('stick', [{ x: 0, z: -2, w: 8, d: 1, h: 6, kind: 'c' }]); wear(s); s.a.yaw = 0; go(s, 0.6, { jump: true, forward: 1 }); go(s, 0.4, { forward: 1 }); expect(s.a.cling).toBeTruthy(); go(s, 1, { forward: 1 }); expect(s.a.cling).toBeTruthy(); go(s, 0.2, { forward: -1 }); expect(s.a.cling).toBeTruthy(); go(s, 0.3, { forward: -1 }); expect(s.a.cling).toBeNull(); go(s, 1); expect(s.a.y).toBe(0);
   });
-  it('Teflon Knees: rolls behind the nearest cover, out of sight', () => {
-    const s = make('knees', [{ x: 3, z: -1.5, w: 3, d: 0.6, h: 1.3, kind: 'barrier' }]), b = foe(s, 3, -14); wear(s); go(s, 0.7, { crouch: true }); expect(s.log).toContain('0:roll'); expect(Math.hypot(s.a.x, s.a.z)).toBeGreaterThan(0.8); expect(s.a.crouching).toBe(true); expect(s.m.space.clear({ x: b.x, y: 1.6, z: b.z }, { x: s.a.x, y: 0.9, z: s.a.z })).toBe(false);
-    const o = make('knees'); foe(o, 0, -10); wear(o); go(o, 0.4, { crouch: true, right: 1 }); expect(o.a.x).toBeGreaterThan(3.5); expect(o.a.crouching).toBe(false);
-    const e = make('knees'); wear(e); go(e, 0.5, { crouch: true }); expect(e.a.z).toBeLessThan(-4);
-  });
   it('Magnetic Repulsion: throws the one you look at for 75, more for hitting a wall, one try', () => {
     const s = make('magnet'), b = foe(s, 0, -6); wear(s); go(s, 0.1, { fire: true }); go(s, 2.6); expect(b.z).toBeLessThan(-45); expect(b.health).toBe(25); expect(s.a.active).toBe(0);
     const w = make('magnet', [{ x: 0, z: -14, w: 10, d: 0.3, h: 4, kind: 'w' }]), c = foe(w, 0, -6); wear(w); go(w, 0.1, { fire: true }); go(w, 1.5); expect(c.z).toBeGreaterThan(-14); expect(c.health).toBe(10); expect(w.log).toContain('1:thud');
@@ -69,7 +64,6 @@ describe('GEAR', () => {
     go(s, 1, { right: -1 }); expect(Math.hypot(s.a.x, s.a.z)).toBeGreaterThan(3); go(s, 1.3, { gear: true }); expect(Math.hypot(s.a.x, s.a.z)).toBeLessThan(0.5); expect(s.log.filter((e) => e === '0:snapped').length).toBe(2); go(s, 14); expect(s.a.active).toBe(0); expect(s.a.anchor).toBeNull();
     const n = make('snapback'); wear(n); go(n, 20.2, { forward: 0.3 }); expect(n.a.anchor).toBeNull(); expect(Math.hypot(n.a.x, n.a.z)).toBeGreaterThan(5);
   });
-  it('Teflon Knees: with nobody in sight it still finds cover from what lies ahead', () => { const s = make('knees', [{ x: 2.5, z: -2, w: 3, d: 0.6, h: 1.3, kind: 'barrier' }]); wear(s); expect(s.m.coverFor(s.a)).toBeTruthy(); go(s, 0.8, { crouch: true }); expect(s.a.crouching).toBe(true); expect(s.a.x).toBeGreaterThan(0.6); });
   it('every one is described', () => { expect(GEARS.length).toBe(14); for (const g of GEARS) expect(g.about.length).toBeGreaterThan(30); expect(GX.boots.height).toBe(3); });
 });
 

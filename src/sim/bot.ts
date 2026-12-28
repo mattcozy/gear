@@ -108,7 +108,7 @@ export class Bot {
       if (v) c.forward = flat < 4 ? 1 : flat < BOT_BLAST + 2 ? -1 : flat > 20 ? 0.8 : 0;
       // all that is left is the blade: get in there, weaving on the way
       if (bare && p.knife <= 0) { c.aim = false; c.forward = 1; c.right = flat > 4 ? this.strafe * 0.45 : 0; c.sprint = flat > 5 && this.seen > this.react * 0.5; if (c.sprint) c.right = this.strafe * 0.3; }
-      if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (wearing(p, 'knees') && p.health < 65 && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
+      if (wearing(p, 'magnet')) { c.fire = off < 0.1 && !p.triggerHeld; c.aim = false; } if (p.health < 65 && this.match.markOf(p) && this.dodge < 0) { c.crouch = true; this.dodge = 2; }
       this.path = []; this.hide(f);
     } else {
       this.seen = 0; this.marks.delete(p.id);

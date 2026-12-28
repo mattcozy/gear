@@ -3,7 +3,8 @@ import { MOVE, HEALTH, TICK } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
 import { AUG, GX, PX, equipOf, type AugmentId, type Kit } from './kit';
 import { rushing, stepBody } from './augments';
-import { gearHands, letGo, startRoll, stepGear, stepReel, wearing } from './gear';
+import { gearHands, letGo, startRoll, stepGear, stepReel, stepRoll, wearing } from './gear';
+import { markOf, stepMark, type Cover } from './cover';
 import { PAIR, has as fitted } from './parts';
 import { KNIFE, SWAP_TIME, recoilAt, type Weapon } from './weapons';
 
@@ -75,14 +76,18 @@ export interface Player {
   gear: number; ready: number; tossed: number; equipHeld: boolean;
   /** GEAR: uses left this life; seconds into putting it on (-1 = not); seconds it stays on */
   power: number; rig: number; active: number;
-  /** Teflon Knees: seconds left in a roll, how long it is in all, and whether it ends behind something */
-  roll: number; rollAll: number; rollCover: boolean;
+  /** Teflon Knees: seconds left in a roll, how long it is in all, how many metres, and how fast it set off */
+  roll: number; rollAll: number; rollFar: number; rollPush: number;
+  /** just out of a roll: seconds the stick you were still holding is left alone, so you stay put, and where it was */
+  stay: number; stayX: number; stayZ: number;
   /** Sentry Stick: which way the surface you are stuck to faces, and the wait before grabbing again */
   cling: Vec3 | null; clingWait: number; clingPull: number;
   /** Snapback Belt: where the anchor is, the way you came, and the ride back. The Winch Glove rides the same reel */
   anchor: Vec3 | null; trail: Vec3[]; reel: null | { path: Vec3[]; at: number[]; gone: number; speed: number; /** Winch Glove: what the hook is in, and whether you go there tucked in */ hook?: Vec3; low?: boolean };
   /** Winch Glove: hauls left */
   hooks: number;
+  /** Teflon Knees: the spot a slide takes you to, counting from 1 in the map's own list (0 = none). Kept until you arrive */
+  mark: number;
   /** Riot Sleeve: what the shield can still take, 0 when it is folded away; and the slot to go back to after it */
   guard: number; home: number;
   /** Chameleon Hood: how well you can be seen, 1 is plainly; and seconds left of being given away by a shot or a hit */
@@ -128,7 +133,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0, slideRest: 0, slidePace: 0, slideAsked: false, hop: false, fireHeld: false, fireTap: 0, tapAssisted: false, early: { swap: 0, reload: 0, melee: 0, equip: 0, gear: 0 },
-    mantle: null, climb: 0, climbYaw: 0, climbWait: 0, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, climb: 0, climbYaw: 0, climbWait: 0, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollFar: 0, rollPush: 0, stay: 0, stayX: 0, stayZ: 0, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, mark: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, pull: 0, owed: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99, streak: 0, earned: [0, 0, 0], steer: 0, bonus: 0, using: 0, useAt: -1,
   };
@@ -150,20 +155,22 @@ const CLEAR = 0.002;
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export const forwardOf = (yaw: number, pitch: number): Vec3 => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 
-export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null = () => null): void {
-  move(p, c, space, dt, on, cover);
+export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, /** the map's own list of places to roll to */ covers: () => Cover[] = () => []): void {
+  move(p, c, space, dt, on, covers); stepMark(p, space, wearing(p, 'knees'), covers);
   // your eyes never go through a ceiling, however you got up there
   p.eye = Math.min(p.eye, Math.max(0.3, space.roof(p.x, p.y + 0.3, p.z, 0.2, true) - p.y - MOVE.eyeRoom));
 }
-function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null): void {
+function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, covers: () => Cover[]): void {
   p.yaw = c.yaw; p.pitch = clamp(c.pitch, -1.45, 1.45);
+  // you arrive and stop, even with the run still held. Letting go, pushing another way or jumping ends that at once
+  if (p.stay > 0) { p.stay = Math.hypot(c.forward, c.right) < 0.3 || Math.hypot(c.forward - p.stayX, c.right - p.stayZ) > 0.5 || c.jump ? 0 : p.stay - dt; if (p.stay > 0) c = { ...c, forward: 0, right: 0, sprint: false }; }
   p.slideCooldown -= dt; p.slideRest -= dt; p.clingWait -= dt; p.climbWait -= dt; p.thrust -= dt; p.sprintOut -= dt / ((has(p, 'draw') ? AUG.draw : 1) * (p.weapon.parts?.includes('grip') ? PX.grip : 1)); p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; stepBody(p, dt, on);
 
   const jumpPressed = c.jump && !p.jumpHeld; p.jumpHeld = c.jump;
   p.jumpWait = jumpPressed ? MOVE.jumpBuffer : p.jumpWait - dt;
 
   // a tap while the gun is still coming up is kept, but never speeds up the gun itself
-  if (p.slide <= 0 || wearing(p, 'stim') || shootsSliding(p)) p.fireTap -= dt;
+  if (p.roll <= 0 && (p.slide <= 0 || wearing(p, 'stim') || shootsSliding(p))) p.fireTap -= dt;
   if (c.fire && !p.fireHeld && p.fireWait <= 0) { p.fireTap = MOVE.pressBuffer; p.tapAssisted = c.assisted; } p.fireHeld = c.fire;
 
   stepGear(p, c, dt, on, space); if (p.reel?.hook && jumpPressed) letGo(p, on);
@@ -172,6 +179,10 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   if (p.reel) { stepReel(p, dt, on, space); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.shove > 0) { stepShove(p, space, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, false); return; }
   if (p.mantle) { stepMantle(p, c, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
+  if (p.roll > 0) {
+    const to = markOf(p, covers); if (!to || stepRoll(p, to, dt, space)) { p.roll = 0; p.height = MOVE.crouchHeight; if (canStand(p, space)) { if (!p.crouching) p.height = MOVE.height; } else p.crouching = true; p.stay = GX.knees.stay; p.stayX = c.forward; p.stayZ = c.right; } else p.height = MOVE.slideHeight;
+    settleEye(p, dt, to); stepHands(p, c, dt, on, false); return;
+  }
   if (p.cling) {
     // stuck fast: look and shoot all you like. Jump or crouch lets go.
     p.vx = p.vy = p.vz = 0; p.grounded = false; p.sprinting = false; p.crouching = false; settleEye(p, dt);
@@ -197,15 +208,15 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   if (mag > 0.3 && takeLadder(p, space, side * cos - fwd * sin, -side * sin - fwd * cos, on)) { settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
 
   // a slide asked for too early waits until it can happen: when you land, or when the last one is over
-  const stim = wearing(p, 'stim'), knees = wearing(p, 'knees'); let crouch = c.crouch;
-  if (crouch && (p.grounded ? (p.slide > 0 ? !stim && p.slide < MOVE.slideBuffer && c.sprint : p.slideCooldown > 0 && p.roll <= 0 && !p.crouching && (knees || stim || (c.sprint && !p.winded))) : p.sprinting || p.hop || stim || knees)) p.slideAsked = true;
-  if (p.slideAsked) { crouch = p.grounded && p.slide <= 0 && p.roll <= 0 && p.slideCooldown <= 0; if (crouch) p.slideAsked = false; }
+  const stim = wearing(p, 'stim'), mark = wearing(p, 'knees') && !handsOnGear(p) ? markOf(p, covers) : null, to = p.grounded ? mark : null; let crouch = c.crouch;
+  // a marked spot always comes first, whatever your feet were doing
+  if ((crouch || (p.slideAsked && p.slide <= 0)) && to) { startRoll(p, to); on('roll'); settleEye(p, dt, to); stepHands(p, c, dt, on, false); return; }
+  if (crouch && (p.grounded ? (p.slide > 0 ? !stim && p.slide < MOVE.slideBuffer && c.sprint : p.slideCooldown > 0 && !p.crouching && (stim || (c.sprint && !p.winded))) : p.sprinting || p.hop || stim || !!mark)) p.slideAsked = true;
+  if (p.slideAsked) { crouch = p.grounded && p.slide <= 0 && p.slideCooldown <= 0; if (crouch) p.slideAsked = false; }
 
   // crouch button: slide if sprinting, otherwise toggle the stance
   if (crouch) {
-    if (knees && p.grounded && p.roll <= 0 && p.slideCooldown <= 0 && !handsOnGear(p)) { startRoll(p, c, cover()); on('roll'); }
-    else if (p.roll > 0) { /* already rolling */ }
-    else if (stim && p.grounded && p.slideCooldown <= 0 && Math.hypot(p.vx, p.vz) > 1.5) {
+    if (stim && p.grounded && p.slideCooldown <= 0 && Math.hypot(p.vx, p.vz) > 1.5) {
       const l = Math.hypot(p.vx, p.vz); p.slide = GX.stim.time; p.slideCooldown = p.slide + GX.stim.wait; p.slideX = p.vx / l; p.slideZ = p.vz / l; p.sprinting = false; p.sprintOut = 0; p.crouching = false; on('boost');
     } else if ((p.sprinting || (p.hop && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3) || /* you let go of the run a moment ago and still have some of its speed */ (p.sprintOut > 0 && !c.aim && !c.fire && Math.hypot(p.vx, p.vz) > 1.5)) && p.grounded && p.slideCooldown <= 0) {
       const l = Math.hypot(p.vx, p.vz) || 1, full = has(p, 'evasion') ? AUG.slideSpeed : MOVE.slideSpeed; p.slidePace = full + (MOVE.slideTired - full) * clamp(p.slideRest / MOVE.slideRest, 0, 1);
@@ -217,7 +228,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   // wanting the gun brings you out of a slide early. A phone's auto-fire doesn't.
   if (MOVE.slideFire === 'ends' && p.slide > 0 && !stim && !has(p, 'evasion') && slideTime(p) - p.slide >= MOVE.slideGun && (c.aim || (c.fire && !c.assisted) || (p.fireTap > 0 && !p.tapAssisted) || (side * cos - fwd * sin) * p.slideX + (-side * sin - fwd * cos) * p.slideZ < -MOVE.slideBrake)) { endSlide(p); p.crouching = !canStand(p, space); }
 
-  const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !((c.fire || p.fireTap > 0 || p.owed > 0) && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.roll <= 0 && p.guard <= 0;
+  const wantsSprint = c.sprint && fwd > 0.35 && !c.aim && !((c.fire || p.fireTap > 0 || p.owed > 0) && p.reload <= 0) && p.slide <= 0 && !p.winded && p.slowed <= 0 && p.rig < 0 && p.guard <= 0;
   if (wantsSprint && p.crouching && canStand(p, space)) p.crouching = false;
   const was = p.sprinting; p.sprinting = wantsSprint && !p.crouching && (p.grounded || was);
   if (was && !p.sprinting && p.slide <= 0) p.sprintOut = MOVE.sprintOut;
@@ -230,12 +241,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
 
   // speed
   let tx: number, tz: number, snap = 0, grip: number = p.grounded ? MOVE.groundGrip : MOVE.airGrip;
-  if (p.roll > 0) {
-    // exact distance: a roll that stops short of cover is no use
-    const v = GX.knees.speed * Math.min(1, p.roll / dt); p.roll -= dt; p.vx = tx = p.slideX * v; p.vz = tz = p.slideZ * v;
-    if (p.roll <= 0) p.crouching = p.rollCover || !canStand(p, space);
-  } else if (p.rollCover) { p.rollCover = false; p.vx = p.vz = 0; tx = tz = 0; }
-  else if (p.slide > 0 && stim) {
+  if (p.slide > 0 && stim) {
     const S = GX.stim; p.slide -= dt; const v = S.end + (S.speed - S.end) * Math.min(1, clamp(p.slide / S.time, 0, 1) * 1.6); let wx = side * cos - fwd * sin, wz = -side * sin - fwd * cos;
     // no stick: it follows your eyes
     if (mag < 0.1) { wx = -sin; wz = -cos; } const turn = Math.min(1, S.steer * dt), sx = p.slideX + wx * turn, sz = p.slideZ + wz * turn, sl = Math.hypot(sx, sz); if (sl > 0.2) { p.slideX = sx / sl; p.slideZ = sz / sl; }
@@ -260,7 +266,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   if (p.thrust > 0) snap = 0; const e = Math.min(1, Math.max(ease(grip, dt), (snap * dt) / (Math.hypot(tx - p.vx, tz - p.vz) || 1))); p.vx += (tx - p.vx) * e; p.vz += (tz - p.vz) * e;
 
   // jump. Out of a slide it keeps the slide's speed, which settles to a sprint in the air.
-  if (p.jumpWait > 0 && (p.grounded || p.airTime < MOVE.coyote) && p.vy <= 0.01 && p.roll <= 0) {
+  if (p.jumpWait > 0 && (p.grounded || p.airTime < MOVE.coyote) && p.vy <= 0.01) {
     if (p.crouching && canStand(p, space)) p.crouching = false;
     if (!p.crouching) { p.vy = MOVE.jump * (wearing(p, 'boots') ? Math.sqrt(GX.boots.height) : 1); p.grounded = false; p.airTime = 1; p.jumpWait = 0; p.hop = p.slide > 0 && !stim; if (p.hop) endSlide(p); else if (p.slide > 0) p.slideCooldown = GX.stim.wait; p.slide = 0;
       // Sentry Stick: a frog's leap, the way you are heading
@@ -300,16 +306,16 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   } else if (p.grounded && p.vy <= 0 && p.y - floor < 0.4) { p.y = floor; p.vy = 0; } // stick to stairs going down
   else { p.grounded = false; p.airTime += dt; }
 
-  const h = p.slide > 0 || p.roll > 0 ? MOVE.slideHeight : p.crouching ? MOVE.crouchHeight : MOVE.height;
+  const h = p.slide > 0 ? MOVE.slideHeight : p.crouching ? MOVE.crouchHeight : MOVE.height;
   if (h < p.height) p.height = h; else if (canStand(p, space, h)) p.height = h; else p.crouching = true;
   settleEye(p, dt);
   stepHands(p, c, dt, on, false);
 }
 
 /** where your eyes are heading. Jump Boots and Stim Slide have you reach down to your feet. */
-function settleEye(p: Player, dt: number) {
+function settleEye(p: Player, dt: number, /** where a roll is going: you start to get up before you are there */ to: Cover | null = null) {
   if (p.reel || p.cling) p.height = p.reel?.low ? MOVE.crouchHeight : MOVE.height;
-  const down = p.rig >= 0 && (p.kit.gear === 'boots' || p.kit.gear === 'stim'); p.eye += ((p.slide > 0 || p.roll > 0 ? MOVE.slideEye : p.crouching ? MOVE.crouchEye : down ? 1.18 : MOVE.eye) - p.eye) * ease(p.roll > 0 ? 22 : p.slide > 0 ? 12 : 14, dt);
+  const down = p.rig >= 0 && (p.kit.gear === 'boots' || p.kit.gear === 'stim'); p.eye += ((p.slide > 0 || p.roll > GX.knees.rise ? MOVE.slideEye : p.roll > 0 && to && !to.low ? MOVE.eye : p.roll > 0 ? MOVE.crouchEye : p.crouching ? MOVE.crouchEye : down ? 1.18 : MOVE.eye) - p.eye) * ease(p.slide > 0 ? 12 : 14, dt);
 }
 const handsOnGear = (p: Player) => p.rig >= 0 || !!p.reel;
 
@@ -416,7 +422,7 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   p.tossed -= dt / (has(p, 'draw') ? AUG.draw : 1); const E = p.early, B = MOVE.pressBuffer;
   E.equip = c.equip && !p.equipHeld ? B : E.equip - dt; E.melee = c.melee ? B : E.melee - dt; E.swap = c.swap ? B : E.swap - dt;
   // a reload asked for mid-swap waits for the gun you are swapping to
-  if (c.reload) E.reload = B; else if (p.swap <= 0 && !p.reel?.hook) E.reload -= dt;
+  if (c.reload) E.reload = B; else if (p.swap <= 0 && !p.reel?.hook && p.roll <= 0) E.reload -= dt;
   // equipment: press to pull it out, let go to throw. The match does the throwing.
   if (E.equip > 0 && p.guard <= 0 && p.gear > 0 && p.ready < 0 && !gearHands(p) && !busy && p.knife <= 0 && p.tossed <= 0) { p.ready = 0; p.reload = 0; p.aim = 0; E.equip = 0; on('ready'); }
   p.equipHeld = c.equip; if (p.ready >= 0) p.ready += dt;

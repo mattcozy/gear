@@ -5,7 +5,8 @@ import { BONE, BONES, Squad, type OperatorId } from './operators';
 import type { Player } from '../sim/player';
 import { holdOf } from './armory';
 import type { Space, Vec3 } from '../sim/solid';
-import { gearOf } from '../sim/kit';
+import { GX, gearOf } from '../sim/kit';
+import { rolled } from '../sim/gear';
 
 const V = T.Vector3;
 export const J = { head: 0, neck: 1, pelvis: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hipL: 9, hipR: 10, knL: 11, knR: 12, ftL: 13, ftR: 14 } as const;
@@ -93,7 +94,7 @@ export class Figure {
     }
     // whole-body turns: head over heels in a roll, leaning back when thrown or stuck to a wall
     const tip = (ax: number, az: number, angle: number, cy: number) => { const q = TURN.setFromAxisAngle(vec(ax, 0, az).normalize(), angle), c0 = vec(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); this.gun2Pos.sub(c0).applyQuaternion(q).add(c0); this.gun2Quat.premultiply(q); };
-    if (p.roll > 0) tip(p.slideZ, -p.slideX, (1 - p.roll / p.rollAll) * Math.PI * 2, 0.55); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
+    if (p.roll > 0) tip(p.slideZ, -p.slideX, rolled(1 - p.roll / p.rollAll, 0.8) * Math.PI * 2 * Math.max(1, Math.round((p.rollAll - GX.knees.time) / GX.knees.metre / GX.knees.turn)), 0.5); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
   }
 }
 
