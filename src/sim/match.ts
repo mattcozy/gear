@@ -25,7 +25,7 @@ export type GameEvent = Gear2Event | LockEvent | LadderEvent
   | { type: 'round'; who: number; from: Vec3 }
   | { type: 'bounce'; at: Vec3; speed: number }
   | { type: 'boom'; at: Vec3 }
-  | { type: 'pickup'; who: number; what: 'ammo' | 'knife' | /** Salvage Hand found a piece of equipment */ 'kit' | /** Black Box is reading their radio */ 'radio' }
+  | { type: 'pickup'; who: number; what: 'ammo' | 'knife' | /** Resupply gave back a piece of equipment */ 'kit' | /** Radio Tap is reading their radio */ 'radio' }
   | { type: 'toss'; who: number; kind: EquipId }
   | { type: 'land'; kind: EquipId; at: Vec3; speed: number }
   | { type: 'flash'; at: Vec3 }
@@ -240,7 +240,7 @@ export class Match {
     const hard = has(p, 'loads'), extra: Impact[] = [], w = p.weapon, a = aimOf(p), s = spreadOf(p), from = eyeOf(p), impacts: Impact[] = [], hurt = new Map<Player, { amount: number; head: boolean; dir: Vec3; at: Vec3; t: number }>(), plates = new Map<number, { amount: number; head: boolean; t: number }>();
     for (let n = w.pellets ?? 1; n > 0; n--) {
       const r = Math.sqrt(this.random()) * s, th = this.random() * Math.PI * 2, dir = forwardOf(a.yaw + (Math.cos(th) * r) / Math.max(0.2, Math.cos(a.pitch)), a.pitch + Math.sin(th) * r);
-// Hard Loads carry on once through something thin, at half strength
+// Piercing Rounds carry on once through something thin, at half strength
       let o = from, gone = 0, keep = 1;
       for (let leg = 0; leg < 2; leg++) {
         const wall = this.space.ray(o, dir); let t = Math.min(wall.t, 150), victim: Player | null = null, target = -1, head = false, shield: Player | null = null;
@@ -411,8 +411,8 @@ export class Match {
       for (const p of this.players) {
         if (!p.alive || Math.hypot(p.x - d.x, p.z - d.z) > 0.95 || Math.abs(p.y - d.y) > 1.2) continue;
         // one magazine for each gun you carry, never more than you started with
-        if (!p.carry.some((w, i) => p.spare[i] < w.reserve) && !this.implants.wants(p)) continue;
-        p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(w.reserve, p.spare[i] + Math.max(2, Math.ceil(w.magazine * (w.blast ? 0.34 : w.pellets ? 3 : 1))))); }); this.events.push({ type: 'pickup', who: p.id, what: 'ammo' }); this.implants.salvage(p); return false;
+        if (!p.carry.some((w, i) => p.spare[i] < w.reserve)) continue;
+        p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(w.reserve, p.spare[i] + Math.max(2, Math.ceil(w.magazine * (w.blast ? 0.34 : w.pellets ? 3 : 1))))); }); this.events.push({ type: 'pickup', who: p.id, what: 'ammo' }); return false;
       }
       return true;
     });

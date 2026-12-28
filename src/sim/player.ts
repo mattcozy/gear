@@ -102,7 +102,7 @@ export interface Player {
   thrust: number;
   /** seconds left of being blinded, slowed by glass */
   blind: number; slowed: number;
-  /** Augments. Adrenal Pump: seconds left, 0 not used yet, -1 spent. Hibernate: seconds held still. Black Box: seconds left of hearing their radio. False Echo: where enemy radar shows you */
+  /** Augments. Adrenaline: seconds left, 0 not used yet, -1 spent. Cold Suit: seconds held still. Radio Tap: seconds left of hearing their radio. Radar Decoy: where enemy radar shows you */
   rush: number; calm: number; radio: number; decoy: Vec3 | null;
   /** how long the current reload takes in all */
   reloadAll: number;

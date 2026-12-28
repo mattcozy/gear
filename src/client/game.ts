@@ -188,7 +188,7 @@ function handle(e: GameEvent) {
     const p = match.get(e.who); if (!p) return; const mine = p === me, tube = !!p.weapon.blast?.rocket; sound.shoot(tube ? p.weapon.id : 'bucker', mine ? undefined : p); if (tube) fx.backblast(e.from, mine ? yaw : p.yaw, mine ? pitch : p.pitch); if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.5); } else if (p.team !== me.team) heardAt(p, match.time);
   } else if (e.type === 'bounce') sound.bounce(e.at, e.speed);
   else if (e.type === 'boom') { fx.boom(e.at); sound.boom(e.at); const d = Math.hypot(e.at.x - me.x, e.at.y - me.y - 1, e.at.z - me.z); shake = Math.min(2.4, shake + Math.max(0, 2.4 - d * 0.2)); }
-  else if (e.type === 'pickup') { if (e.who === me.id) { if (e.what === 'radio') { sound.radio(); hud.say('Listening to their radio', 1.4); } else { sound.ammo(); hud.say(e.what === 'knife' ? 'Knife back' : e.what === 'kit' ? `Ammo and ${EQUIPMENT.find((q) => q.id === me.kit.equipment)!.name.toLowerCase()}` : 'Ammo', 0.9); } } }
+  else if (e.type === 'pickup') { if (e.who === me.id) { if (e.what === 'radio') { sound.radio(); hud.say('Listening to their radio', 1.4); } else { sound.ammo(); hud.say(e.what === 'knife' ? 'Knife back' : e.what === 'kit' ? `Resupply: ${EQUIPMENT.find((q) => q.id === me.kit.equipment)!.name.toLowerCase()}` : 'Ammo', 0.9); } } }
   else if (e.type === 'nape') { if (e.who === me.id) { senses.pulse(e.side); sound.nape(e.side === 0 ? -1 : e.side === 1 ? 1 : 0); if (input.device === 'touch') navigator.vibrate?.(e.side === 2 ? [28, 50, 28] : 32); } }
   else if (e.type === 'swat') { const mine = e.who === me.id; sound.slap(mine ? undefined : e.at); fx.spray(e.at, 5, '#ffe2b0', 1.6, 0.2, { x: 0, y: 0.4, z: 0 }); if (mine) { hands.threw(); shake = Math.min(1.4, shake + 0.45); } }
   else if (e.type === 'toss') { if (e.who === me.id) { hands.threw(); sound.toss(); } else sound.toss(match.get(e.who)); }
@@ -372,7 +372,7 @@ function drawStrikes(dt: number, f: number) {
   if (signal) { for (const q of match.players) if (q.alive && q.team !== me.team && !cold(q)) hud.ping(q, match.time, true); if (!paused && (sweepT -= dt) <= 0) { sweepT = 2.4; sound.sweep(); } }
   let n = 0; const seat = wasFlying ? L.find((s) => s.id === wasFlying)?.kind : null; if (seat === 'hellfall' || seat === 'gunner') for (const q of match.players) { if (!q.alive || q.team === me.team || n >= marks.length) continue; const m = marks[n++]; if (!m.parent) stage.add(m); m.visible = true; m.position.set(q.x, q.y + 0.9, q.z); m.quaternion.copy(cam.quaternion); m.scale.setScalar(Math.max(0.9, m.position.distanceTo(cam.position) * (seat === 'gunner' ? 0.024 : 0.036))); } for (; n < marks.length; n++) marks[n].visible = false;
 }
-/** where a shot shows on radar: for False Echo, not where it was */
+/** where a shot shows on radar: for Radar Decoy, not where it was */
 const heardAt = (p: Player, now = match.time, far = false) => hud.ping(p.decoy ? { ...p, x: p.decoy.x, z: p.decoy.z } : p, now, far);
 let beatT = 0, breathT = 0;
 /** what your own implants feel like: a heartbeat while the pump runs, a slow breath when you have gone cold, and what the head ones see */

@@ -10,11 +10,11 @@ import type { Impact, Match, Thing } from './match';
 export const gearMost = (p: Player) => (has(p, 'harness') ? 2 : 1);
 
 /* ---------- Body ---------- */
-/** lying still enough for Hibernate */
+/** lying still enough for Cold Suit */
 export const settled = (p: Player) => p.alive && p.crouching && p.grounded && p.slide <= 0 && p.roll <= 0 && Math.hypot(p.vx, p.vz) < 0.15;
-/** Hibernate is on: machines and radar can't find them */
+/** Cold Suit is on: machines and radar can't find them */
 export const cold = (p: Player) => p.calm >= AUG.hibernate.still && has(p, 'hibernate');
-/** Adrenal Pump: how much faster you run right now */
+/** Adrenaline: how much faster you run right now */
 export const rushing = (p: Player) => (p.rush > 0 ? AUG.adrenal.speed : 1);
 /** one tick of what the implants do to your own body: healing, wearing off, the pump */
 export function stepBody(p: Player, dt: number, on: (e: MoveEvent) => void) {
@@ -24,11 +24,11 @@ export function stepBody(p: Player, dt: number, on: (e: MoveEvent) => void) {
   p.calm = has(p, 'hibernate') && settled(p) ? p.calm + dt : 0; const calm = cold(p);
   if (p.health < HEALTH.max && p.sinceHurt > HEALTH.regenWait * (p.rush > 0 ? A.heal : 1) * (calm ? H.wait : 1)) p.health = Math.min(HEALTH.max, p.health + HEALTH.regenRate * (calm ? H.heal : 1) * dt);
 }
-/** Shock Mesh: what is left of a blast or a burn */
+/** Blast Padding: what is left of a blast or a burn */
 export const soaked = (q: Player, what: 'blast' | 'fire') => (has(q, 'mesh') ? AUG.mesh[what] : 1);
 
 /* ---------- Hands ---------- */
-/** Hard Loads: where a bullet comes out of the thing it hit, or null if it stays in. Never through a floor, a roof or the edge of the map. */
+/** Piercing Rounds: where a bullet comes out of the thing it hit, or null if it stays in. Never through a floor, a roof or the edge of the map. */
 export function passThrough(space: Space, edge: { halfX: number; halfZ: number }, hit: RayHit, o: Vec3, d: Vec3): { t: number; at: Vec3; normal: Vec3 } | null {
   const s = hit.solid; if (!s || hit.t === Infinity) return null; const b = s.b ?? -1, c = Math.cos(s.r ?? 0), n = Math.sin(s.r ?? 0);
   if (s.h - b < 0.8 && Math.min(s.w, s.d) > 1.6) return null;
@@ -51,7 +51,7 @@ export function traceOf(p: Player, from: Vec3, impacts: readonly Impact[]): Vec3
   }
   return at;
 }
-/** Machine Sense: everything of theirs that runs on a battery or a fuse, and how big it is: across and up */
+/** Tech Scanner: everything of theirs that runs on a battery or a fuse, and how big it is: across and up */
 export const MACHINES: Record<string, [wide: number, high: number]> = { frag: [0.2, 0.2], flash: [0.2, 0.24], thermite: [0.2, 0.26], smoke: [0.2, 0.24], glass: [0.9, 0.12], tknife: [0.3, 0.12], mine: [0.36, 0.14], round: [0.22, 0.22], stray: [0.6, 0.35], rats: [0.6, 0.4], turncoat: [0.7, 1.3], hotwire: [0.95, 1.25], gridlock: [0.5, 1.9], hound: [0.9, 0.95], overclock: [1.5, 2.6], care: [1.2, 1.1], double: [0.6, 1.7] };
 export interface Sensed extends Vec3 { wide: number; high: number }
 export function machines(m: Match, p: Player): Sensed[] {
@@ -71,7 +71,7 @@ export class Implants {
 
   step() { for (const p of this.m.players) if (p.alive && has(p, 'nape')) this.nape(p); this.listen(); }
 
-  /** Nape Sensor: is somebody I can't see lining up on me? Tells the side and nothing else */
+  /** Rear Sensor: is somebody I can't see lining up on me? Tells the side and nothing else */
   private nape(p: Player) {
     const N = AUG.nape, m = this.m, w = this.watch.get(p.id) ?? { t: 0, next: 0 }; let by: Player | null = null, rel = 0;
     for (const q of m.players) {
@@ -81,16 +81,16 @@ export class Implants {
     }
     w.t = by ? w.t + TICK : 0; if (by && w.t >= N.hold - 1e-9 && m.time >= w.next) { w.next = m.time + N.again; m.events.push({ type: 'nape', who: p.id, side: Math.abs(rel) > 2.36 ? 2 : rel > 0 ? 0 : 1 }); this.hint(p, by); } this.watch.set(p.id, w);
   }
-  /** Black Box: stand over someone you killed and their radio is yours for a moment. Once a body */
+  /** Radio Tap: stand over someone you killed and their radio is yours for a moment. Once a body */
   private listen() {
     this.bodies = this.bodies.filter((b) => {
       const p = this.m.get(b.by); if (!p || (b.age += TICK) > 20) return false; if (!p.alive || !has(p, 'blackbox') || Math.hypot(p.x - b.x, p.z - b.z) > AUG.blackbox.reach || Math.abs(p.y - b.y) > 1.3) return true;
       p.radio = AUG.blackbox.time; this.m.events.push({ type: 'pickup', who: p.id, what: 'radio' }); let near: Player | null = null, far = Infinity; for (const q of this.m.players) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q.alive && q.team !== p.team && !cold(q) && d < far) { near = q; far = d; } } if (near) this.hint(p, near); return false;
     });
   }
-  died(q: Player, by: Player) { if (q !== by && has(by, 'blackbox')) this.bodies.push({ x: q.x, y: this.m.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, of: q.id, by: by.id, age: 0 }); }
+  died(q: Player, by: Player) { if (q !== by && q.team !== by.team) this.resupply(by); if (q !== by && has(by, 'blackbox')) this.bodies.push({ x: q.x, y: this.m.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, of: q.id, by: by.id, age: 0 }); }
 
-  /** a shot that shows on radar. False Echo picks where, once a burst, somewhere a person could be standing */
+  /** a shot that shows on radar. Radar Decoy picks where, once a burst, somewhere a person could be standing */
   fired(p: Player) {
     const m = this.m, E = AUG.echo; if (!has(p, 'echo') || p.weapon.silenced || (p.decoy && m.time - p.pinged < E.again)) return;
     for (let n = 0; n < 12; n++) {
@@ -101,7 +101,7 @@ export class Implants {
   /** bots with Trace turn towards the gun */
   shot(by: Player, from: Vec3, impacts: readonly Impact[]) { for (const p of this.m.players) if (p.bot && p.alive && p.team !== by.team && has(p, 'trace') && traceOf(p, from, impacts) && this.m.sees(eyeOf(p), from)) this.hint(p, from); }
 
-  /** Reflex Arm: slap it back where it came from */
+  /** Grenade Deflector: slap it back where it came from */
   bat(t: Thing, by: Player) {
     if (t.stuck >= 0 || (t.kind !== 'frag' && t.kind !== 'flash' && t.kind !== 'thermite' && t.kind !== 'glass' && t.kind !== 'smoke') || Math.hypot(t.vx, t.vy, t.vz) < 1.5) return; const m = this.m, R = AUG.reflex;
     for (const p of m.players) {
@@ -112,11 +112,9 @@ export class Implants {
     }
   }
 
-  /** Salvage Hand: is there anything in a dropped gun for you, though your pouches are full? */
-  wants(p: Player) { return has(p, 'salvage') && p.gear < gearMost(p); }
-  /** a second helping for the gun you hold, and a piece of equipment out of every third */
-  salvage(p: Player) {
-    if (!has(p, 'salvage')) return; const w = p.weapon; p.spare[p.slot] = Math.max(p.spare[p.slot], Math.min(w.reserve, p.spare[p.slot] + Math.ceil(w.magazine * AUG.salvage.mags * (w.blast ? 0.34 : 1))));
-    const n = (this.taken.get(p.id) ?? 0) + 1; if (n < AUG.salvage.third || p.gear >= gearMost(p)) { this.taken.set(p.id, Math.min(n, AUG.salvage.third)); return; } this.taken.set(p.id, 0); p.gear++; this.m.events.push({ type: 'pickup', who: p.id, what: 'kit' });
+  /** Resupply: a piece of equipment for every second kill. With full pouches the next kill after you use one brings it back */
+  private resupply(p: Player) {
+    if (!has(p, 'salvage') || !p.alive) return; const n = (this.taken.get(p.id) ?? 0) + 1; if (n < AUG.salvage.kills || p.gear >= gearMost(p)) { this.taken.set(p.id, Math.min(n, AUG.salvage.kills - 1)); return; }
+    this.taken.set(p.id, 0); p.gear++; this.m.events.push({ type: 'pickup', who: p.id, what: 'kit' });
   }
 }

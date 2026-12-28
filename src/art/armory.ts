@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO, sketchGun, stillCamo } from './guns.js';
 import { pistol } from './pistol';
 import { FORGED, FORGED_HOLDS, POINT } from './guns/index';
-import { bared, type Made } from './guns/forge';
+import { bared, inBlack, type Made } from './guns/forge';
 import { irons } from './guns/irons';
 import { fit, muzzleOf, laserOf, type Fitted } from './guns/fittings';
 import type { PartId } from '../sim/parts';
@@ -50,7 +50,8 @@ const twins = new Map<string, Hold>();
 type Parts = readonly PartId[];
 /** a gun with everything on it, and where its parts ended up */
 export interface Whole { group: T.Group; made: Made | null; fitted: Fitted | null; live: Made['live']; mag: T.Group; bolt: T.Group; /** where your eye goes when you aim: sideways, up, and how far back. The one place that says so */ eye: { x: number; y: number; z: number }; mz: number[] }
-export function wholeGun(id: string, camo: Camo, lite = false, parts: Parts = []): Whole {
+export const wholeGun = (id: string, camo: Camo, lite = false, parts: Parts = []): Whole => inBlack(camo === 'obsidian', () => assemble(id, camo, lite, parts));
+function assemble(id: string, camo: Camo, lite: boolean, parts: Parts): Whole {
   const made = FORGED[id]?.(camo, lite, parts) ?? null, group = made?.group ?? (id === 'pistol' ? pistol(camo, parts, lite) : (sketchGun(MODEL[id] ?? 0, camo, [...parts] as never[], lite) as T.Group)), u = group.userData as { sy: number; mz: number[]; mag: T.Group; bolt: T.Group }, none = new T.Group();
   const own = made || bared(parts) ? null : irons(id, lite); if (own) group.add(own.group);
   const mz = made?.mz ?? u.mz, fitted = fit(id, parts, lite, mz as [number, number, number], parts.includes('quick') ? footOf(made?.parts.mag ?? u.mag) : undefined); if (fitted) for (const [k, g] of Object.entries(fitted.on)) { const to = !k ? group : made ? made.parts[k] : u.mag; if (k && made) g.position.sub(to.position); to.add(g); }
