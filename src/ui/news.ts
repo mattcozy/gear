@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 28', title: 'Junction is burning', lines: [
+    'Wildfire has closed in on the street. The hills are ablaze, and drones are dropping water on the line.',
+  ] },
   { date: 'December 28', title: 'A new look in motion', lines: [
     'Screens slide in, guns swing into view, and what you choose lights up.',
     'In a match, your display boots up as you spawn, warns you when you are hurt or low on ammo, and lights up for kills.',
