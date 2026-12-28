@@ -58,7 +58,7 @@ describe('Smoke', () => {
   it('a bot that is losing throws one between you', () => {
     let thrown = 0; for (let k = 0; k < 6; k++) { const s = make('frag', 'boots', PEN), b = foe(s, 0, -15, true, 'smoke'), bot = new Bot(b, s.m, new Nav(s.m.space, s.m.map.spawns), NORMAL, rng(50 + k)); b.yaw = Math.PI; for (let i = 0; i < 1200 && b.gear > 0; i++) { b.health = 50; s.a.health = 100; s.m.step(new Map([[b.id, bot.command()]])); for (const e of s.m.events) if (e.type === 'toss') thrown++; s.m.events = []; } } expect(thrown).toBeGreaterThan(3);
   });
-  it('Nape Sensor and Trace say nothing about someone behind it', () => {
+  it('Rear Sensor and Trace say nothing about someone behind it', () => {
     const feel = (smoke: boolean) => { const s = make('smoke', 'boots', [], ['nape']), b = foe(s, 0, 14); s.a.yaw = 0; b.yaw = 0; if (smoke) cloud(s, 0, 7); let n = 0; for (let i = 0; i < 90; i++) { s.m.step(new Map([[b.id, idle(0, -0.02)]])); for (const e of s.m.events) if (e.type === 'nape' && i > 40) n++; s.m.events = []; } return n; }; expect(feel(false)).toBeGreaterThan(0); expect(feel(true)).toBe(0);
   });
   it('a fifth cloud makes the oldest thin out', () => { const s = make('smoke', 'boots'); for (let i = 0; i < 4; i++) { cloud(s, i * 9 - 14, -20); go(s, 0.5); } const t = { ...s.m.things[0] }; s.m.things.push({ ...t, id: 950, x: 20, z: 20, stuck: -1, tick: FX.smoke.fuse }); go(s, 1.6); expect(s.m.things).toHaveLength(4); expect(s.m.things.some((q) => q.id === t.id)).toBe(false); });

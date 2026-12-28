@@ -29,22 +29,22 @@ export interface Augment { id: AugmentId; name: string; group: Place; about: str
 export const AUGMENTS: Augment[] = [
   { id: 'carbon', name: 'Carbon Fiber', group: 'Body', about: 'Sprint never runs out.' },
   { id: 'evasion', name: 'Evasion', group: 'Body', about: 'Slide further and faster, and shoot while you do it.' },
-  { id: 'tendons', name: 'Cat Tendons', group: 'Body', about: 'Land without a sound from any height, and climb twice as fast.' },
-  { id: 'adrenal', name: 'Adrenal Pump', group: 'Body', about: 'A small pump under the skin. The first time you are badly hurt, run a fifth faster for 4 seconds and start healing sooner. Once a life.' },
-  { id: 'mesh', name: 'Shock Mesh', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
-  { id: 'hibernate', name: 'Hibernate', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
-  { id: 'bearings', name: 'Chamber Bearings', group: 'Hands', about: 'Reload and swap guns faster.' },
+  { id: 'tendons', name: 'Soft Landing', group: 'Body', about: 'Land without a sound from any height, and climb twice as fast.' },
+  { id: 'adrenal', name: 'Adrenaline', group: 'Body', about: 'The first time you are badly hurt, you run faster for 4 seconds and start healing sooner. Once a life.' },
+  { id: 'mesh', name: 'Blast Padding', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
+  { id: 'hibernate', name: 'Cold Suit', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
+  { id: 'bearings', name: 'Quick Reload', group: 'Hands', about: 'Reload and swap guns faster.' },
   { id: 'harness', name: 'Tactical Harness', group: 'Hands', about: 'Carry a second piece of equipment.' },
   { id: 'draw', name: 'Quick Draw', group: 'Hands', about: 'Your gun is up at once after a sprint, a climb or a throw.' },
-  { id: 'loads', name: 'Hard Loads', group: 'Hands', about: 'Bullets go through thin walls, doors and crates at half strength.' },
-  { id: 'reflex', name: 'Reflex Arm', group: 'Hands', about: 'A powered sleeve sees grenades coming and slaps them back the way they came. Needs 10 seconds before it can do it again.' },
-  { id: 'salvage', name: 'Salvage Hand', group: 'Hands', about: 'Take rounds from any dropped gun, whatever it was. Every third one gives you back a piece of equipment.' },
+  { id: 'loads', name: 'Piercing Rounds', group: 'Hands', about: 'Bullets go through thin walls, doors and crates at half strength.' },
+  { id: 'reflex', name: 'Grenade Deflector', group: 'Hands', about: 'A powered sleeve sees grenades coming and slaps them back the way they came. Needs 10 seconds before it can do it again.' },
+  { id: 'salvage', name: 'Resupply', group: 'Hands', about: 'Every second kill gives you back a piece of equipment.' },
   { id: 'tracking', name: 'Tracking', group: 'Head', about: 'See enemy footprints for 2 seconds. Crouch-walking leaves none.' },
-  { id: 'trace', name: 'Trace', group: 'Head', about: 'Microphones in your helmet work out where shots came from. One that hits or just misses you leaves a line in the air back to the gun.' },
-  { id: 'echo', name: 'False Echo', group: 'Head', about: 'Your radio lies for you. When you fire, enemy radar shows you somewhere you aren’t.' },
-  { id: 'nape', name: 'Nape Sensor', group: 'Head', about: 'A camera on the back of your neck watches for gun barrels. Feel it when someone outside your view aims at you, and from which side.' },
-  { id: 'blackbox', name: 'Black Box', group: 'Head', about: 'Walk over someone you killed to read their radio. You see their team on your radar for 3 seconds.' },
-  { id: 'machine', name: 'Machine Sense', group: 'Head', about: 'Pick up the signal every machine gives off. See enemy mines, equipment and machines through walls, up to 30 meters away.' },
+  { id: 'trace', name: 'Shot Tracer', group: 'Head', about: 'Microphones in your helmet work out where shots came from. One that hits or just misses you leaves a line in the air back to the gun.' },
+  { id: 'echo', name: 'Radar Decoy', group: 'Head', about: 'Your radio lies for you. When you fire, enemy radar shows you somewhere you aren’t.' },
+  { id: 'nape', name: 'Rear Sensor', group: 'Head', about: 'A camera on the back of your neck watches for gun barrels. Feel it when someone outside your view aims at you, and from which side.' },
+  { id: 'blackbox', name: 'Radio Tap', group: 'Head', about: 'Walk over someone you killed to read their radio. You see their team on your radar for 3 seconds.' },
+  { id: 'machine', name: 'Tech Scanner', group: 'Head', about: 'Pick up the signal every machine gives off. See enemy mines, equipment and machines through walls, up to 30 meters away.' },
 ];
 export const augOf = (id: string) => AUGMENTS.find((a) => a.id === id);
 /** one to a place, in the order body, hands, head. The first one given for a place wins */
@@ -52,7 +52,7 @@ export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) 
 export const AUG = {
   reload: 0.8, swap: 0.69, slideTime: 0.8, slideSpeed: 11.7, print: 2,
   tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, wait: 0.5 },
-  draw: 0.4, loads: { thick: 0.4, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { mags: 1, third: 3 },
+  draw: 0.4, loads: { thick: 0.4, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { kills: 2 },
   trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15, /** seconds without firing before it moves */ again: 1.2 }, nape: { cone: 0.06, range: 45, hold: 0.25, /** further round than this is outside your view, and seconds between warnings */ view: 0.9, again: 1.1 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
 } as const;
 

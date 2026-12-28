@@ -62,7 +62,7 @@ function stipple() {
 const mouldedOf = () => shared('moulded', () => { const m = poly(BASE, 0.62).clone() as T.MeshStandardMaterial; if (m.normalMap || m.bumpMap) { m.bumpMap = null; m.normalMap = stipple(); m.normalScale.set(0.42, 0.42); } return m; });
 export const moulded = (k: Ink): Ink => ({ ...k, mat: mouldedOf() });
 /** the painted parts. 'issue' is how the gun leaves the factory, so each gun says what that is. */
-export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: stir(shared('camo' + camo, () => CAMO(camo)), camo), c: new T.Color(1, 1, 1), edge: isEarned(camo) ? COATS[camo].edge : camo === 'walnut' ? 1.25 : 1.5 };
+export const coat = (camo: Camo, issue: Ink): Ink => camo === 'issue' ? issue : { mat: stir(shared('camo' + camo, () => CAMO(camo)), camo), c: new T.Color(1, 1, 1), edge: isEarned(camo) ? COATS[camo].edge : camo === 'walnut' || camo === 'obsidian' ? 1.25 : 1.5 };
 export const timber = (): Ink => ({ mat: shared('timber', () => CAMO('walnut'), { roughness: 0.46 }), c: new T.Color(1.25, 1.12, 0.98), edge: 1.35 });
 
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z), UP = V(0, 1, 0), TAU = Math.PI * 2;

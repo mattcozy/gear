@@ -182,8 +182,8 @@ const I: Record<AugmentId, string> = {
   loads: '<path d="M16 3h11v12M27 33v12H16V33M16 3v12"/><path d="M3 24h23" stroke-dasharray="5 5"/><path d="M29 18h6c5 1 8 3 10 6-2 3-5 5-10 6h-6z" class="w"/>',
   // a grenade slapped back
   reflex: '<path d="M8 44V34c-3-4-5-8-5-12 0-3 4-3 5 0l2 4V9c0-3.5 5-3.5 5 0V6c0-3.5 5-3.5 5 0v3c0-3.5 5-3.5 5 0v18c0 5-2 7-4 9v8"/><path d="M15 9v12M20 9v12" class="t"/><circle cx="38" cy="34" r="6" style="fill:currentColor"/><path d="M38 23V6M31 13l7-7 7 7" class="w"/>',
-  // rounds in an open hand
-  salvage: '<path d="M4 30h7l6 4h10c4 0 4 5 0 5h-8M29 36l10-7c4-2 6 2 3 5L31 44H17l-6-3H4"/><path d="M12 24V11c0-3 1-5 3-7 2 2 3 4 3 7v13zM25 24V11c0-3 1-5 3-7 2 2 3 4 3 7v13z" class="w"/>',
+  // a grenade coming back round
+  salvage: '<path d="M12 27a13 13 0 0 1 22-11M36 23a13 13 0 0 1-22 11"/><path d="M35 9v8h-8M13 41v-8h8"/><path d="M24 20.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM22 20.5v-3h4" class="w"/>',
   // two boot prints
   tracking: '<path d="M9 25c-3-8-2-15 4-15s7 7 5 15zM10 30h7c1 9-7 9-7 0z"/><path d="M30 18c-3-8-2-15 4-15s7 7 5 15zM31 23h7c1 9-7 9-7 0z" class="w"/>',
   // the line of a shot, back to where it began
