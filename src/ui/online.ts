@@ -22,7 +22,7 @@ export const how = (seat: number) => { const g = room.list.find((x) => x.seat ==
 export const crowd = () => (room.status === 'off' || !room.list.length ? '' : `${room.list.length} ${room.list.length === 1 ? 'person' : 'people'}`);
 export const swap = () => { const me = room.list.find((g) => g.seat === room.seat || (room.hosting && g.host)); if (me) room.side(1 - me.team); };
 
-let count: HTMLElement | null = null; /** the true count of people with the game open. Too few to be worth saying, and nothing is said */ const said = () => (room.count && room.count.online >= COUNTS ? `${room.count.online} playing now` : ''), COUNTS = 12;
+let count: HTMLElement | null = null; /** the true count of people with the game open. Too few to be worth saying, and nothing is said */ const said = () => (room.count && room.count.online >= COUNTS ? `${room.count.online} online now` : ''), COUNTS = 12;
 /** Public matches. When they can't be reached, or the free relay's share is used up, the button says so and offers a private match. Nothing about them ever says bots, and nothing says that everybody is a person: Settings has the one line about that */
 const open = () => room.count?.pub === 1;
 export const publicNote = () => (open() || (!room.count && performance.now() < 12000) ? 'Straight into a match. Four modes, and every map.' : room.count?.pub ? 'Full for now. It opens again soon.' : 'Can\u2019t be reached right now.');
