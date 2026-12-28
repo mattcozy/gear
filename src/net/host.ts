@@ -24,6 +24,7 @@ export class NetHost {
   join(p: Player, send: (a: Uint8Array) => void, every: () => number = () => NET.every) { this.seats.set(p.id, { p, busy: this.tick, look: 0, born: 0, every, quiet: 0, send, queue: [], got: 0, ran: 0, heard: 0, credit: NET.credit, low: [], rest: 0, claim: null, fix: 1, fixed: 0, wasAlive: false, rung: 0, stilled: -1, events: [], packets: NET.burst, stats: { ran: 0, late: 0, fixes: 0, dropped: 0 } }); }
   /** seconds since they last touched anything. Being put at a spawn turns their view, and that isn't them */
   idle(p: Player) { const s = this.seats.get(p.id); return s ? (this.tick - s.busy) / 60 : 0; }
+  /** one life a round: being out of it, or held at the start, isn't standing about */ private excused(p: Player) { const L = this.match.lock; return !!L && (!p.alive || L.calm); }
   on(p: Player) { return this.seats.has(p.id); }
   leave(p: Player) { this.seats.delete(p.id); }
   /** has this player gone silent for long enough that a bot should step in? */
@@ -50,7 +51,7 @@ export class NetHost {
   step(local: Map<number, Command>) {
     const all = new Map<number, Command | Command[]>(local);
     for (const [id, s] of this.seats) {
-      /* a page that stood still gets everything that came meanwhile at once, and losing half of that would pull people back */ s.packets = Math.min(NET.burst, s.packets + 3); s.quiet++; s.credit = Math.min(NET.credit, s.credit + 1); let n = Math.min(1, s.queue.length); if (!s.queue.length && s.got) s.stats.late++;
+      /* a page that stood still gets everything that came meanwhile at once, and losing half of that would pull people back */ s.packets = Math.min(NET.burst, s.packets + 3); s.quiet++; if (this.excused(s.p)) s.busy = Math.min(this.tick, s.busy + 1); s.credit = Math.min(NET.credit, s.credit + 1); let n = Math.min(1, s.queue.length); if (!s.queue.length && s.got) s.stats.late++;
       // Buttons that have been waiting all of the last half second are more delay than this line needs. One spare goes now and then; a pile, left by a page that stood still, goes at up to double speed
       s.low.push(s.queue.length - n); if (s.low.length > 30) s.low.shift(); const spare = s.low.length < 30 ? 0 : Math.min(...s.low), pile = s.low.length < 8 ? 0 : Math.min(...s.low.slice(-8)); s.rest--; if (s.queue.length > n && ((pile > 3 && s.rest <= 0) || (spare > 0 && s.rest <= -30))) { n++; s.rest = pile > 8 ? 1 : 2; s.low = s.low.map((v) => v - 1); } /* More waiting than anyone may ever catch up on: buttons from before the match ran, or from time this page lost. Let the oldest go and put them right once, instead of leaving them late for the whole match */
       if (spare > 4 && s.credit < 2) { s.stats.dropped += spare; s.queue.splice(0, spare); s.low.length = 0; this.correct(s); }

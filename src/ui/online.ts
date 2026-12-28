@@ -2,12 +2,12 @@
 import { h } from './dom';
 import type { SheetLook } from './parts';
 import * as game from '../client/game';
-import { CODE, room } from '../net/room';
+import { CODE, room, type Want } from '../net/room';
 import { arrange } from '../net/people';
 import { kit, profile } from '../client/profile';
 import { operatorOf } from '../art/operators';
 import { TOUCH } from '../client/input';
-import { Lobby, SETUP, type Mode, type Setup } from '../sim/lobby';
+import { Lobby, MODE_NAMES, SETUP, type Setup } from '../sim/lobby';
 import { mapOf } from '../sim/maps';
 import type { Match } from '../sim/match';
 
@@ -28,12 +28,12 @@ const open = () => room.count?.pub === 1;
 export const publicNote = () => (open() || (!room.count && performance.now() < 12000) ? 'Other players, with bots in any empty places.' : room.count?.pub ? 'Full for now. It opens again soon.' : 'Can\u2019t reach other players right now.');
 /** pressed before the line is up: give it a moment before saying nobody can be reached */
 export const goPublic = (tries = 12): void => { if (!open() && !room.count && tries > 0) { const at = app.screen(); return void setTimeout(() => { if (app.screen() === at && !document.querySelector('.modal')) goPublic(tries - 1); }, 250); } if (!open()) room.connect(); if (open()) findSheet(); else app.alone(room.count?.pub ? 'Public matches are full' : 'Can\u2019t reach other players', room.count?.pub ? 'They open again soon. You can play against bots until then.' : 'Check your connection and try again. You can play against bots until then.'); };
-const found = (mode: Mode, done: () => void) => () => { done(); room.find(mode, card()); };
+const found = (mode: Want, done: () => void) => () => { done(); room.find(mode, card()); };
 function findSheet() { const done: () => void = app.modal('Public match', [h('div', { class: 'menu-list' }, app.item('Teams', found('tdm', () => done()), `Four against four. First to ${SETUP.limit.tdm}.`), app.item('Free-for-all', found('ffa', () => done()), `Eight players, no teams. First to ${SETUP.limit.ffa}.`)), h('p', { class: 'help' }, 'Bots fill any empty places.')], () => app.draw(), { done: 'Back', plain: true }); }
 /** what stands in the lobby's left column during public play: the search, or the vote for the next map */
 export function between(pic: (map: string) => string): HTMLElement[] {
-  const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : room.finding || room.status === 'joining' ? 'Finding a match' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : room.finding || room.status === 'joining' ? `${room.mode === 'ffa' ? 'Free-for-all' : 'Teams'}. This takes a few seconds.` : 'It starts by itself.'))];
-  return [h('div', { class: 'vote' }, h('h2', { role: 'timer' }, `Next match in ${V.left}`), h('p', {}, 'Pick the map you want.'), h('div', {}, ...V.maps.map((id, i) => h('button', { class: 'opt' + (V.mine === i ? ' on' : ''), 'data-k': 'map' + i, 'data-first': i === 0, 'aria-pressed': String(V.mine === i), onclick: app.tap(() => room.choose(i)) }, h('img', { src: pic(id), alt: '' }), h('span', {}, mapOf(id).name), h('small', {}, V.counts[i] === 1 ? '1 vote' : `${V.counts[i] ?? 0} votes`)))))];
+  const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : room.finding || room.status === 'joining' ? 'Finding a match' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : room.finding || room.status === 'joining' ? `${room.want === 'any' ? 'Any mode' : MODE_NAMES[room.want]}. This takes a few seconds.` : 'It starts by itself.'))];
+  return [h('div', { class: 'vote' }, h('h2', { role: 'timer' }, `Next match in ${V.left}`), h('p', {}, 'Pick the map you want.'), h('div', {}, ...V.maps.map((id, i) => h('button', { class: 'opt' + (V.mine === i ? ' on' : ''), 'data-k': 'map' + i, 'data-first': i === 0, 'aria-pressed': String(V.mine === i), onclick: app.tap(() => room.choose(i)) }, h('img', { src: pic(id), alt: '' }), h('span', {}, mapOf(id).name), new Set(V.modes).size > 1 ? h('em', {}, MODE_NAMES[V.modes[i]]) : null, h('small', {}, V.counts[i] === 1 ? '1 vote' : `${V.counts[i] ?? 0} votes`)))))];
 }
 /** the live count, kept up to date wherever it is shown */
 export const countEl = () => (count = h('small', { class: 'online-count' }, said()));

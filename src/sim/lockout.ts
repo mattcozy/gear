@@ -19,6 +19,8 @@ export type LockEvent = { type: 'lock'; what: LockWhat; who: number; /** 0 is A,
 /** nobody has it and it lies at x, y, z; or it is in a server */
 export const LYING = -1, SPENT = -2;
 
+export interface LockState { stage: Stage; clock: number; round: number; first: number; site: number; dead: boolean; won: number; why: Why | ''; aim: number; key: Vec3 & { who: number } }
+
 /** what the rules need from a match */
 export interface Host { readonly time: number; readonly map: GameMap; readonly space: Space; readonly players: Player[]; readonly random: () => number; events: GameEvent[]; scores: number[]; clock: number; echo: boolean; readonly rules: { limit: number }; reset(): void; finish(): void; honour(p: Player, medal: MedalId): void; paid(p: Player, points: number): void }
 
@@ -96,6 +98,10 @@ export class Lockout {
     for (const p of m.players) { this.letGo(p); if (p.team === team) m.paid(p, LOCK.win); }
     if (left.length === 1 && this.size(team) > 1) m.honour(left[0], 'last'); this.say('end', -1, this.site, this.site >= 0 ? this.spot(this.site) : this.key, team, why);
   }
+  /** the round as it stands, for a device that carries it on */
+  state(): LockState { const { stage, clock, round, first, site, dead, won, why, aim, key } = this; return { stage, clock, round, first, site, dead, won, why, aim, key: { ...key } }; }
+  /** and carrying it on. Everyone must be in their place already */
+  resume(s: LockState) { Object.assign(this, { ...s, key: { ...s.key }, given: s.stage !== 'ready' || s.key.who >= 0, safe: { x: s.key.x, y: s.key.y, z: s.key.z }, alone: [0, 1].map((t) => this.alive(t) < 2) }); this.m.clock = this.clock; }
   /** a new round: everyone back at their own end with everything refilled */
   next() { this.round++; this.begin(); }
   begin() { const m = this.m; this.stage = 'ready'; this.clock = LOCK.ready; this.site = -1; this.dead = false; this.won = -1; this.why = ''; this.alone = [false, false]; this.given = false; this.met = [-99, -99]; this.key = { who: LYING, x: 0, y: 0, z: 0 }; this.aim = m.random() < 0.5 ? 0 : 1; m.reset(); this.say('round', -1, -1, this.key); }

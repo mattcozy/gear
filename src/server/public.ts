@@ -1,5 +1,6 @@
 // Matches with strangers: which rooms are open, who goes where, who takes over when a host is gone, and what the relay has carried this month.
 // Strangers never connect to each other: their lines run through Cloudflare's TURN relay, so nobody learns anybody's address. That relay is free up to 1,000 GB a month, and this closes long before it.
+import type { Mode } from '../sim/lobby';
 import { CREDIT, FRIENDS, type Desk, type DeskEnv, type Socket, type Who } from './desk';
 
 export const GB = 1e9;
@@ -15,12 +16,14 @@ const PASS = 7200, SILENT = 420;
 /** a host that answered this lately is well, and one that has said nothing for this long after being asked is not. Milliseconds */
 const WELL = 4000, ANSWER = 1200;
 /** what a host says about its room, for the list */
-export interface Pub { v: number; mode: 'tdm' | 'ffa'; map: string; live: boolean; /** when its match ends */ ends: number; /** people who could not get in */ bad: number }
+export interface Pub { v: number; mode: Mode; /** nobody in it minds which mode comes next */ any?: boolean; map: string; live: boolean; /** when its match ends */ ends: number; /** people who could not get in */ bad: number }
 export interface Where { c: string; colo: string; lat: number; lon: number }
 export const nowhere: Where = { c: '', colo: '', lat: 0, lon: 0 };
 type Ice = { urls: string | string[]; username?: string; credential?: string }[];
 const DAY = 864e5, day = () => Math.floor(Date.now() / DAY), num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
+const MODES: Mode[] = ['tdm', 'ffa', 'lockout', 'ladder'];
+export const readMode = (v: unknown): Mode => (MODES.includes(v as Mode) ? (v as Mode) : 'tdm');
 /** kilometres, near enough */
 export function apart(a: Where, b: Where) { if (a.colo && a.colo === b.colo) return 0; if (!a.c || !b.c) return 3000; const r = Math.PI / 180, x = (b.lon - a.lon) * r, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(x / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
 /** where a socket came from, as the Worker wrote it down */
@@ -42,16 +45,16 @@ export class Public {
   find(s: Socket, w: Who, m: any) {
     if (this.state !== 1) return this.d.say(s, { t: 'no', why: 'closed' }); if (w.room) { this.d.leave(s, w); w = this.d.who.get(s)!; }
     if (this.limited(w, 'find') || (w.from && [...this.d.who.values()].filter((q) => q.open && q.from === w.from).length >= LIMIT.people)) return this.d.say(s, { t: 'no', why: 'often' });
-    const v = num(m.v, 0, 1e6), mode = m.mode === 'ffa' ? 'ffa' : 'tdm', not: string[] = Array.isArray(m.not) ? m.not.slice(-20).map(String) : [], now = Date.now(), key = String(m.key ?? '').slice(0, 40); w = { ...w, fit: num(m.fit, 0, 9), key, v, mode };
+    const v = num(m.v, 0, 1e6), any = m.mode === 'any', mode = any ? MODES[Math.floor(Math.random() * MODES.length)] : readMode(m.mode), not: string[] = Array.isArray(m.not) ? m.not.slice(-20).map(String) : [], now = Date.now(), key = String(m.key ?? '').slice(0, 40); w = { ...w, fit: num(m.fit, 0, 9), key, v, mode };
     // someone could not get in: after two of those, the room is taken off the list until its host says something new
     const failed = not.at(-1), dead = failed && m.failed ? this.d.hostOf(failed) : undefined; if (dead) { const h = this.d.who.get(dead)!; if (h.pub) this.d.keep(dead, { ...h, pub: { ...h.pub, bad: h.pub.bad + 1 } }); }
-    let best: Socket | undefined, top = -Infinity; for (const [h, q] of this.d.who) { const p = q.pub; if (!p || !q.host || h === s || p.v !== v || p.mode !== mode || p.bad > 1 || not.includes(q.room) || (p.live && p.ends - now < 60000)) continue; const n = this.d.guests(q.room).length; if (n >= FRIENDS) continue; const km = apart(w.where ?? nowhere, q.where ?? nowhere), good = n + 1 - km / 1000 - (km > 7000 ? 20 : 0) + (q.fit ?? 0) / 20; if (good > top) { top = good; best = h; } }
+    let best: Socket | undefined, top = -Infinity; for (const [h, q] of this.d.who) { const p = q.pub; if (!p || !q.host || h === s || p.v !== v || !(any || p.mode === mode || /* between matches, and nobody there minds: the next one is this mode */ (p.any && !p.live)) || p.bad > 1 || not.includes(q.room) || (p.live && p.ends - now < 60000)) continue; const n = this.d.guests(q.room).length; if (n >= FRIENDS) continue; const km = apart(w.where ?? nowhere, q.where ?? nowhere), good = n + 1 - km / 1000 - (km > 7000 ? 20 : 0) + (q.fit ?? 0) / 20; if (good > top) { top = good; best = h; } }
     if (best) return void this.seat(s, w, best); if (this.limited(w, 'open')) return this.d.say(s, { t: 'no', why: 'often' });
-    const code = this.d.fresh(); this.d.keep(s, { ...w, room: code, host: true, open: true, relay: false, since: now, pub: { v, mode, map: '', live: false, ends: 0, bad: 0 } }); this.d.say(s, { t: 'open', code, id: w.id });
+    const code = this.d.fresh(); this.d.keep(s, { ...w, room: code, host: true, open: true, relay: false, since: now, pub: { v, mode, map: '', live: false, ends: 0, bad: 0 } }); this.d.say(s, { t: 'open', code, id: w.id, mode });
   }
   /** a place in a public room, with a pass for the relay for both ends of the new line. `h` is its host */
   async seat(s: Socket, w: Who, h: Socket) {
-    const H = this.d.who.get(h)!, now = Date.now(); if (w.room === H.room && !w.host && w.boss === H.key && now - (w.sat ?? 0) < 2500) return; /* already on their way to this one */ if (this.d.guests(H.room).filter(([g]) => g !== s).length >= FRIENDS) return this.d.say(s, { t: 'no', why: 'full' }); this.d.keep(s, { ...w, room: H.room, host: false, open: true, relay: false, boss: H.key, lost: 0, sat: now, pub: undefined, since: w.open && w.since ? w.since : now });
+    const H = this.d.who.get(h)!, now = Date.now(); if (w.room === H.room && !w.host && w.boss === H.key && now - (w.sat ?? 0) < 2500) return; /* already on their way to this one */ if (this.d.guests(H.room).filter(([g]) => g !== s).length >= FRIENDS) return this.d.say(s, { t: 'no', why: 'full' }); this.d.keep(s, { ...w, room: H.room, host: false, open: true, relay: false, mode: H.pub?.mode ?? w.mode, boss: H.key, lost: 0, sat: now, pub: undefined, since: w.open && w.since ? w.since : now });
     const [a, b] = this.viaDesk ? [null, null] : await Promise.all([this.lend(s), this.lend(h)]), me = this.d.who.get(s), it = this.d.who.get(h); if (!me || me.room !== H.room || me.host || !it?.host || it.room !== H.room) return;
     if (!this.viaDesk && (!a || !b)) { this.settle(s); this.d.keep(s, { ...this.d.who.get(s)!, room: '', open: false }); return this.d.say(s, { t: 'no', why: 'closed' }); }
     this.d.say(s, { t: 'door', open: true, code: H.room, by: it.id, id: me.id, ice: a, desk: this.viaDesk || undefined }); this.d.say(h, { t: 'knock', from: me.id, ice: b });
@@ -67,7 +70,7 @@ export class Public {
   }
 
   /* ---------- a host's own news, and a new host ---------- */
-  news(s: Socket, w: Who, m: any) { if (!w.host || !w.pub) return; this.d.keep(s, { ...w, pub: { ...w.pub, map: String(m.map ?? '').slice(0, 20), live: !!m.live, ends: Date.now() + num(m.left, 0, 7200) * 1000, bad: 0 } }); }
+  news(s: Socket, w: Who, m: any) { if (!w.host || !w.pub) return; this.d.keep(s, { ...w, pub: { ...w.pub, mode: readMode(m.mode ?? w.pub.mode), any: m.any === true, map: String(m.map ?? '').slice(0, 20), live: !!m.live, ends: Date.now() + num(m.left, 0, 7200) * 1000, bad: 0 } }); }
   /** Someone can't hear their host any more. The host is asked first: while it still answers here it is never replaced, and whoever lost it is let in again. When it is gone from here too, or silent and most say so, somebody else takes over. */
   lost(s: Socket, w: Who, m: any) {
     if (w.host || !w.room || !w.open) return; const h = this.d.hostOf(w.room), H = h && this.d.who.get(h); if (h && H && H.id !== m.of) return void this.seat(s, w, h); const now = Date.now(); this.d.keep(s, { ...w, lost: now });
@@ -87,7 +90,7 @@ export class Public {
     for (const [g, q] of G.slice(1)) void this.seat(g, q, s);
   }
   /** a guest whose own line to the desk came back while their match went on */
-  back(s: Socket, w: Who, m: any) { const code = String(m.code ?? ''), h = this.d.hostOf(code), G = this.d.guests(code); if (this.state !== 1 || w.room || !(h ? this.d.who.get(h)!.pub : G[0]?.[1].open) || G.length >= FRIENDS) return; this.d.keep(s, { ...w, room: code, open: true, host: false, key: String(m.key ?? '').slice(0, 40), boss: h ? this.d.who.get(h)!.key : G[0][1].boss, v: num(m.v, 0, 1e6), mode: m.mode === 'ffa' ? 'ffa' : 'tdm', fit: num(m.fit, 0, 9), since: Date.now() }); }
+  back(s: Socket, w: Who, m: any) { const code = String(m.code ?? ''), h = this.d.hostOf(code), G = this.d.guests(code); if (this.state !== 1 || w.room || !(h ? this.d.who.get(h)!.pub : G[0]?.[1].open) || G.length >= FRIENDS) return; this.d.keep(s, { ...w, room: code, open: true, host: false, key: String(m.key ?? '').slice(0, 40), boss: h ? this.d.who.get(h)!.key : G[0][1].boss, v: num(m.v, 0, 1e6), mode: h ? this.d.who.get(h)!.pub!.mode : readMode(m.mode), fit: num(m.fit, 0, 9), since: Date.now() }); }
 
   /* ---------- what the relay has carried ---------- */
   private add(n: number) { const t = day(); this.days[t] = (this.days[t] ?? 0) + n; for (const k of Object.keys(this.days)) if (Number(k) <= t - 31) delete this.days[Number(k)]; void this.d.state.storage.put('relayed', this.days); const u = this.used; if (u >= MONTH.warn * GB && !this.warned) { this.warned = true; console.warn(`public play has used ${Math.round(u / GB)} GB of the relay's free ${MONTH.free} in 31 days. It closes at ${MONTH.stop}`); } if (u >= MONTH.stop * GB) this.shut(); }

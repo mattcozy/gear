@@ -2,8 +2,9 @@
 import { EQUIPMENT, GEARS, kitOf, type AugmentId, type EquipId, type GearId, type Kit } from '../sim/kit';
 import { PRIMARIES, SECONDARIES, isCamo, withCamo, type Weapon } from '../sim/weapons';
 import { packParts, unpackParts, withParts } from '../sim/parts';
-import { BOT_NAMES, LOBBY, type Setup } from '../sim/lobby';
+import { BOT_NAMES, LOBBY, type Mode, type Setup } from '../sim/lobby';
 import { solo, type MatchFacts } from '../sim/match';
+import { LADDER, LOCK } from '../sim/tuning';
 import { MEDALS, type MatchSheet } from '../sim/medals';
 
 /** someone in the lobby. `seat` 0 is the host */
@@ -18,9 +19,9 @@ export function readKit(v: any): Kit {
 }
 export const readName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Recruit';
 /** A stranger's device adds up public matches, so nothing it says is worth more than the best real match could be */
-export function sane(s: MatchSheet | null | undefined, seconds: number, limit: number): MatchSheet | null {
-  if (!s || typeof s !== 'object') return null; const n = (v: unknown, most: number) => Math.max(0, Math.min(most, Math.floor(Number(v)) || 0)), secs = Math.min(Math.max(0, Number(s.seconds) || 0), seconds + 5), kills = n(s.kills, Math.min(limit, 5 + secs / 2)), medals: MatchSheet['medals'] = {}; for (const m of MEDALS) { const v = n(s.medals?.[m.id], kills); if (v) medals[m.id] = v; }
-  return { seconds: secs, kills, points: n(s.points, Math.min(kills * 400 + 500, 500 + (secs / 60) * 5000)), medals, minutes: (Array.isArray(s.minutes) ? s.minutes : []).slice(0, Math.ceil(secs / 60)).map(Boolean), won: s.won === true, draw: s.draw === true };
+export function sane(s: MatchSheet | null | undefined, seconds: number, limit: number, mode: Mode = 'tdm'): MatchSheet | null {
+  if (!s || typeof s !== 'object') return null; const n = (v: unknown, most: number) => Math.max(0, Math.min(most, Math.floor(Number(v)) || 0)), secs = Math.min(Math.max(0, Number(s.seconds) || 0), seconds + 5), lock = mode === 'lockout', /** the most rounds there can be */ rounds = lock ? limit * 2 - 1 : 0, kills = n(s.kills, Math.min(lock ? rounds * 4 : mode === 'ladder' ? Infinity : limit, 5 + secs / 2)), medals: MatchSheet['medals'] = {}; for (const m of MEDALS) { const v = n(s.medals?.[m.id], ['encrypt', 'decrypt', 'last'].includes(m.id) ? rounds : m.id === 'ladder' ? +(mode === 'ladder') : kills); if (v) medals[m.id] = v; }
+  return { seconds: secs, kills, points: n(s.points, Math.min(kills * 400 * (lock ? LOCK.pay : mode === 'ladder' ? LADDER.pay : 1) + 500 + rounds * (LOCK.win + 200 * LOCK.pay), 500 + (secs / 60) * 5000)), medals, minutes: (Array.isArray(s.minutes) ? s.minutes : []).slice(0, Math.ceil(secs / 60)).map(Boolean), won: s.won === true, draw: s.draw === true };
 }
 export type Facts = [id: number, f: MatchFacts][];
 
