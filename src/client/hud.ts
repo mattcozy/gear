@@ -19,6 +19,8 @@ import { gunPicture, gunThumb } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge, streakIcon } from '../ui/icons';
 
+/** start an animation again from the top */
+const again = (e: Element, cls: string) => { e.classList.remove(cls); void (e as HTMLElement).offsetWidth; e.classList.add(cls); };
 const add = (cls: string, html = '') => { const e = document.createElement('div'); e.className = 'abs ' + cls; e.innerHTML = html; return e; };
 /** while you fly, drive or aim something: which, metres up, seconds left, and health or reload from 0 to 1 */
 export interface Seat { kind: StreakId; high: number; left: number; health?: number; reload?: number }
@@ -40,6 +42,7 @@ export class Hud {
   private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em><kbd></kbd></div><div class="slot gear"><b></b><em></em><i></i><kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
   btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
   /** your rank icon, set as a match starts */ badge = '';
+  private tenBox = add('lastten'); private ten = 99;
   /** the GEAR slot: ready, going on, running down, or used */
   private gearSlot(me: Player, device: Device) {
     const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, hooks = G.id === 'winch' ? me.hooks : -1, key = state + left + G.id + device + hooks, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
@@ -136,8 +139,8 @@ export class Hud {
     for (const [k, e] of this.pics) e.classList.toggle('on', k === key); D.querySelector('.gun b')!.textContent = weapon; D.querySelector('.disc')!.innerHTML = gearIcon(G.id); D.querySelector('.has b')!.textContent = G.name;
   }
   /** points by the crosshair, medals under the score. Two medals at a time, the rest wait their turn. */
-  paid(medals: MedalId[], points = KILL_POINTS * this.times) {
-    this.paidSum = this.ptsT > 0.85 ? this.paidSum + points : points; this.pts.textContent = '+' + this.paidSum; this.ptsT = 1.1; if (medals.length) this.name.classList.remove('on'); this.pts.classList.remove('on'); void this.pts.offsetWidth; this.pts.classList.add('on');
+  paid(medals: MedalId[], points = KILL_POINTS * this.times, gold = false) {
+    this.paidSum = this.ptsT > 0.85 ? this.paidSum + points : points; this.pts.textContent = '+' + this.paidSum; this.ptsT = 1.1; if (medals.length) this.name.classList.remove('on'); this.pts.classList.remove('on'); this.pts.classList.toggle('gold', gold); void this.pts.offsetWidth; this.pts.classList.add('on');
     for (const id of medals) { const at = this.shownMeds.findIndex((m) => m.id === id); if (at >= 0) this.dropMedal(at); if (!this.queue.includes(id)) this.queue.push(id); }
   }
   private dropMedal(i: number) { const [m] = this.shownMeds.splice(i, 1); this.badges.get(m.id)!.classList.remove('on'); }
@@ -154,7 +157,7 @@ export class Hud {
   onRadar: ((g: CanvasRenderingContext2D, m: Match, me: Player, x: number, z: number, yaw: number) => void) | null = null;
   constructor(private gm: GameMap, private pad: HTMLElement) {
     const touch = pad;
-    this.map.className = 'abs map'; this.root.append(this.white, this.lens, this.hot, this.seat, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.spot, this.offerBox, this.box, this.hiss, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run off'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); } this.spot.children[2].addEventListener('pointerdown', (e) => { e.preventDefault(); this.onCancel(); });
+    this.map.className = 'abs map'; this.root.append(add('edges'), this.tenBox, add('nudge', 'Reload'), this.white, this.lens, this.hot, this.seat, this.fade, this.cheap, this.map, this.cross, this.ring, this.mark, this.feed, this.ammo, this.slots, this.name, this.note, this.timer, touch, this.runs, this.seeker, this.spot, this.offerBox, this.box, this.hiss, this.pts, this.meds, this.dead, this.score, this.table, this.final); for (const m of MEDALS) { const e = document.createElement('div'); e.className = 'med'; e.innerHTML = `${medalBadge(m.id)}<div><b>${m.name}</b><span>+${medalOf(m.id).points}</span></div>`; this.badges.set(m.id, e); this.meds.append(e); } for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'run off'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onStreak(i); }); this.runs.append(b); } this.spot.children[2].addEventListener('pointerdown', (e) => { e.preventDefault(); this.onCancel(); });
     // one small square of static, drawn once
     const n = document.createElement('canvas'); n.width = n.height = 96; const q = n.getContext('2d')!, d = q.createImageData(96, 96); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = Math.random() * 235; } q.putImageData(d, 0, 0); this.root.style.setProperty('--static', `url(${n.toDataURL()})`);
     this.score.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onScoreTap(); }); for (let i = 0; i < 5; i++) { const t = add('tag'); this.tags.push(t); this.root.append(t); } for (let i = 0; i < 4; i++) { const t = add('found', equipIcon('tknife') + '<span></span>'); this.spots.push(t); this.root.append(t); }
@@ -227,8 +230,9 @@ export class Hud {
       // the knife button stays a moment longer than the enemy, so it can't vanish from under a thumb
       this.knifeT = match.phase === 'live' && match.knifeNear(me) ? 0.35 : this.knifeT - dt; B.knife.classList.toggle('near', me.alive && this.knifeT > 0);
     }
-    const gone = !me.alive && match.phase !== 'over'; this.root.classList.toggle('gone', gone); if (gone) this.dead.style.setProperty('--k', Math.max(0, Math.min(1, me.respawn / HEALTH.respawn)).toFixed(3));
-    if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Number.isFinite(c) ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : ''}|${this.rival(match)}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { this.score.children[i].textContent = x; }); this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
+    const gone = !me.alive && match.phase !== 'over'; if (this.root.classList.contains('gone') && !gone && me.alive) again(this.root, 'boot'); this.root.classList.toggle('gone', gone); this.root.classList.toggle('hurt', me.alive && me.health > 0 && me.health <= 40 && match.phase === 'live');
+    this.root.classList.toggle('reloadnow', me.alive && !!me.weapon.magazine && me.ammo <= me.weapon.magazine * 0.27 && me.spare[me.slot] > 0 && me.reload <= 0 && match.phase === 'live'); if (gone) this.dead.style.setProperty('--k', Math.max(0, Math.min(1, me.respawn / HEALTH.respawn)).toFixed(3));
+    if (this.tdm) { const c = Math.max(0, Math.ceil(match.phase === 'warmup' ? match.rules.seconds : match.clock)), t = `${match.scores[this.team]}|${Number.isFinite(c) ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : ''}|${this.rival(match)}`; if (t !== this.scoreText) { this.scoreText = t; t.split('|').forEach((x, i) => { const e = this.score.children[i], was = Number(e.textContent); e.textContent = x; if (i !== 1 && match.phase === 'live' && Number(x) > was) again(e, 'up'); }); if (match.phase === 'live' && c > 0 && c <= 10 && c !== this.ten) { this.tenBox.textContent = String(c); again(this.tenBox, 'on'); } this.ten = c; this.score.classList.toggle('late', c <= 30 && match.phase === 'live'); } }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.textContent = '';
     this.ring.style.opacity = charge > 0.03 ? '1' : '0'; this.ring.style.setProperty('--k', charge.toFixed(2)); this.fade.style.opacity = me.alive || match.phase === 'over' ? '0' : String(Math.max(0, 1 - me.respawn / 0.35)); this.cheap.style.opacity = String(cheapHurt); this.white.style.opacity = me.alive ? String(Math.min(1, me.blind * 0.9)) : '0';
     if (Q.trim < 1 || (this.turn = !this.turn)) this.radar(match, me, x, z, yaw);
