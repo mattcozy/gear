@@ -17,6 +17,14 @@ export const round = (x: number, y: number, dead: number, full: number, shape = 
 export const curve = (m: number) => m * (FEEL.line + (1 - FEEL.line) * m * m);
 
 /** the right stick: how far to turn this frame, in radians */
+/** A worn stick rests a little off centre and would turn you by itself. When one sits perfectly still, off centre, for longer than a thumb can hold it, that is where it rests, and it is measured from there */
+export class Rest {
+  private x = 0; private y = 0; private still = 0; private ox = 0; private oy = 0;
+  read(x: number, y: number, dt: number): [number, number] {
+    if (Math.hypot(x - this.x, y - this.y) > 0.012) { this.x = x; this.y = y; this.still = 0; } else if ((this.still += dt) > 1.2 && Math.hypot(this.x, this.y) < 0.32) { this.ox = this.x; this.oy = this.y; }
+    return [x - this.ox, y - this.oy];
+  }
+}
 export class StickLook {
   private held = 0;
   turn(x: number, y: number, dt: number): [number, number] {

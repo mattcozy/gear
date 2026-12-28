@@ -1,6 +1,6 @@
 // Touch, mouse and keyboard, and controllers, all turned into the same small set of wishes.
 import { settings } from './settings';
-import { FEEL, round, runs, StickLook } from './look';
+import { FEEL, Rest, round, runs, StickLook } from './look';
 import { actionIcon } from '../ui/icons';
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
@@ -71,10 +71,13 @@ export class Input {
   }
 
   /** Tactical layout: right stick clicks to crouch and slide. */
+  private restL = new Rest(); private restR = new Rest();
   private readPad(w: Wish, dt: number, scale: number, menu: boolean): boolean {
     const g = navigator.getGamepads?.().find((q) => q && q.connected && q.mapping === 'standard') ?? navigator.getGamepads?.().find((q) => q?.connected); if (!g) return false;
     const b = (i: number) => !!g.buttons[i]?.pressed || (g.buttons[i]?.value ?? 0) > 0.35, hit = (i: number) => b(i) && !this.padWas[i];
-    const [lx, ly] = round(g.axes[0] ?? 0, g.axes[1] ?? 0, FEEL.walkDead, FEEL.walkFull), [rx, ry] = this.rightStick.turn(g.axes[2] ?? 0, g.axes[3] ?? 0, dt); const any = lx || ly || rx || ry || g.buttons.some((q) => q.pressed);
+    let L = this.restL.read(g.axes[0] ?? 0, g.axes[1] ?? 0, dt), R = this.restR.read(g.axes[2] ?? 0, g.axes[3] ?? 0, dt); // a pad left on the desk must not turn someone who is on the mouse: it takes a real push or a button to pick it up
+    if (this.device !== 'pad' && Math.hypot(...L) < 0.35 && Math.hypot(...R) < 0.35 && !g.buttons.some((q) => q.pressed)) L = R = [0, 0];
+    const [lx, ly] = round(L[0], L[1], FEEL.walkDead, FEEL.walkFull), [rx, ry] = this.rightStick.turn(R[0], R[1], dt); const any = lx || ly || rx || ry || g.buttons.some((q) => q.pressed);
     if (any) this.device = 'pad';
     if (!menu) {
       if (lx || ly) { w.forward = -ly; w.right = lx; } if (hit(10)) this.padSprint = true; if (-ly < 0.4) this.padSprint = false; w.sprint ||= this.padSprint;
