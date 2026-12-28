@@ -310,12 +310,14 @@ function partsWork(eye: { x: number; y: number; z: number }, a: { yaw: number; p
 }
 function dropJacket(p: Player) { const g = jacketModel(); g.position.set(p.x, match.space.floor(p.x, p.y, p.z), p.z); g.rotation.y = p.yaw + 0.5; g.traverse((o) => { o.receiveShadow = true; }); /* flat on the floor, so no shadow: a two-sided one needs its own shader */ stage.add(g); jackets.push({ g, t: 15 }); while (jackets.length > 4) bin(jackets.shift()!.g); }
 /** Teflon Knees: draws the spot the rules have marked for you, which is exactly where a slide goes */
-let mark: T.Group | null = null, markT = 0, marked = 0, told = false;
+let mark: T.Group | null = null, markT = 0, marked = 0, told = false, markLow = 0; const markFrom = { x: 0, y: 0, z: 0, yaw: 0 };
 function scan(dt: number) {
-  const on = playing && me.alive && wearing(me, 'knees'), spot = on ? match.markOf(me) : null; if (!on) told = false; if (!spot) { if (mark) mark.visible = false; marked = 0; return; }
-  if (!mark) mark = coverMark(); if (!mark.parent) stage.add(mark); mark.visible = true; if (me.mark !== marked) { marked = me.mark; markT = 0; if (!told) { told = true; hud.say('Cover marked. Slide to go', 1.6); } }
-  // a new one closes in on its place once, then holds still
-  markT = Math.min(1, markT + dt / 0.16); mark.position.set(spot.x, spot.y + 0.025, spot.z); mark.rotation.y = spot.yaw; mark.scale.setScalar(1 + (1 - markT) ** 2 * 0.5); mark.children[1].scale.y = (spot.low ? 0.4 : 0.95) * markT;
+  const on = playing && me.alive && wearing(me, 'knees'), spot = on ? match.markOf(me) : null; if (!on) told = false; if (!mark) { if (!spot) return; mark = coverMark(); } if (!mark.parent) stage.add(mark);
+  const paint = (mark.children[0] as T.Mesh).material as T.MeshBasicMaterial;
+  // gone: it fades where it was. A new one while the last is still there slides across to its place, so it never blinks
+  if (!spot) { marked = 0; paint.opacity = on ? Math.max(0, paint.opacity - dt / 0.14) : 0; mark.visible = paint.opacity > 0.01; return; }
+  if (me.mark !== marked) { const fresh = !mark.visible; marked = me.mark; markT = 0; Object.assign(markFrom, fresh ? spot : { x: mark.position.x, y: mark.position.y - 0.025, z: mark.position.z, yaw: mark.rotation.y }); if (fresh) { markLow = 0; paint.opacity = 0; } if (!told) { told = true; hud.say('Cover marked. Slide to go', 1.6); } }
+  mark.visible = true; paint.opacity = Math.min(0.95, paint.opacity + dt / 0.12); markT = Math.min(1, markT + dt / 0.16); const k = 1 - (1 - markT) ** 3, o = markFrom; mark.position.set(o.x + (spot.x - o.x) * k, o.y + (spot.y - o.y) * k + 0.025, o.z + (spot.z - o.z) * k); mark.rotation.y = o.yaw + wrap(spot.yaw - o.yaw) * k; markLow += ((spot.low ? 0.4 : 0.95) - markLow) * k; mark.children[1].scale.y = Math.max(0.01, markLow);
 }
 /* ---------- killstreaks ---------- */
 interface Flown { o: T.Group; x: number; y: number; z: number; puff: number; snd: number; yaw: number }
