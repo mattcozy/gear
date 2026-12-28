@@ -30,6 +30,7 @@ export class Ladder {
 
   /** put somebody on a step. Alive, the gun is in their hands at once; dead, it is there when they are back */
   put(p: Player, step: number) { this.m.scores[p.team] = Math.max(0, Math.min(TOP, step)); if (p.alive) this.arm(p); else p.nextKit = rung(step); }
+  kitFor(p: { team: number }) { return rung(this.step(p)); }
   /** a latecomer starts one step under whoever is last */
   late(p: Player) { const rest = this.m.players.filter((q) => q !== p).map((q) => this.step(q)); this.put(p, rest.length ? Math.min(...rest) - 1 : 0); }
   /** no equipment and no GEAR, for anyone */

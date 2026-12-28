@@ -23,6 +23,8 @@ export interface Skill {
   hold: number;
   burst: [number, number]; rest: [number, number]; /** seconds between slide jumps on a clear run, or none */ chain: [number, number] | null;
 }
+/** how somebody likes to play, whatever their aim */
+export interface Habit { /** how often a stretch is walked, not run; how often they stop and hold where they end up, and for how long */ jog: number; camp: number; stay: [number, number]; /** in a fight, towards them or away */ push: number; /** jumps and ducks between two steps of a fight */ hop: number; duck: number; /** seconds before they get going after a respawn */ wait: [number, number] }
 export const EASY: Skill = { react: [0.5, 0.85], aside: 0.8, afar: 0.25, view: 0.85, turn: 5.2, error: 0.1, settle: 1, steady: 0.34, cross: 0.16, range: 0.2, hold: 0.3, burst: [3, 6], rest: [0.35, 0.65], chain: null };
 export const NORMAL: Skill = { react: [0.36, 0.62], aside: 0.7, afar: 0.2, view: 0.95, turn: 6.6, error: 0.075, settle: 1.3, steady: 0.3, cross: 0.125, range: 0.12, hold: 0.45, burst: [4, 7], rest: [0.25, 0.5], chain: [2.5, 7] };
 /** this many bots shoot at one person at a time. The rest keep moving, unless they are the one being shot at or it is happening in their face */
@@ -45,9 +47,10 @@ export class Bot {
   private marks: Map<number, number>;
   /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
   private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
+  private slow = 0; private holding = 0; private jogs = false; private low = 0; private stepT = -1;
   /** Lockout: what to do about the servers and the key */
   private plan: LockPlan; private task: Task | null = null; private gaze: number[] = []; private gazeT = 0; private gazed: Vec3 | null = null; private look_ = 0; private went: Vec3 | null = null;
-  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random) { if (!onto.has(match)) onto.set(match, new Map()); this.marks = onto.get(match)!; this.plan = new LockPlan(me, match, nav, random); }
+  constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random, /** without one they all play alike */ private habit: Habit | null = null) { if (!onto.has(match)) onto.set(match, new Map()); this.marks = onto.get(match)!; this.plan = new LockPlan(me, match, nav, random); }
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
   command(): Command { const c = this.choose(); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
@@ -61,7 +64,7 @@ export class Bot {
   private choose(): Command {
     const p = this.me, c = idle(p.yaw, p.pitch), S = this.skill;
     if (!p.alive) { this.wasAlive = false; this.marks.delete(p.id); return c; }
-    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; this.chaining = false; if (S.chain) this.chainWait = this.between(S.chain); }
+    if (!this.wasAlive) { this.wasAlive = true; this.path = []; this.goal = null; this.foe = null; this.lastSeen = null; this.stuck = 0; this.lob = null; this.lobWait = 2 + this.random() * 12; this.gearWait = 4 + this.random() * 9; this.chaining = false; if (S.chain) this.chainWait = this.between(S.chain); if (this.habit) { this.slow = this.between(this.habit.wait); this.holding = 0; } }
 
     if ((this.think -= TICK) <= 0) { this.think = 0.12 + this.random() * 0.05; this.look(); }
     let wantYaw = p.yaw, wantPitch = 0, turn = S.turn * 0.7; this.lobWait -= TICK;
@@ -72,6 +75,7 @@ export class Bot {
     // on a ladder there is nothing to do but finish it
     if (p.climb) { while (this.path.length > 1 && Math.abs(this.path[0].y - p.y) < 1.2 && Math.abs(this.path[1].y - this.path[0].y) > 2) this.path.shift(); if (this.path.length) this.rising = this.path[0].y > p.y; c.forward = 1; c.yaw = p.yaw + clamp(wrap(p.climbYaw - p.yaw), -5 * TICK, 5 * TICK); c.pitch = p.pitch + clamp((this.rising ? 0.25 : -0.75) - p.pitch, -5 * TICK, 5 * TICK); this.stuck = 0; return c; }
     if (this.match.lock) { this.task = this.plan.next(!!this.foe); if (this.task?.use && this.match.lock.offer(p) >= 0) { const s = this.match.lock.sites[this.match.lock.offer(p)]; c.use = true; c.yaw = p.yaw + clamp(wrap(Math.atan2(-(s.x - p.x), -(s.z - p.z)) - p.yaw), -4 * TICK, 4 * TICK); c.pitch = p.pitch * 0.9; this.path = []; return c; } if (this.match.lock.calm) { if (this.match.lock.stage === 'ready') return c; } }
+    const H = this.habit; if (H && this.slow > 0 && !this.foe) { this.slow -= TICK; return c; }
     this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
     // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
     if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' || G === 'double' || G === 'hood' ? !f && this.path.length > 8 : G === 'ear' ? !f && this.path.length > 3 : G === 'arm' ? (f ? Math.hypot(f.x - p.x, f.z - p.z) < GX.arm.range - 4 : this.path.length > 14) : G === 'sleeve' ? !!f && Math.hypot(f.x - p.x, f.z - p.z) < 16 && this.seen < 0.8 : G === 'foam' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) > 9 : false)) c.gear = true;
@@ -98,8 +102,9 @@ export class Bot {
         else if (w.auto) { if (off < 0.12) { c.fire = true; if ((this.burst -= TICK / w.interval) <= 0) this.pause(); } }
         else if (off < (w.scope ? 0.05 : 0.1) && (!w.scope || p.aim > 0.97) && (!close || flat < 13) && (!v || flat < 32) && p.fireWait <= 0 && !p.triggerHeld && (this.wait -= TICK) <= 0) { c.fire = true; this.wait = 0.1 + this.random() * 0.14; this.pause(w.scope ? 0.2 : close ? 0.05 : 0.02); }
       } else if (w.scope) c.aim = true;
-      if ((this.strafeT -= TICK) <= 0) { this.strafeT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
+      if ((this.strafeT -= TICK) <= 0) { this.strafeT = this.stepT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
       c.right = this.strafe * 0.85; c.forward = p.weapon.pellets ? (flat > 5 ? 1 : 0) : p.weapon.scope ? (flat < 14 ? -0.7 : 0) : p.weapon.range < 16 ? (flat > 9 ? 1 : 0) : flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0; if (p.weapon.scope && this.seen < this.react + 0.8) c.right = 0;
+      if (H) { this.holding = 0; if (!p.weapon.scope && flat > 6) c.forward = clamp(c.forward + H.push, -1, 1); if (this.strafeT === this.stepT) { if (this.random() < H.hop && p.grounded) c.jump = true; else if (this.random() < H.duck) this.low = 0.5 + this.random() * 0.8; } if ((this.low -= TICK) > 0) c.crouch = true; }
       if (v) c.forward = flat < 4 ? 1 : flat < BOT_BLAST + 2 ? -1 : flat > 20 ? 0.8 : 0;
       // all that is left is the blade: get in there, weaving on the way
       if (bare && p.knife <= 0) { c.aim = false; c.forward = 1; c.right = flat > 4 ? this.strafe * 0.45 : 0; c.sprint = flat > 5 && this.seen > this.react * 0.5; if (c.sprint) c.right = this.strafe * 0.3; }
@@ -108,11 +113,13 @@ export class Bot {
     } else {
       this.seen = 0; this.marks.delete(p.id);
       if (p.ammo < p.weapon.magazine * 0.51) c.reload = true; if (p.slot !== 0 && p.swap <= 0 && (p.mags[0] > 0 || p.spare[0] > 0)) c.swap = true;
-      const next = this.steer(); if (next && Math.abs(next.y - p.y) > 2) { this.rising = next.y > p.y; wantPitch = this.rising ? 0 : -0.8; } if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
+      if (H && !this.path.length) { this.jogs = this.random() < H.jog; if (this.holding <= 0 && !this.task && this.goal && !this.lastSeen && this.random() < H.camp) { this.holding = this.between(H.stay); this.went = { x: p.x, y: p.y, z: p.z }; } this.goal = null; }
+      const held = this.holding > 0 && !this.task; if (held) { this.holding -= TICK; wantYaw = this.watch(); turn = S.turn * 0.4; }
+      const next = held ? null : this.steer(); if (next && Math.abs(next.y - p.y) > 2) { this.rising = next.y > p.y; wantPitch = this.rising ? 0 : -0.8; } if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
       if (next) {
         const a = Math.atan2(-(next.x - p.x), -(next.z - p.z)), rel = wrap(a - p.yaw); wantYaw = a;
         c.forward = Math.cos(rel); c.right = -Math.sin(rel);
-        c.sprint = Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
+        c.sprint = !this.jogs && Math.abs(rel) < 0.5 && this.path.length > 6 && p.stamina > 0.3;
         if (wearing(p, 'stim') && p.slide <= 0 && p.grounded && Math.abs(rel) < 0.3 && this.path.length > 9 && this.dodge < 0) { c.crouch = true; this.dodge = 1.2 + this.random(); }
         // someone's foam across the only way: shoot it down
         if (this.match.space.extra.length && Math.abs(rel) < 0.3) { const e = eyeOf(p), h = this.match.space.ray(e, { x: -Math.sin(p.yaw), y: 0, z: -Math.cos(p.yaw) }, 5); if (h.solid?.kind === 'foam') { c.sprint = false; c.fire = p.weapon.auto || !p.triggerHeld; if (h.t < 1.2) c.forward = 0; this.stuck = 0; } }
