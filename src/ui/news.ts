@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 28', title: 'Menus that move', lines: [
+    'Screens slide in, guns swing into view, and your operator turns to meet you.',
+  ] },
   { date: 'December 28', title: 'Teflon Knees, rebuilt', lines: [
     'Look at cover and your suit marks the spot. Slide, and you roll straight into it with your gun up.',
   ] },

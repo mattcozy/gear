@@ -212,12 +212,17 @@ function titleScreen() {
   return h('button', { class: 'title', onclick: enter, 'data-first': true, 'aria-label': 'Start GEAR' }, h('b', {}, 'GEAR'), h('span', {}, TOUCH ? 'Tap to start' : 'Press any key'), online.countEl());
 }
 
+/** the screen last drawn. A new one slides in; drawing the same one again keeps still, and stays scrolled where it was */
+let drawn = '', side = '';
+const SCROLLS = '.left, .right, .pane, .pane-pick';
 function draw() {
-  const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen;
+  const now = screen + tab, part = screen === 'menu' && tab === 'loadouts' ? [at.slot, at.paint, at.kind, at.place].join() : '', fresh = now !== drawn, turned = !fresh && part !== side, places = fresh || turned ? [] : [...root.querySelectorAll('.frame :is(' + SCROLLS + ')')].map((e) => e.scrollTop); drawn = now; side = part;
+  const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen + (fresh ? ' fresh-in' : turned ? ' fresh-side' : '');
   const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, operator: operatorTab, stats: statsTab }[tab]() : null;
   if (page) root.prepend(page); if (standing()) { subject(); place(); gunsAhead([...(['primary', 'secondary'] as const).map((k) => gunOf(active(), k)), ...PRIMARIES, ...SECONDARIES], standing); }
   // keep a keyboard or controller user where they were. Opening a slot puts them on the choice they already have
-  if (page && !topSheet()) { const pane = page.querySelector<HTMLElement>('.pane'); refocus(pane && was === 'slot ' + at.slot ? pane : page, was); } paintPlayers();
+  if (page && !topSheet()) { const pane = page.querySelector<HTMLElement>('.pane'); refocus(pane && was === 'slot ' + at.slot ? pane : page, was); }
+  if (places.some(Boolean)) root.querySelectorAll('.frame :is(' + SCROLLS + ')').forEach((e, i) => { if (places[i]) e.scrollTop = places[i]; }); paintPlayers();
 }
 /** a screen with the operator or a gun on it */
 const standing = () => screen === 'menu' || screen === 'lobby' || screen === 'rank' || screen === 'results';
