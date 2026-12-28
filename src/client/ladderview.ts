@@ -4,6 +4,7 @@ import type { Match } from '../sim/match';
 import type { Player } from '../sim/player';
 import type { Hud } from './hud';
 import { sound } from './audio';
+import { actionIcon } from '../ui/icons';
 
 export const stepOf = (score: number) => Math.min(STEPS.length, score + 1);
 export class LadderView {
@@ -13,7 +14,9 @@ export class LadderView {
     this.bar.addEventListener('pointerdown', (e) => { e.preventDefault(); hud.onScoreTap(); }); hud.root.append(this.bar);
   }
   begin(m: Match) { this.shown = ''; this.hud.root.classList.toggle('ladder', !!m.ladder); this.hud.root.classList.remove('bladed'); }
-  end() { this.hud.root.classList.remove('ladder', 'bladed'); if (this.hud.btn) this.hud.btn.fire.innerHTML = actionIcon('fire'); }
+  end() { this.hud.root.classList.remove('ladder', 'bladed'); this.trigger(false); }
+  /** on the last step the phone's fire button is the knife */
+  private trigger(knife: boolean) { const b = this.hud.root.querySelector<HTMLElement>('.tb.fire'); if (b && b.dataset.knife !== String(knife)) { b.dataset.knife = String(knife); b.innerHTML = actionIcon(knife ? 'knife' : 'fire'); b.setAttribute('aria-label', knife ? 'Knife' : 'Fire'); } }
   event(e: LadderEvent, m: Match, me: Player) {
     const mine = e.who === me.id, by = m.get(e.who);
     if (e.what === 'up') { sound.ladder('up', e.step / TOP); this.pop = 0.5; if (e.step < TOP) this.hud.say(rung(e.step).guns[0].name, 1.1); }
@@ -26,6 +29,6 @@ export class LadderView {
     const [a, time, b, rungs, p] = [...this.bar.children] as HTMLElement[], put = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
     put(a.children[1], `${mine + 1}/${STEPS.length}`); put(time, `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`); time.classList.toggle('late', late); put(b.children[0], other?.name ?? ''); put(b.children[1], other ? String(best + 1) : ''); b.classList.toggle('ahead', best > mine);
     [...rungs.children].forEach((r, i) => { r.className = (i <= mine ? 'up' : '') + (i === best ? ' lead' : '') + (i === mine ? ' at' : ''); });
-    this.hud.root.classList.toggle('bladed', mine === TOP); if (this.hud.btn) this.hud.btn.fire.innerHTML = actionIcon(mine === TOP ? 'knife' : 'fire'); put(p.children[0], rung(mine).guns[0].name); put(p.children[1], mine < TOP ? `Next: ${rung(mine + 1).guns[0].name}` : 'Win with it'); this.bar.setAttribute('aria-label', `You are on step ${mine + 1} of ${STEPS.length}.${other ? ` ${other.name} is on ${best + 1}.` : ''}`);
+    this.hud.root.classList.toggle('bladed', mine === TOP); this.trigger(mine === TOP); put(p.children[0], rung(mine).guns[0].name); put(p.children[1], mine < TOP ? `Next: ${rung(mine + 1).guns[0].name}` : 'Win with it'); this.bar.setAttribute('aria-label', `You are on step ${mine + 1} of ${STEPS.length}.${other ? ` ${other.name} is on ${best + 1}.` : ''}`);
   }
 }

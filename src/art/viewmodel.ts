@@ -21,6 +21,16 @@ const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 /** a bump that rises from a to b, holds, and falls from c to d */
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 
+/** the knife you hold on its own: its flat faces you, so the ground edge, the clipped point, the guard and the ribbed grip all read */
+function fightingKnife(steel: T.Material, dark: T.Material): T.Group {
+  const g = new T.Group(), add = (geo: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, plate = (pts: [number, number][], d: number) => { const s = new T.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); };
+  const bright = flatMetal('#e4e9ec', 0.18, 0.6), groove = flatMetal('#4b5256', 0.6, 0.4);
+  // dark spine, bright ground edge along the left, a groove down the flat
+  add(plate([[-0.004, 0.07], [0.018, 0.07], [0.018, 0.185], [0.006, 0.232], [-0.012, 0.262], [-0.004, 0.2]], 0.0055), steel); add(plate([[-0.019, 0.074], [-0.003, 0.07], [-0.003, 0.2], [-0.0115, 0.263], [-0.021, 0.225], [-0.022, 0.15]], 0.0032), bright); add(new T.BoxGeometry(0.0045, 0.088, 0.0066), groove, 0.0085, 0.132, 0);
+  for (let i = 0; i < 4; i++) add(new T.BoxGeometry(0.006, 0.004, 0.0064), dark, 0.0185, 0.084 + i * 0.009, 0);
+  add(new T.BoxGeometry(0.066, 0.011, 0.02), dark, 0, 0.064, 0); add(new T.BoxGeometry(0.012, 0.018, 0.018), dark, -0.03, 0.07, 0); add(new T.CylinderGeometry(0.0145, 0.0155, 0.125, 10), dark); for (let i = 0; i < 6; i++) add(new T.TorusGeometry(0.0155, 0.0016, 5, 12).rotateX(Math.PI / 2), groove, 0, 0.046 - i * 0.018, 0); add(new T.CylinderGeometry(0.018, 0.016, 0.016, 10), steel, 0, -0.068, 0);
+  return g;
+}
 export class ViewModel {
   readonly root = new T.Group(); private guns = new Map<string, Held>(); private now!: Held; private flash: T.Sprite; private light = new T.PointLight('#ffb45c', 0, 9, 1.6);
   private key = ''; private kick = 0; private kickV = 0; private twist = 0; private run = 0; private slide = 0; private climb = 0; private wall = 0; private sx = 0; private sy = 0; private bob = 0; private t = 0; private flashT = 0; private raise = 1; private dip = 0;
@@ -66,11 +76,12 @@ export class ViewModel {
   /** the hand that just let go */
   threw() { this.away = 1; if (this.item) this.item.visible = false; }
   /** Gun Ladder's last step */ private bare = false;
-  private blade = new T.Group(); private drum = 0; private drumTo = 0;
+  private blade = new T.Group(); private held = new T.Group(); private drum = 0; private drumTo = 0;
   private buildKnife() {
     const steel = flatMetal('#9aa1a6', 0.28, 0.75), dark = flatMetal('#1f2325', 0.8, 0), sh = new T.Shape(); sh.moveTo(-0.013, 0); sh.lineTo(0.014, 0); sh.lineTo(0.015, 0.1); sh.quadraticCurveTo(0.013, 0.15, -0.012, 0.178); sh.closePath();
     const edge = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1 }).translate(0, 0.055, -0.0015), steel), guard = new T.Mesh(new T.BoxGeometry(0.05, 0.009, 0.018).translate(0, 0.052, 0), dark), grip = new T.Mesh(new T.CylinderGeometry(0.0125, 0.0135, 0.11, 10), dark);
     edge.rotation.y = guard.rotation.y = Math.PI / 2; const knife = new T.Group(); knife.add(edge, guard, grip); knife.rotation.set(-0.45, 0, -0.35); this.blade.add(knife, arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.blade.visible = false; this.root.add(this.blade);
+    const fist = arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', 1) as T.Group; fist.position.x -= 0.034; fist.position.y -= 0.02; this.held.add(fightingKnife(steel, dark), fist); this.held.scale.setScalar(0.86); this.held.visible = false; this.root.add(this.held);
   }
   /** below 1 for people who asked for less movement */ calm = 1; private oneHand = false;
   fire() {
@@ -120,9 +131,10 @@ export class ViewModel {
     this.slung += ((p.using > 0 || p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
-    const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9 || this.bare;
-if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ');
-      if (this.bare) { const r = 1 - ramp(0.55, 1, kt), at = this.blade.position, up = this.raise * 0.35, run = this.run * 0.06, tall = this.cam.aspect < 1; at.set(at.x * r + ((tall ? -0.075 : -0.17) + bx * 1.4) * (1 - r), at.y * r + ((tall ? -0.15 : -0.235) + by * 1.4 - run - up) * (1 - r), at.z * r + (-0.44 + run) * (1 - r)); const q = this.blade.rotation; q.set(q.x * r + (-0.15 - this.run * 0.5 - this.sy) * (1 - r), q.y * r + (0.95 + this.sx) * (1 - r), q.z * r - 0.1 * (1 - r), 'YXZ'); } }
+    const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9 && !this.bare; this.held.visible = this.bare;
+    // nothing but the knife: held up and across in the right hand, and a swing is a slash from there
+    if (this.bare) { const tall = this.cam.aspect < 1, s = hump(0, 0.2, 0.4, 0.95, kt), wind = hump(0, 0.08, 0.12, 0.22, kt), up = this.raise * 0.4; this.held.position.set((tall ? 0.1 : 0.2) + bx * 1.3 - this.sx * 0.4 - s * (tall ? 0.16 : 0.3) + wind * 0.05, (tall ? -0.185 : -0.17) + by * 1.3 + this.sy * 0.35 - up - this.run * 0.05 - this.dip * 0.03 + wind * 0.04 - s * 0.01, -0.43 - s * 0.12); this.held.rotation.set(-0.25 - this.run * 0.35 - this.sy * 0.7 - s * 0.55, 0.3 + this.sx + s * 0.35, 0.62 + this.sx * 1.2 + this.run * 0.2 + s * 0.75 - wind * 0.3, 'YXZ'); }
+if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
 
     const tall = this.cam.aspect < 1 ? (H.tilt && !W ? 0.76 : 0.62) : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1, tl = H.tilt ?? LEVEL, hip = (1 - a) * (1 - tip) * (1 - this.run * 0.6);
     // with a gun in each hand, whatever the left hand is busy with sends that gun down out of sight
@@ -137,7 +149,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !this.bare && !(p.weapon.scope && p.aim > 0.86); if (W) W.gun.visible = !this.bare && this.stow < 0.97; this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4((W && this.side ? W.gun : g).matrixWorld);
-    this.attached(p, dt, N, a, speed); const O = this.gear.worn; O.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, W ? [N.gun, W.gun, this.toss, this.gear.root, this.blade] : [N.gun, this.toss, this.gear.root, this.blade], this.calm, N.rig?.grab.visible ? N.rig.grab : N.left); if (this.oneHand !== O.busy) { this.oneHand = O.busy; for (const h of this.guns.values()) h.left.visible = !O.busy; }
+    this.attached(p, dt, N, a, speed); const O = this.gear.worn; O.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, W ? [N.gun, W.gun, this.toss, this.gear.root, this.blade, this.held] : [N.gun, this.toss, this.gear.root, this.blade, this.held], this.calm, N.rig?.grab.visible ? N.rig.grab : N.left); if (this.oneHand !== O.busy) { this.oneHand = O.busy; for (const h of this.guns.values()) h.left.visible = !O.busy; }
   }
   /** sights, wheels, legs and lights on whatever is in your hands */
   private attached(p: Player, dt: number, N: Held, a: number, speed: number) {

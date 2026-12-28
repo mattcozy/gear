@@ -11,7 +11,7 @@ for (const [name, width, height, touch, graphics] of [['pc', 1600, 900, false, '
   const at = () => p.evaluate(() => ({ programs: __gear.programs(), gun: __gear.state().me.weapon.name, ammo: __gear.state().me.ammo })), start = await at(), step = (n, lead) => p.evaluate(([n, lead]) => { const { match: m, me } = __gear.state(); m.damage = () => {}; if (!me.alive) m.respawn(me); m.players.filter((q) => q !== me).forEach((q, i) => m.ladder.put(q, i ? Math.max(0, lead - 2 - i) : lead)); m.ladder.put(me, n - 1); m.ladder.move(me, 1); }, [n, lead]);
   await step(6, 9); await p.waitForTimeout(1600); await p.screenshot({ path: `${out}/${name}-step7.png` });
   for (let n = 1; n < 17; n++) { await step(n, 9); await p.waitForTimeout(260); }
-  await step(17, 14); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${name}-knife.png` }); await p.waitForTimeout(3200); await p.screenshot({ path: `${out}/${name}-hold.png` });
+  await step(17, 14); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${name}-knife.png` }); await p.waitForTimeout(3200); if (!(await at()).gun.includes('Knife')) await step(17, 14); await p.screenshot({ path: `${out}/${name}-hold.png` });
   if (!touch) { await p.keyboard.down('Tab'); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${name}-board.png` }); await p.keyboard.up('Tab'); } else { await p.locator('.ld').dispatchEvent('pointerdown'); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${name}-board.png` }); }
   console.log(name, 'shaders before and after all 18 steps', start.programs, (await at()).programs, JSON.stringify(await at())); await c.close();
 }
