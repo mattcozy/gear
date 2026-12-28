@@ -14,12 +14,16 @@ export const ROOMS = { store: 25, storeS: -9, wc: 24.5, wcN: 0.8, wcOpen: 26, sc
 export const ISLAND: Box = [13.2, 20.9, -9.3, -3.7], COUNTER = 0.75, FLAP = [-7.2, -5.8] as const, CORE: Box = [15.3, 18.8, -7.2, -5.8], COUNTER_H = 1.1;
 /** timber posts that stand on the counter and carry the ceiling. The two in the middle also end the longest view on the map */
 export const POSTS: [number, number][] = [[13.5, -9], [17.05, -9], [20.6, -9], [13.5, -4], [17.05, -4], [20.6, -4]];
+/** the kitchen's outside edge, the oven at its west end, where the counters begin, and what holds the shelf over them */
+export const KITCHEN: Box = [-21.2, -13.2, 3.7, 9.3], OVEN: Box = [-21.2, -17.9, 4.7, 8.3], PASS = -16.5, KPOSTS: [number, number][] = [[-16.3, 4], [-13.5, 4], [-13.5, 9], [-16.3, 9]];
 /** the passenger car, along z */
 export const DECK = 0.9, CAR = { x: 3.7, w: 3, z0: -15.7, z1: -3.3, doors: [[-13, -11], [-7.2, -5.4]], in: 3.2, top: 3.75 } as const;
 /** the turntable, and the boxcar across it */
-export const TABLE = { x: -0.5, z: 4.5, r: 6.2, turn: (38 * Math.PI) / 180 }, FREIGHT = { l: 10, w: 3, door: 1.3, in: 3.4, top: 3.85 } as const;
+export const TABLE = { x: -0.5, z: 4.5, r: 6.2, turn: (38 * Math.PI) / 180 }, FREIGHT = { l: 10, w: 3, door: 1.3, in: 3.2, top: 3.6 } as const;
 /** the billboard: catwalk, the picture's own thickness, the ladder and the open end you drop from */
 export const WALKWAY = { x0: -8.2, x1: -1.4, z0: -17.2, z1: -15.2, y: 4.5, rail: 1.05, drop: [-16.9, -15.6] } as const, LADDER = { x: -7.3, w: 0.56 } as const, LEGS: [number, number][] = [[-7.95, -17], [-1.65, -17], [-7.95, -15.4], [-1.65, -15.4]];
+/** the billboard's face, tall enough to see over the boxcar from the south gate */
+export const PICTURE = { y0: 5, top: 11, x0: -8.2, x1: -1.4 } as const;
 /** gates the two tracks leave by, from/to along x */
 export const GATE_N = [1.8, 5.6] as const, GATE_S = [-2.5, 1.5] as const;
 const cs = Math.cos(TABLE.turn), sn = Math.sin(TABLE.turn);
@@ -50,7 +54,10 @@ const wing: Solid[] = [
 /** the counter you circle, open at both ends, and what stands in the middle of it up to the ceiling */
 const island = (kind: string, core: string): Solid[] => { const [x0, x1, z0, z1] = ISLAND, c = COUNTER, h = COUNTER_H; return [S(x0, x1, z0, z0 + c, h, kind), S(x0, x1, z1 - c, z1, h, kind), ...[x0, x1 - c].flatMap((x) => [S(x, x + c, z0 + c, FLAP[0], h, kind), S(x, x + c, FLAP[1], z1 - c, h, kind)]), S(...CORE, H, core), ...POSTS.map(([x, z]) => on(x, z, 0.4, 0.4, H, 'post', { b: h }))]; };
 const barIn: Solid[] = [...island('bar', 'backbar'), S(25.95, bx1 - T, 3.5, bz1 - T, H, 'stalls'), S(26.9, bx1 - T, -14.85, -13.75, 2, 'rack')];
-const pizzaIn: Solid[] = [...flip(island('kitchen', 'oven')), S(-bx1 + T, -26.9, 13.75, 14.85, 2, 'rack'), S(-bx1 + T, -28.3, -bz1 + T, -3.95, 1, 'coats')];
+/** Bella Pizza's kitchen: a great brick oven filling one end, and a run of counter round the other three sides. Nothing like the bar's long ring */
+const [, kx1, kz0, kz1] = KITCHEN, kc = COUNTER, kh = COUNTER_H;
+const kitchen: Solid[] = [S(...OVEN, H, 'oven'), S(PASS, kx1, kz0, kz0 + kc, kh, 'kitchen'), S(PASS, kx1, kz1 - kc, kz1, kh, 'kitchen'), S(kx1 - kc, kx1, kz0 + kc, kz1 - kc, kh, 'kitchen'), ...KPOSTS.map(([x, z]) => on(x, z, 0.3, 0.3, H, 'kpost', { b: kh }))];
+const pizzaIn: Solid[] = [...kitchen, S(-bx1 + T, -26.9, 13.75, 14.85, 2, 'rack'), S(-bx1 + T, -28.3, -bz1 + T, -3.95, 1, 'coats')];
 
 /** every piece of loose cover in the map: twelve, and why each is there */
 export const COVER: Solid[] = [
@@ -80,8 +87,8 @@ const freight: Solid[] = [
 ].map((s) => { const [x, z] = onTable(s.x, s.z); return { ...s, x, z, r: TABLE.turn }; });
 const W = WALKWAY, Y = W.y, RAIL = Y + W.rail, L = LADDER;
 const billboard: Solid[] = [
-  S(W.x0, W.x1, W.z0, W.z1, Y, 'catwalk', { b: Y - 0.12 }), S(W.x0, W.x1, W.z0 - 0.25, W.z0 + 0.05, 8.6, 'picture', { b: Y - 0.12 }), ...LEGS.map(([x, z]) => on(x, z, 0.3, 0.3, Y - 0.12, 'leg')),
-  S(W.x0, W.x0 + 0.06, W.z0, W.z1, RAIL, 'catrail', { b: Y, soft: true }), S(W.x0, L.x - 0.42, W.z1 - 0.06, W.z1, RAIL, 'catrail', { b: Y, soft: true }), S(L.x + 0.42, W.x1, W.z1 - 0.06, W.z1, RAIL, 'catrail', { b: Y, soft: true }), S(W.x1 - 0.06, W.x1, W.z0, W.drop[0], RAIL, 'catrail', { b: Y, soft: true }), S(W.x1 - 0.06, W.x1, W.drop[1], W.z1, RAIL, 'catrail', { b: Y, soft: true }),
+  S(W.x0, W.x1, W.z0, W.z1, Y, 'catwalk', { b: Y - 0.12 }), S(W.x0, W.x1, W.z0 - 0.25, W.z0 + 0.05, PICTURE.top, 'picture', { b: Y - 0.12 }), ...LEGS.map(([x, z]) => on(x, z, 0.3, 0.3, Y - 0.12, 'leg')),
+  S(W.x0, W.x0 + 0.06, W.z0, W.z1, RAIL, 'catrail', { b: Y, soft: true }), S(W.x0, L.x - 0.5, W.z1 - 0.06, W.z1, RAIL, 'catrail', { b: Y, soft: true }), S(L.x + 0.5, W.x1, W.z1 - 0.06, W.z1, RAIL, 'catrail', { b: Y, soft: true }), S(W.x1 - 0.06, W.x1, W.z0, W.drop[0], RAIL, 'catrail', { b: Y, soft: true }), S(W.x1 - 0.06, W.x1, W.drop[1], W.z1, RAIL, 'catrail', { b: Y, soft: true }),
   // its front faces the yard (+z)
   on(L.x, W.z1 + 0.05, L.w, 0.1, Y, 'ladder', { soft: true, climb: true }),
 ];
@@ -101,9 +108,9 @@ export const LASTCALL_RAW = {
   solids: [...wing, ...flip(wing), ...barIn, ...pizzaIn, ...COVER, ...seats, ...car, ...freight, ...billboard, ...yard],
   spawns: [
     ...ends([[28.6, -1.9, NORTH], [28.6, -3.7, WEST], [27, -2, NORTH], [27, -3.7, SOUTH], [25.5, -2.8, SOUTH]]),
-    ...ends([[28, -9.75, NORTH], [26.2, -12.9, EAST], [25.5, -5.5, SOUTH], [26.6, 1.5, EAST], [21.5, -4.5, SOUTH],
-      // inside the counter, behind the back bar
-      [19.6, -6.5, WEST]]),
+    ...ends([[28, -9.75, NORTH], [26.2, -12.9, EAST], [25.5, -5.5, SOUTH], [26.6, 1.5, EAST],]),
+    // beside each island, and inside the bar's
+    at(-23, 7, SOUTH), at(-29, 13, EAST), at(21.5, -4.5, SOUTH), at(19.6, -6.5, WEST),
   ] as Spawn[],
   targets: [[12, -7, EAST], [22.8, -6, WEST], [15, -11.6, SOUTH], [17, -1.4, NORTH], [-12, 7, WEST], [-22.8, 6, EAST], [-15, 11.4, NORTH], [-17, 1.4, SOUTH], [3.7, -9, SOUTH, DECK], [...onTable(1.8, 0), WEST, DECK], [-4, -16.2, SOUTH, Y], [-5, -8, SOUTH], [6.8, 9, NORTH], [-3, 15.6, NORTH], [7, -4, SOUTH]].map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw })) as TargetSpot[],
 };

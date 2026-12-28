@@ -14,7 +14,7 @@ export class OneButton {
 
   /** what this moment calls for */
   private reads(match: Match, me: Player, w: Wish): Act {
-    if (me.cling) return 'drop'; if (this.near > 0) return 'knife'; const space = match.space, f = forwardOf(me.yaw, 0);
+    if (me.cling || me.climb) return 'drop'; if (this.near > 0) return 'knife'; const space = match.space, f = forwardOf(me.yaw, 0);
     if (me.grounded && w.forward > -0.2 && climbs(me, space)) return 'climb'; if (me.crouching && me.slide <= 0) return 'stand'; if (me.slide > 0) return 'jump';
     // off the ground at speed, the next thing you want is to land in a slide
     if (!me.grounded) return me.hop || me.sprinting ? 'slide' : 'jump';

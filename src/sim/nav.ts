@@ -16,8 +16,7 @@ export class Nav {
   constructor(readonly space: Space, seeds: Vec3[]) {
     const queue: number[] = [];
     for (const s of seeds) queue.push(this.node(Math.round(s.x / CELL) * CELL, s.y, Math.round(s.z / CELL) * CELL));
-    const seen = new Set(queue);
-    while (queue.length) {
+    const seen = new Set(queue), flood = () => { while (queue.length) {
       const i = queue.shift()!, a = this.nodes[i];
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
         if (!dx && !dz) continue;
@@ -28,6 +27,11 @@ export class Nav {
         a.out.push(j); a.cost.push(Math.hypot(dx, dz) * CELL + tight + Math.abs(y - a.y) * 0.5);
         if (!seen.has(j)) { seen.add(j); queue.push(j); }
       }
+    } }; flood();
+    // ladders join the ground in front of them to whatever is behind their top. Dear enough that nobody goes up without a reason
+    for (const L of space.ladders) {
+      const foot = this.nearest({ x: L.x + L.sin * 0.5, y: space.floor(L.x + L.sin * 0.5, 0.5, L.z + L.cos * 0.5), z: L.z + L.cos * 0.5 }), near = this.nodes[foot]; if (!near || Math.hypot(near.x - L.x, near.z - L.z) > 1.4) continue;
+      const top = this.node(Math.round((L.x - L.sin * 0.6) / CELL) * CELL, L.h, Math.round((L.z - L.cos * 0.6) / CELL) * CELL), cost = (L.h - near.y) * 3; near.out.push(top); near.cost.push(cost); this.nodes[top].out.push(foot); this.nodes[top].cost.push(cost); if (!seen.has(top)) { seen.add(top); queue.push(top); flood(); }
     }
   }
   private key(x: number, y: number, z: number) { return `${Math.round(x / CELL)},${Math.round(y / 0.6)},${Math.round(z / CELL)}`; }

@@ -21,6 +21,8 @@ export interface Entry extends Solid { cos: number; sin: number; bottom: number 
 
 export class Space {
   readonly solids: Entry[];
+  /** the ladders, in the order the map lists them */
+  readonly ladders: Entry[];
   private grid = new Map<number, Entry[]>();
   /** what has been put up since the match began, and how often that has changed */
   readonly extra: Entry[] = []; version = 0; private gaps = new Map<Entry, Entry[]>();
@@ -28,6 +30,7 @@ export class Space {
   /** `ground` gives the height of the bare floor: 0, or lower where it is sunken */
   constructor(solids: Solid[], readonly ground: (x: number, z: number) => number = () => 0) {
     this.solids = solids.map((s) => ({ ...s, cos: Math.cos(s.r ?? 0), sin: Math.sin(s.r ?? 0), bottom: s.b ?? -1 }));
+    this.ladders = this.solids.filter((s) => s.climb);
     for (const s of [...this.solids, ...this.tight()]) for (const c of this.cells(s)) c.push(s);
   }
   /** put something solid up in the middle of a match. Keep what comes back: it is how you take it down again */

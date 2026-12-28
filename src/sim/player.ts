@@ -53,6 +53,8 @@ export interface Player {
   /** seconds each other press stays good for while your hands are busy */
   early: { swap: number; reload: number; melee: number; equip: number; gear: number };
   mantle: null | { t: number; from: Vec3; to: Vec3 };
+  /** which ladder you are on, counting from 1 (0 = none), the way you face to climb it, and the wait before taking hold again */
+  climb: number; climbYaw: number; climbWait: number;
   height: number; eye: number;
   /** 0 from the hip, 1 fully aimed */
   aim: number;
@@ -119,14 +121,14 @@ export interface Player {
   pinged: number;
 }
 
-export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap' | 'knife' | 'ready' | 'rig' | 'geared' | 'gearoff' | 'roll' | 'stick' | 'unstick' | 'snap' | 'snapped' | 'boost' | 'thud' | 'leap' | /** Riot Sleeve: put away, or smashed */ 'folded' | 'smashed' | /** Body Double: sent another way */ 'turned' | 'pump' | 'softland' | /** Winch Glove: the hook bit, the haul is over, let go early, nothing to bite */ 'hook' | 'hooked' | 'unhook' | 'nohook';
+export type MoveEvent = 'jump' | 'land' | 'hardland' | 'slide' | 'mantle' | 'winded' | 'reload' | 'reloaded' | 'dry' | 'swap' | 'knife' | 'ready' | 'rig' | 'geared' | 'gearoff' | 'roll' | 'stick' | 'unstick' | 'snap' | 'snapped' | 'boost' | 'thud' | 'leap' | /** Riot Sleeve: put away, or smashed */ 'folded' | 'smashed' | /** Body Double: sent another way */ 'turned' | 'pump' | 'softland' | /** Winch Glove: the hook bit, the haul is over, let go early, nothing to bite */ 'hook' | 'hooked' | 'unhook' | 'nohook' | /** ladder: a hand on the next rung */ 'rung';
 
 export function makePlayer(id: number, name: string, team: number, bot: boolean, kit: Kit): Player {
   const carry = kit.guns;
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0, slideRest: 0, slidePace: 0, slideAsked: false, hop: false, fireHeld: false, fireTap: 0, tapAssisted: false, early: { swap: 0, reload: 0, melee: 0, equip: 0, gear: 0 },
-    mantle: null, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, climb: 0, climbYaw: 0, climbWait: 0, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollCover: false, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, pull: 0, owed: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99, streak: 0, earned: [0, 0, 0], steer: 0, bonus: 0, using: 0, useAt: -1,
   };
@@ -155,7 +157,7 @@ export function stepPlayer(p: Player, c: Command, space: Space, dt: number, on: 
 }
 function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, cover: () => Vec3 | null): void {
   p.yaw = c.yaw; p.pitch = clamp(c.pitch, -1.45, 1.45);
-  p.slideCooldown -= dt; p.slideRest -= dt; p.clingWait -= dt; p.thrust -= dt; p.sprintOut -= dt / ((has(p, 'draw') ? AUG.draw : 1) * (p.weapon.parts?.includes('grip') ? PX.grip : 1)); p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; stepBody(p, dt, on);
+  p.slideCooldown -= dt; p.slideRest -= dt; p.clingWait -= dt; p.climbWait -= dt; p.thrust -= dt; p.sprintOut -= dt / ((has(p, 'draw') ? AUG.draw : 1) * (p.weapon.parts?.includes('grip') ? PX.grip : 1)); p.staminaWait -= dt; p.sinceHurt += dt; p.protection -= dt; stepBody(p, dt, on);
 
   const jumpPressed = c.jump && !p.jumpHeld; p.jumpHeld = c.jump;
   p.jumpWait = jumpPressed ? MOVE.jumpBuffer : p.jumpWait - dt;
@@ -166,6 +168,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
 
   stepGear(p, c, dt, on, space); if (p.reel?.hook && jumpPressed) letGo(p, on);
   if (p.reel || p.shove > 0 || p.mantle || p.cling) p.slideAsked = p.hop = !!p.mantle && (p.slideAsked || (c.crouch && c.sprint));
+  if (p.reel || p.shove > 0 || p.mantle || p.cling) p.climb = 0; if (p.climb && stepLadder(p, c, space, dt, on, jumpPressed)) { settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.reel) { stepReel(p, dt, on, space); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
   if (p.shove > 0) { stepShove(p, space, dt, on); settleEye(p, dt); stepHands(p, c, dt, on, false); return; }
   if (p.mantle) { stepMantle(p, c, dt); settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
@@ -190,6 +193,8 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
   if (mag > 1) { fwd /= mag; side /= mag; mag = 1; }
   if (fwd < 0) fwd *= MOVE.backwards;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+
+  if (mag > 0.3 && takeLadder(p, space, side * cos - fwd * sin, -side * sin - fwd * cos, on)) { settleEye(p, dt); stepHands(p, c, dt, on, true); return; }
 
   // a slide asked for too early waits until it can happen: when you land, or when the last one is over
   const stim = wearing(p, 'stim'), knees = wearing(p, 'knees'); let crouch = c.crouch;
@@ -372,6 +377,35 @@ function stepMantle(p: Player, c: Command, dt: number) {
   } else p.grounded = false;
 }
 
+/** take hold of a ladder you are pushing at. From the ground that means looking level or up; at the top, walking out over it while looking down */
+function takeLadder(p: Player, space: Space, wx: number, wz: number, on: (e: MoveEvent) => void): boolean {
+  if (!space.ladders.length || p.climbWait > 0 || p.cling || p.slide > 0 || p.roll > 0 || p.rig >= 0 || p.ready >= 0 || p.knife > 0) return false; const l = Math.hypot(wx, wz) || 1, down = p.pitch < MOVE.ladderDown;
+  for (let i = 0; i < space.ladders.length; i++) {
+    const L = space.ladders[i], dx = p.x - L.x, dz = p.z - L.z, u = dx * L.cos - dz * L.sin, v = dx * L.sin + dz * L.cos, into = -(wx * L.sin + wz * L.cos) / l; if (Math.abs(u) > L.w / 2 + 0.14) continue;
+    const front = v > 0 && v < L.d / 2 + MOVE.radius + 0.2 && into > MOVE.ladderPush && p.y > L.bottom - 0.3 && p.y < L.h - 0.35 && !(p.grounded && down), top = p.grounded && Math.abs(p.y - L.h) < 0.12 && v > -0.75 && v < 0.35 && into < -MOVE.ladderPush && down; if (!front && !top) continue;
+    if (p.crouching && !canStand(p, space)) return false;
+    p.climb = i + 1; p.climbYaw = Math.atan2(L.sin, L.cos); p.vx = p.vy = p.vz = 0; p.grounded = false; p.airTime = 1; p.crouching = p.sprinting = p.hop = p.slideAsked = false; p.sprintOut = 0; p.thrust = 0; p.reload = 0; p.aim = 0; p.jumpWait = 0; on('rung'); return true;
+  }
+  return false;
+}
+/** one tick on a ladder: up when you look level or up, down when you look down, back the other way if you pull back. False once you have let go */
+function stepLadder(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent) => void, jumped: boolean): boolean {
+  const L = space.ladders[p.climb - 1], off = () => { p.climb = 0; p.climbWait = MOVE.ladderAgain; p.vx = p.vy = p.vz = 0; return false; }; if (!L) return off();
+  const nx = L.sin, nz = L.cos; p.vx = p.vy = p.vz = 0; p.grounded = false; p.airTime = 1; p.sprinting = p.crouching = false; p.slideAsked = p.hop = false; p.height = MOVE.height;
+  if (jumped) { off(); p.vx = nx * MOVE.ladderOff; p.vz = nz * MOVE.ladderOff; p.thrust = 0.3; p.jumpWait = 0; on('jump'); return false; }
+  const push = Math.abs(c.forward) > 0.2 ? c.forward : -(c.right * Math.cos(p.yaw) * nx - c.right * Math.sin(p.yaw) * nz) > 0.4 ? Math.abs(c.right) : 0, want = clamp(push, -1, 1) * (p.pitch < MOVE.ladderDown ? -1 : 1);
+  // hands first: square up to it, then climb
+  const gap = L.d / 2 + MOVE.radius + 0.03, ax = L.x + nx * gap - p.x, az = L.z + nz * gap - p.z, far = Math.hypot(ax, az), step = Math.min(1, (3.2 * dt) / (far || 1)); p.x += ax * step; p.z += az * step; if (far * (1 - step) > 0.12 || !want) return true;
+  const y = p.y + want * MOVE.ladder * (has(p, 'tendons') ? 1 / AUG.tendons.climb : 1) * dt, rung = Math.floor(p.y / MOVE.rung);
+  if (want > 0 && y > L.h - 0.7) {
+    // over the top, the same way as over any ledge
+    const tx = L.x - nx * (MOVE.radius + 0.22), tz = L.z - nz * (MOVE.radius + 0.22); if (space.blocked(tx, L.h, tz, MOVE.crouchHeight, 0.16)) return true;
+    p.climb = 0; p.climbWait = 0.3; p.mantle = { t: 0, from: { x: p.x, y: p.y, z: p.z }, to: { x: tx, y: L.h, z: tz } }; on('mantle'); return true;
+  }
+  const floor = space.floor(p.x, p.y, p.z, 0.1); if (want < 0 && y <= floor) { p.y = floor; off(); p.grounded = true; p.airTime = 0; return true; }
+  if (want < 0 || !space.blocked(p.x, y, p.z, p.height, 0.05, MOVE.radius - 0.03)) p.y = Math.max(y, floor); if (Math.floor(p.y / MOVE.rung) !== rung) on('rung'); return true;
+}
+
 /** put one gun away and take out another */
 export function slotTo(p: Player, slot: number) {
   if (slot === p.slot || !p.carry[slot]) return; p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = slot; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
@@ -444,7 +478,7 @@ export const gapOf = (p: Player) => pace(p.weapon, p.pull) * (fitted(p.weapon, '
 /** Should a shot leave the gun this tick? If so, spend the round and apply recoil. */
 export function tryFire(p: Player, c: Command): boolean {
   const w = p.weapon, held = p.triggerHeld, fire = c.fire || p.fireTap > 0; if (!c.fire) p.triggerHeld = false;
-  if (!p.alive || (p.mantle && !(has(p, 'draw') && p.mantle.t > AUG.draw)) || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) { p.owed = 0; return false; }
+  if (!p.alive || p.climb || (p.mantle && !(has(p, 'draw') && p.mantle.t > AUG.draw)) || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) { p.owed = 0; return false; }
   if (p.fireWait > 0) return false; const O = w.opener;
   // the rest of an opening pair comes whether or not the trigger is still down. A fresh pull during it stays fresh
   if (p.owed > 0) p.owed--; else { if (!fire || (held && !w.auto)) return false; if (!held) p.pull = 0; if (O && !p.pull) p.owed = Math.min(O.rounds, p.ammo) - 1; if (c.fire) p.tapAssisted = c.assisted; p.triggerHeld = true; p.fireTap = 0; }

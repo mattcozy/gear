@@ -151,6 +151,8 @@ export class NetClient {
     q.slide = on('sliding') ? 0.3 : 0; if (q.slide > 0 || on('rolling')) { q.slideX = q.vx / sp; q.slideZ = q.vz / sp; } q.rig = on('rigging') ? Math.max(0, q.rig) + step : -1; q.active = on('geared') ? Math.max(0.1, (q.active || gearOf(q.kit.gear).time) - step) : 0; if (q.active <= 0) { q.anchor = null; q.reel = null; }
     if (!on('reloading')) q.reload = 0; else if (!was) q.reload = q.reloadAll = q.weapon.reload; else q.reload = Math.max(0.02, q.reload - step); if (!on('rolling')) q.roll = 0; else if (!rolled) q.roll = q.rollAll = 0.45; else q.roll = Math.max(0.02, q.roll - step);
     stepParts(q, q.aim >= 1, step); q.shove = on('thrown') ? 0.2 : 0; if (q.shove > 0) { q.shoveX = q.vx / sp; q.shoveZ = q.vz / sp; }
-    if (!on('clinging')) q.cling = null; else if (!q.cling) { const S = this.match.space, r = MOVE.radius; q.cling = { x: 0, y: -1, z: 0 }; for (let n = 0; n < 16; n++) { const x = Math.cos((n * Math.PI) / 8), z = Math.sin((n * Math.PI) / 8); if (S.blocked(q.x - x * 0.12, q.y, q.z - z * 0.12, q.height, 0.16, r - 0.03)) { q.cling = { x, y: 0, z }; break; } } }
+    // the same flag for a wall and a ladder: standing at the front of one, it is the ladder
+    const at = !on('clinging') ? -1 : this.match.space.ladders.findIndex((L) => Math.hypot(q.x - L.x - L.sin * (L.d / 2 + MOVE.radius), q.z - L.z - L.cos * (L.d / 2 + MOVE.radius)) < 0.4 && q.y < L.h + 0.1); q.climb = at + 1; if (at >= 0) { const L = this.match.space.ladders[at]; q.climbYaw = Math.atan2(L.sin, L.cos); q.cling = null; }
+    else if (!on('clinging')) q.cling = null; else if (!q.cling) { const S = this.match.space, r = MOVE.radius; q.cling = { x: 0, y: -1, z: 0 }; for (let n = 0; n < 16; n++) { const x = Math.cos((n * Math.PI) / 8), z = Math.sin((n * Math.PI) / 8); if (S.blocked(q.x - x * 0.12, q.y, q.z - z * 0.12, q.height, 0.16, r - 0.03)) { q.cling = { x, y: 0, z }; break; } } }
   }
 }

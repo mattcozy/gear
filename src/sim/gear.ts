@@ -20,7 +20,7 @@ export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) =
     if (p.active <= 0 && !p.reel) switchOff(p, on); return;
   }
   if (p.rig >= 0) { p.rig += dt; if (p.rig >= g.rig) { p.rig = -1; p.active = g.time; if (g.id === 'snapback') { p.anchor = { x: p.x, y: p.y, z: p.z }; p.trail = [{ ...p.anchor }]; } if (g.id === 'sleeve') p.guard = GX.sleeve.health; if (g.id === 'winch') { p.hooks = GX.winch.hauls; p.early.gear = 0; } on('geared'); } return; }
-  if (c.gear && p.power > 0 && p.ready < 0 && p.knife <= 0 && !p.mantle && p.shove <= 0 && p.slide <= 0) { p.power--; p.rig = 0; p.reload = 0; p.aim = 0; p.sprinting = false; if (g.id === 'sleeve') { p.home = p.slot; slotTo(p, sidearm(p)); } on('rig'); }
+  if (c.gear && p.power > 0 && p.ready < 0 && p.knife <= 0 && !p.mantle && !p.climb && p.shove <= 0 && p.slide <= 0) { p.power--; p.rig = 0; p.reload = 0; p.aim = 0; p.sprinting = false; if (g.id === 'sleeve') { p.home = p.slot; slotTo(p, sidearm(p)); } on('rig'); }
 }
 /** Riot Sleeve: the gun you can hold in one hand */
 const sidearm = (p: Player) => { const i = p.carry.findIndex((w) => w.id === 'pistol'); return i < 0 ? p.carry.length - 1 : i; };

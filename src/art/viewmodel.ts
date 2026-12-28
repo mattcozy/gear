@@ -39,9 +39,12 @@ export class ViewModel {
   far = Infinity; private laser = new LaserLine(); private from = new T.Vector3(); private to = new T.Vector3(); private fired = false; private wideFov = 0; private squeeze = 0;
   /** Dual wield: which hand fired last (0 right, 1 left), how each one is kicking, and how long since it fired. `lone`: the left one is put away */
   private side = 1; private kick2 = 0; private kickV2 = 0; private twist2 = 0; private since = [9, 9]; private lone = false; private stow = 0; private act = { ammo: 1, reload: 0, reloadAll: 1, sinceShot: 9, shotsFired: 1 };
+  /** both hands, for a ladder */
+  private rungs: T.Group[] = [];
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
     this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root, this.laser.group); this.laser.hide(); this.root.add(this.gear.root, this.gear.worn.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
+    for (const s of [-1, 1]) { const g = new T.Group(); g.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group); g.visible = false; this.rungs.push(g); this.root.add(g); }
   }
   /** build every gun in a loadout before the match, so nothing stalls when you swap */
   ready(all: Weapon[]) { for (const w of [...all].reverse()) this.hold(w.id, w.camo, w.parts ?? []); }
@@ -93,7 +96,7 @@ export class ViewModel {
   land(hard: boolean) { this.dip = hard ? 1 : 0.5; }
   update(p: Player, dt: number, look: { x: number; y: number }, wallGap: number) {
     this.hold(p.weapon.id, p.weapon.camo, p.weapon.parts ?? []); const N = this.now, H = N.hold; this.t += dt; const k = (r: number) => 1 - Math.exp(-r * dt), W = N.twin, up = p.aim * p.aim * (3 - 2 * p.aim), /* two guns never come up to your eye */ a = W ? 0 : up, speed = p.grounded ? Math.hypot(p.vx, p.vz) : 0, mv = Math.min(1, speed / 4.5);
-    this.run += ((p.sprinting ? 1 : 0) - this.run) * k(11); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(13); this.climb += ((p.mantle ? 1 : 0) - this.climb) * k(16); this.raise *= Math.exp(-dt * 8); this.dip *= Math.exp(-dt * 9); this.wall += (Math.min(1, Math.max(0, (0.85 - wallGap) / 0.5)) - this.wall) * k(12);
+    this.run += ((p.sprinting ? 1 : 0) - this.run) * k(11); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(13); this.climb += ((p.mantle || p.climb ? 1 : 0) - this.climb) * k(16); this.raise *= Math.exp(-dt * 8); this.dip *= Math.exp(-dt * 9); this.wall += (Math.min(1, Math.max(0, (0.85 - wallGap) / 0.5)) - this.wall) * k(12);
     // recoil is a spring: a sharp shove back, then a quick settle
     if (this.kickV) { this.kick = Math.min(3, this.kick + this.kickV); this.kickV = 0; } this.kick *= Math.exp(-dt * H.settle); this.twist *= Math.exp(-dt * 15); if (this.kickV2) { this.kick2 = Math.min(3, this.kick2 + this.kickV2); this.kickV2 = 0; } this.kick2 *= Math.exp(-dt * H.settle); this.twist2 *= Math.exp(-dt * 15); this.since[0] += dt; this.since[1] += dt; this.lone = p.guard > 0;
     this.sx += (Math.max(-0.07, Math.min(0.07, look.x)) - this.sx) * k(11); this.sy += (Math.max(-0.07, Math.min(0.07, look.y)) - this.sy) * k(11);
@@ -128,7 +131,7 @@ export class ViewModel {
     if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
     if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
     if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
-    this.slung += ((p.using > 0 || p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
+    this.slung += ((p.using > 0 || p.climb > 0 || p.roll > 0 || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9 && !this.bare; this.held.visible = this.bare;
@@ -149,6 +152,8 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);
     if (!p.alive) this.light.intensity = this.gear.lamp.intensity = 0; this.root.visible = p.alive; N.gun.visible = !this.bare && !(p.weapon.scope && p.aim > 0.86); if (W) W.gun.visible = !this.bare && this.stow < 0.97; this.root.updateWorldMatrix(true, true); this.muzzle.set(N.mz[0], N.mz[1], N.mz[2]).applyMatrix4((W && this.side ? W.gun : g).matrixWorld);
+    // on a ladder the gun is out of the way, and each hand holds a rung while you go past it
+    if (p.climb && this.climb > 0.8) N.gun.visible = false; if (W && p.climb) W.gun.visible = false; this.rungs.forEach((g, i) => { g.visible = p.climb > 0; if (!g.visible) return; const t = (((p.y / 0.6 + i * 0.5) % 1) + 1) % 1, u = t < 0.7 ? 1 - t / 0.7 : (t - 0.7) / 0.3, lift = t > 0.7 ? Math.sin(((t - 0.7) / 0.3) * Math.PI) * 0.06 : 0; g.position.set((i ? 1 : -1) * (this.cam.aspect < 1 ? 0.12 : 0.2), -0.36 + u * 0.3 - (1 - this.climb) * 0.4, -0.5 + lift); });
     this.attached(p, dt, N, a, speed); const O = this.gear.worn; O.update(p, dt, this.cam.aspect < 1, p.yaw, p.pitch, W ? [N.gun, W.gun, this.toss, this.gear.root, this.blade, this.held] : [N.gun, this.toss, this.gear.root, this.blade, this.held], this.calm, N.rig?.grab.visible ? N.rig.grab : N.left); if (this.oneHand !== O.busy) { this.oneHand = O.busy; for (const h of this.guns.values()) h.left.visible = !O.busy; }
   }
   /** sights, wheels, legs and lights on whatever is in your hands */

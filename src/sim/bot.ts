@@ -41,7 +41,7 @@ export const outfit = (k: Kit, skill: 'easy' | 'normal', random: () => number): 
 export class Bot {
   private path: Vec3[] = []; private goal: Vec3 | null = null; private think = 0; private stuck = 0; private last = { x: 0, z: 0 };
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
-  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private chaining = false;
+  private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private rising = true; private chaining = false;
   private marks: Map<number, number>;
   /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
   private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
@@ -69,6 +69,8 @@ export class Bot {
     if (p.blind > 0.5) { c.right = this.strafe; c.forward = -0.4; c.fire = p.weapon.auto && this.random() < 0.3; this.foe = null; c.yaw = p.yaw + (this.random() - 0.5) * 0.12; return c; }
     if (this.lob) { const L = this.lob; L.t += TICK; const near = Math.abs(wrap(L.yaw - p.yaw)) < 0.06 && Math.abs(L.pitch - p.pitch) < 0.06; c.equip = L.t < 0.25 || !near || L.t < L.hold; if (!c.equip || L.t > 1.6) this.lob = null; c.yaw = p.yaw + clamp(wrap(L.yaw - p.yaw), -9 * TICK, 9 * TICK); c.pitch = p.pitch + clamp(L.pitch - p.pitch, -6 * TICK, 6 * TICK); return c; }
     if (p.shove > 0) { this.path = []; this.goal = null; }
+    // on a ladder there is nothing to do but finish it
+    if (p.climb) { while (this.path.length > 1 && Math.abs(this.path[0].y - p.y) < 1.2 && Math.abs(this.path[1].y - this.path[0].y) > 2) this.path.shift(); if (this.path.length) this.rising = this.path[0].y > p.y; c.forward = 1; c.yaw = p.yaw + clamp(wrap(p.climbYaw - p.yaw), -5 * TICK, 5 * TICK); c.pitch = p.pitch + clamp((this.rising ? 0.25 : -0.75) - p.pitch, -5 * TICK, 5 * TICK); this.stuck = 0; return c; }
     if (this.match.lock) { this.task = this.plan.next(!!this.foe); if (this.task?.use && this.match.lock.offer(p) >= 0) { const s = this.match.lock.sites[this.match.lock.offer(p)]; c.use = true; c.yaw = p.yaw + clamp(wrap(Math.atan2(-(s.x - p.x), -(s.z - p.z)) - p.yaw), -4 * TICK, 4 * TICK); c.pitch = p.pitch * 0.9; this.path = []; return c; } if (this.match.lock.calm) { if (this.match.lock.stage === 'ready') return c; } }
     this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
     // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
@@ -106,7 +108,7 @@ export class Bot {
     } else {
       this.seen = 0; this.marks.delete(p.id);
       if (p.ammo < p.weapon.magazine * 0.51) c.reload = true; if (p.slot !== 0 && p.swap <= 0 && (p.mags[0] > 0 || p.spare[0] > 0)) c.swap = true;
-      const next = this.steer(); if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
+      const next = this.steer(); if (next && Math.abs(next.y - p.y) > 2) { this.rising = next.y > p.y; wantPitch = this.rising ? 0 : -0.8; } if (!next && this.task?.watch) { wantYaw = this.watch(); turn = this.skill.turn * 0.4; }
       if (next) {
         const a = Math.atan2(-(next.x - p.x), -(next.z - p.z)), rel = wrap(a - p.yaw); wantYaw = a;
         c.forward = Math.cos(rel); c.right = -Math.sin(rel);

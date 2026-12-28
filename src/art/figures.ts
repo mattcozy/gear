@@ -36,7 +36,7 @@ export class Figure {
   private fed = 0; /** struck by a round going along `d`, which knocks the shoulders that way and twists them, more for the head */ flinch(d?: { x: number; z: number }, head = false) { this.hurt = 1; if (d || !head) { this.hx = d?.x ?? 0; this.hz = d?.z ?? 0; } this.hh = head ? 1 : 0; this.ht = Math.random() < 0.5 ? -1 : 1; } private hx = 0; private hz = 0; private hh = 0; private ht = 1;
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
-    used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
+    if (p.climb) yaw = p.climbYaw; used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
     this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : p.rig >= 0 && p.kit.gear === 'ear' ? 1 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
     this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);  this.fed += ((p.reload > 0 ? 0.8 : 0) - this.fed) * k(9);
     // movement direction as seen by the body, so strafing legs cross properly
@@ -82,6 +82,15 @@ export class Figure {
     // hauled in: the arm with the winch on it is out straight, down the cable
     if (p.reel?.hook) { const h = p.reel.hook, d = vec(h.x - j[J.shL].x, h.y - j[J.shL].y, h.z - j[J.shL].z), l = d.length() || 1; hand.copy(j[J.shL]).addScaledVector(d, (UPPER_ARM + FOREARM) * 0.93 / l); }
     bend(j[J.shL], hand, UPPER_ARM, FOREARM, dup(down).addScaledVector(right, -0.45), j[J.elL], j[J.haL]);
+    // on a ladder: gun on the back, hand over hand, each foot a rung behind the other hand
+    if (p.climb) {
+      for (const q of [-1, 1]) {
+        const t = (((p.y / 0.6 + (q > 0 ? 0.5 : 0)) % 1) + 1) % 1, up = t < 0.7 ? 1 - t / 0.7 : (t - 0.7) / 0.3, back = t > 0.7 ? Math.sin(((t - 0.7) / 0.3) * Math.PI) * 0.09 : 0, spot = (X: number, Y: number, Z: number) => vec(x + X * cos + Z * sin, y + Y, z - X * sin + Z * cos);
+        bend(j[q < 0 ? J.shL : J.shR], spot(q * 0.19, 1.42 + up * 0.42, -0.34 + back), UPPER_ARM, FOREARM, dup(down).addScaledVector(right, q * 0.7), j[q < 0 ? J.elL : J.elR], j[q < 0 ? J.haL : J.haR]);
+        bend(j[q < 0 ? J.hipL : J.hipR], spot(q * 0.12, 0.08 + (1 - up) * 0.4, -0.24 + back), THIGH, SHIN, dup(fwd).addScaledVector(right, q * 0.4), j[q < 0 ? J.knL : J.knR], j[q < 0 ? J.ftL : J.ftR]);
+      }
+      this.gunQuat.setFromEuler(EUL.set(-1.05, yaw + Math.PI / 2, 0, 'YXZ')); this.gunPos.set(x + 0.2 * sin, y + shY - 0.22, z + 0.2 * cos); if (two) { this.gun2Quat.copy(this.gunQuat); this.gun2Pos.copy(this.gunPos); this.gun2Pos.y -= 0.16; }
+    }
     // whole-body turns: head over heels in a roll, leaning back when thrown or stuck to a wall
     const tip = (ax: number, az: number, angle: number, cy: number) => { const q = TURN.setFromAxisAngle(vec(ax, 0, az).normalize(), angle), c0 = vec(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); this.gun2Pos.sub(c0).applyQuaternion(q).add(c0); this.gun2Quat.premultiply(q); };
     if (p.roll > 0) tip(p.slideZ, -p.slideX, (1 - p.roll / p.rollAll) * Math.PI * 2, 0.55); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);

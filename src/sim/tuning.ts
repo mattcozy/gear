@@ -81,6 +81,15 @@ export const MOVE = {
   mantleRun: 6.4,
   mantleWalk: 4.6,
   mantleStop: 0.8,
+
+  /** ladders: how fast you climb, how far down you have to look to go down instead, how squarely you push at one to take hold, and the wait before the next grab */
+  ladder: 2.4,
+  ladderDown: -0.35,
+  ladderPush: 0.6,
+  ladderAgain: 0.45,
+  /** how far apart the rungs are, and how hard jump pushes you off */
+  rung: 0.3,
+  ladderOff: 2.6,
 } as const;
 
 export const HEALTH = { max: 100, regenWait: 4, regenRate: 40, respawn: 2, protection: 1.1 } as const;

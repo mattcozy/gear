@@ -212,7 +212,7 @@ export class Hud {
   update(match: Match, me: Player, x: number, z: number, yaw: number, dt: number, device: Device, charge: number, fovScale: number, cheapHurt: number) {
     this.root.classList.toggle('touching', device === 'touch'); this.device = device;
     const gap = Math.round(3 + spreadOf(me) * fovScale); if (gap !== this.gap) { this.gap = gap; this.cross.style.setProperty('--g', gap + 'px'); }
-    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && (me.aim < 0.45 || !!me.weapon.parts?.includes('dual')) && !me.sprinting && !me.mantle ? '1' : '0';
+    this.cross.style.opacity = me.alive && me.knife <= 0 && me.tossed <= 0 && (!gearHands(me) || (me.kit.gear === 'magnet' && me.active > 0)) && (me.slide <= 0 || me.kit.augments.includes('evasion')) && (me.aim < 0.45 || !!me.weapon.parts?.includes('dual')) && !me.sprinting && !me.mantle && !me.climb ? '1' : '0';
     const spare = me.spare[me.slot], bare = !me.weapon.magazine, low = !bare && me.ammo <= me.weapon.magazine * 0.27, text = bare ? me.weapon.name : me.reload > 0 ? 'Reloading' : me.ammo === 0 && spare === 0 ? 'Out of ammo' : me.weapon.name + (me.weapon.parts?.includes('dual') ? ' ×2' : ''), s = [me.ammo, spare, text, me.gear, me.kit.equipment].join('/'), B = this.btn;
     if (s !== this.shown) {
       this.shown = s; const rounds = (b: Element, i: Element) => { b.textContent = bare ? '' : String(me.ammo); b.className = low ? 'low' : ''; i.textContent = bare || spare === Infinity ? '' : String(spare); i.className = spare === 0 ? 'low' : ''; }, e = equipOf(me.kit.equipment), many = me.gear > 1 && me.gear < 9 ? `×${me.gear}` : '', slot = this.slots.children[0];
@@ -223,7 +223,7 @@ export class Hud {
     this.gearSlot(me, device); this.runMedals(dt); this.offers(me, match.phase === 'live', dt); if (this.keyed !== device) { this.keyed = device; [...this.slots.children].forEach((e, i) => { e.querySelector('kbd')!.textContent = device === 'mouse' ? 'GQ'[i] : device === 'pad' ? ['RB', 'LB'][i] : ''; }); }
     if (B) {
       B.reload.style.setProperty('--k', me.reload > 0 ? (1 - me.reload / (me.reloadAll || 1)).toFixed(2) : '0');
-      if (this.held !== !!me.cling) { this.held = !!me.cling; B.jump.innerHTML = actionIcon(this.held ? 'drop' : 'jump'); B.jump.setAttribute('aria-label', this.held ? 'Drop' : 'Jump'); B.jump.classList.toggle('drop', this.held); }
+      if (this.held !== (!!me.cling || me.climb > 0)) { this.held = !!me.cling || me.climb > 0; B.jump.innerHTML = actionIcon(this.held ? 'drop' : 'jump'); B.jump.setAttribute('aria-label', this.held ? 'Drop' : 'Jump'); B.jump.classList.toggle('drop', this.held); }
       // the knife button stays a moment longer than the enemy, so it can't vanish from under a thumb
       this.knifeT = match.phase === 'live' && match.knifeNear(me) ? 0.35 : this.knifeT - dt; B.knife.classList.toggle('near', me.alive && this.knifeT > 0);
     }
