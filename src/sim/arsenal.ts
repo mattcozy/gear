@@ -62,8 +62,8 @@ export const INTERMISSION: Weapon = {
   recoil: [[0.115, 0.012]], recoilLoop: 1, camo: 'issue',
 };
 /** An SMG in a square little box, empty before you have finished asking. The only gun light enough to carry two of. */
-export const STRGR: Weapon = {
-  id: 'strgr', name: 'STRGR', category: 'SMG', auto: true, silenced: false, damage: 25.5, headMultiplier: 1.5, range: 12, falloff: 0.05, minDamage: 0.67,
+export const Sub-STG: Weapon = {
+  id: 'strgr', name: 'Sub-STG', category: 'SMG', auto: true, silenced: false, damage: 25.5, headMultiplier: 1.5, range: 12, falloff: 0.05, minDamage: 0.67,
   magazine: 30, reserve: 120, interval: 0.068, reload: 1.5, reloadEmpty: 1.8, aimTime: 0.15, aimFov: 60, moveScale: 1.08, hipSpread: 0.026, hipSpreadMoving: 0.01, hipSpreadMax: 0.06, aimSpread: 0.006,
   recoil: [[0.0085, 0.001], [0.0078, -0.0018], [0.007, -0.003], [0.0064, -0.0014], [0.0058, 0.0022], [0.0054, 0.004], [0.005, 0.0032], [0.0048, -0.0008], [0.0048, -0.004], [0.0048, -0.0044], [0.0048, -0.0014], [0.0048, 0.0026], [0.0048, 0.0044]], recoilLoop: 8, camo: 'issue',
 };
@@ -111,4 +111,4 @@ export const LAST_WORD: Weapon = {
   magazine: 5, reserve: 20, interval: 0.36, reload: 2.5, aimTime: 0.17, aimFov: 56, moveScale: 1.03, hipSpread: 0.026, hipSpreadMoving: 0.012, hipSpreadMax: 0.06, aimSpread: 0.0016,
   recoil: [[0.046, 0.005], [0.046, -0.006]], recoilLoop: 2, camo: 'issue',
 };
-export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION, STRGR, TALLY, CORKSCREW, SLOWBURN, LANDLORD, SECOND_OPINION, EVICTION];
+export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION, Sub-STG, TALLY, CORKSCREW, SLOWBURN, LANDLORD, SECOND_OPINION, EVICTION];

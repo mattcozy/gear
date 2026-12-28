@@ -1,4 +1,4 @@
-// STRGR, built to Matt's sketch by overlay: a long flat-topped box with a square back, a round shroud and fat barrel ahead of it, a second small tube lying along the right of the top,
+// Sub-STG, built to Matt's sketch by overlay: a long flat-topped box with a square back, a round shroud and fat barrel ahead of it, a second small tube lying along the right of the top,
 // a low ramp with a tiny pair of prongs, and a small leaf sight that lies tilted until you aim.
 import { assemble, bared, Bench, coat, inks, brushed, type Ink, type Maker, type P2 } from './forge';
 

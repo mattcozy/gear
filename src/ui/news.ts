@@ -41,7 +41,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Every gun rebuilt, with camos to earn on each one.',
   ] },
   { date: 'December 26', title: 'Four new guns', lines: [
-    'Famas, AN-94, Intermission and STRGR, which you can carry one in each hand.',
+    'Famas, AN-94, Intermission and Sub-STG, which you can carry one in each hand.',
     'Attachments are earned with kills now.',
   ] },
   { date: 'December 25', title: 'Public matches and new GEAR', lines: [

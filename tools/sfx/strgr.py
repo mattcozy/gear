@@ -1,4 +1,4 @@
-"""STRGR: its shots, and two magazines being swapped at once. The same workshop as guns.py, on a small strip of its own. Run it in this folder, then
+"""Sub-STG: its shots, and two magazines being swapped at once. The same workshop as guns.py, on a small strip of its own. Run it in this folder, then
 ffmpeg -i strgr.wav -c:a aac -b:a 80k -movflags +faststart strgr.m4a, and put strgr.m4a and strgr.json in src/audio."""
 exec(open('sfx.py').read().split('# ---- guns')[0]); R=np.random.default_rng(61)
 click=lambda b,dec=.016,g=1.:metal(.14,b,10,dec)*g+punch(.14,260,120,.01,.012)*.35*g

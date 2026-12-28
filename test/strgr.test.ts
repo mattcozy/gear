@@ -13,7 +13,7 @@ const ONE = WEAPONS.strgr, TWO = withParts(ONE, ['dual']), rng = (s: number) => 
 function alone(gun = TWO, gear = 'boots', seed = 3) { const m = new Match(MAPS[0], rng(seed)), p = m.add('a', 0, false, kitOf([gun, PISTOL], 'frag', [], gear as never)); m.step(new Map()); let g = 0; while (!p.alive && g++ < 600) m.step(new Map()); go(m, p, 1); return { m, p }; }
 function go(m: Match, p: Player, secs: number, c: Partial<Command> = {}) { let shots = 0; for (let i = 0; i < Math.round(secs / TICK); i++) { m.step(new Map([[p.id, { ...idle(p.yaw, p.pitch), ...c }]])); shots += m.events.filter((e) => e.type === 'shot' && e.who === p.id).length; m.events = []; } return shots; }
 
-describe('STRGR', () => {
+describe('Sub-STG', () => {
   it('is an SMG, with its own attachments all earnable', () => { expect(PRIMARIES).toContain(ONE); expect(ONE.category).toBe('SMG'); expect(partsFor(ONE).length).toBeLessThanOrEqual(PART_KILLS.length); });
   it('only it can be carried as a pair', () => { for (const w of Object.values(WEAPONS)) expect(partsFor(w).some((p) => p.id === 'dual'), w.id).toBe(w === ONE); expect(cleanParts(PISTOL, ['dual'])).toEqual([]); });
 });
