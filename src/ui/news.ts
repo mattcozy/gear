@@ -78,7 +78,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
     'Xbox: if the browser refuses to start 3D graphics, the game now keeps trying and starts by itself. Your device always gets the newest version.',
     'Joining a friend from a slow device no longer gives up too early, and you hear at once when the host leaves. Playing many matches in a row uses less memory.',
     'Fixed: a friend could be left behind in the lobby when the host started, or stuck in a match that had ended. Leaving and coming straight back works too.',
-    'FAMAS: full auto, half rifle and half submachine gun. AN-94: the first two rounds of every burst leave together.',
+    'Famas: full auto, half rifle and half submachine gun. AN-94: the first two rounds of every burst leave together.',
     'Intermission: a fast sniper that hits hard. One hit kills, and it kicks like it.',
     'STRGR: a tiny full-auto. Earn Dual wield and carry one in each hand.',
     'New gloves and sleeves on every gun.',
