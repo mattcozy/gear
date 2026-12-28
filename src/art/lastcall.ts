@@ -7,8 +7,9 @@ import { skyDome } from './mujin_sky';
 import { LASTCALL } from '../sim/maps';
 import { TRAINED, train } from './lastcall_train';
 import { TOWNED, town } from './lastcall_town';
+import { ROOMED, rooms } from './lastcall_rooms';
 
-const SUN = new T.Vector3(-27, 62, 24), KNOWN = new Set(['edge', ...TRAINED, ...TOWNED]);
+const SUN = new T.Vector3(-27, 62, 24), KNOWN = new Set(['edge', ...TRAINED, ...TOWNED, ...ROOMED]);
 /** clear blue with a few fat summer clouds */
 function skyPicture(): T.CanvasTexture {
   const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h), n = noise(256, 3, 6, 57), f = noise(256, 11, 5, 23), s = SUN.clone().normalize(), g = (a: Float32Array, u: number, v: number) => a[(((v % 256) + 256) % 256 | 0) * 256 + (((u % 256) + 256) % 256 | 0)], top = [58, 118, 186], mid = [120, 172, 214], low = [206, 222, 226];
@@ -17,10 +18,12 @@ function skyPicture(): T.CanvasTexture {
 }
 export function lastcall(s: T.Scene) {
   const b = new Batch(), low = !(Q.level > 0); s.background = new T.Color('#b9d3e0'); s.fog = new T.FogExp2('#c4d8e2', 0.0026); s.add(skyDome(skyPicture()));
-  town(b); train(b);
+  town(b); train(b); rooms(b);
   // anything nobody has drawn shows as a plain block, so nothing solid is ever invisible
   for (const q of LASTCALL.solids) if (!KNOWN.has(q.kind)) b.add(K.concrete(), uvBox(q.w, q.h - Math.max(0, q.b ?? 0), q.d, 0.4), q.x, (q.h + Math.max(0, q.b ?? 0)) / 2, q.z, 0, q.r ?? 0);
   b.build(s);
   s.add(new T.HemisphereLight('#d3e4f4', '#b89f7c', low ? 2.2 : 1.7)); const l = new T.DirectionalLight('#fff0d2', Q.shadow ? 4.4 : 2.6); l.position.copy(SUN); s.add(l, l.target); if (Q.shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(Q.shadow); Object.assign(l.shadow.camera, { left: -36, right: 36, top: 26, bottom: -26, near: 5, far: 130 }); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.04; }
+  // four lamps that matter: two over the bar, one in Bella's kitchen and one over her tables. The day outside does the rest
+  for (const [c, k, d, x, y, z] of [['#ffc98c', 16, 13, 17, 2.6, -10.6], ['#ffb069', 15, 12, -16.6, 2.3, 6.5], ['#ffd29a', 13, 12, 19, 2.3, 0.6], ['#ffd6a0', 12, 12, -17, 2.4, 11.8]].slice(0, low ? 2 : 4) as [string, number, number, number, number, number][]) { const p = new T.PointLight(c, k, d, 1.4); p.position.set(x, y, z); s.add(p); }
   return { moving: [] as T.Object3D[], tick(_dt: number) {} };
 }
