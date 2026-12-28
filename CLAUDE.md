@@ -23,7 +23,7 @@ The goal is Alpha: Matt can easily host a match for friends, with a live player 
 - Features, content and design come first. No balance work yet. Gun feel, bot strength and map size stay as they are unless the brief says otherwise.
 
 ## Working here
-- Only exciting or important changes go at the top of `NEWS` in `src/ui/news.ts`: one or two short lines each, in a player's words. Small fixes stay out.
+- Only big, cool changes (a map, a mode, guns, a new look) go at the top of `NEWS` in `src/ui/news.ts`: one or two short lines each, in a player's words. Small fixes stay out.
 - Descriptions stand on their own: a gun's line never mentions another gun. Names say plainly what the thing does.
 - Match the code around you: compact TypeScript, few comments, everything drawn or generated in code.
 - Stay inside the files your brief gives you. If you need a change elsewhere, write it in your report instead.

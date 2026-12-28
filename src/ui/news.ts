@@ -1,4 +1,4 @@
-// "What's New?" and "Report a bug". Only what is exciting or important goes at the top of NEWS, in one or two short lines a player would use. Small fixes stay out.
+// "What's New?" and "Report a bug". Only big, cool changes go at the top of NEWS: a map, a mode, guns, a new look, in one or two short lines a player would use. Small fixes stay out.
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
@@ -11,11 +11,6 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
   ] },
   { date: 'December 28', title: 'Every mode in public matches', lines: [
     'Press Public match and pick Any mode, Team Deathmatch, Free-for-all, Lockout or Gun Ladder.',
-    'When the host leaves, the match carries on where it was.',
-  ] },
-  { date: 'December 28', title: 'Clearer Augments', lines: [
-    'Plainer names, so you know what each one does.',
-    'New: Resupply. Every second kill gives you back a piece of equipment.',
   ] },
   { date: 'December 27', title: 'New map: Last Call', lines: [
     'Harlow, the last normal town. Fight across a sunny station yard between The Rusty Tap and Bella Pizza, through the rail cars, or from the billboard up the ladder.',
@@ -28,21 +23,18 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
   ] },
   { date: 'December 27', title: 'Stronger guns, smoother movement', lines: [
     'Most guns need fewer hits, and every hit looks and sounds like one.',
-    'You start, stop, slide and climb the moment you ask.',
   ] },
   { date: 'December 27', title: 'New map: Junction', lines: [
     'A driverless train has stopped itself at the end of a quiet street. Run through it, or fight around it.',
   ] },
   { date: 'December 26', title: 'Seven new guns', lines: [
     'Swat 22, Pollo 9, BRN, Harrow 12, Series Burner, RSW PILA and Ricola.',
-    'New equipment: Smoke. New GEAR: Winch Glove, a hook that hauls you in.',
   ] },
   { date: 'December 26', title: 'Fifteen new camos', lines: [
     'Every gun rebuilt, with camos to earn on each one.',
   ] },
   { date: 'December 26', title: 'Four new guns', lines: [
     'Famas, AN-94, Intermission and Sub-STG, which you can carry one in each hand.',
-    'Attachments are earned with kills now.',
   ] },
   { date: 'December 25', title: 'Public matches and new GEAR', lines: [
     'Play against people you have never met.',
