@@ -8,7 +8,7 @@ import { OFFICE_GAPS, OFFICE_H, OFFICE_SOLIDS, OFFICE_SPAWNS, OFFICE_TARGETS } f
 import { RISE_MAP, ROOM, SUITE, SUITE_GAPS, WARD, WARD_GAPS } from './map_rise';
 import { MORE } from './spawn_more';
 import { MUJIN_RAW } from './map_mujin';
-import { JUNCTION_RAW } from './map_junction';
+import { LASTCALL_RAW } from './map_lastcall';
 import { BATH_GAPS, BATHS_SOLIDS, BATHS_SPAWNS, BATHS_TARGETS, ROOFS, ground as bathGround, inPool } from './map_baths';
 
 /** stops grenades leaving through a roof. Drawn by the map itself. */
@@ -40,9 +40,9 @@ export const OFFICE: GameMap = {
 /** open air between two roofed buildings, so it has no `gaps`: machines treat it as outdoors, and what falls still needs sky above it */
 export const RISE: GameMap = { ...RISE_MAP, solids: [...RISE_MAP.solids, ...roof(WARD.x, WARD.z, WARD.w, WARD.d, ROOM, WARD_GAPS), ...roof(SUITE.x, SUITE.z, SUITE.w, SUITE.d, ROOM, SUITE_GAPS)] };
 export const MUJIN: GameMap = MUJIN_RAW;
-export const JUNCTION: GameMap = JUNCTION_RAW;
+export const LASTCALL: GameMap = LASTCALL_RAW;
 export { STACK };
-export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN, JUNCTION];
+export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN, LASTCALL];
 // the places set by hand come first: `home` counts from the start of the list
 for (const m of MAPS) if (m.spawns.length < 40) m.spawns.push(...MORE[m.id].map(([x, y, z, yaw]) => ({ x, y, z, yaw })));
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;

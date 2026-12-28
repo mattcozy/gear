@@ -7,6 +7,8 @@ export interface Solid {
   r?: number;
   /** stops people but not bullets (rails, chain link) */
   soft?: boolean;
+  /** a ladder: you climb it from the side its own +z faces, and step off behind it at the top */
+  climb?: boolean;
   kind: string;
   color?: string;
   label?: string;

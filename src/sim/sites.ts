@@ -17,8 +17,7 @@ export const SITES: Record<string, { from: 0 | 1; at: [Site, Site] }> = {
   mayday: { from: 1, at: [S(-28.5, 0, -10.55, 2), S(-26.5, 0, 15.78, 2)] },
   rise: { from: 1, at: [S(-21, 0, -6.2, 2), S(5.5, 0, -20.5, 2)] },
   mujin: { from: 0, at: [S(2, 3.6, 27.8, 0), S(20.6, 3.6, 24.5, 3)] },
-  // A stands clear, facing the tracks; B is inside the pizzeria
-  junction: { from: 0, at: [S(14.5, 0, -11.4, 2), S(11.5, 0, 7.2, 2)] },
+  lastcall: { from: 0, at: [S(12.2, 0, -7, 1), S(23, 0, 4.3, 0)] },
 };
 export const LETTERS = ['A', 'B'] as const;
 
