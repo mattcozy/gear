@@ -120,15 +120,18 @@ export function jacketModel(): T.Group {
 }
 let cableM: T.Mesh | null = null;
 export const cable = () => (cableM ??= mesh(new T.CylinderGeometry(0.012, 0.012, 1, 6).rotateX(Math.PI / 2), glow('#c9c2b0', 0.9)));
-/** Teflon Knees: the spot on the floor, as big as you are. Four thin corners, a bar where the cover is and an arrow the way you will face. Two short posts by the bar show how high you will be, and read from far off. Unlit, dark edged, no glow */
+/** Teflon Knees: the spot on the floor, as big as you are. Four thin corners, a bar where the cover is and an arrow the way you will face. A thin frame stands on the bar as high as you will be: it is what you read from far off, where the floor is a sliver. The amber of the GEAR button, unlit, dark edged, no glow */
 export function coverMark(): T.Group {
   const g = new T.Group(), pos: number[] = [], col: number[] = [], tri = (p: number[], c: number) => { pos.push(...p); for (let i = 0; i < p.length / 3; i++) col.push(c, c, c); };
   // flat strips: first a wider dark one, then the light one just above it
-  const flat = (x0: number, z0: number, x1: number, z1: number, w: number) => { for (const [e, y, c] of [[0.022, 0, 0.03], [0, 0.006, 1]]) { const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, h = w / 2 + e, a = [x0 - ux * e - uz * h, y, z0 - uz * e + ux * h], b = [x1 + ux * e - uz * h, y, z1 + uz * e + ux * h], d = [x1 + ux * e + uz * h, y, z1 + uz * e - ux * h], f = [x0 - ux * e + uz * h, y, z0 - uz * e - ux * h]; tri([...a, ...b, ...d, ...a, ...d, ...f], c); } };
-  const R = 0.42, L = 0.17, W = 0.032; for (const x of [-1, 1]) { flat(x * R, R, x * (R - L), R, W); flat(x * R, R, x * R, R - L, W); flat(x * R, -R + 0.02, x * R, -R + L, W); flat(x * 0.02, -0.24, x * 0.2, -0.04, 0.05); } flat(-R, -R, R, -R, 0.06);
-  const mat = new T.MeshBasicMaterial({ vertexColors: true, color: '#d8f1ee', transparent: true, opacity: 0.95, depthWrite: false, side: T.DoubleSide, toneMapped: false }), geo = () => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return q; };
+  const flat = (x0: number, z0: number, x1: number, z1: number, w: number) => { for (const [e, y, c] of [[0.024, 0, 0.02], [0, 0.006, 1]]) { const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, h = w / 2 + e, a = [x0 - ux * e - uz * h, y, z0 - uz * e + ux * h], b = [x1 + ux * e - uz * h, y, z1 + uz * e + ux * h], d = [x1 + ux * e + uz * h, y, z1 + uz * e - ux * h], f = [x0 - ux * e + uz * h, y, z0 - uz * e - ux * h]; tri([...a, ...b, ...d, ...a, ...d, ...f], c); } };
+  const R = 0.42, F = -0.33, L = 0.18, W = 0.045; for (const x of [-1, 1]) { flat(x * R, R, x * (R - L), R, W); flat(x * R, R, x * R, R - L, W); flat(x * R, F, x * R, F + L, W); flat(x * 0.02, -0.17, x * 0.22, 0.05, 0.075); } flat(-R, F, R, F, 0.07);
+  const mat = new T.MeshBasicMaterial({ vertexColors: true, color: '#ffc04a', transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, depthWrite: false, side: T.DoubleSide, toneMapped: false }), geo = () => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return q; };
   const floor = new T.Mesh(geo(), mat); pos.length = col.length = 0;
   // a post is two crossed blades one metre tall, stretched to fit
-  for (const x of [-R, R]) for (const [e, c, k] of [[0.02, 0.03, 0], [0.011, 1, 0.004]]) for (const [ax, az] of [[1, 0], [0, 1]]) { const u = ax * e, v = az * e, z = -R + k; tri([x - u, 0, z - v, x + u, 0, z + v, x + u, 1, z + v, x - u, 0, z - v, x + u, 1, z + v, x - u, 1, z - v], c); }
-  const posts = new T.Mesh(geo(), mat); g.add(floor, posts); g.traverse((o) => { o.frustumCulled = false; o.renderOrder = 3; }); return g;
+  for (const x of [-R, R]) for (const [e, c, k] of [[0.03, 0.02, 0], [0.017, 1, 0.004]]) for (const [ax, az] of [[1, 0], [0, 1]]) { const u = ax * e, v = az * e, z = F + k; tri([x - u, 0, z - v, x + u, 0, z + v, x + u, 1, z + v, x - u, 0, z - v, x + u, 1, z + v, x - u, 1, z - v], c); }
+  const posts = new T.Mesh(geo(), mat); pos.length = col.length = 0;
+  // and the bar across their tops
+  for (const [e, c, k] of [[0.03, 0.02, 0], [0.017, 1, 0.004]]) { const X = R + e; tri([-X, -e, F + k, X, -e, F + k, X, e, F + k, -X, -e, F + k, X, e, F + k, -X, e, F + k], c); tri([-X, k, F - e, X, k, F - e, X, k, F + e, -X, k, F - e, X, k, F + e, -X, k, F + e], c); } const top = new T.Mesh(geo(), mat); top.position.y = 1;
+  g.add(floor, posts, top); g.traverse((o) => { o.frustumCulled = false; o.renderOrder = 3; }); return g;
 }

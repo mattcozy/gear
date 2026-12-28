@@ -39,7 +39,7 @@ export class Figure {
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
     if (p.climb) yaw = p.climbYaw; used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
     this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : p.rig >= 0 && p.kit.gear === 'ear' ? 1 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
-    this.speed += ((p.grounded ? sp : 0) - this.speed) * k(12);  this.fed += ((p.reload > 0 ? 0.8 : 0) - this.fed) * k(9);
+    this.speed += ((p.grounded && p.roll <= 0 ? sp : 0) - this.speed) * k(p.roll > 0 ? 30 : 12);  this.fed += ((p.reload > 0 ? 0.8 : 0) - this.fed) * k(9);
     // movement direction as seen by the body, so strafing legs cross properly
     const lx = p.vx * cos - p.vz * sin, lz = p.vx * sin + p.vz * cos; if (sp > 0.3) { this.mx += (lx / sp - this.mx) * k(12); this.mz += (lz / sp - this.mz) * k(12); }
     const stride = 0.55 + this.speed * 0.13; this.phase += (this.speed * dt * Math.PI) / (stride * 1.25);
@@ -94,7 +94,9 @@ export class Figure {
     }
     // whole-body turns: head over heels in a roll, leaning back when thrown or stuck to a wall
     const tip = (ax: number, az: number, angle: number, cy: number) => { const q = TURN.setFromAxisAngle(vec(ax, 0, az).normalize(), angle), c0 = vec(x, y + cy, z); for (const v of j) v.sub(c0).applyQuaternion(q).add(c0); this.gunPos.sub(c0).applyQuaternion(q).add(c0); this.gunQuat.premultiply(q); this.gun2Pos.sub(c0).applyQuaternion(q).add(c0); this.gun2Quat.premultiply(q); };
-    if (p.roll > 0) tip(p.slideZ, -p.slideX, rolled(1 - p.roll / p.rollAll, 0.8) * Math.PI * 2 * Math.max(1, Math.round((p.rollAll - GX.knees.time) / GX.knees.metre / GX.knees.turn)), 0.5); else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
+    // tucked up for it: chin down, knees and feet pulled in, nothing trailing
+    if (p.roll > 0) { const u = 1 - p.roll / p.rollAll, t = Math.min(1, u * 6, (1 - u) * 6), mid = vec(x, y + 0.5, z); for (const [i, a] of [[0, 0.22], [J.knL, 0.2], [J.knR, 0.2], [J.ftL, 0.42], [J.ftR, 0.42], [J.elL, 0.15], [J.elR, 0.15]]) j[i].lerp(mid, a * t); }
+    if (p.roll > 0) { tip(p.slideZ, -p.slideX, rolled(1 - p.roll / p.rollAll, 0.8) * Math.PI * 2 * Math.max(1, Math.round((p.rollAll - GX.knees.time) / GX.knees.metre / GX.knees.turn)), 0.5); /* whatever is lowest is what touches the floor */ const u = 1 - p.roll / p.rollAll, low = Math.min(...j.map((v) => v.y)), d = (y + 0.12 - low) * Math.min(1, u * 6, (1 - u) * 6); for (const v of j) v.y += d; this.gunPos.y += d; this.gun2Pos.y += d; } else if (p.shove > 0) tip(p.shoveZ, -p.shoveX, 0.5, 1); else if (p.cling && p.cling.y === 0) tip(p.cling.z, -p.cling.x, 0.42, 1.25);
   }
 }
 

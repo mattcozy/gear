@@ -73,10 +73,12 @@ export function wayTo(space: Space, p: Vec3, to: Vec3, r: number = MOVE.radius):
 const offView = (p: Player, c: Vec3) => Math.abs(wrap(Math.atan2(p.x - c.x, p.z - c.z) - p.yaw)), away = (p: Vec3, c: Vec3) => Math.hypot(c.x - p.x, c.z - p.z);
 /** you are already in it: crouch is just crouch, and nothing else is offered until you leave */
 const settled = (p: Player, c: Cover) => away(p, c) < K.home && Math.abs(p.y - c.y) < 0.6;
+/** can you see the mark? To be picked you see both ends of it. To keep it, any part will do */
+const seen = (p: Player, c: Cover, space: Space, all: boolean) => { const e = { x: p.x, y: p.y + MOVE.eye, z: p.z }, at = (o: number) => space.clear(e, { x: c.x + Math.cos(c.yaw) * o, y: c.y + 0.4, z: c.z - Math.sin(c.yaw) * o }); return all ? at(-0.3) && at(0.3) : at(0) || at(-0.4) || at(0.4); };
 /** still good? It holds on much longer than it takes to be picked, so it never flickers */
 function keeps(p: Player, c: Cover, space: Space) {
   if (Math.abs(wrap(c.yaw - p.yaw)) > K.turned) return false; if (settled(p, c)) return true; const l = away(p, c);
-  return l < K.lose && offView(p, c) < K.drop + K.close * clamp((4.5 - l) / 2, 0, 1) && wayTo(space, p, c) !== null;
+  return l < K.lose && offView(p, c) < K.drop + K.close * clamp((4.5 - l) / 2, 0, 1) && seen(p, c, space, false) && wayTo(space, p, c) !== null;
 }
 /** after every step: keep the one you have, or find the best near the middle of your view. `p.mark` counts from 1, and 0 is none */
 export function stepMark(p: Player, space: Space, on: boolean, covers: () => Cover[]) {
@@ -88,7 +90,7 @@ export function stepMark(p: Player, space: Space, on: boolean, covers: () => Cov
   }
   near.sort((a, b) => a[0] - b[0] || a[1] - b[1]); let best = Infinity;
   // a way with room to wander beats a tight one, which the next step could shut
-  for (const [score, i] of near) { if (score >= best) return; const b = wayTo(space, p, all[i], MOVE.radius + K.spare); if (b === null) continue; const s = score + Math.abs(b) * 0.12 + (lane(space, p, all[i], MOVE.radius + K.wide, b) ? 0 : K.tight); if (s < best) { best = s; p.mark = i + 1; } }
+  for (const [score, i] of near) { if (score >= best) return; if (!seen(p, all[i], space, true)) continue; const b = wayTo(space, p, all[i], MOVE.radius + K.spare); if (b === null) continue; const s = score + Math.abs(b) * 0.12 + (lane(space, p, all[i], MOVE.radius + K.wide, b) ? 0 : K.tight); if (s < best) { best = s; p.mark = i + 1; } }
 }
 /** the spot a slide would take you to right now */
 export const markOf = (p: Player, covers: () => Cover[]): Cover | null => { const c = p.mark > 0 ? covers()[p.mark - 1] : null; return c && (p.roll > 0 || !settled(p, c)) ? c : null; };

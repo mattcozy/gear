@@ -18,6 +18,7 @@ const flat = (solids: Solid[] = []): GameMap => ({ id: 't', name: 't', halfX: 60
 const make = (map: GameMap) => { const m = new Match(map, rng(7), rules), a = m.add('a', 0, false, KIT()), log: string[] = []; Object.assign(a, { protection: 0, active: 15, triggerHeld: false, fireHeld: false }); return { m, a, log }; }; type S = ReturnType<typeof make>;
 const step = (s: S, c: Partial<Command> = {}) => { s.a.active = Math.max(s.a.active, 5); s.m.step(new Map([[s.a.id, { ...idle(s.a.yaw, 0), ...c }]])); for (const e of s.m.events) s.log.push(e.type === 'move' ? e.what : e.type); s.m.events = []; };
 const put = (s: S, x: number, y: number, z: number, yaw: number) => { s.m.respawn(s.a); Object.assign(s.a, { x, y, z, yaw, active: 15, power: 0, protection: 0, triggerHeld: false, fireHeld: false, jumpHeld: false }); s.log.length = 0; step(s); step(s); };
+const inSight = (s: S, c: { x: number; y: number; z: number; yaw: number }) => [-0.4, 0, 0.4].some((o) => s.m.space.clear({ x: s.a.x, y: s.a.y + MOVE.eye, z: s.a.z }, { x: c.x + Math.cos(c.yaw) * o, y: c.y + 0.4, z: c.z - Math.sin(c.yaw) * o }));
 const LOW: Solid = { x: 0, z: -6, w: 3, d: 0.6, h: 1.2, kind: 'barrier' }, TALL: Solid = { x: 0, z: -6, w: 3, d: 0.6, h: 3, kind: 'wall' };
 
 describe('Teflon Knees', () => {
@@ -57,18 +58,18 @@ describe('Teflon Knees', () => {
     for (const c of all) expect(space.blocked(c.x, c.y, c.z, c.low ? MOVE.crouchHeight : MOVE.height), `${id} ${c.x} ${c.z}`).toBe(false);
     for (let k = 0; k < 200; k++) {
       const q = nav.nodes[Math.floor(R() * nav.nodes.length)], y = space.floor(q.x, q.y, q.z); for (let i = 0; i < 8; i++) {
-        const yaw = wrap((i * Math.PI) / 4); put(s, q.x, y, q.z, yaw); const mark = s.a.mark, at = s.m.markOf(s.a), far = space.ray({ x: q.x, y: y + 0.9, z: q.z }, { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }).t > 3; n++; if (far) open++; if (!at) continue; got++; if (far) openGot++;
+        const yaw = wrap((i * Math.PI) / 4); put(s, q.x, y, q.z, yaw); const mark = s.a.mark, at = s.m.markOf(s.a); if (at) expect(inSight(s, at)).toBe(true); const far = space.ray({ x: q.x, y: y + 0.9, z: q.z }, { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }).t > 3; n++; if (far) open++; if (!at) continue; got++; if (far) openGot++;
         // same input, same spot
         s.a.mark = 0; step(s); expect(s.a.mark).toBe(mark);
         const x0 = s.a.x, z0 = s.a.z;
-        // a metre's walk in any direction, swaying ten degrees. It may only change when the way is shut, or you end up next to it
-        const dir = (k + i) % 4; walks++; for (let t = 0; t < 40 && Math.hypot(s.a.x - x0, s.a.z - z0) < 1; t++) { step(s, { yaw: yaw + Math.sin(t / 5) * 0.175, forward: dir === 0 ? 1 : dir === 1 ? -1 : 0, right: dir === 2 ? 1 : dir === 3 ? -1 : 0 }); if (s.a.mark !== mark) { if (s.a.grounded && Math.abs(s.a.y - y) < 0.1 && wayTo(space, s.a, all[mark - 1]) !== null) changed++; else lost++; break; } }
+        // a metre's walk in any direction, swaying ten degrees. It may only change when the way is shut, it goes out of sight behind something, or you end up next to it
+        const dir = (k + i) % 4; walks++; for (let t = 0; t < 40 && Math.hypot(s.a.x - x0, s.a.z - z0) < 1; t++) { step(s, { yaw: yaw + Math.sin(t / 5) * 0.175, forward: dir === 0 ? 1 : dir === 1 ? -1 : 0, right: dir === 2 ? 1 : dir === 3 ? -1 : 0 }); if (s.a.mark !== mark) { if (s.a.grounded && Math.abs(s.a.y - y) < 0.1 && wayTo(space, s.a, all[mark - 1]) !== null && inSight(s, all[mark - 1])) changed++; else lost++; break; } }
         // the roll
         put(s, q.x, y, q.z, yaw); expect(s.a.mark).toBe(mark); step(s, { yaw, crouch: true }); expect(s.a.roll).toBeGreaterThan(0); let t = 0; while (s.a.roll > 0 && t++ < 120) { step(s, { yaw }); if (space.blocked(s.a.x, s.a.y, s.a.z, s.a.height, MOVE.step, MOVE.radius - 0.02)) throw new Error(`${id}: inside something at ${s.a.x} ${s.a.y} ${s.a.z} h ${s.a.height} left ${s.a.roll}, from ${q.x} ${y} ${q.z} to ${JSON.stringify(at)}: ${JSON.stringify(space.solids.filter((b) => s.a.y < b.h - MOVE.step && s.a.y + s.a.height > b.bottom && Math.hypot(b.x - s.a.x, b.z - s.a.z) < 1.5))}`); }
         worst = Math.max(worst, Math.hypot(s.a.x - at.x, s.a.y - at.y, s.a.z - at.z)); expect(s.a.crouching).toBe(at.low); const shots = s.a.shotsFired; let w = 0; while (s.a.shotsFired === shots && w++ < 30) step(s, { yaw, fire: true }); slowest = Math.max(slowest, w * TICK); expect(Math.hypot(s.a.x - at.x, s.a.z - at.z)).toBeLessThan(0.01);
       }
     }
-    report.push(`${id.padEnd(9)} spots ${all.length}, offered ${((100 * got) / n).toFixed(0)}%, ${((100 * openGot) / open).toFixed(0)}% when not facing a wall within 3 m; changed on a walk ${changed} of ${walks} (way shut: ${lost}); worst landing ${worst.toFixed(4)} m; first shot ${slowest.toFixed(3)} s`); console.log(report[report.length - 1]);
+    report.push(`${id.padEnd(9)} spots ${all.length}, offered ${((100 * got) / n).toFixed(0)}%, ${((100 * openGot) / open).toFixed(0)}% when not facing a wall within 3 m; changed on a walk ${changed} of ${walks} (way shut or out of sight: ${lost}); worst landing ${worst.toFixed(4)} m; first shot ${slowest.toFixed(3)} s`); console.log(report[report.length - 1]);
     expect(worst).toBeLessThan(0.15); expect(slowest).toBeLessThanOrEqual(0.1); expect(changed / walks).toBeLessThan(0.005); expect(openGot / open).toBeGreaterThan(0.55);
   });
 });
