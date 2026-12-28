@@ -19,7 +19,8 @@ export const SITES: Record<string, { from: 0 | 1; at: [Site, Site] }> = {
   mujin: { from: 0, at: [S(2, 3.6, 27.8, 0), S(20.6, 3.6, 24.5, 3)] },
   // A stands clear, facing the tracks; B is inside the pizzeria
   junction: { from: 0, at: [S(14.5, 0, -11.4, 2), S(11.5, 0, 7.2, 2)] },
-  lastcall: { from: 0, at: [S(12.2, 0, -7, 1), S(23, 0, 4.3, 0)] },
+  // both are in the bar: A under the pictures on the long wall, B beside the kegs by the low door
+  lastcall: { from: 0, at: [S(22.3, 0, -14.46, 2), S(14.4, 0, 4.46, 0)] },
 };
 export const LETTERS = ['A', 'B'] as const;
 

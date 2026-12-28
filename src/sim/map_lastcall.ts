@@ -84,6 +84,8 @@ const F = FREIGHT;
 /** white machines racked across both ends of the boxcar */
 export const RACKS = 3.9;
 const freight: Solid[] = [
+  // no room to crouch on top of the crate
+  on(-2.95, -0.72, 1.6, 1.3, F.in, 'edge', { b: DECK + 1.3, soft: true }),
   ...[-1, 1].map((s) => S(s * (F.l / 2 + RACKS) / 2 - (F.l / 2 - RACKS) / 2, s * (F.l / 2 + RACKS) / 2 + (F.l / 2 - RACKS) / 2, -F.w / 2 + 0.12, F.w / 2 - 0.12, F.in, 'machine', { b: DECK })),
   S(-F.l / 2, F.l / 2, -F.w / 2, F.w / 2, DECK, 'boxdeck'), ...[-1, 1].flatMap((s) => side(-F.l / 2, F.l / 2, [[-F.door, F.door]], F.in, 'box', (p, q) => S(p, q, s * (F.w / 2 - 0.06) - 0.06, s * (F.w / 2 - 0.06) + 0.06, 0, ''))), ...[-1, 1].map((s) => S(s * (F.l / 2 - 0.06) - 0.06, s * (F.l / 2 - 0.06) + 0.06, -F.w / 2 + 0.12, F.w / 2 - 0.12, F.in, 'box', { b: DECK })),
   S(-F.l / 2, F.l / 2, -F.w / 2, F.w / 2, F.top, 'boxroof', { b: F.in }), lid(-F.l / 2 - 0.1, F.l / 2 + 0.1, -F.w / 2 - 0.1, F.w / 2 + 0.1, F.top), ...[-1, 1].flatMap((s) => [0, 1].map((i) => S(-F.door + 0.05, F.door - 0.05, s * (F.w / 2 + 0.18 + 0.36 * (1 - i)) - 0.18, s * (F.w / 2 + 0.18 + 0.36 * (1 - i)) + 0.18, 0.3 * (i + 1), 'boxstep'))),

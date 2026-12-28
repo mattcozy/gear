@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'New map: Last Call', lines: [
+    'Harlow is the last normal town: a sunny station yard with The Rusty Tap on one side and Bella Pizza on the other. Something new has started to be put in.',
+    'There is a real ladder. Walk into it to climb, look down to go down, jump to let go. It takes you up to the billboard, where you see the whole yard and the whole yard sees you.',
+    'Run straight through the passenger car or the boxcar. Vault the counters, or shoot over them.',
+    'Junction stays, as the next town up the same line. Look for the signs in each that mention the other.',
+  ] },
   { date: 'December 27', title: 'Junction, cleared out', lines: [
     'Three plain ways across: the top street, straight between the two rail cars, and the bottom street. Parked cars, fences, bins and crates are gone.',
     'Outdoors there are now twelve pieces of cover, small enough to learn by heart. The rooms are open too: walk in one side and out of the other.',
