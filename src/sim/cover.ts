@@ -25,7 +25,9 @@ function search(space: Space, X: number, Z: number, fall: number): Cover[] {
   const add = (x: number, z: number, y: number, nx: number, nz: number) => {
     if (Math.abs(x) > X || Math.abs(z) > Z || y <= fall || space.blocked(x, y, z, MOVE.crouchHeight)) return; const yaw = Math.atan2(nx, nz), key = `${Math.floor(x)},${Math.floor(z)}`;
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (cells.get(`${Math.floor(x) + i},${Math.floor(z) + j}`)?.some((c) => Math.hypot(c.x - x, c.z - z) < K.apart && Math.abs(c.y - y) < 0.5 && Math.abs(wrap(c.yaw - yaw)) < 0.5)) return;
-    const low = hides(space, about(x, z), x, y, z, nx, nz); if (low === null) return; const c = { x, y, z, yaw, low }; out.push(c); const l = cells.get(key); if (l) l.push(c); else cells.set(key, [c]);
+    const low = hides(space, about(x, z), x, y, z, nx, nz); if (low === null) return; const c = { x, y, z, yaw, low }, X1 = x + nx * K.off, Z1 = z + nz * K.off;
+    // on your feet, half a pace back from the wall if it works as well there: nose to the wall, the gun has to drop
+    if (!low && !space.blocked(X1, y, Z1, MOVE.height) && Math.abs(space.floor(X1, y, Z1) - y) < 0.01 && hides(space, about(X1, Z1), X1, y, Z1, nx, nz) === false) { c.x = X1; c.z = Z1; } out.push(c); const l = cells.get(key); if (l) l.push(c); else cells.set(key, [c]);
   };
   for (const s of space.solids) {
     if (s.soft || s.climb) continue;
@@ -62,7 +64,7 @@ function hides(space: Space, among: Entry[], x: number, y: number, z: number, nx
 export const under = (space: Space, x: number, y: number, z: number) => space.floor(x, y, z, MOVE.step, MOVE.radius);
 /** a way there that a tucked-up body fits through, all of it. `r` is how wide, `bend` how far it bows out to the side: 0 is dead straight */
 export function lane(space: Space, p: Vec3, to: Vec3, r: number = MOVE.radius, bend = 0): boolean {
-  const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.ceil((l + Math.abs(bend)) / 0.2)); let y = p.y;
+  const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.ceil((l + Math.abs(bend)) / 0.1)); let y = p.y;
   for (let i = 1; i <= n; i++) { const s = i / n, o = (bend * 2 * s * (1 - s)) / l, x = p.x + dx * s - dz * o, z = p.z + dz * s + dx * o, f = under(space, x, y, z); if (Math.abs(f - y) > MOVE.step + 0.01) return false; y = f; if (space.blocked(x, y, z, MOVE.slideHeight, MOVE.step, Math.min(r, MOVE.radius + (l * Math.min(i, n - i)) / n))) return false; }
   return Math.abs(y - to.y) < 0.05;
 }

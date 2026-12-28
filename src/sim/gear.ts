@@ -112,7 +112,9 @@ export function startRoll(p: Player, to: Cover, space: Space): boolean {
 export const rolled = (u: number, push: number) => u * u * (3 - 2 * u) + push * u * (1 - u) * (1 - u);
 /** one tick of it. Measured back from the spot, so it can only end there. Something put up in the way since stops you short. True when it is over */
 export function stepRoll(p: Player, to: Cover, dt: number, space: Space): boolean {
-  p.roll -= dt; const end = p.roll <= dt * 0.01, s = end ? 1 : rolled(1 - p.roll / p.rollAll, p.rollPush), left = p.rollFar * (1 - s), o = p.rollBend * 2 * s * (1 - s), x = to.x - p.slideX * left - p.slideZ * o, z = to.z - p.slideZ * left + p.slideX * o, y = under(space, x, p.y, z); p.sprinting = false; p.sprintOut = 0; p.grounded = true; p.airTime = 0; p.vy = 0;
+  p.roll -= dt; const end = p.roll <= dt * 0.01, s = end ? 1 : rolled(1 - p.roll / p.rollAll, p.rollPush), left = p.rollFar * (1 - s), o = p.rollBend * 2 * s * (1 - s), x = to.x - p.slideX * left - p.slideZ * o, z = to.z - p.slideZ * left + p.slideX * o, X = p.x, Z = p.z; let y = p.y;
+  // the floor in short steps, as it was when the way was checked, and never down while a hip is still over the edge
+  for (let i = 1; i <= 4; i++) { const a = X + ((x - X) * i) / 4, b = Z + ((z - Z) * i) / 4, f = under(space, a, y, b); if (f >= y || !space.blocked(a, f, b, MOVE.slideHeight)) y = f; /* the foot of a slope a hair too high to step on to from here: over it, as the check went */ if (space.blocked(a, y, b, MOVE.slideHeight)) { const up = under(space, a, y + 0.4, b); if (!space.blocked(a, up, b, MOVE.slideHeight)) y = up; } } if (end) y = to.y; p.sprinting = false; p.sprintOut = 0; p.grounded = true; p.airTime = 0; p.vy = 0;
   if (space.inExtra(x, y, z, MOVE.slideHeight)) { p.roll = p.vx = p.vz = 0; p.mark = 0; return true; }
   p.vx = (x - p.x) / dt; p.vz = (z - p.z) / dt; p.x = x; p.y = y; p.z = z; if (!end) return false; p.roll = p.vx = p.vz = 0; p.crouching = to.low; return true;
 }
