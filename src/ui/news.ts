@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 27', title: 'Junction, cleared out', lines: [
+    'Three plain ways across: the top street, straight between the two rail cars, and the bottom street. Parked cars, fences, bins and crates are gone.',
+    'Outdoors there are now twelve pieces of cover, small enough to learn by heart. The rooms are open too: walk in one side and out of the other.',
+  ] },
   { date: 'December 27', title: 'New mode: Gun Ladder', lines: [
     'Everyone for themselves, up to eight. Every kill puts the next gun in your hands at once, with a full magazine.',
     'Eighteen steps, the same for everyone: SMGs and rifles first, the Ricola second to last, and a knife at the top. The first knife kill there wins.',
