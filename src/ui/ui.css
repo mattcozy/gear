@@ -222,3 +222,7 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 
 @media (max-height: 520px) { #ui .way { min-height: 0; padding: .5rem .8rem .6rem; } .home .left > .ways { height: 100%; grid-auto-rows: 1fr; } .way b { font-size: 1.625rem; } .way span { font-size: 1.0625rem; } }
 @media (orientation: portrait) and (max-width: 820px) { #ui .way { min-height: 6.25rem; padding: .7rem 1rem .8rem; } .way b { font-size: 2rem; } }
+/* ten maps on the smallest screens */
+@media (max-height: 520px) and (max-width: 760px) { #ui .map-pick span { font-size: 1rem; padding-inline: .35rem; } }
+@media (orientation: portrait) and (max-width: 820px) and (max-height: 720px) { .map-pick img { height: clamp(1.9rem, (100dvh - 29.5rem) / 5, 6.5rem); } }
+@media (orientation: portrait) and (max-width: 820px) and (max-height: 600px) { .map-about { display: none; } }

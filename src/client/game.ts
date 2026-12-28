@@ -414,6 +414,7 @@ function drawThings(dt: number) {
 function draw(dt: number, lookX: number, lookY: number) {
   const f = paused && !net ? 1 : pace.f; eyes.ease(dt); const E = eyes.at(me, f), { x, y, z, eye } = E, speed = Math.hypot(me.vx, me.vz);
   shake *= Math.exp(-dt * 9); hurt = Math.max(0, hurt - dt * 1.9); const j = () => (Math.random() - 0.5) * shake * 0.006;
+  if (gm.id === 'lastcall' && playing && !paused) sound.town(dt);
   // footsteps, yours and theirs
   if (me.alive && me.grounded && me.slide <= 0 && me.roll <= 0 && !paused) { stepped += speed * dt; if (stepped > (me.sprinting ? 2.35 : 1.75)) { stepped = 0; if (gm.wet?.(me.x, me.z)) { sound.splash(me.sprinting); splash(me); } else if (!me.crouching) sound.step(me.sprinting, decks(me.y)); } }
   const a = aimOf(me), dead = me.alive ? 0 : Math.min(1, deathT * 3.2);

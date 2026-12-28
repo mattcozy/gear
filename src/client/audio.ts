@@ -19,6 +19,8 @@ import lock from '../audio/lock.json';
 import ladder from '../audio/ladder.json';
 import ladderUrl from '../audio/ladder.m4a?url';
 import lockUrl from '../audio/lock.m4a?url';
+import townTakes from '../audio/town.json';
+import townUrl from '../audio/town.m4a?url';
 import blows from '../audio/hits.json';
 import blowsUrl from '../audio/hits.m4a?url';
 import { fetchTape, openTape } from './tape';
@@ -60,10 +62,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder, townTakes] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl, townUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder', 'town'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
@@ -75,6 +77,8 @@ function thump(o: Out | null, from: number, to: number, long: number, gain: numb
 /** air through a gap: noise round one pitch, `swell` of the way to its loudest */
 function hush_(o: Out | null, pitch: number, q: number, long: number, gain: number, swell = 0.03, when = 0) { if (!o || !ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = o.t + when; s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + long * swell + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + long); s.connect(f).connect(g).connect(o.node); s.start(t, Math.random() * 0.6); s.stop(t + long + 0.02); }
 interface How { /** take the edge off: nothing above this many hertz */ soft?: number; when?: number; rate?: number; wander?: number; cut?: number }
+/** Last Call's mower two streets off, Bella's oven, the neon over the back bar, and the box beside the turntable */
+const TOWN = [{ name: 'tn_mower', at: { x: 24, y: 3, z: 38 }, reach: 85, gain: 0.2, every: 2.5 }, { name: 'tn_oven', at: { x: -17.8, y: 1.2, z: 6.8 }, reach: 11, gain: 0.4, every: 2.5 }, { name: 'tn_neon', at: { x: 17, y: 3, z: -6.5 }, reach: 8, gain: 0.16, every: 2.5 }, { name: 'tn_works', at: { x: -5.9, y: 1, z: -0.5 }, reach: 15, gain: 0.34, every: 3.5 }], townT = [0, 0.6, 1.1, 1.7]; let birdT = 1;
 /** play one take, never the same one twice running, at a slightly different speed each time */
 function hit(o: Out | null, name: string, gain = 1, { when = 0, rate = 1, wander = 0.04, cut = 0, soft = 0 }: How = {}) {
   const k = Math.max(0, REELS.findIndex((r) => r[name])), tape = tapes[k], shift = shifts[k]; if (!o || !tape || !ac) return; const all = REELS[k][name]; if (!all) return; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === last[name]) i = (i + 1) % all.length; last[name] = i;
@@ -147,6 +151,8 @@ export const sound = {
   step(run: boolean, metal: boolean, at?: Vec3, mate = false) { hit(near(at, run ? 24 : 12, 0.05), metal ? 'stepmetal' : 'step', (run ? 1 : 0.5) * (!at ? 0.17 : mate ? 0.13 : 0.4) * (metal ? 0.6 : 1), { wander: 0.13, rate: run ? 0.94 : 0.88, soft: !at || mate ? 1100 : 1700 }); },
   splash(run: boolean, at?: Vec3) { hit(near(at, run ? 28 : 16, 0.1), 'splash', run ? 0.75 : 0.42, { wander: 0.1 }); },
   jump(at?: Vec3) { hit(near(at, 14, 0.02), 'jump', 0.6, { wander: 0.08 }); }, land(hard: boolean, at?: Vec3) { hit(near(at, hard ? 30 : 20, 0.06), hard ? 'hardland' : 'land', hard ? 0.95 : 0.6, { wander: 0.06 }); },
+  /** Last Call: what the town sounds like when nobody is shooting. Each one that holds is laid half over the last */
+  town(dt: number) { TOWN.forEach((s, i) => { if ((townT[i] -= dt) > 0) return; townT[i] = s.every; hit(near(s.at, s.reach, 0.04), s.name, s.gain, { wander: 0 }); }); if ((birdT -= dt) <= 0) { birdT = 2.5 + Math.random() * 6; const a = Math.random() * 6.28; hit(near({ x: Math.cos(a) * 16, y: 9, z: Math.sin(a) * 20 }, 60, 0.2), 'tn_bird', 0.16 + Math.random() * 0.12, { wander: 0.08 }); } },
   slide(at?: Vec3) { hit(near(at, 24, 0.05), 'slide', 0.75, { wander: 0.06 }); }, mantle(at?: Vec3) { hit(near(at, 16, 0.04), 'mantle', 0.7); }, roll(at?: Vec3) { hit(near(at, 24, 0.05), 'roll', 0.85); }, winded() { hit(near(undefined, 1, 0), 'winded', 0.9); },
 
   /** the clicks land with the hands: `total` is how long the reload takes */
