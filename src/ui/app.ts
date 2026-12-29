@@ -114,7 +114,7 @@ function statsTab() {
 }
 function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
-  return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.')), ...dressing(O.id, draw)], foot: playFoot() });
+  return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('p', { class: 'op-about' }, h('b', {}, `${O.name}, ${O.role}. `), O.about), ...dressing(O.id, draw)], foot: playFoot() });
 }
 function casesPage() { back = () => go('menu', 'play'); const c = casesTab(draw); return frame({ cls: 'cases', left: c.left, right: c.right, foot: playFoot() }); }
 function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'play'); }; const e = editor(draw), f = frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); if (at.slot === 'augments' && !narrow()) f.querySelector('.stage')!.append(pins(draw)); return f; }
