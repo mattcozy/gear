@@ -2,6 +2,7 @@
 // Tokens are never bought. They are worked out from the points in the save, so they can't be lost or counted twice, and every case opened is written down per device.
 import { DROPS } from './weapons';
 import type { Save } from './levels';
+import { dailyTokens } from './daily';
 
 /** how rare, named for how far a machine mind has come: the share of cases that land on each, while it still has something you don't own */
 export const TIERS = [
@@ -49,10 +50,10 @@ export const ITEMS: Item[] = [
 export const itemOf = (id: string) => ITEMS.find((i) => i.id === id);
 
 /* ---------- Crypto Tokens ---------- */
-/** everyone starts with 2,500, then a token for every ten points scored after that, and a case for 500: about one case every two matches. A duplicate hands back 250 */
+/** everyone starts with 2,500, then a token for every ten points scored after that, plus daily challenges and the login streak (src/sim/daily.ts), and a case for 500: about one case every two matches. A duplicate hands back 250 */
 export const TOKENS = { start: 2500, points: 10, price: 500, /** handed back for a duplicate */ back: 250 } as const;
 const after = (s: Save, k: string) => s.since[k] ?? { p: 0, c: 0 };
-export const earnedTokens = (s: Save) => TOKENS.start + Math.floor(Object.entries(s.by).reduce((a, [k, e]) => a + Math.max(0, e.p - after(s, k).p), 0) / TOKENS.points) + Object.values(s.dupes).reduce((a, n) => a + n, 0) * TOKENS.back + Object.values(s.gifts).reduce((a, n) => a + n, 0);
+export const earnedTokens = (s: Save) => TOKENS.start + Math.floor(Object.entries(s.by).reduce((a, [k, e]) => a + Math.max(0, e.p - after(s, k).p), 0) / TOKENS.points) + Object.values(s.dupes).reduce((a, n) => a + n, 0) * TOKENS.back + Object.values(s.gifts).reduce((a, n) => a + n, 0) + dailyTokens(s.daily ?? {});
 export const opened = (s: Save) => Object.values(s.cases).reduce((a, n) => a + n, 0);
 const spent = (s: Save) => Object.entries(s.cases).reduce((a, [k, n]) => a + Math.max(0, n - after(s, k).c), 0) * TOKENS.price;
 /** what you can spend now. Two devices opening cases while apart can only ever bring this to zero */

@@ -35,7 +35,9 @@ import { newsBody, reportBody, unread } from './news';
 import { casesTab, dressing, nameColours, whenWorn } from './cases';
 import { PICS } from './pics';
 import { canOpen, worn } from '../sim/cases';
-import { progress } from '../client/progress';
+import { dailyMatch, progress } from '../client/progress';
+import { dailyChip, greet } from './daily';
+import type { Challenge } from '../sim/daily';
 import { paintName } from '../client/tint';
 
 type Tab = 'play' | 'loadouts' | 'operator' | 'cases' | 'stats';
@@ -46,7 +48,7 @@ const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;
 let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, invite = '', titleT = 0, back: () => void = () => {}, listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
 
-const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; shut(); at.left = ''; draw(); };
+const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; shut(); at.left = ''; draw(); if (s === 'menu' && !topSheet()) greet(() => { if (screen === 'menu') draw(); }); };
 
 /* ---------- pieces ---------- */
 function range(label: string, k: 'fov' | 'sens' | 'volume' | 'music', min: number, max: number, step: number, note = '') {
@@ -106,7 +108,7 @@ const join = (code: string) => { last = null; room.join(code, online.card()); };
 function playTab() {
   back = () => go('title');
   const way = (k: string, label: string, note: string, f: () => void, first = false) => h('button', { class: 'way ' + k, 'data-k': k, 'data-first': first, onclick: tap(f) }, h('b', {}, label), h('span', {}, note));
-  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate))], right: [extras(), online.countEl()] });
+  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate))], right: [dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '0%'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -128,16 +130,18 @@ const partName = (k: string) => { const [g, p] = k.split(':'); return `${partOf(
 const tell = (g: Gain) => { if (g.fresh.length && game.state().match.phase === 'live') game.unlocked(partName(g.fresh[0])); return g; };
 let gain: Gain | null = null, bankT = 0, risen = false;
 /** how the last match went. Shown on its own after bots, and at the top of the lobby with friends */
-let last: { word: string; score: string; kills: number; deaths: number; points: number; parts: string[]; tokens?: number } | null = null;
+let last: { word: string; score: string; kills: number; deaths: number; points: number; parts: string[]; tokens?: number; /** daily challenges this match finished, and every token they and the login bonus paid */ daily?: { paid: number; done: Challenge[] } | null } | null = null;
 const rest = (): Screen => (last && room.status === 'off' ? 'results' : 'lobby');
 /** after a match: a new level is shown first */
 const home = () => { /* "leave this match?" means nothing once it is over */ closeSheets('.ask'); const up = risen; risen = false; if (up) void cue('level'); go(up ? 'rank' : rest()); };
 const wear = (key: string) => { const [id, c] = key.split(':'); for (const l of profile.loadouts) { if (l.primary === id) l.camo1 = c as Camo; if (l.secondary === id) l.camo2 = c as Camo; } saveProfile(); };
 const host: career.Host = { tap, modal, redraw: () => draw(), gun: wear, picks: () => { gain = null; career.begin(active().primary); go('rank'); } };
 function rankPage() { const done = () => (lobby ? go(rest()) : go('menu', 'stats')); back = done; const [a, b] = career.page(host, gain, done); return frame({ cls: 'ranking', title: gain ? 'New level' : 'Pick a camo', left: a, right: b }); }
+/** daily challenges the last match finished */
+const dailyDone = (d?: { paid: number; done: Challenge[] } | null) => (d?.done.length ? h('div', { class: 'panel daily-done' }, h('h3', {}, d.done.length === 1 ? 'Daily challenge done' : 'Daily challenges done'), ...d.done.map((c) => h('p', {}, h('span', {}, c.text), h('b', {}, `+${c.pay}`)))) : null);
 function resultsScreen() {
   const R = last!, home = () => { lobby = null; last = null; go('menu', 'play'); }, n = (v: number, l: string) => h('div', { class: 'big' }, h('b', {}, v.toLocaleString('en-US')), h('span', {}, l)); back = home;
-  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.tokens ? h('button', { class: 'tokens-won', 'data-k': 'cases', onclick: tap(() => { lobby = null; last = null; go('menu', 'cases'); }) }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, `+${R.tokens.toLocaleString('en-US')} Crypto Tokens`), h('small', {}, canOpen(progress()) ? 'A GEAR Case is ready to open' : 'See GEAR Cases')) : null, R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
+  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.tokens ? h('button', { class: 'tokens-won', 'data-k': 'cases', onclick: tap(() => { lobby = null; last = null; go('menu', 'cases'); }) }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, `+${R.tokens.toLocaleString('en-US')} Crypto Tokens`), h('small', {}, canOpen(progress()) ? 'A GEAR Case is ready to open' : 'See GEAR Cases')) : null, dailyDone(R.daily), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
@@ -151,11 +155,11 @@ const carrying = (b: HTMLElement) => { const m = mini(active(), 'primary'); if (
 /** public play: the search, then the pause between matches. Leaving is one press, and the next match starts by itself */
 function publicScreen() {
   back = leaveLobby; listKey = ''; const away = online.searching(); listEl = away || !room.list.length ? null : h('div', { class: 'teams' });
-  return frame({ cls: away ? 'home' : 'in-lobby in-public', title: 'Public match', out: away ? 'Cancel' : 'Leave', left: [last && !away ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, ...online.between((id) => PICS[id]), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)))], right: listEl ? [listEl] : [] });
+  return frame({ cls: away ? 'home' : 'in-lobby in-public', title: 'Public match', out: away ? 'Cancel' : 'Leave', left: [last && !away ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, last && !away ? dailyDone(last.daily) : null, ...online.between((id) => PICS[id]), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)))], right: listEl ? [listEl] : [] });
 }
 function lobbyScreen() {
   if (room.pub) return publicScreen(); back = leaveLobby; listKey = ''; listEl = h('div', { class: 'teams' }); const guest = online.guest(), G = guest ? room.setup ?? S : S, boss = room.list.find((g) => g.host)?.name ?? 'the host';
-  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, G.mode === 'ladder' ? null : carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && !solo(G.mode) ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
+  return frame({ cls: 'in-lobby', title: 'Private match', out: 'Leave', left: [last ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, last ? dailyDone(last.daily) : null, mapCard(G.map, rulesLine(G), guest ? undefined : matchSheet), h('div', { class: 'menu-list' }, G.mode === 'ladder' ? null : carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)), room.status !== 'off' && !solo(G.mode) ? item('Switch sides', () => online.swap(), 'Move to the other team.') : null)],
     right: [online.party(S), listEl], foot: [guest ? h('p', { class: 'waiting', role: 'status' }, room.list.length ? `Waiting for ${boss} to start` : online.line() || 'Joining') : main('Start match', startMatch, room.list.length > 1 ? 'Everyone here goes in together.' : 'Bots fill the empty places.')] });
 }
 /** who is on each side. People stand out from bots, and empty places say so */
@@ -201,7 +205,7 @@ game.whenOver((m, me) => {
   const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.ladder ? m.scores[p.team] * 100 - p.deaths : m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
   const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.ladder ? `Step ${Math.min(STEPS.length, top + 1)} of ${STEPS.length}` : m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points, parts: [] };
-  gain = bank(true); last.parts = gain?.parts ?? []; last.tokens = gain?.tokens ?? 0; void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
+  gain = bank(true); last.parts = gain?.parts ?? []; last.tokens = gain?.tokens ?? 0; if (gain) last.daily = dailyMatch({ kills: me.kills, headshots: me.headshots, won: m.winner === me.team, points, guns: game.gunKills }); void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
   leaving = setTimeout(() => { if (room.status !== 'off') return room.again(); if (screen !== 'match') return; game.end(); home(); }, 7000);
 });
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));

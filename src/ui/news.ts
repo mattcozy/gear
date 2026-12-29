@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 29', title: 'Daily challenges and streaks', lines: [
+    'Three new challenges every day pay Crypto Tokens, and every match counts toward them.',
+    'Open GEAR each day in a row for a bigger login bonus, with extra on every 7th day.',
+  ] },
   { date: 'December 29', title: 'Pre-game lobby', lines: [
     'Public matches open with a short countdown. One map comes up, and if more than half the lobby votes to skip it, another takes its place.',
     'Everyone\u2019s rank shows next to their name while you wait.',

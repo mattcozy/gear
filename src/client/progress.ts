@@ -1,6 +1,7 @@
 // Your level on this device: three copies, each with a checksum, merged on the way in. Nobody gets reset.
 import { blank, canPick, marksOwned, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
 import type { Camo } from '../sim/weapons';
+import { checkIn as dailyIn, play as dailyPlay, type Challenge, type Played } from '../sim/daily';
 import { GIFTS, canOpen, giftText, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
 
 const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
@@ -14,7 +15,7 @@ const open = () => (shelf ??= new Promise((done) => { try { const r = indexedDB.
 const third = async (text?: string): Promise<unknown> => { const db = await open(); if (!db) return null; return new Promise((done) => { try { const s = db.transaction('save', text ? 'readwrite' : 'readonly').objectStore('save'), r = text ? s.put(text, 'c') : s.get('c'); r.onsuccess = () => done(r.result); r.onerror = () => done(null); setTimeout(() => done(null), 3000); } catch { done(null); } }); };
 
 /* ---------- reading and writing ---------- */
-let save: Save = blank(), dev = '', /** a later version of the game wrote this: look, don't touch */ frozen = false, stored = true, listeners: (() => void)[] = [];
+let save: Save = blank(), dev = '', /** set once this device's copies have been read */ begun = false, /** a later version of the game wrote this: look, don't touch */ frozen = false, stored = true, listeners: (() => void)[] = [];
 export const whenChanged = (f: () => void) => { listeners.push(f); };
 const tell = () => listeners.forEach((f) => f());
 const device = () => { const d = get(DEV); if (d && /^[a-f0-9]{16}$/.test(d)) return d; const n = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join(''); put(DEV, n); return n; };
@@ -36,7 +37,7 @@ function earn(points: number, guns: Record<string, number> = {}) {
 
 /** call once when the page opens. `before` is what this device had done before levels existed */
 export async function start(before: { kills: number; matches: number }, wearing: string[] = [], fitted: string[] = []) {
-  save = blank(); frozen = false; const had = !!get(DEV); dev = device(); const a = takeIn(get(A)), b = takeIn(get(B)); tell();
+  save = blank(); frozen = false; const had = !!get(DEV); dev = device(); const a = takeIn(get(A)), b = takeIn(get(B)); begun = true; tell();
   const c = takeIn(await third()); if (frozen) { tell(); return; }
   const owed = Number(get(OWED)) || 0; if (owed > 0) { mine(owed); try { localStorage.removeItem(OWED); } catch { /* private mode */ } }
   if (!a && !b && !c) { const w = recordWorth(before); if (w > 0) { save.by['r-' + dev] = { p: w, g: {} }; /* old play counts for levels, not tokens */ save.since = { ...save.since, ['r-' + dev]: { p: w, c: 0 } }; } save.kept = [...new Set(wearing)].sort(); }
@@ -83,6 +84,14 @@ export function openCase(r: () => number = Math.random): { id: string; dup: bool
   sync(); if (frozen || !canOpen(save)) return null; const it = roll(save, r(), r()), dup = save.got.includes(it.id);
   save = { ...save, cases: { ...save.cases, [dev]: (save.cases[dev] ?? 0) + 1 }, got: [...new Set([...save.got, it.id])].sort(), dupes: dup ? { ...save.dupes, [dev]: (save.dupes[dev] ?? 0) + 1 } : save.dupes }; write(true); return { id: it.id, dup };
 }
+/* ---------- daily challenges and the login streak ---------- */
+/** today, by this device's own clock, counted in days */
+export const dayNow = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5); };
+export const minutesIn = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+/** today's login bonus, once a day. Null if it is already in */
+export function checkIn(): { paid: number; streak: number } | null { if (!begun || frozen) return null; sync(); if (frozen) return null; const r = dailyIn(save.daily, dev, dayNow()); if (!r.paid) return null; save = { ...save, daily: r.all }; write(true); return { paid: r.paid, streak: r.streak }; }
+/** a finished match counts towards today's challenges. Whatever it completes is paid in the same write */
+export function dailyMatch(g: Played): { paid: number; done: Challenge[] } | null { if (!begun || frozen) return null; sync(); if (frozen) return null; const r = dailyPlay(save.daily, dev, dayNow(), g); save = { ...save, daily: r.all }; write(true); return { paid: r.paid, done: r.done }; }
 export function prestige() { sync(); if (!rankOf(save).canPrestige) return false; save = { ...save, prestige: Math.min(MOST, save.prestige + 1, Math.floor(total(save) / CLIMB)) }; write(true); return true; }
 
 if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === A || e.key === B) { const was = JSON.stringify(save); sync(); if (JSON.stringify(save) !== was) tell(); } });

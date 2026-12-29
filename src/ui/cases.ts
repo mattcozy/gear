@@ -12,6 +12,7 @@ import { backUp } from '../client/backup';
 import { meleeOn, profile, saveProfile, sceneOn, skinOn, tintOn, CUSTOM } from '../client/profile';
 import { paintName } from '../client/tint';
 import { sound, unlock } from '../client/audio';
+import { dailyPanel } from './daily';
 
 const n = (v: number) => v.toLocaleString('en-US');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,10 +60,10 @@ export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLEl
   const left = [h('div', { class: 'case-shop' },
     h('div', { class: 'crate-pic', 'aria-hidden': 'true' }, h('i', { class: 'lid' }), h('i', { class: 'seam' }), h('b', {}, 'GEAR')),
     h('div', { class: 'tokens' }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, n(have)), h('span', {}, 'Crypto Tokens')),
-    h('p', { class: 'help' }, ready ? `A case costs ${n(TOKENS.price)}. Anything can come out, repeats included.` : `A case costs ${n(TOKENS.price)}. Play to earn ${n(TOKENS.price - have)} more: every ${TOKENS.points} points you score brings a token.`),
+    h('p', { class: 'help' }, ready ? `A case costs ${n(TOKENS.price)}. Anything can come out, repeats included.` : `A case costs ${n(TOKENS.price)}. Play to earn ${n(TOKENS.price - have)} more: every ${TOKENS.points} points you score brings a token, and daily challenges pay extra.`),
     h('button', { class: 'go', 'data-first': true, 'data-k': 'open case', disabled: !ready, onclick: tap(() => openSequence(draw)) }, h('span', {}, ready ? 'Open a GEAR Case' : 'Not enough tokens yet'), h('small', {}, `${n(TOKENS.price)} tokens`)),
     h('div', { class: 'odds', 'aria-label': 'What the next case can hold' }, ...TIERS.map((t, i) => (p[i] > 0 ? h('span', { style: `--tier:${t.hue}` }, h('i', {}), `${t.name} ${p[i] < 0.01 ? '<1' : Math.round(p[i] * 100)}%`) : null))),
-    h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`), h('button', { class: 'plain', 'data-k': 'redeem code', onclick: tap(() => redeemSheet(draw)) }, 'Redeem a code'))];
+    h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`), h('button', { class: 'plain', 'data-k': 'redeem code', onclick: tap(() => redeemSheet(draw)) }, 'Redeem a code')), dailyPanel()];
   const tabsEl = h('div', { class: 'tabs', role: 'tablist' }, ...(['skin', 'camo', 'name', 'melee', 'scene'] as const).map((k) => h('button', { role: 'tab', class: k === show ? 'on' : '', 'aria-selected': String(k === show), 'data-k': 'tab ' + k, onclick: tap(() => { show = k; draw(); }) }, { skin: 'Skins', camo: 'Camos', name: 'Names', melee: 'Melee', scene: 'Scenes' }[k])));
   const list = ITEMS.filter((i) => i.kind === show), grid = (items: Item[]) => h('div', { class: 'case-grid' }, ...items.map((i) => cardOf(i, !owns(i.id))));
   const body = show === 'skin' ? OPERATORS.map((o) => h('div', { class: 'case-group' }, h('h3', {}, o.name, h('small', {}, `${list.filter((i) => i.op === o.id && owns(i.id)).length} of ${SKINS[o.id].length}`)), grid(list.filter((i) => i.op === o.id)))) : [grid(list)];
