@@ -47,6 +47,7 @@ import { LockView } from './lockview';
 import { MODE_NAMES } from '../sim/lobby';
 import { cue, hush, opening } from './music';
 import { fall, falls, lent, tell } from './lent';
+import { lean, small } from './small';
 
 const FOE = 0xff5a2e, MATE = 0x6fb9d6;
 
@@ -95,7 +96,7 @@ const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))),
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {
-  if (gm.id === id) return; end(); const old = world; scene.remove(stage); gm = mapOf(id); world = buildWorld(id); scene = world.scene; settle_(); dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
+  if (gm.id === id) return; end(); const old = small ? null : world; scene.remove(stage); /* a console never holds two maps at once */ if (small) { dropWorld(world); world = null as never; scene = null as never; } gm = mapOf(id); world = buildWorld(id); scene = world.scene; if (small) lean(scene); settle_(); if (old) dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
 }
 export const mapNow = () => gm.id;
 const here = () => OPERATORS.filter((o) => crowd.ready(o.id).loaded);

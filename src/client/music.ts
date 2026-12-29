@@ -1,6 +1,7 @@
 // The theme that plays behind the menus, and the short pieces around a match: how it opens, its last half minute, how it ends, and a new level.
 // Nothing plays in between. The short ones come from tools/music/cues.py. The theme itself: It is rendered from tools/music/theme.py: an original piece, written and played in code.
 import { openTape } from './tape';
+import { lent } from './lent';
 import url from '../audio/theme.m4a?url';
 import open1 from '../audio/cues/open1.m4a?url';
 import open2 from '../audio/cues/open2.m4a?url';
@@ -21,7 +22,7 @@ function start() {
   if (!tune) { if (asking) return; asking = true; openTape(ac, url, 'theme').then((b) => { tune = b; asking = false; start(); }, () => { asking = false; }); return; }
   const src = ac.createBufferSource(), gain = ac.createGain(); src.buffer = tune; src.loop = true; src.loopStart = PAD / 2; src.loopEnd = PAD / 2 + LENGTH; gain.gain.setValueAtTime(0.0001, ac.currentTime); gain.gain.linearRampToValueAtTime(loud(), ac.currentTime + 2.2); src.connect(gain).connect(ac.destination); src.start(0, PAD); playing = { src, gain };
 }
-function stop(fade: number) { const ac = context(), p = playing; if (!ac || !p) return; playing = null; const t = ac.currentTime; p.gain.gain.cancelScheduledValues(t); p.gain.gain.setTargetAtTime(0, t, fade / 4); p.src.stop(t + fade * 1.5); p.src.onended = () => p.gain.disconnect(); }
+function stop(fade: number) { const ac = context(), p = playing; if (!ac || !p) return; playing = null; const t = ac.currentTime; p.gain.gain.cancelScheduledValues(t); p.gain.gain.setTargetAtTime(0, t, fade / 4); p.src.stop(t + fade * 1.5); p.src.onended = () => p.gain.disconnect(); if (lent().small) tune = null; /* a console unpacks it again back at the menu */ }
 
 /* ---------- around a match ---------- */
 const CUES = { open1, open2, open3, last, won, lost, level: level_, prestige }; export type Cue = keyof typeof CUES;

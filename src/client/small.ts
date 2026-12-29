@@ -11,3 +11,8 @@ if (small) {
 }
 /** leave this frame out? Menus run at half speed on a console, matches only once it is tired */
 export const skip = (sec: number) => small && sec < 0.026 && (tired || !!document.getElementById('ui')?.classList.contains('on'));
+/** once a map's shapes are on the graphics card, the page's own copy goes. Nothing reads them again: a console that loses its graphics starts the page afresh */
+export function lean(scene: T.Scene) {
+  scene.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh || (o as T.InstancedMesh).isInstancedMesh || (o as T.SkinnedMesh).isSkinnedMesh) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
+    for (const a of [...Object.values(g.attributes), g.index]) { const q = a as T.BufferAttribute | null; if (!q?.isBufferAttribute || q.usage !== T.StaticDrawUsage) continue; q.onUpload(function (this: T.BufferAttribute) { this.array = new (this.array.constructor as Float32ArrayConstructor)(0); }); } });
+}

@@ -7,6 +7,8 @@ const get = (url: string) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Pr
 export const fetchTape = (url: string, name: string) => get((lent().ogg && other(name)) || url);
 /** a console has little room, so its sounds are kept a little coarser */
 const open = (ac: BaseAudioContext, raw: ArrayBuffer) => { const c = lent().small && window.OfflineAudioContext ? new OfflineAudioContext(1, 1, 22050) : ac; return new Promise<AudioBuffer>((ok, no) => { const p = c.decodeAudioData(raw, ok, no) as Promise<AudioBuffer> | undefined; p?.catch(no); }); };
+/** and in one channel: half the room */
+function thin(ac: BaseAudioContext, b: AudioBuffer) { if (!lent().small || b.numberOfChannels < 2) return b; const o = ac.createBuffer(1, b.length, b.sampleRate), L = b.getChannelData(0), R = b.getChannelData(1), m = o.getChannelData(0); for (let i = 0; i < m.length; i++) m[i] = (L[i] + R[i]) / 2; return o; }
 export async function openTape(ac: BaseAudioContext, url: string, name: string, had?: ArrayBuffer | null): Promise<AudioBuffer> {
-  try { return await open(ac, had ?? (await fetchTape(url, name))); } catch (e) { const o = other(name); if (!o || lent().ogg) throw e; const b = await open(ac, await get(o)); lent().ogg = true; return b; }
+  try { return thin(ac, await open(ac, had ?? (await fetchTape(url, name)))); } catch (e) { const o = other(name); if (!o || lent().ogg) throw e; const b = await open(ac, await get(o)); lent().ogg = true; return b; }
 }
