@@ -122,7 +122,7 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
   }
   if (slot === 'equipment') return { list, pane: pane('Equipment', [says(equipOf(L.equipment).name, equipOf(L.equipment).about)], h('div', { class: 'opts' }, ...EQUIPMENT.map((e) => opt(e.id, e.name, e.id === L.equipment, () => { L.equipment = e.id; keep(); }, svg(equipIcon(e.id)))))) };
   if (slot === 'augments') {
-    // a phone shows the operator first, then the six for one place. A big screen has room for both
+    // a phone shows the operator first, then the options for one place. A big screen has room for both
     const small = narrow(), site = at.site ?? (small ? null : at.site = worn.find(([, a]) => !a)?.[0] ?? 'Head'), go = (p: Site) => tap(() => { at.site = p; seen = ''; changed(); });
     const put = (p: Site, id: AugmentId | null) => { if (!custom) return; refit(L, p, id); seen = small ? 'site ' + p : id ?? seen; if (small) at.site = null; keep(); }, first = (e: HTMLElement, on: boolean) => { e.toggleAttribute('data-first', on); return e; };
     if (!site) {

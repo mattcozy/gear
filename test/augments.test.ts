@@ -1,6 +1,9 @@
+import { BLIP_TIME, canRemember, RadarMemory } from '../src/client/radar';
+import { plain, readKit } from '../src/net/people';
+import { readProfile } from '../src/client/profile';
 import { bodyOf } from '../src/sim/gear2';
 import { describe, expect, it } from 'vitest';
-import { AUG, kitOf, type AugmentId, type EquipId } from '../src/sim/kit';
+import { AUG, AUGMENTS, EQUIPMENT, PLACES, kitOf, type AugmentId, type EquipId } from '../src/sim/kit';
 import { cold, machines, traceOf } from '../src/sim/augments';
 import { eyeOf, idle, type Command, type Player } from '../src/sim/player';
 import { Match, TDM, type GameEvent } from '../src/sim/match';
@@ -94,4 +97,52 @@ describe('Head', () => {
 describe('Bots and online', () => {
   it('bots carry one of each, and the same match arms them the same', () => { const arm = (seed: number, s: 'easy' | 'normal') => { const r = rng(seed); return Array.from({ length: 8 }, () => outfit(kitOf(), s, r).augments); }; expect(arm(5, 'normal')).toEqual(arm(5, 'normal')); expect(arm(5, 'normal')).not.toEqual(arm(6, 'normal')); for (const a of [...arm(7, 'easy'), ...arm(8, 'normal')]) { expect(a).toHaveLength(3); expect(kitOf(undefined, 'frag', a).augments).toEqual(a); } });
   it('the new events survive the trip', () => { const events: Snap['events'] = [[1, 0, { type: 'decoy', who: 2, at: { x: 1, y: 0, z: -4 } }], [2, 0, { type: 'nape', who: 1, side: 2 }], [3, 0, { type: 'swat', who: 3, at: { x: 1, y: 1.5, z: 2 } }], [4, 0, { type: 'pickup', who: 1, what: 'radio' }], [5, 0, { type: 'move', who: 1, what: 'pump', speed: 2 }]]; const s = getSnap(putSnap({ tick: 1, seq: 1, health: 100, blind: 0, slowed: 0, streak: 0, earned: 0, bonus: 0, clock: 9, phase: 1, scores: [0, 0], poses: [], out: { mine: false, own: [0, 0], doubles: [], foams: [] }, moving: [], still: null, events }, null))!; expect(s.events.map((e) => e[2])).toEqual(events.map((e) => e[2])); });
+});
+
+describe('the three passive implants', () => {
+  it('keeps normal crouch pace without Servo Legs and matches standing walk with it', () => {
+    const pace = (augs: AugmentId[], crouch: boolean, sprint = false) => {
+      const d = duel(augs); d.go(0.8, { forward: 1, crouch, sprint });
+      expect(d.p.crouching).toBe(crouch); expect(d.p.sprinting).toBe(sprint); return Math.abs(d.p.vz);
+    };
+    expect(pace([], true)).toBeCloseTo(2.6); expect(pace(['servo'], true)).toBeCloseTo(pace([], false));
+    expect(pace(['servo'], false, true)).toBeCloseTo(pace([], false, true));
+  });
+  it.each(EQUIPMENT.map(e => e.id))('predicts %s against a wall and floor, without touching live simulation', equip => {
+    const wall: Solid = { kind: 'wall', x: 0, z: -4, w: 9, d: 0.5, h: 5 };
+    const d = duel(['smartfuse'], [], [wall], { equip, at: [18, 0, 0] });
+    d.go(equip === 'frag' ? 1.7 : 0.4, { equip: true }); expect(d.p.ready).toBeGreaterThan(0.12);
+    const path = d.m.throwPath(d.p), end = path[path.length - 1]; expect(d.m.things).toHaveLength(0);
+    expect(d.m.throwPath(d.p)).toEqual(path); expect(d.m.events).toHaveLength(0);
+    for (let tick = 1; tick < 600; tick++) {
+      d.go(TICK); const t = d.m.things[0], event = d.of(equip === 'frag' ? 'boom' : equip === 'flash' ? 'flash' : 'smoke')[0];
+      const actual = event?.at ?? (t?.stuck >= 0 ? t : null);
+      if (actual) { for (const axis of ['x','y','z'] as const) expect(end[axis]).toBeCloseTo(actual[axis], 5); return; }
+      if (tick % 3 === 0) for (const axis of ['x','y','z'] as const) expect(path[tick / 3][axis]).toBeCloseTo(t[axis], 5);
+    }
+    throw new Error('Equipment never reached the predicted endpoint');
+  });
+  it('remembers only a copy of a displayed report and expires four seconds after the live dot', () => {
+    const memory = new RadarMemory(), d = duel(['memory'], ['echo']); d.go(0.1, {}, { fire: true });
+    const fake = d.q.decoy!; expect(fake).toBeTruthy(); memory.seen(d.q.id, fake.x, fake.z, 0);
+    d.q.x += 8; const samples: number[][] = [];
+    const draw = (now: number) => memory.draw(now, (b, alpha) => samples.push([b.x,b.z,alpha]));
+    draw(1); expect(samples).toEqual([]); draw(BLIP_TIME); draw(BLIP_TIME + 3);
+    expect(samples).toEqual([[fake.x, fake.z, 0.75], [fake.x, fake.z, expect.closeTo(0.1875)]]);
+    draw(BLIP_TIME + 4); expect(memory.contacts.size).toBe(0);
+  });
+  it('blocks memory during enemy Blackout, piloting, death and after removing the implant', () => {
+    const d = duel(['memory']); expect(canRemember(d.m, d.p)).toBe(true);
+    strike(d.m, d.q, 'blackout', 0, 0); expect(canRemember(d.m, d.p)).toBe(false);
+    d.m.strikes.list = []; d.p.steer = 2; expect(canRemember(d.m, d.p)).toBe(false);
+    d.p.steer = 0; d.p.alive = false; expect(canRemember(d.m, d.p)).toBe(false);
+    d.p.nextKit = kitOf(); d.m.respawn(d.p); expect(canRemember(d.m, d.p)).toBe(false);
+  });
+  it('fits seven choices per slot and carries the new loadout through a save, network kit and respawn', () => {
+    for (const [group] of PLACES) expect(AUGMENTS.filter(a => a.group === group)).toHaveLength(7);
+    const ids: AugmentId[] = ['servo','smartfuse','memory'];
+    const saved = readProfile(JSON.parse(JSON.stringify({loadouts: [{augments: ids}]}))).loadouts[0];
+    expect(saved.augments).toEqual(ids); const d = duel([]); d.p.nextKit = readKit(plain(kitOf(undefined,'flash',ids)));
+    d.m.respawn(d.p); expect(d.p.kit.augments).toEqual(ids);
+  });
 });

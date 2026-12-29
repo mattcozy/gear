@@ -3,7 +3,7 @@ import * as T from 'three';
 import type { Sensed } from '../sim/augments';
 import type { Vec3 } from '../sim/solid';
 
-const TRACES = 6, BOXES = 12, QUADS = TRACES + BOXES * 24, OUT = 1.2, AMBER = new T.Color('#ffd28a'), FOE = new T.Color('#ff7a45');
+const TRACES = 6, BOXES = 12, QUADS = TRACES + BOXES * 24 + 208, OUT = 1.2, AMBER = new T.Color('#ffd28a'), FOE = new T.Color('#ff7a45');
 const a = new T.Vector3(), b = new T.Vector3(), side = new T.Vector3(), p0 = new T.Vector3(), p1 = new T.Vector3();
 export class Senses {
   private at = new Float32Array(QUADS * 12); private ink = new Float32Array(QUADS * 16); private mesh: T.Mesh; private n = 0;
@@ -28,8 +28,16 @@ export class Senses {
     if (this.n >= QUADS) return; p0.set(from.x, from.y, from.z).sub(cam.position); p1.set(to.x, to.y, to.z).sub(cam.position); const l0 = p0.length() || 1, l1 = p1.length() || 1; p0.multiplyScalar(OUT / l0); p1.multiplyScalar(OUT / l1);
     side.crossVectors(p0, p1); if (side.lengthSq() < 1e-10) return; side.normalize().multiplyScalar(wide / 2); const n = this.n++, A = this.at, I = this.ink; [p0, p1].forEach((p, e) => { for (let s = 0; s < 2; s++) { const k = n * 4 + e * 2 + s, q = s ? 1 : -1; A[k * 3] = cam.position.x + p.x + side.x * q; A[k * 3 + 1] = cam.position.y + p.y + side.y * q; A[k * 3 + 2] = cam.position.z + p.z + side.z * q; I[k * 4] = c.r; I[k * 4 + 1] = c.g; I[k * 4 + 2] = c.b; I[k * 4 + 3] = e ? far : near; } });
   }
-  update(cam: T.PerspectiveCamera, high: number, dt: number, seen: Sensed[], calm: boolean, rush: number, clock: number) {
+  update(cam: T.PerspectiveCamera, high: number, dt: number, seen: Sensed[], calm: boolean, rush: number, clock: number, path: Vec3[]) {
     this.n = 0; const px = (2 * OUT * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, high);
+    if (path.length > 1) {
+      for (let i = 1; i < path.length; i++) this.line(cam, path[i - 1], path[i], px * 1.7, AMBER, 0.8, 0.8);
+      const end = path[path.length - 1], radius = Math.max(0.12, cam.position.distanceTo(a.set(end.x, end.y, end.z)) * px * 4);
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4, next = angle + Math.PI / 4;
+        this.line(cam, a.set(end.x + radius * Math.cos(angle), end.y, end.z + radius * Math.sin(angle)), b.set(end.x + radius * Math.cos(next), end.y, end.z + radius * Math.sin(next)), px * 2, AMBER, 1, 1);
+      }
+    }
     for (const t of this.traces) { if (t.left <= 0) continue; t.left -= dt; const k = Math.max(0, t.left / t.all); this.line(cam, t.from, t.to, px * (1 + 1.4 * k), AMBER, Math.min(0.8, k), 0); }
     const away = (q: Vec3) => (q.x - cam.position.x) ** 2 + (q.y - cam.position.y) ** 2 + (q.z - cam.position.z) ** 2; if (seen.length > BOXES) seen = [...seen].sort((q, r) => away(q) - away(r)).slice(0, BOXES);
     const breathe = 0.62 + Math.sin(clock * 3.2) * 0.14;

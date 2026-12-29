@@ -22,7 +22,8 @@ import { Nav, navOf } from '../sim/nav';
 import { Bot, EASY, NORMAL, outfit } from '../sim/bot';
 import { MOVE, TICK } from '../sim/tuning';
 import { aimFovOf, aimOf, forwardOf, has, idle, type Command, type Player } from '../sim/player';
-import { wrap } from '../sim/solid';
+import { canRemember } from './radar';
+import { wrap, type Vec3 } from '../sim/solid';
 import { Input } from './input';
 import { Assist } from './assist';
 import { OneButton } from './onebutton';
@@ -158,7 +159,7 @@ function handle(e: GameEvent) {
   kitfx.event(e, seenBy()); if (e.type === 'lock') return lockup.event(e, match, me); if (e.type === 'ladder') return climb.event(e, match, me); if (e.type === 'medal') { if (e.who === me.id) hud.paid([e.medal], e.points); return; }
   if (e.type === 'smoke') sound.device('smoke_pop', e.at);
   if (e.type === 'arm') { const p = match.get(e.who); if (p && p.team !== me.team) heardAt(p); }
-  else if (e.type === 'double' && e.what === 'shot') { const p = match.get(e.who); if (p && p.team !== me.team) hud.ping({ ...p, id: 1000 + p.id, x: e.from.x, z: e.from.z }, match.time); }
+  else if (e.type === 'double' && e.what === 'shot') { const p = match.get(e.who); if (p && p.team !== me.team) radarPing(1000 + p.id, e.from, match.time); }
   else if (e.type === 'double' && e.what === 'down' && e.who === me.id && e.by >= 0 && e.by !== me.id) { const by = match.get(e.by); if (by) hud.say(`${by.name} fell for your double`, 1.8); }
   if (e.type === 'move') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, at = mine ? undefined : p;
@@ -371,17 +372,25 @@ function drawStrikes(dt: number, f: number) {
   if (had > 0.9 && !hole) sound.collapse();
   const dark = me.alive && match.strikes.dark(me.team); if (dark !== wasDark) { wasDark = dark; if (!dark) sound.powerup(); } hud.dark(dark); gloom += (night - gloom) * Math.min(1, run * 4); cooked += ((near ? 1 : 0) - cooked) * Math.min(1, run * (near ? 0.35 : 1.5)); hud.heat(cooked > 0.02 ? cooked : 0); crateT = box ? Math.min(1, crateT + run * box) : 0; hud.crate(crateT);
   const to = whole ? 1 : 0; if (to !== swallowed) { swallowed = to > swallowed ? Math.min(1, swallowed + run / 2.2) : Math.max(0, swallowed - run / 1.4); world.swallow(swallowed * swallowed * (3 - 2 * swallowed)); }
-  if (me.radio > 0 && me.alive) for (const q of match.players) if (q.alive && q.team !== me.team && !cold(q)) hud.ping(q, match.time, true);
-  if (signal) { for (const q of match.players) if (q.alive && q.team !== me.team && !cold(q)) hud.ping(q, match.time, true); if (!paused && (sweepT -= dt) <= 0) { sweepT = 2.4; sound.sweep(); } }
+  if (me.radio > 0 && me.alive) for (const q of match.players) if (q.alive && q.team !== me.team && !cold(q)) radarPing(q.id, q, match.time, true);
+  if (signal) { for (const q of match.players) if (q.alive && q.team !== me.team && !cold(q)) radarPing(q.id, q, match.time, true); if (!paused && (sweepT -= dt) <= 0) { sweepT = 2.4; sound.sweep(); } }
   let n = 0; const seat = wasFlying ? L.find((s) => s.id === wasFlying)?.kind : null; if (seat === 'hellfall' || seat === 'gunner') for (const q of match.players) { if (!q.alive || q.team === me.team || n >= marks.length) continue; const m = marks[n++]; if (!m.parent) stage.add(m); m.visible = true; m.position.set(q.x, q.y + 0.9, q.z); m.quaternion.copy(cam.quaternion); m.scale.setScalar(Math.max(0.9, m.position.distanceTo(cam.position) * (seat === 'gunner' ? 0.024 : 0.036))); } for (; n < marks.length; n++) marks[n].visible = false;
 }
 /** where a shot shows on radar: for Radar Decoy, not where it was */
-const heardAt = (p: Player, now = match.time, far = false) => hud.ping(p.decoy ? { ...p, x: p.decoy.x, z: p.decoy.z } : p, now, far);
-let beatT = 0, breathT = 0;
+function radarPing(id: number, at: { x: number; z: number }, now: number, far = false) {
+  hud.ping(id, at, now, far, canRemember(match, me));
+}
+const heardAt = (p: Player, now = match.time, far = false) => {
+  if (!cold(p)) radarPing(p.id, p.decoy ?? p, now, far);
+};
+let beatT = 0, breathT = 0, pathTick = -Infinity, path: Vec3[] = [];
 /** what your own implants feel like: a heartbeat while the pump runs, a slow breath when you have gone cold, and what the head ones see */
 function feelings(dt: number) {
   const on = playing && me.alive, still = on && cold(me), rush = on ? Math.max(0, me.rush) : 0; if (rush > 0 && dt && (beatT -= dt) <= 0) { beatT = 0.44; sound.beat(Math.min(1, 0.45 + rush / 4)); } if (!still) breathT = 0; else if (dt && (breathT -= dt) <= 0) { breathT = 3.6; sound.breath(); }
-  senses.update(cam, view.h, dt, on && !me.steer && match.phase !== 'over' ? machines(match, me) : [], still, rush, clock);
+  if (on && !me.steer && me.ready >= 0 && has(me, 'smartfuse') && match.phase !== 'over') {
+    if (!path.length || match.time < pathTick || match.time - pathTick >= 1 / 30) { path = match.throwPath(me); pathTick = match.time; }
+  } else if (path.length) path = [];
+  senses.update(cam, view.h, dt, on && !me.steer && match.phase !== 'over' ? machines(match, me) : [], still, rush, clock, path);
 }
 function clearGear() { clearStrikes(); smoke.clear(scene.fog); kitfx.clear(); hands.gear.worn.reset(); senses.clear(); if (mark) { mark.visible = false; mark.removeFromParent(); } marked = 0; for (const g of anchors.values()) bin(g); anchors.clear(); for (const j of jackets.splice(0)) bin(j.g); line.visible = false; }
 function drawGear(dt: number, x: number, y: number, z: number, eye: number) {

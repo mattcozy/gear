@@ -26,6 +26,13 @@ function pair(lag = 6, loss = 0.02, seed = 4, kits = () => kitOf()) {
 
 describe('online', () => {
   it('shows friends the camo you earned, not just the first five', () => { const k = readKit({ guns: [['m4', 'fracture-lit'], ['pistol', 'nonsense']] }); expect(k.guns[0].camo).toBe('fracture-lit'); expect(k.guns[1].camo).toBe('obsidian'); });
+  it('uses the host’s Cold Suit state for remote radar contacts', () => {
+    const g = pair(3, 0, 4, () => kitOf(undefined, 'frag', ['hibernate', 'memory'])), [a, b] = g.ends;
+    for (let t = 0; t < 150; t++) g.step(i => ({ crouch: i === 0 && t === 20 }));
+    expect(a.p.calm).toBeGreaterThan(1.5); expect(b.c.match.get(a.p.id)!.calm).toBe(1.5);
+    for (let t = 0; t < 45; t++) g.step(i => ({ forward: i === 0 ? 1 : 0 }));
+    expect(a.p.calm).toBe(0); expect(b.c.match.get(a.p.id)!.calm).toBe(0);
+  });
   it('buttons survive the trip', () => {
     const c = { ...idle(2.5, -0.4), forward: 1, right: -0.5, fire: true, gear: true }, i = getInput(putInput({ seq: 9, heard: 4, fix: 2, view: 3.5, at: { x: 1.234, y: 0, z: -20 }, sum: 7, commands: [c, c] }))!;
     expect(i.commands[1]).toEqual(rounded(c)); expect(i.view).toBe(3.5); expect(i.at.x).toBeCloseTo(1.234, 2); expect(i.commands[0].yaw).toBeCloseTo(2.5, 3);
@@ -58,7 +65,7 @@ describe('online', () => {
   it('attachments travel with a kit, small, and a guest can only claim what fits', () => {
     const g = withParts(withCamo(WEAPONS.m4, 'gold'), ['lens', 'silencer', 'feed']), k = kitOf([g, withParts(PISTOL, ['laser'])]), sent = JSON.parse(JSON.stringify(plain(k))); expect(sent.guns[0]).toHaveLength(3); expect(readKit(sent).guns[0]).toBe(g); expect(readKit(sent).guns[1].parts).toEqual(['laser']);
     expect(readKit({ guns: [['ripper', 'red', sent.guns[0][2]]] }).guns[0].parts).toEqual(['feed']); for (const n of [undefined, 'dot', ['dot', 'mag'], -4, 1e12, NaN, 255]) { const w = readKit({ guns: [['m4', 'red', n]] }).guns[0]; expect((w.parts ?? []).length).toBeLessThanOrEqual(3); expect(w.magazine).toBeLessThan(45); }
-    expect(NET.version).toBe(29);
+    expect(NET.version).toBe(30);
   });
   it('whoever you shoot down falls in the same moment as the marker, and stays down', () => {
     const g = pair(6, 0, 4), [e, foe] = g.ends; for (let t = 0; t < 90; t++) g.step(() => ({})); const news: string[] = [], was = e.c.receive.bind(e.c); let at = -1, t = 0; e.c.receive = (a) => { const n = was(a); for (const v of n) if (v.type === 'hit' || v.type === 'kill') { news.push(v.type); at = t; } return n; };

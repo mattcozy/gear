@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 29', title: 'Three new Augments', lines: [
+    'Crouch at walking speed with Servo Legs. Hold your equipment to see its bounce path with Smart Fuse.',
+    'Signal Memory keeps fading contacts on your radar for four extra seconds.',
+  ] },
   { date: 'December 28', title: 'A new look in motion', lines: [
     'Screens slide in, guns swing into view, and what you choose lights up.',
     'In a match, your display boots up as you spawn, warns you when you are hurt or low on ammo, and lights up for kills.',
