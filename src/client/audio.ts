@@ -23,9 +23,11 @@ import townTakes from '../audio/town.json';
 import townUrl from '../audio/town.m4a?url';
 import blows from '../audio/hits.json';
 import blowsUrl from '../audio/hits.m4a?url';
+import lobbyUrl from '../audio/cues/lobby.m4a?url';
 import { fetchTape, openTape } from './tape';
 import type { Vec3 } from '../sim/solid';
 
+let lobbyTape: AudioBuffer | null = null, lobbyAsk: Promise<AudioBuffer | null> | null = null;
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
 const ear = { x: 0, y: 0, z: 0, yaw: 0 };
 export function setVolume(v: number) { volume = v; if (ac) master.gain.setTargetAtTime(v * 0.62, ac.currentTime, 0.02); }
@@ -128,23 +130,10 @@ export const sound = {
   tablet(at?: Vec3) { hit(near(at, 16, 0.03), 'tablet', 0.75, { wander: 0.01 }); }, toss_beacon(at?: Vec3) { hit(near(at, 18, 0.04), 'toss_beacon', 0.75, { wander: 0.01 }); }, canister(at?: Vec3) { hit(near(at, 22, 0.06), 'canister', 0.85, { wander: 0.01 }); }, stray_shot(at?: Vec3) { hit(near(at, 70, 0.2), 'stray_shot', 0.7, { wander: 0.04 }); }, turret(at?: Vec3) { hit(near(at, 95, 0.3), 'turret', 0.8, { wander: 0.03 }); }, robot_cannon(at?: Vec3) { hit(near(at, 120, 0.45), 'robot_cannon', 0.95, { wander: 0.03 }); }, skitter(at?: Vec3) { hit(near(at, 26, 0.05), 'skitter', 0.6, { wander: 0.02 }); }, gallop(at?: Vec3) { hit(near(at, 42, 0.12), 'gallop', 0.85, { wander: 0.04 }); }, clamp(at?: Vec3) { hit(near(at, 34, 0.1), 'clamp', 0.95, { wander: 0.05 }); }, zap(at?: Vec3) { hit(near(at, 36, 0.12), 'zap', 0.75, { wander: 0.08 }); }, hum(at?: Vec3) { hit(near(at, 26, 0.05), 'hum', 0.5, { wander: 0 }); }, rail(at?: Vec3) { hit(near(at, 150, 0.7), 'rail', 1, { wander: 0.02 }); }, slam(at?: Vec3) { hit(near(at, 130, 0.5), 'slam', 1.15, { wander: 0.02 }); }, sizzle(at?: Vec3) { hit(near(at, 30, 0.05), 'sizzle', 0.55, { wander: 0 }); }, powerdown(at?: Vec3) { hit(near(at, 45, 0.15), 'powerdown', 0.85, { wander: 0.01 }); }, powerup(at?: Vec3) { hit(near(at, 45, 0.15), 'powerup', 0.8, { wander: 0.01 }); }, spike(at?: Vec3) { hit(near(at, 50, 0.2), 'spike', 0.9, { wander: 0.07 }); }, laser(at?: Vec3) { hit(near(at, 48, 0.2), 'laser', 0.75, { wander: 0 }); }, rise(at?: Vec3) { hit(near(at, 1000, 0.4), 'rise', 0.95, { wander: 0 }); }, collapse(at?: Vec3) { hit(near(at, 1000, 0.6), 'collapse', 1.2, { wander: 0 }); }, crate(at?: Vec3) { hit(near(at, 40, 0.12), 'crate', 0.85, { wander: 0.03 }); },
   /** a killstreak is yours: the cue, then its answer. And later, quietly, that it is still waiting */
   ready() { const o = near(undefined, 1, 0.12); hit(o, 'earned', 1, { wander: 0 }); hit(o, 'earned', 0.55, { wander: 0, when: 0.34 }); }, waiting() { hit(near(undefined, 1, 0.05), 'earned', 0.22, { wander: 0 }); },
-  /** Into a lobby: a steel blast door slams and two heavy bolts shoot home, then a hard burst of radio static, chopped like data coming through. Military and gritty, no tune. Made here, nothing taped */
-  lobby() {
-    const o = near(undefined, 1, 0.3); if (!o || !ac) return; const c = ac, t0 = o.t;
-    // everything goes through a little drive so it bites like a cheap speaker on a console
-    const grit = c.createWaveShaper(), k = 3.2, n = 1024, curve = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(k * x) / Math.tanh(k); } grit.curve = curve; const out = c.createGain(); out.gain.value = 0.9; grit.connect(out).connect(o.node); out.connect(o.wet);
-    const io = { ...o, node: grit as AudioNode };
-    const noise = (type: BiquadFilterType, hz: number, q: number, at: number, long: number, gain: number, attack = 0.003) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = t0 + at; s.buffer = noiseBuf; f.type = type; f.frequency.value = hz; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + long); s.connect(f).connect(g).connect(grit); s.start(t, Math.random() * 1.2); s.stop(t + long + 0.02); return g; };
-    // the slam: air pushed ahead of the door, a crack, the weight landing low and long
-    noise('lowpass', 520, 0.5, 0, 0.16, 0.16, 0.12); noise('bandpass', 1300, 0.7, 0.14, 0.05, 0.9); noise('lowpass', 240, 0.8, 0.14, 0.55, 1.1); thump(io, 78, 28, 0.85, 1, 0.14); thump(io, 150, 55, 0.2, 0.55, 0.14); hit(o, 'hitmetal', 0.5, { when: 0.14, rate: 0.38, wander: 0 });
-    // two bolts: a hard clack each, a short knock behind it
-    for (const at of [0.36, 0.47]) { noise('bandpass', 2600, 1.6, at, 0.035, 0.75); noise('bandpass', 700, 1.2, at, 0.07, 0.5); thump(io, 420, 160, 0.06, 0.45, at); }
-    // the static: band-limited hiss chopped hard by a square wave, a low buzz under it, then it cuts out
-    const at = 0.62, long = 0.42, t = t0 + at, hiss = c.createBufferSource(), hf = c.createBiquadFilter(), gate = c.createGain(), lvl = c.createGain(), lfo = c.createOscillator(), depth = c.createGain(); hiss.buffer = noiseBuf; hf.type = 'bandpass'; hf.frequency.value = 1900; hf.Q.value = 0.55;
-    lfo.type = 'square'; lfo.frequency.setValueAtTime(34, t); lfo.frequency.setValueAtTime(58, t + 0.14); lfo.frequency.setValueAtTime(21, t + 0.26); depth.gain.value = 0.5; gate.gain.value = 0.5; lfo.connect(depth).connect(gate.gain);
-    lvl.gain.setValueAtTime(0.0001, t); lvl.gain.linearRampToValueAtTime(0.42, t + 0.01); lvl.gain.setValueAtTime(0.42, t + long - 0.08); lvl.gain.linearRampToValueAtTime(0.0001, t + long); hiss.connect(hf).connect(gate).connect(lvl).connect(grit); hiss.start(t, Math.random()); hiss.stop(t + long + 0.02); lfo.start(t); lfo.stop(t + long + 0.02);
-    const buzz = c.createOscillator(), bf = c.createBiquadFilter(), bg = c.createGain(); buzz.type = 'sawtooth'; buzz.frequency.value = 96; bf.type = 'bandpass'; bf.frequency.value = 820; bf.Q.value = 1.1; bg.gain.setValueAtTime(0.0001, t); bg.gain.linearRampToValueAtTime(0.22, t + 0.01); bg.gain.setValueAtTime(0.22, t + 0.18); bg.gain.linearRampToValueAtTime(0.0001, t + 0.2); bg.gain.setValueAtTime(0.16, t + 0.27); bg.gain.linearRampToValueAtTime(0.0001, t + 0.34); buzz.connect(bf).connect(bg).connect(grit); buzz.start(t); buzz.stop(t + 0.36);
-    noise('highpass', 3800, 0.7, at + long - 0.02, 0.09, 0.3, 0.002); setTimeout(() => out.disconnect(), (at + long + 2) * 1000);
+  /** Into a lobby: a steel blast door slams, two bolts drive home and a radio squelch crackles open. Rendered by tools/sfx/lobby.py. `warm` only gets it ready */
+  lobby(warm = false) {
+    if (!ac) return; const c = ac, asked = performance.now(), play = (b: AudioBuffer | null) => { const o = near(undefined, 1, 0); if (warm || !b || !o || performance.now() - asked > 1500) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 1.15; s.connect(g).connect(o.node); s.start(o.t); s.onended = () => g.disconnect(); };
+    if (lobbyTape) return play(lobbyTape); void (lobbyAsk ??= openTape(c, lobbyUrl, 'lobby').then((b) => (lobbyTape = b)).catch(() => { lobbyAsk = null; return null; })).then(play);
   },
   /* GEAR Cases: the seal letting go, each card going past the line, and what came out, brighter the rarer it is */
   caseOpen() { const o = near(undefined, 1, 0.1); hush_(o, 2600, 1.2, 0.5, 0.2, 0.02); thump(o, 110, 42, 0.3, 0.8, 0.42); hit(o, 'sweep', 0.35, { wander: 0, when: 0.4 }); },

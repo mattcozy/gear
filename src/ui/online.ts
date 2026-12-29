@@ -38,7 +38,7 @@ export const searching = () => room.pub && !room.moving && (room.finding || room
 /** when each step begins, as shares of the wait */
 const MARKS = [0, 0.4, 0.78, 1], STUCK = [0, 0.15, 0.88, 1], marks = () => (slow ? STUCK : MARKS);
 const found = (mode: Want, done: () => void) => () => {
-  done(); began = performance.now(); const mine = began; takes = QUICK ? 0 : wait(); const M = marks(); room.find(mode, card(), takes);
+  done(); sound.lobby(true); began = performance.now(); const mine = began; takes = QUICK ? 0 : wait(); const M = marks(); room.find(mode, card(), takes);
   if (takes) [M[1] * takes, M[2] * takes, slow ? 15000 : takes + 5000].forEach((t) => setTimeout(() => { if (began === mine && searching() && app.screen() === 'lobby' && !document.querySelector('.modal')) app.draw(); }, t + 20));
 };
 function steps() {
