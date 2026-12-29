@@ -19,8 +19,15 @@
 <script>
 // Never leave anyone looking at a blank screen: say what went wrong instead.
 (function () {
+  var wait = 0;
+  function ours(e) {
+    if (!e || e.sure) return true; var t = e.target, r = e.reason || e.error || {}, at = String(t && (t.src || t.href) || '') + ' ' + String(e.filename || '') + ' ' + String(r.stack || '') + ' ' + String(r.message || r);
+    return at.indexOf(location.origin + '/assets/') >= 0 || at.indexOf(location.origin + '/src/') >= 0 || /dynamically imported module|module script/i.test(at);
+  }
   function fail(e) {
     var b = document.getElementById('boot'); if (!b) return;
+    // browser extensions run their own code in this page. Their mistakes are not ours, and the game carries on loading
+    if (!ours(e)) { if (!wait) wait = setTimeout(function () { fail({ message: 'it is taking too long' , sure: 1 }); }, 45000); return; }
     var m = String((e && (e.message || (e.reason && e.reason.message) || e.reason)) || (e && e.target && e.target.src ? 'a file did not load' : 'unknown'));
     b.lastChild.textContent = 'GEAR couldn\u2019t start. Reload the page to try again. (' + m.slice(0, 140) + ')';
   }
