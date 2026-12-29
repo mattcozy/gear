@@ -3,8 +3,8 @@ import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
   { date: 'December 29', title: 'GEAR Cases', lines: [
-    'Every match earns Crypto Tokens. Spend them on the Cases tab to crack open a GEAR Case and watch the reel stop on something new.',
-    '30 operator skins, 30 camos for every gun and 12 name colours, from Scripted all the way up to Super Intelligent. No repeats, ever.',
+    'Everyone starts with 2,500 Crypto Tokens, and every match earns more. Spend them on the Cases tab to crack open a GEAR Case and watch the reel stop.',
+    '30 operator skins, 30 camos for every gun and 12 name colours, from Scripted all the way up to Super Intelligent.',
   ] },
   { date: 'December 28', title: 'A new look in motion', lines: [
     'Screens slide in, guns swing into view, and what you choose lights up.',

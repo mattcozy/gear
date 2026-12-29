@@ -17,35 +17,44 @@ export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.poi
 export const recordWorth = (r: { kills: number; matches: number }) => r.kills * 100 + r.matches * 500;
 
 /* ---------- the save. Only facts: level and unlocks are always worked out from the points ---------- */
-export const VERSION = 2;
+export const VERSION = 3;
 export interface Entry { p: number; g: Record<string, number> }
 export interface Save { v: number; seq: number; /** one entry per device. Each device only ever adds to its own, so merging can't lose or double anything */ by: Record<string, Entry>; prestige: number; /** 'gun:camo' */ picks: string[]; /** camos already on a loadout before levels existed */ kept: string[];
-  /** GEAR Cases opened, one count per device like `by`, so two devices opening at once never undo each other */ cases: Record<string, number>; /** what came out of them: 'skin:vesper-3', 'camo:ember', 'name:amber' */ got: string[] }
-export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [], cases: {}, got: [] });
+  /** GEAR Cases opened, one count per device like `by`, so two devices opening at once never undo each other */ cases: Record<string, number>; /** what came out of them: 'skin:vesper-3', 'camo:ember', 'name:amber' */ got: string[];
+  /** where each device stood when Crypto Tokens were reset to a fresh start: points scored and cases opened before then don't count for tokens */ since: Record<string, { p: number; c: number }>; /** duplicates out of a case, per device: each hands back some tokens */ dupes: Record<string, number> }
+export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [], cases: {}, got: [], since: {}, dupes: {} });
 export const total = (s: Save) => Object.values(s.by).reduce((a, e) => a + e.p, 0);
 
 const whole = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
 const obj = (v: unknown) => (typeof v === 'object' && v && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const pairs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}:[a-z0-9-]{1,20}$/.test(x)))].sort().slice(0, 600) : []);
 const things = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(skin|camo|name):[a-z0-9-]{1,24}$/.test(x)))].sort().slice(0, 1000) : []);
-/** keep what makes sense, drop the rest */
+/** the token reset: every device's points and cases as they are now */
+export const cutoff = (s: { by?: Record<string, { p?: unknown }>; cases?: Record<string, unknown> }) => { const out: Record<string, { p: number; c: number }> = {}; for (const k of new Set([...Object.keys(obj(s.by)), ...Object.keys(obj(s.cases))])) out[k] = { p: whole(obj(obj(s.by)[k]).p, 1e9), c: whole(obj(s.cases)[k], 1e7) }; return out; };
+/** keep what makes sense, drop the rest. A save from before the token reset gets its starting line drawn now */
 export function clean(raw: unknown): Save {
   const r = obj(raw), s = blank(); s.seq = whole(r.seq, 1e12);
   for (const [k, v] of Object.entries(obj(r.by)).slice(0, 50)) { if (!/^[a-z0-9-]{4,24}$/.test(k)) continue; const e = obj(v), g: Record<string, number> = {}; for (const [w, n] of Object.entries(obj(e.g)).slice(0, 60)) if (/^[a-z0-9]{1,16}$/.test(w) && whole(n, 1e9)) g[w] = whole(n, 1e9); s.by[k] = { p: whole(e.p, 1e9), g }; }
-  s.picks = pairs(r.picks); s.kept = pairs(r.kept); s.got = things(r.got); for (const [k, n] of Object.entries(obj(r.cases)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.cases[k] = whole(n, 1e7); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
+  s.picks = pairs(r.picks); s.kept = pairs(r.kept); s.got = things(r.got); for (const [k, n] of Object.entries(obj(r.cases)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.cases[k] = whole(n, 1e7);
+  if (typeof r.v === 'number' && r.v >= 3) { for (const [k, v] of Object.entries(obj(r.since)).slice(0, 60)) if (/^[a-z0-9-]{4,24}$/.test(k)) s.since[k] = { p: whole(obj(v).p, 1e9), c: whole(obj(v).c, 1e7) }; for (const [k, n] of Object.entries(obj(r.dupes)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.dupes[k] = whole(n, 1e7); } else s.since = cutoff(s); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
 }
+/** two starting lines for the same device: the later one, since the earlier came from a copy that hadn't caught up */
+const later = (a: Save['since'] = {}, b: Save['since'] = {}) => { const out: Save['since'] = {}; for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) out[k] = { p: Math.max(a[k]?.p ?? 0, b[k]?.p ?? 0), c: Math.max(a[k]?.c ?? 0, b[k]?.c ?? 0) }; return out; };
+const most = (a: Record<string, number> = {}, b: Record<string, number> = {}) => { const out: Record<string, number> = {}; for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) out[k] = Math.max(a[k] ?? 0, b[k] ?? 0); return out; };
 /** both saves, nothing lost. The order never matters and doing it twice changes nothing */
 export function merge(a: Save, b: Save): Save {
   const by: Record<string, Entry> = {};
   for (const k of [...new Set([...Object.keys(a.by), ...Object.keys(b.by)])].sort()) { const x = a.by[k], y = b.by[k], g: Record<string, number> = { ...x?.g }; for (const [w, n] of Object.entries(y?.g ?? {})) g[w] = Math.max(g[w] ?? 0, n); by[k] = { p: Math.max(x?.p ?? 0, y?.p ?? 0), g }; }
-  const cases: Record<string, number> = {}; for (const k of [...new Set([...Object.keys(a.cases ?? {}), ...Object.keys(b.cases ?? {})])].sort()) cases[k] = Math.max(a.cases?.[k] ?? 0, b.cases?.[k] ?? 0);
-  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]), cases, got: things([...(a.got ?? []), ...(b.got ?? [])]) };
+  const cases = most(a.cases, b.cases);
+  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]), cases, got: things([...(a.got ?? []), ...(b.got ?? [])]), since: later(a.since, b.since), dupes: most(a.dupes, b.dupes) };
 }
 
 /** STEPS[n] turns a version n save into version n + 1. Never edit an old step: add a new one, and a sample save to test/saves.json */
 export const STEPS: Record<number, (s: any) => any> = {
   /* GEAR Cases: nothing opened yet */
   1: (s) => ({ ...s, cases: {}, got: [] }),
+  /* Crypto Tokens start again from 2,500: what was played before this counts for levels, not tokens */
+  2: (s) => ({ ...s, since: cutoff(s), dupes: {} }),
 };
 export function upgrade(raw: any, steps = STEPS, to = VERSION): any | null { let s = raw; if (!Number.isInteger(s?.v) || s.v < 1) return null; while (s.v < to) { const f = steps[s.v]; if (!f) return null; s = { ...f(s), v: s.v + 1 }; } return s; }
 

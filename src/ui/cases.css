@@ -68,3 +68,23 @@
 @media (orientation: portrait) and (max-width: 820px) { .looks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .looks.names { grid-template-columns: repeat(5, minmax(0, 1fr)); } .look > span { font-size: .8125rem; } .look .art { aspect-ratio: 1; } }
 .case-open.won .crate { display: none; }
 @media (max-height: 520px) { #ui nav button { padding-inline: .45rem; } #ui nav button.ready::after { margin-left: .2rem; width: .4rem; height: .4rem; } }
+.reveal .dup { font: 700 1rem/1 'Saira Condensed'; letter-spacing: .15em; text-transform: uppercase; color: var(--soft); border: 1.5px solid var(--line); padding: .2rem .6rem .25rem; }
+
+/* ---------- the build-up ---------- */
+.case-open .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 35%, #000 100%); opacity: .35; transition: opacity 1.2s; }
+.case-open.tense .vignette { opacity: .95; } .case-open.tense .reel .mark { animation: pulse .6s ease-in-out infinite; } .case-open.tense .reel { transform: scale(1.04); transition: transform 2s; }
+@keyframes pulse { 50% { box-shadow: 0 0 22px 4px var(--hazard); } }
+.crate .locks { position: absolute; left: 12%; right: 12%; top: 40%; display: flex; justify-content: space-between; } .crate .lock { width: 2.2rem; height: 1.6rem; background: #0c0f11; border: 2px solid var(--hazard); border-radius: 3px; box-shadow: 0 0 8px #f2a83b88; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), opacity .4s .25s, border-color .15s, box-shadow .15s; }
+.crate .lock.off { transform: translateY(-.9rem) scale(.8); opacity: 0; border-color: #57c8ff; box-shadow: 0 0 18px #57c8ff; }
+.crate .decrypt { position: absolute; left: 0; right: 0; bottom: -2.6rem; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .6rem; } .crate .decrypt i { display: block; height: 5px; width: 0; background: linear-gradient(90deg, var(--hazard), #ffe08a); box-shadow: 0 0 10px var(--hazard); transition: width .12s linear; } .crate .decrypt span { font: 700 1.125rem/1 'Saira Condensed'; font-variant-numeric: tabular-nums; color: var(--hazard); min-width: 3ch; text-align: right; }
+.case-open.split .decrypt, .case-open.split .locks { opacity: 0; transition: opacity .2s; }
+.case-open.shake1 .crate { --amp: 1px; animation: rattle .16s linear infinite; } .case-open.shake2 .crate { --amp: 2.5px; } .case-open.shake3 .crate { --amp: 4px; }
+@keyframes rattle { 25% { transform: translate(var(--amp), calc(var(--amp) * -.5)) rotate(-.4deg); } 50% { transform: translate(calc(var(--amp) * -1), 0); } 75% { transform: translate(calc(var(--amp) * .5), var(--amp)) rotate(.4deg); } }
+.case-open.charged .seam { opacity: 1; animation: charge .25s ease-in-out infinite; box-shadow: 0 0 26px 6px var(--hazard), 0 0 90px #f2a83b; } .case-open.charged .crate .half { box-shadow: inset 0 0 0 6px #0c0f11, 0 0 40px #f2a83b55; }
+@keyframes charge { 50% { opacity: .55; } }
+.case-open.stopped .strip .case-card:not(.chosen) { opacity: .3; transition: opacity .5s; }
+.strip .case-card.chosen { border-color: var(--tier); animation: tease .45s ease-in-out infinite; z-index: 1; } .strip .case-card.chosen .art { filter: brightness(.25) blur(2px); } .strip .case-card.chosen > :is(b, small) { visibility: hidden; }
+@keyframes tease { 50% { box-shadow: 0 0 34px 8px var(--tier); transform: scale(1.06); } }
+.case-open.won.t3, .case-open.won.t4 { animation: quake .5s ease-out; } @keyframes quake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
+.case-open.won .flash { background: radial-gradient(circle, #fff, color-mix(in srgb, var(--tier) 60%, transparent) 40%, transparent 72%); animation: flash .7s ease-out; } .case-open.won.t4 .flash { animation: flash 1.2s ease-out; }
+@media (max-height: 520px) { .crate { width: min(15rem, 45vw); } .crate .decrypt { bottom: -1.8rem; } .crate .lock { width: 1.6rem; height: 1.2rem; } }

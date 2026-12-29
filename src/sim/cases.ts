@@ -1,7 +1,7 @@
 // GEAR Cases: Crypto Tokens earned by playing, and everything a case can hold. No browser calls: the backup server runs this file too.
 // Tokens are never bought. They are worked out from the points in the save, so they can't be lost or counted twice, and every case opened is written down per device.
 import { DROPS } from './weapons';
-import { total, type Save } from './levels';
+import type { Save } from './levels';
 
 /** how rare, named for how far a machine mind has come: the share of cases that land on each, while it still has something you don't own */
 export const TIERS = [
@@ -43,21 +43,22 @@ export const ITEMS: Item[] = [
 export const itemOf = (id: string) => ITEMS.find((i) => i.id === id);
 
 /* ---------- Crypto Tokens ---------- */
-/** a token for every ten points, and a case for 500: about one case every two matches */
-export const TOKENS = { points: 10, price: 500 } as const;
-export const earnedTokens = (s: Save) => Math.floor(total(s) / TOKENS.points);
+/** everyone starts with 2,500, then a token for every ten points scored after that, and a case for 500: about one case every two matches. A duplicate hands back 250 */
+export const TOKENS = { start: 2500, points: 10, price: 500, /** handed back for a duplicate */ back: 250 } as const;
+const after = (s: Save, k: string) => s.since[k] ?? { p: 0, c: 0 };
+export const earnedTokens = (s: Save) => TOKENS.start + Math.floor(Object.entries(s.by).reduce((a, [k, e]) => a + Math.max(0, e.p - after(s, k).p), 0) / TOKENS.points) + Object.values(s.dupes).reduce((a, n) => a + n, 0) * TOKENS.back;
 export const opened = (s: Save) => Object.values(s.cases).reduce((a, n) => a + n, 0);
+const spent = (s: Save) => Object.entries(s.cases).reduce((a, [k, n]) => a + Math.max(0, n - after(s, k).c), 0) * TOKENS.price;
 /** what you can spend now. Two devices opening cases while apart can only ever bring this to zero */
-export const tokens = (s: Save) => Math.max(0, earnedTokens(s) - opened(s) * TOKENS.price);
+export const tokens = (s: Save) => Math.max(0, earnedTokens(s) - spent(s));
 export const missing = (s: Save) => ITEMS.filter((i) => !s.got.includes(i.id));
-export const canOpen = (s: Save) => tokens(s) >= TOKENS.price && missing(s).length > 0;
-/** the chance of each rarity in the next case. One you already have everything of drops out */
-export const odds = (s: Save) => { const left = missing(s), w: number[] = TIERS.map((t, i) => (left.some((x) => x.tier === i) ? t.weight : 0)), sum = w.reduce((a, b) => a + b, 0) || 1; return w.map((x) => x / sum); };
-/** what a case gives: a rarity first, then something of that rarity you don't have yet, so no case is ever a repeat. `a` and `b` run from 0 to 1 */
-export function roll(s: Save, a: number, b: number): Item | null {
-  const left = missing(s); if (!left.length) return null; const p = odds(s); let x = Math.min(0.999999, Math.max(0, a)), k = 0;
-  while (k < p.length - 1 && (x >= p[k] || !p[k])) { x -= p[k]; k++; }
-  const pool = left.filter((i) => i.tier === k), from = pool.length ? pool : left; return from[Math.min(from.length - 1, Math.floor(Math.max(0, b) * from.length))];
+export const canOpen = (s: Save) => tokens(s) >= TOKENS.price;
+/** the chance of each rarity in a case */
+export const odds = (_s?: Save) => { const sum = TIERS.reduce((a, t) => a + t.weight, 0); return TIERS.map((t) => t.weight / sum); };
+/** what a case gives: a rarity first, then anything of that rarity, duplicates included. `a` and `b` run from 0 to 1 */
+export function roll(_s: Save, a: number, b: number): Item {
+  const p = odds(); let x = Math.min(0.999999, Math.max(0, a)), k = 0; while (k < p.length - 1 && x >= p[k]) { x -= p[k]; k++; }
+  const pool = ITEMS.filter((i) => i.tier === k); return pool[Math.min(pool.length - 1, Math.floor(Math.max(0, b) * pool.length))];
 }
 
 /* ---------- what someone wears, carried with their operator as 'vesper.3.amber', so it reaches everyone the operator already does ---------- */

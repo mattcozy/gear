@@ -38,11 +38,11 @@ export function cardOf(it: Item, locked = false) {
 let show: 'skin' | 'camo' | 'name' = 'skin';
 /** what the Cases tab shows. `draw` paints the whole menu again */
 export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLElement[] } {
-  const s = progress(), have = tokens(), ready = canOpen(s), all = ITEMS.length, found = all - missing(s).length, p = odds(s), done = found >= all;
+  const s = progress(), have = tokens(), ready = canOpen(s), all = ITEMS.length, found = all - missing(s).length, p = odds(s);
   const left = [h('div', { class: 'case-shop' },
     h('div', { class: 'crate-pic', 'aria-hidden': 'true' }, h('i', { class: 'lid' }), h('i', { class: 'seam' }), h('b', {}, 'GEAR')),
     h('div', { class: 'tokens' }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, n(have)), h('span', {}, 'Crypto Tokens')),
-    h('p', { class: 'help' }, done ? 'You own everything GEAR Cases hold. Your tokens keep counting for whatever comes next.' : ready ? `A case costs ${n(TOKENS.price)}. Nothing inside is ever a repeat.` : `A case costs ${n(TOKENS.price)}. Play to earn ${n(TOKENS.price - have)} more: every ${TOKENS.points} points you score brings a token.`),
+    h('p', { class: 'help' }, ready ? `A case costs ${n(TOKENS.price)}. Anything can come out, repeats included.` : `A case costs ${n(TOKENS.price)}. Play to earn ${n(TOKENS.price - have)} more: every ${TOKENS.points} points you score brings a token.`),
     h('button', { class: 'go', 'data-first': true, 'data-k': 'open case', disabled: !ready, onclick: tap(() => openSequence(draw)) }, h('span', {}, ready ? 'Open a GEAR Case' : 'Not enough tokens yet'), h('small', {}, `${n(TOKENS.price)} tokens`)),
     h('div', { class: 'odds', 'aria-label': 'What the next case can hold' }, ...TIERS.map((t, i) => (p[i] > 0 ? h('span', { style: `--tier:${t.hue}` }, h('i', {}), `${t.name} ${p[i] < 0.01 ? '<1' : Math.round(p[i] * 100)}%`) : null))),
     h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`))];
@@ -52,37 +52,55 @@ export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLEl
   return { left, right: [h('div', { class: 'case-shelf' }, tabsEl, h('p', { class: 'help' }, show === 'skin' ? 'Wear them from the Operator tab.' : show === 'camo' ? 'Each one works on every gun. Pick them in Loadouts.' : 'Shown on your name in menus and in matches. Pick one on the Operator tab.'), ...body)] };
 }
 
-/* ---------- opening one ---------- */
-const CARDS = 52, WIN = 45;
+/* ---------- opening one: built to make you wait for it ---------- */
+const CARDS = 64, WIN = 56;
 /** a random thing for the reel, about as likely as it would be in a real case */
-const filler = () => { const t = Math.random() * 100; let k = 0, x = t; while (k < 4 && x >= TIERS[k].weight) { x -= TIERS[k].weight; k++; } const pool = ITEMS.filter((i) => i.tier === k); return pool[Math.floor(Math.random() * pool.length)]; };
+const filler = (most = 4) => { let x = Math.random() * TIERS.slice(0, most + 1).reduce((a, t) => a + t.weight, 0), k = 0; while (k < most && x >= TIERS[k].weight) { x -= TIERS[k].weight; k++; } const pool = ITEMS.filter((i) => i.tier === k); return pool[Math.floor(Math.random() * pool.length)]; };
+const rare = () => { const pool = ITEMS.filter((i) => i.tier >= 3); return pool[Math.floor(Math.random() * pool.length)]; };
 let busy = false;
 export function openSequence(draw: () => void) {
-  if (busy) return; unlock(); const id = openCase(); if (!id) { draw(); return; } const it = itemOf(id)!; busy = true; void backUp();
+  if (busy) return; unlock(); const got = openCase(); if (!got) { draw(); return; } const it = itemOf(got.id)!, dup = got.dup; busy = true; void backUp();
   const quick = calm.matches, root = document.getElementById('ui')!, title = h('h2', { class: 'glitch', 'data-t': 'Decrypting case' }, 'Decrypting case');
-  const crate = h('div', { class: 'crate' }, h('i', { class: 'half l' }), h('i', { class: 'half r' }), h('i', { class: 'seam' }), h('i', { class: 'band' }), h('b', {}, 'GEAR'));
-  const strip = h('div', { class: 'strip' }), reel = h('div', { class: 'reel' }, strip, h('i', { class: 'mark' })), skip = h('button', { class: 'plain skip', 'data-k': 'skip', onclick: tap(() => finish()) }, 'Skip');
-  const all = Array.from({ length: CARDS }, (_, i) => (i === WIN ? it : filler())); for (const x of all) strip.append(cardOf(x));
-  const box = h('div', { class: 'modal case-open', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opening a GEAR Case' }, h('div', { class: 'scan', 'aria-hidden': 'true' }), title, crate, reel, h('div', { class: 'case-foot' }, skip), h('div', { class: 'flash', 'aria-hidden': 'true' }));
-  let raf = 0, timers: ReturnType<typeof setTimeout>[] = [], over = false, last = -1;
+  const locks = [0, 1, 2].map(() => h('i', { class: 'lock' })), meter = h('i', {}), pct = h('span', {}, '0%');
+  const crate = h('div', { class: 'crate' }, h('i', { class: 'half l' }), h('i', { class: 'half r' }), h('i', { class: 'seam' }), h('i', { class: 'band' }), h('div', { class: 'locks' }, ...locks), h('b', {}, 'GEAR'), h('div', { class: 'decrypt' }, meter, pct));
+  // the cards either side of the winner: a rare one is often right next to it, so it could have been
+  const near = it.tier < 3 && Math.random() < 0.65, side = Math.random() < 0.5 ? -1 : 1;
+  const all = Array.from({ length: CARDS }, (_, i) => (i === WIN ? it : near && i === WIN + side ? rare() : i > WIN - 12 && i < WIN + 4 ? filler(i % 5 === 0 ? 4 : 2) : filler()));
+  const strip = h('div', { class: 'strip' }, ...all.map((x) => cardOf(x))), reel = h('div', { class: 'reel' }, strip, h('i', { class: 'mark' })), skip = h('button', { class: 'plain skip', 'data-k': 'skip', onclick: tap(() => finish()) }, 'Skip');
+  const box = h('div', { class: 'modal case-open', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opening a GEAR Case' }, h('div', { class: 'scan', 'aria-hidden': 'true' }), h('div', { class: 'vignette', 'aria-hidden': 'true' }), title, crate, reel, h('div', { class: 'case-foot' }, skip), h('div', { class: 'flash', 'aria-hidden': 'true' }));
+  let raf = 0, timers: ReturnType<typeof setTimeout>[] = [], over = false, last = -1, beat = 0;
   const close = () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); box.remove(); busy = false; draw(); };
   box.addEventListener('close', () => (over ? close() : finish())); box.addEventListener('shut', close); root.append(box); skip.focus({ preventScroll: true });
-  const later = (ms: number, f: () => void) => timers.push(setTimeout(f, quick ? Math.min(ms, 60) : ms));
-  // the case: lands, shudders, the seal glows, and it splits
-  box.classList.add('landing'); later(380, () => sound.caseOpen()); later(1250, () => box.classList.add('split')); later(1650, () => { box.classList.add('rolling'); title.textContent = title.dataset.t = 'Inside'; spin(); });
+  const later = (ms: number, f: () => void) => timers.push(setTimeout(f, quick ? Math.min(ms, 60) : ms)), set = (c: string, on = true) => box.classList.toggle(c, on);
+  // the case: lands, then three locks let go one at a time while the decryption climbs and it shakes harder, then it splits
+  set('landing'); const D = 3400;
+  for (let k = 0; k <= 20; k++) later(400 + k * 120, () => { const v = Math.min(100, Math.round((k / 20) ** 1.6 * 100)); meter.style.width = v + '%'; pct.textContent = v + '%'; });
+  locks.forEach((l, k) => later(1000 + k * 700, () => { l.classList.add('off'); set('shake' + (k + 1)); sound.caseTick(1.6 + k * 0.6); sound.beat(0.5 + k * 0.25); }));
+  later(2900, () => { set('charged'); sound.beat(1.1); }); later(D, () => { set('split'); sound.caseOpen(); });
+  later(D + 450, () => { set('rolling'); title.textContent = title.dataset.t = 'Inside'; spin(); });
   function spin() {
-    const card = strip.children[0] as HTMLElement, w = card.offsetWidth + parseFloat(getComputedStyle(strip).columnGap || '0'), mid = reel.clientWidth / 2, nudge = (Math.random() - 0.5) * card.offsetWidth * 0.7, end = WIN * w + card.offsetWidth / 2 - mid + nudge, long = quick ? 600 : 5600, t0 = performance.now();
-    const frame = (now: number) => { const t = Math.min(1, (now - t0) / long), e = 1 - (1 - t) ** 4, x = end * e; strip.style.transform = `translate3d(${-x}px,0,0)`; const at = Math.floor((x + mid) / w); if (at !== last) { if (last >= 0 && !quick) sound.caseTick(1 - t); last = at; } if (t < 1) raf = requestAnimationFrame(frame); else land(); };
+    const card = strip.children[0] as HTMLElement, cw = card.offsetWidth, w = cw + parseFloat(getComputedStyle(strip).columnGap || '0'), mid = reel.clientWidth / 2;
+    // stop near the edge that touches the rare one beside it, so it nearly goes the other way
+    const nudge = near ? side * cw * (0.3 + Math.random() * 0.16) : (Math.random() - 0.5) * cw * 0.8, end = WIN * w + cw / 2 - mid + nudge, long = quick ? 600 : 8200, t0 = performance.now();
+    const frame = (now: number) => {
+      const t = Math.min(1, (now - t0) / long), e = 1 - (1 - t) ** 5, x = end * e, at = Math.floor((x + mid) / w); strip.style.transform = `translate3d(${-x}px,0,0)`;
+      if (at !== last) { if (last >= 0 && !quick) sound.caseTick(Math.max(0.2, 1 - t)); last = at; }
+      // the last stretch: everything closes in on the line, and a heartbeat counts it down
+      if (t > 0.55 && !box.classList.contains('tense')) set('tense'); if (!quick && t > 0.55 && now - beat > 640 - t * 200) { beat = now; sound.beat(0.6 + t * 0.6); }
+      if (t < 1) raf = requestAnimationFrame(frame); else hold();
+    };
     raf = requestAnimationFrame(frame);
   }
+  /** stopped. The card under the line glows its rarity first, and only then shows what it is */
+  function hold() { const c = strip.children[WIN] as HTMLElement; c.classList.add('chosen'); c.style.setProperty('--tier', TIERS[it.tier].hue); set('stopped'); set('tense', false); sound.caseTick(0.1); later(it.tier >= 3 ? 1500 : 950, land); }
   function finish() { if (over) return; cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = []; land(); }
   function land() {
     if (over) return; over = true; sound.caseWon(it.tier); box.className = `modal case-open won t${it.tier}`; box.style.setProperty('--tier', TIERS[it.tier].hue);
     const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = canOpen(progress());
     const put = () => { if (it.kind === 'skin') { profile.operator = it.op as OperatorId; profile.skins[it.op as OperatorId] = it.n; } else if (it.kind === 'name') profile.tint = it.id.slice(5); else if (isDrop(it.id.slice(5))) profile.loadouts[profile.active].camo1 = it.id.slice(5) as Camo; saveProfile(); onWear(); };
-    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : 'A colour for your name, in menus and in matches'));
-    const foot = h('div', { class: 'case-foot' }, wear ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: 'plain', 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw); }) }, 'Open another') : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !wear, onclick: tap(close) }, 'Done'));
-    reel.after(shown); box.querySelector('.case-foot')!.replaceWith(foot); title.textContent = title.dataset.t = 'New'; (foot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true });
+    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : 'A colour for your name, in menus and in matches'));
+    const foot = h('div', { class: 'case-foot' }, wear && !dup ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: dup ? 'go' : 'plain', 'data-first': dup, 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw); }) }, 'Open another') : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !(wear && !dup) && !again, onclick: tap(close) }, 'Done'));
+    reel.after(shown); box.querySelector('.case-foot')!.replaceWith(foot); title.textContent = title.dataset.t = dup ? 'Duplicate' : 'New'; (foot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
 }
 /** told when something from a case is put on, so the operator and the online lobby can catch up */

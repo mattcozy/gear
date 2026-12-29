@@ -39,7 +39,7 @@ export async function start(before: { kills: number; matches: number }, wearing:
   save = blank(); frozen = false; const had = !!get(DEV); dev = device(); const a = takeIn(get(A)), b = takeIn(get(B)); tell();
   const c = takeIn(await third()); if (frozen) { tell(); return; }
   const owed = Number(get(OWED)) || 0; if (owed > 0) { mine(owed); try { localStorage.removeItem(OWED); } catch { /* private mode */ } }
-  if (!a && !b && !c) { const w = recordWorth(before); if (w > 0) save.by['r-' + dev] = { p: w, g: {} }; save.kept = [...new Set(wearing)].sort(); }
+  if (!a && !b && !c) { const w = recordWorth(before); if (w > 0) { save.by['r-' + dev] = { p: w, g: {} }; /* old play counts for levels, not tokens */ save.since = { ...save.since, ['r-' + dev]: { p: w, c: 0 } }; } save.kept = [...new Set(wearing)].sort(); }
   // attachments used to be free. Whatever was on a gun when that changed stays yours
   const gift = !get(FITTED) && fitted.length > 0; if (gift) save.kept = [...new Set([...save.kept, ...fitted])].sort(); put(FITTED, '1');
   if (!a || !b || !c || owed || !had || gift) write(true); else tell();
@@ -73,10 +73,10 @@ function askToStay() { if (asked) return; asked = true; try { void navigator.sto
 export function pick(gun: string, camo: Camo) { sync(); if (!canPick(save, gun, camo)) return false; save = { ...save, picks: [...save.picks, `${gun}:${camo}`].sort() }; write(true); return true; }
 /* ---------- GEAR Cases ---------- */
 export const tokens = () => tokensIn(save);
-/** open one: the tokens go and what came out is kept in the same write, before anything is shown, so closing the page mid-animation can never lose it. Null if it can't be opened */
-export function openCase(r: () => number = Math.random): string | null {
-  sync(); if (frozen || !canOpen(save)) return null; const it = roll(save, r(), r()); if (!it) return null;
-  save = { ...save, cases: { ...save.cases, [dev]: (save.cases[dev] ?? 0) + 1 }, got: [...new Set([...save.got, it.id])].sort() }; write(true); return it.id;
+/** open one: the tokens go and what came out is kept in the same write, before anything is shown, so closing the page mid-animation can never lose it. `dup` if it was already yours, which hands back TOKENS.back in the same write. Null if it can't be opened */
+export function openCase(r: () => number = Math.random): { id: string; dup: boolean } | null {
+  sync(); if (frozen || !canOpen(save)) return null; const it = roll(save, r(), r()), dup = save.got.includes(it.id);
+  save = { ...save, cases: { ...save.cases, [dev]: (save.cases[dev] ?? 0) + 1 }, got: [...new Set([...save.got, it.id])].sort(), dupes: dup ? { ...save.dupes, [dev]: (save.dupes[dev] ?? 0) + 1 } : save.dupes }; write(true); return { id: it.id, dup };
 }
 export function prestige() { sync(); if (!rankOf(save).canPrestige) return false; save = { ...save, prestige: Math.min(MOST, save.prestige + 1, Math.floor(total(save) / CLIMB)) }; write(true); return true; }
 
