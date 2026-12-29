@@ -58,7 +58,9 @@ export interface Weapon {
 export type Pattern = 'soot' | 'rebar' | 'hazard' | 'fracture' | 'takeover';
 export type Mark = 'scrim' | 'primer' | 'splinter' | 'whitewash' | 'wrapped' | 'heat' | 'tagged' | 'verdigris' | 'toolpath' | 'circuit';
 export type Rare = 'capillary' | 'quicksilver' | 'swarm' | 'porcelain' | 'awake';
-export type Earned = Mark | Rare;
+/** thirty from GEAR Cases, for every gun at once */
+export type Drop = 'dusk' | 'tundra' | 'mesa' | 'pine' | 'concrete' | 'rustline' | 'navy' | 'drab' | 'graphite' | 'dune' | 'cobalt' | 'ember' | 'arctic' | 'jade' | 'oxblood' | 'topo' | 'carbon' | 'bruise' | 'hexcore' | 'damascus' | 'mirror' | 'tracer' | 'aurora' | 'glitch' | 'voidglass' | 'molten' | 'scanline' | 'nanoweave' | 'overmind' | 'phantom';
+export type Earned = Mark | Rare | Drop;
 export type Camo = 'issue' | 'silver' | 'red' | 'walnut' | 'obsidian' | 'gold' | Earned | Pattern | `${Pattern}-dark` | `${Pattern}-lit`;
 export const CAMOS: [Camo, string][] = [['silver', 'Silver'], ['red', 'Red'], ['walnut', 'Wood'], ['obsidian', 'Obsidian'], ['gold', 'Gold']];
 /** the five you earn for every gun at once. Prestige adds a blacked-out and then a glowing finish to each */
@@ -68,8 +70,17 @@ export const FINISHES: ['' | '-dark' | '-lit', string][] = [['', 'Plain'], ['-da
 export const MARKS: [Mark, string, number][] = [['scrim', 'Scrim', 20], ['primer', 'Primer', 40], ['splinter', 'Splinter', 70], ['whitewash', 'Whitewash', 100], ['wrapped', 'Wrapped', 140], ['heat', 'Heat Tint', 180], ['tagged', 'Tagged', 230], ['verdigris', 'Verdigris', 280], ['toolpath', 'Toolpath', 340], ['circuit', 'Circuit', 400]];
 /** five for every gun at once, by kills with all of them together */
 export const RARES: [Rare, string, number][] = [['capillary', 'Capillary', 250], ['quicksilver', 'Quicksilver', 500], ['swarm', 'Swarm', 1000], ['porcelain', 'Porcelain', 2000], ['awake', 'Awake', 4000]];
-export const isEarned = (c: string): c is Earned => MARKS.some(([k]) => k === c) || RARES.some(([k]) => k === c);
-export const camoName = (c: Camo) => { const [id, f] = c.split('-'), n = [...CAMOS, ...PATTERNS, ...MARKS, ...RARES].find(([k]) => k === id)?.[1] ?? id; return f === 'dark' ? `${n}, blacked out` : f === 'lit' ? `${n}, glowing` : n; };
+/** the thirty from GEAR Cases, and how rare each is, 0 to 4 */
+export const DROPS: [Drop, string, number][] = [
+  ['dusk', 'Dusk Digital', 0], ['tundra', 'Tundra', 0], ['mesa', 'Mesa', 0], ['pine', 'Pine', 0], ['concrete', 'Concrete', 0], ['rustline', 'Rustline', 0], ['navy', 'Deep Navy', 0], ['drab', 'Olive Drab', 0], ['graphite', 'Graphite', 0], ['dune', 'Dune', 0],
+  ['cobalt', 'Cobalt', 1], ['ember', 'Ember Stripe', 1], ['arctic', 'Arctic Splinter', 1], ['jade', 'Jade', 1], ['oxblood', 'Oxblood', 1], ['topo', 'Topo', 1], ['carbon', 'Carbon', 1], ['bruise', 'Bruise', 1],
+  ['hexcore', 'Hexcore', 2], ['damascus', 'Damascus', 2], ['mirror', 'Mirror', 2], ['tracer', 'Tracer', 2], ['aurora', 'Aurora', 2], ['glitch', 'Glitch', 2],
+  ['voidglass', 'Voidglass', 3], ['molten', 'Molten', 3], ['scanline', 'Scanline', 3], ['nanoweave', 'Nanoweave', 3],
+  ['overmind', 'Overmind', 4], ['phantom', 'Phantom', 4],
+];
+export const isDrop = (c: string): c is Drop => DROPS.some(([k]) => k === c);
+export const isEarned = (c: string): c is Earned => MARKS.some(([k]) => k === c) || RARES.some(([k]) => k === c) || isDrop(c);
+export const camoName = (c: Camo) => { const [id, f] = c.split('-'), n = [...CAMOS, ...PATTERNS, ...MARKS, ...RARES, ...DROPS].find(([k]) => k === id)?.[1] ?? id; return f === 'dark' ? `${n}, blacked out` : f === 'lit' ? `${n}, glowing` : n; };
 export const isCamo = (c: unknown): c is Camo => typeof c === 'string' && (CAMOS.some(([k]) => k === c) || isEarned(c) || PATTERNS.some(([k]) => FINISHES.some(([f]) => k + f === c)));
 
 export const AMX27: Weapon = {

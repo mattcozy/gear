@@ -18,6 +18,7 @@ import type { Act } from './onebutton';
 import { gunPicture, gunThumb } from '../art/gunpic';
 import { gearHands } from '../sim/gear';
 import { actionIcon, equipIcon, gearIcon, medalBadge, streakIcon } from '../ui/icons';
+import { paintName } from './tint';
 
 /** start an animation again from the top */
 const again = (e: Element, cls: string) => { e.classList.remove(cls); void (e as HTMLElement).offsetWidth; e.classList.add(cls); };
@@ -39,7 +40,7 @@ const gunIn = (by: Player, name: string) => by.kit.guns.find((w) => w.name === n
 export class Hud {
   readonly root = document.getElementById('hud')!;
   private cross = add('cross', '<i></i><i></i><i></i><i></i>'); private mark = add('mark', '<svg viewBox="0 0 34 34"><path class="x" d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/><path class="h" d="M17 1.5v5M17 32.5v-5M1.5 17h5M32.5 17h-5"/><path class="b" d="M9 9h5M9 9v5M25 9h-5M25 9v5M9 25h5M9 25v-5M25 25h-5M25 25v-5"/></svg>'); private ring = add('ring', '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>');
-  private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em><kbd></kbd></div><div class="slot gear"><b></b><em></em><i></i><kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
+  /** a player's name colour from GEAR Cases, or '' */ tint: (p: Player) => string = () => ''; private feed = add('feed'); private ammo = add('ammo', '<b></b><i></i><span></span>'); private lens = add('lens', '<i></i><i></i><s></s><b></b>'); private slots = add('slots', '<div class="slot equip"><b></b><em></em><kbd></kbd></div><div class="slot gear"><b></b><em></em><i></i><kbd></kbd></div>'); private note = add('note'); private name = add('name', '<b></b><span></span>'); private score = add('score', '<b class="mate">0</b><time></time><b class="foe">0</b>'); private table = add('table'); private final = add('final', '<b></b><span></span>'); private timer = add('timer'); private tags: HTMLElement[] = []; private team = 0; /** a match with a score */ private tdm = false; private ffa = false; private boardOn = false; private boardT = 0; private counted = 0; private scoreText = '';
   btn: TouchButtons | null = null; private held = false; private gearText = ''; private knifeT = 0;
   /** your rank icon, set as a match starts */ badge = '';
   private tenBox = add('lastten'); private ten = 99;
@@ -135,7 +136,7 @@ export class Hud {
   /** who got you, with what, and the GEAR they carry. Gone the moment you are back. */
   died(by: Player, me: Player, weapon: string) {
     const self = by === me, D = this.dead, gun = gunIn(by, weapon), key = gun ? gun.id + gun.camo : EQUIPMENT.find((e) => e.name === weapon)?.id ?? (weapon === gearOf('magnet').name ? 'magnet' : STREAKS.find((s) => s.name === weapon)?.id ?? 'knife'), G = gearOf(by.kit.gear), nm = D.querySelector<HTMLElement>('.nm')!;
-    D.querySelector('.by')!.textContent = self ? 'Your own' : 'Killed by'; nm.textContent = self ? weapon : by.name; nm.style.setProperty('--len', String(Math.max(5, nm.textContent.length))); D.classList.toggle('self', self);
+    D.querySelector('.by')!.textContent = self ? 'Your own' : 'Killed by'; nm.textContent = self ? weapon : by.name; paintName(nm, self ? '' : this.tint(by)); nm.style.setProperty('--len', String(Math.max(5, nm.textContent.length))); D.classList.toggle('self', self);
     for (const [k, e] of this.pics) e.classList.toggle('on', k === key); D.querySelector('.gun b')!.textContent = weapon; D.querySelector('.disc')!.innerHTML = gearIcon(G.id); D.querySelector('.has b')!.textContent = G.name;
   }
   /** points by the crosshair, medals under the score. Two medals at a time, the rest wait their turn. */
@@ -200,14 +201,14 @@ export class Hud {
   private rival(m: Match) { return this.ffa ? Math.max(0, ...m.scores.filter((_, i) => i !== this.team)) : m.scores[1 - this.team]; }
   private fill(m: Match, me: Player) {
     const side = (team: number, label: string, cls: string) => { const d = document.createElement('section'); d.className = cls; const h = document.createElement('header'); const L = m.ladder; for (const [t, c] of [[label, 'n'], [L ? 'Step' : 'Points', ''], ['Kills', ''], ['Deaths', '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; h.append(x); } d.append(h);
-      for (const p of L ? L.order() : m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(L ? stepOf(m.scores[p.team]) : m.tally(p).points), ''], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } if (p === me && this.badge) r.children[0].insertAdjacentHTML('afterbegin', this.badge); d.append(r); } return d; };
+      for (const p of L ? L.order() : m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(L ? stepOf(m.scores[p.team]) : m.tally(p).points), ''], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } paintName(r.children[0] as HTMLElement, this.tint(p)); if (p === me && this.badge) r.children[0].insertAdjacentHTML('afterbegin', this.badge); d.append(r); } return d; };
     this.table.classList.toggle('solo', this.ffa); if (this.ffa) { this.table.replaceChildren(side(me.team, m.ladder ? 'Gun Ladder' : 'Free-for-all', 'solo')); return; }
     this.table.replaceChildren(side(me.team, `Your team ${m.scores[me.team]}`, 'mate'), side(1 - me.team, `Enemy ${m.scores[1 - me.team]}`, 'foe'));
   }
   /** teammates' names float over their heads. Enemies get nothing. */
   names(m: Match, me: Player, cam: T.PerspectiveCamera, w: number, h: number) {
     // walls don't hide a teammate's name, but smoke does, or it would show you who is where in it
-    let i = 0; const v = this.v, C = m.clouds, smoky = (p: Player) => C.length > 0 && smokeBetween(m.space, C, cam.position, { x: p.x, y: p.y + p.height * 0.7, z: p.z }) >= 1; if (m.phase !== 'over') for (const p of m.players) { if (p === me || p.team !== me.team || !p.alive || i >= this.tags.length || smoky(p)) continue; v.set(p.x, p.y + p.height + 0.28, p.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const t = this.tags[i++], d = Math.hypot(p.x - me.x, p.z - me.z), mid = Math.hypot(v.x * w, v.y * h) / 2; if (t.textContent !== p.name) t.textContent = p.name; t.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; t.style.opacity = String((mid < 40 && me.aim > 0.5 ? 0.25 : 1) * (d > 30 ? 0.55 : 0.9)); }
+    let i = 0; const v = this.v, C = m.clouds, smoky = (p: Player) => C.length > 0 && smokeBetween(m.space, C, cam.position, { x: p.x, y: p.y + p.height * 0.7, z: p.z }) >= 1; if (m.phase !== 'over') for (const p of m.players) { if (p === me || p.team !== me.team || !p.alive || i >= this.tags.length || smoky(p)) continue; v.set(p.x, p.y + p.height + 0.28, p.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const t = this.tags[i++], d = Math.hypot(p.x - me.x, p.z - me.z), mid = Math.hypot(v.x * w, v.y * h) / 2; if (t.textContent !== p.name) t.textContent = p.name; paintName(t, this.tint(p)); t.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; t.style.opacity = String((mid < 40 && me.aim > 0.5 ? 0.25 : 1) * (d > 30 ? 0.55 : 0.9)); }
     for (; i < this.tags.length; i++) this.tags[i].style.opacity = '0';
   }
   private v = new T.Vector3();

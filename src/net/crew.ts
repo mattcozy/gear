@@ -4,6 +4,7 @@ import { CAMOS, FINISHES, MARKS, PATTERNS, PISTOL, PRIMARIES, SECONDARIES, withC
 import { BOT_GEAR, STREAKS, kitOf, type EquipId, type Kit } from '../sim/kit';
 import type { OperatorId } from '../art/operators';
 import { rude } from './names';
+import { NAMES, dress } from '../sim/cases';
 
 export interface Mind { seed: number; name: string; op: string; kit: Kit; /** 0 is Easy, 1 is Normal */ level: number; skill: Skill; habit: Habit }
 type R = () => number;
@@ -56,6 +57,8 @@ export function mindOf(seed: number, name = ''): Mind {
   const kit = outfit(kitOf([camo ? withCamo(gun, camo) : gun, camo && r() < 0.3 ? withCamo(side, camo) : side], any<EquipId>(['frag', 'frag', 'frag', 'flash', 'flash', 'thermite', 'smoke'], r), [], any(BOT_GEAR, r), [any(STREAKS.slice(0, 5), r), any(STREAKS.slice(5, 11), r), any(STREAKS.slice(11, 16), r)].map((s) => s.id)), level > 0.5 ? 'normal' : 'easy', r);
   return { seed, name, op: any(OPS, r), kit, level, skill, habit: { jog: between(0.35, 0.02, r) * (1.3 - rush), camp: (1 - rush) * between(0.25, 0.6, r), stay: [1.5, between(3, 10, r)], push: (rush - 0.5) * 1.5, hop: lively * lively * 0.3, duck: r() < 0.4 ? r() * 0.3 : 0.03, wait: [0.1, between(0.4, 2.2, r)] } };
 }
+/** what they wear from GEAR Cases, the way real players would: about half a skin, mostly plain ones, and a few a name colour. Their own dice, so nothing else about them changes */
+export const looksOf = (m: Mind) => { const r = rng(m.seed ^ 0x5bd1e995), skin = r() < 0.5 ? 1 + Math.floor(r() ** 1.6 * 5) : 0, name = r() < 0.17 ? any(NAMES, r)[0] : ''; return dress(m.op, skin, name); };
 export const newMind = (used: Set<string>): Mind => { const name = callsign(used); used.add(name.toLowerCase()); return mindOf(Math.floor(Math.random() * 2 ** 31), name); };
 
 /** Which of them go on side 0, so that both sides come to about the same. `open` is how many places each side has, `people` how many of its own are people, who count as average */

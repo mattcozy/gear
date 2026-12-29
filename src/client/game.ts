@@ -40,7 +40,8 @@ import { readKit, type Seat } from '../net/people';
 import { setEar, sound } from './audio';
 import { GearFx } from './gearfx';
 import { forgetDoubles } from '../art/doubles';
-import { profile } from './profile';
+import { profile, tintOn } from './profile';
+import { worn } from '../sim/cases';
 import { LadderView } from './ladderview';
 import { RUNGS, TOP } from '../sim/ladder';
 import { LockView } from './lockview';
@@ -76,13 +77,13 @@ let net: NetClient | null = null;
 let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] = [];
 
 /* ---------- people on screen ---------- */
-interface Ghost { op: OperatorId; fig: Figure; gun: T.Group; /** Dual wield: the one in their left hand, and which fired last */ gun2: T.Group | null; side: number; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number; beam?: LaserLine; bipod?: number }
-const ghosts = new Map<number, Ghost>(); /** who your last hit landed on */ let struckFig: Figure | undefined; const corpses: { body: Corpse }[] = [], lying = new Map<number, T.Group>(), litter = new Map<number, T.Object3D>();
+interface Ghost { op: OperatorId; /** from GEAR Cases: which of the operator's skins, and their name colour */ skin: number; tint: string; fig: Figure; gun: T.Group; /** Dual wield: the one in their left hand, and which fired last */ gun2: T.Group | null; side: number; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number; beam?: LaserLine; bipod?: number }
+const ghosts = new Map<number, Ghost>(); hud.tint = (p) => (p === me ? tintOn() : ghosts.get(p.id)?.tint ?? ''); /** who your last hit landed on */ let struckFig: Figure | undefined; const corpses: { body: Corpse; skin: number }[] = [], lying = new Map<number, T.Group>(), litter = new Map<number, T.Object3D>();
 const gunKey = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => w.id + w.camo + (w.parts?.join() ?? ''), makeGun = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => { const g = worldGun(w.id, w.camo, w.parts); g.traverse((o) => { o.castShadow = Q.level > 1; }); stage.add(g); return g; };
 const dropGun = (g: T.Group) => { stage.remove(g); }, twinOf = (w: { id: string; camo: Camo; parts?: readonly PartId[] }) => (w.parts?.includes('dual') ? makeGun(w) : null), dropGuns = (g: Ghost) => { dropGun(g.gun); if (g.gun2) dropGun(g.gun2); };
 /** laser beams for the people around you: made with the match, handed out as they are needed */
 const beams: LaserLine[] = Array.from({ length: 8 }, () => { const b = new LaserLine(true); b.hide(); return b; });
-const ghostOf = (p: Player, op: OperatorId): Ghost => ({ op, fig: new Figure(), gun: makeGun(p.weapon), gun2: twinOf(p.weapon), side: 1, gunId: gunKey(p.weapon), px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
+const ghostOf = (p: Player, op: OperatorId, skin = 0, tint = ''): Ghost => ({ op, skin, tint, fig: new Figure(), gun: makeGun(p.weapon), gun2: twinOf(p.weapon), side: 1, gunId: gunKey(p.weapon), px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
 
 /** who is playing, on which side, and by which rules */
 export interface Setup { map: string; rules: Rules; you: { name: string; team: number; kit: Kit }; others: { name: string; team: number }[]; skill: 'easy' | 'normal'; targets: boolean }
@@ -108,7 +109,7 @@ export function begin(s: Setup) {
   relevel(); loadMap(s.map); end(); net = null; const nav = navFor(gm); match = new Match(gm, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.kit); bots = [];
   // everyone in a match gets someone different until the six run out
   const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...(here().length ? here() : OPERATORS).map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
-  for (const o of s.others) { const p = match.add(o.name, o.team, true, outfit(botKit(), s.skill, match.random)); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); ghosts.set(p.id, ghostOf(p, cast.pop()!)); }
+  for (const o of s.others) { const p = match.add(o.name, o.team, true, outfit(botKit(), s.skill, match.random)); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); /* computer players dress up too, now and then */ ghosts.set(p.id, ghostOf(p, cast.pop()!, Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 5) : 0)); }
   match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); gunKills = {}; yaw = me.yaw; pitch = 0; hurt = shake = 0; pace.reset(); tapFire = tapJump = false; killer = null; shownOver = false; remember(); eyes.reset(me); playing = true; hands.ready(s.you.kit.guns); hands.forget(); hands.gear.ready(s.you.kit.gear, me); hands.draw(); opened(s.rules); rehearse(); resume(); closing = false; if (match.phase === 'warmup' || match.lock) opening(match.clock);
 }
 /** a match with other people. The room feeds it; everything drawn is the same */
@@ -118,9 +119,9 @@ export function beginOnline(b: Began) {
 }
 /** give everyone a body. Again whenever someone comes or goes */
 export function people(seats: Seat[]) {
-  if (!net) return; const used = new Set(seats.map((s) => s.op).filter(Boolean)), spare = OPERATORS.map((o) => o.id).filter((o) => !used.has(o)), from = spare.length ? spare : OPERATORS.map((o) => o.id);
+  if (!net) return; const used = new Set(seats.map((s) => worn(s.op).op).filter(Boolean)), spare = OPERATORS.map((o) => o.id).filter((o) => !used.has(o)), from = spare.length ? spare : OPERATORS.map((o) => o.id);
   for (const [id, g] of ghosts) if (!seats.some((s) => s.id === id)) { dropGuns(g); ghosts.delete(id); }
-  for (const s of seats) { const p = match.get(s.id); if (!p || p === me) continue; const op = OPERATORS.find((o) => o.id === s.op)?.id ?? from[s.id % from.length], g = ghosts.get(s.id); if (g) g.op = op; else ghosts.set(s.id, ghostOf(p, op)); if (playing) for (const w of readKit(s.kit).guns) worldGun(w.id, w.camo, w.parts); }
+  for (const s of seats) { const p = match.get(s.id); if (!p || p === me) continue; const w = worn(s.op), op = OPERATORS.find((o) => o.id === w.op)?.id ?? from[s.id % from.length], g = ghosts.get(s.id); if (g) Object.assign(g, { op, skin: w.skin, tint: w.name }); else ghosts.set(s.id, ghostOf(p, op, w.skin, w.name)); if (playing) for (const w of readKit(s.kit).guns) worldGun(w.id, w.camo, w.parts); }
 }
 room.onSeats = people;
 /** the host has called time */
@@ -203,7 +204,7 @@ function handle(e: GameEvent) {
   else if (e.type === 'kill') {
     const who = match.get(e.who), by = match.get(e.by); if (!who || !by) return; if (who !== me && by !== who && Math.hypot(e.dir.x, e.dir.y, e.dir.z) < 1.5) fx.flesh(e.at, e.dir, e.head, true); hud.kill(by, who, e.weapon, e.head, me); if (by === me && who !== me) { hud.paid(e.medals, undefined, e.head); const w = (/* the kill has already put the next one in your hands */ match.ladder ? RUNGS.slice(0, TOP).flatMap((k) => k.guns) : me.kit.guns).find((w) => w.name === e.weapon); if (w) gunKills[w.id] = (gunKills[w.id] ?? 0) + 1; }
     if (who === me) { killer = by; deathT = 0; sound.died(); input.stopAiming(); hud.say('', 0); hud.died(by, me, e.weapon); }
-    else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head) }); g.gun.visible = false; if (g.gun2) g.gun2.visible = false; while (corpses.length > 6) corpses.shift(); } }
+    else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head), skin: g.skin }); g.gun.visible = false; if (g.gun2) g.gun2.visible = false; while (corpses.length > 6) corpses.shift(); } }
   } else if (e.type === 'spawn') {
     const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; killer = null; input.stopAiming(); assist.reset(); thumbs.reset(); hands.draw(); eyes.reset(me); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; if (g.gun2) g.gun2.visible = true; g.fig = new Figure(); Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
   } else if (e.type === 'streak') {
@@ -435,13 +436,13 @@ function draw(dt: number, lookX: number, lookY: number) {
   crowd.begin(); let lit = 0;
   for (const p of match.players) {
     const g = ghosts.get(p.id); if (!g || !p.alive) continue; const px = g.px + (p.x - g.px) * f, py = g.py + (p.y - g.py) * f, pz = g.pz + (p.z - g.pz) * f, pw = g.pyaw + wrap(p.yaw - g.pyaw) * f, pp = g.ppitch + (p.pitch - g.ppitch) * f;
-    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); if (seer !== p) crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id, kitfx.hide(p)); g.gun.visible = seer !== p; if (g.gun2) g.gun2.visible = seer !== p; const key = gunKey(p.weapon); if (g.gunId !== key) { dropGuns(g); g.gun = makeGun(p.weapon); g.gun2 = twinOf(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat); if (g.gun2) { g.gun2.position.copy(g.fig.gun2Pos); g.gun2.quaternion.copy(g.fig.gun2Quat); } kitfx.person(p, g, px, py, pz, pw, paused ? 0 : dt, seenBy()); const box = lit < beams.length && p.aim < 0.35 && !p.sprinting && p.reload <= 0 && p.knife <= 0 && p.swap <= 0 && laserAt(p.weapon); if (box) shine(beams[lit++], p, box, g.fig, { x: px, y: py + p.eye, z: pz }, pw, pp);
+    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); if (seer !== p) crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id, kitfx.hide(p), g.skin); g.gun.visible = seer !== p; if (g.gun2) g.gun2.visible = seer !== p; const key = gunKey(p.weapon); if (g.gunId !== key) { dropGuns(g); g.gun = makeGun(p.weapon); g.gun2 = twinOf(p.weapon); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat); if (g.gun2) { g.gun2.position.copy(g.fig.gun2Pos); g.gun2.quaternion.copy(g.fig.gun2Quat); } kitfx.person(p, g, px, py, pz, pw, paused ? 0 : dt, seenBy()); const box = lit < beams.length && p.aim < 0.35 && !p.sprinting && p.reload <= 0 && p.knife <= 0 && p.swap <= 0 && laserAt(p.weapon); if (box) shine(beams[lit++], p, box, g.fig, { x: px, y: py + p.eye, z: pz }, pw, pp);
     if (fitted(p.weapon, 'bipod')) { if (p.bipod >= 1 !== (g.bipod ?? 0) >= 1) sound.legs(p.bipod >= 1, p); g.bipod = p.bipod; }
     if (p.grounded && p.slide <= 0 && p.roll <= 0 && !p.crouching && !paused) { const far = p.sprinting ? 2.35 : 1.75, was = g.step, heel = (l: boolean) => { if (p.team !== me.team && has(me, 'tracking')) fx.print(p.x, p.y, p.z, Math.atan2(-p.vx, -p.vz), l); }; g.step += Math.hypot(p.vx, p.vz) * dt; if (was < far / 2 && g.step >= far / 2) heel(true); if (g.step > far) { g.step = 0; if (gm.wet?.(p.x, p.z)) { sound.splash(p.sprinting, p); splash(p); } else sound.step(p.sprinting, decks(p.y), p, p.team === me.team && match.rules.mode !== 'ffa'); heel(false); } }
   }
   lockup.update(match, me, paused ? 0 : dt, (id) => (seer.id === id ? undefined : ghosts.get(id)?.fig));
   for (let i = lit; i < beams.length; i++) beams[i].hide();
-  for (const c of corpses) crowd.draw(c.body.joints, c.body.accent, c.body.op);
+  for (const c of corpses) crowd.draw(c.body.joints, c.body.accent, c.body.op, undefined, undefined, 0, 0, c.skin);
   while (corpses.length && corpses[0].body.age > 9) corpses.shift();
   // guns on the ground: walk over one for ammo
   for (const d of match.drops) { let g = lying.get(d.id); if (!g) { g = makeGun({ id: d.weapon, camo: d.camo as Camo, parts: d.parts }); g.position.set(d.x, d.y + 0.05, d.z); g.rotation.set(0, d.id * 2.4, Math.PI / 2 - 0.08, 'YXZ'); lying.set(d.id, g); } g.visible = d.age < DROP_LIFE - 3 || Math.sin(d.age * 14) > -0.2; }

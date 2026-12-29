@@ -136,8 +136,8 @@ export class Crowd {
   ready(id: OperatorId) { let s = this.squads.get(id); if (!s) { s = new Squad(id, MAX, this.fine); this.squads.set(id, s); this.scene.add(s.mesh); } return s; }
   begin() { for (const s of this.squads.values()) s.begin(); }
   private set(b: number, at: T.Vector3, up: T.Vector3, front: T.Vector3) { const y = dup(up).normalize(), z = dup(front).negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01); z.normalize(); this.M[b].makeBasis(dup(y).cross(z), y, z).setPosition(at); }
-  /** `move` is how fast they are going, for the cloak; `t` keeps it breathing when they stand still */
-  draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0, hide = 0) {
+  /** `move` is how fast they are going, for the cloak; `t` keeps it breathing when they stand still; `skin` is one of their five from GEAR Cases, or 0 */
+  draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0, hide = 0, skin = 0) {
     used = 0; let S = this.ready(op); /* still downloading: anyone who is here stands in, because an enemy nobody can see is worse than two who look alike */ if (!S.loaded) for (const q of this.squads.values()) if (q.loaded && q.n < MAX) { S = q; break; } if (S.n >= MAX) return; const across = dup(j[J.shR]).sub(j[J.shL]), spine = dup(j[J.neck]).sub(j[J.pelvis]), f = dup(across).cross(spine).normalize().negate(), facing = headFront ? (f.dot(headFront) < 0 ? f.negate() : f) : dup(spine).cross(across).normalize();
     this.set(BONE.head, j[J.head], headFront ? vec(0, 1, 0).addScaledVector(headFront, 0.1) : dup(j[J.head]).sub(j[J.neck]), headFront ?? facing); this.set(BONE.chest, j[J.pelvis], spine, facing);
     const hips = dup(j[J.hipR]).sub(j[J.hipL]), hf = dup(spine).cross(hips).normalize(); if (hf.dot(facing) < 0) hf.negate(); this.set(BONE.pelvis, j[J.pelvis], spine, hf); const side0 = dup(across).normalize(), upward = dup(spine).normalize();
@@ -150,7 +150,7 @@ export class Crowd {
     // the cloak hangs from the collar and streams out behind
     const right = across.normalize(), ahead = move ? move.x * facing.x + move.z * facing.z : 0, side = move ? move.x * right.x + move.z * right.z : 0, lift = move ? Math.max(-0.3, Math.min(0.9, -move.y * 0.09)) : 0, back = Math.max(-0.12, Math.min(0.75, ahead * 0.085 + lift)) + Math.sin(t * 1.3) * 0.02 + Math.sin(t * 9) * Math.min(0.05, Math.abs(ahead) * 0.009), roll = Math.max(-0.3, Math.min(0.3, side * 0.05)) + Math.sin(t * 0.9 + 1) * 0.015;
     this.hang.makeTranslation(0, 0.42, 0).multiply(this.q.makeRotationFromEuler(EUL.set(-back, 0, -roll, 'XYZ'))).multiply(this.q.makeTranslation(0, -0.42, 0)); this.M[BONE.cape].copy(this.M[BONE.chest]).multiply(this.hang);
-    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent), hide);
+    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent), hide, S.id === op ? skin : 0);
   }
   end() { for (const s of this.squads.values()) s.end(); }
 }

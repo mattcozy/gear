@@ -1,6 +1,7 @@
 // Your level on this device: three copies, each with a checksum, merged on the way in. Nobody gets reset.
 import { blank, canPick, marksOwned, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
 import type { Camo } from '../sim/weapons';
+import { canOpen, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
 
 const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -52,7 +53,7 @@ export function join(other: Save) { sync(); save = merge(save, other); write(tru
 
 /* ---------- a match ---------- */
 let paid = 0, paidGuns: Record<string, number> = {}, from: Rank = rankOf(save);
-export interface Gain { from: Rank; to: Rank; points: number; /** attachments and camos earned this match, as 'gun:thing' ('*' for every gun), and the ones that are news since the last time anyone asked */ parts: string[]; fresh: string[] }
+export interface Gain { from: Rank; to: Rank; points: number; /** attachments and camos earned this match, as 'gun:thing' ('*' for every gun), and the ones that are news since the last time anyone asked */ parts: string[]; fresh: string[]; /** Crypto Tokens this match has earned */ tokens: number }
 const earned = (s: Save) => [...partsOwned(s), ...marksOwned(s)]; let had: string[] = [], told: string[] = [];
 /** `ticket` names an online match and your place in it, so dropping out and coming back is never paid twice, even after a reload */
 let ticket = '';
@@ -62,7 +63,7 @@ const keepTicket = () => { if (ticket) try { sessionStorage.setItem('gear.paid',
     Nothing earned is lost by leaving early or closing the page; only the win waits for the end. */
 export function matchBank(s: Summary, over: boolean, easy = false): Gain {
   const due = Math.max(0, worth({ ...s, won: over && s.won }, easy) - paid), guns: Record<string, number> = {}; for (const [k, n] of Object.entries(s.gunKills ?? {})) if (n > (paidGuns[k] ?? 0)) { guns[k] = n - (paidGuns[k] ?? 0); paidGuns[k] = n; }
-  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); keepTicket(); } const to = rankOf(save); if (to.level > from.level) askToStay(); const now = earned(save), fresh = now.filter((k) => !told.includes(k)); told = now; return { from, to, points: paid, parts: now.filter((k) => !had.includes(k)), fresh };
+  if (due || Object.keys(guns).length) { paid += due; earn(due, guns); keepTicket(); } const to = rankOf(save); if (to.level > from.level) askToStay(); const now = earned(save), fresh = now.filter((k) => !told.includes(k)); told = now; return { from, to, points: paid, parts: now.filter((k) => !had.includes(k)), fresh, tokens: Math.floor(paid / TOKENS.points) };
 }
 let asked = false;
 /** ask the browser not to tidy our storage away. It may say no */
@@ -70,6 +71,13 @@ function askToStay() { if (asked) return; asked = true; try { void navigator.sto
 
 /* ---------- spending ---------- */
 export function pick(gun: string, camo: Camo) { sync(); if (!canPick(save, gun, camo)) return false; save = { ...save, picks: [...save.picks, `${gun}:${camo}`].sort() }; write(true); return true; }
+/* ---------- GEAR Cases ---------- */
+export const tokens = () => tokensIn(save);
+/** open one: the tokens go and what came out is kept in the same write, before anything is shown, so closing the page mid-animation can never lose it. Null if it can't be opened */
+export function openCase(r: () => number = Math.random): string | null {
+  sync(); if (frozen || !canOpen(save)) return null; const it = roll(save, r(), r()); if (!it) return null;
+  save = { ...save, cases: { ...save.cases, [dev]: (save.cases[dev] ?? 0) + 1 }, got: [...new Set([...save.got, it.id])].sort() }; write(true); return it.id;
+}
 export function prestige() { sync(); if (!rankOf(save).canPrestige) return false; save = { ...save, prestige: Math.min(MOST, save.prestige + 1, Math.floor(total(save) / CLIMB)) }; write(true); return true; }
 
 if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === A || e.key === B) { const was = JSON.stringify(save); sync(); if (JSON.stringify(save) !== was) tell(); } });

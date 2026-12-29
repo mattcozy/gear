@@ -27,6 +27,8 @@ export class Studio {
   /** builds every shader and picture while the title is up, so the first look at the menu doesn't stutter */
   private prime() { const cam = this.cam; cam.position.set(0, 1.12, 5); cam.lookAt(0, 0.93, 0); cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.roof.back.visible = true; compile(this.scene, cam); this.roof.reflect(this.scene, cam, true); this.roof.blur(this.scene, 0, 0); }
   op: OperatorId = 'vesper';
+  /** which of their five GEAR Cases skins, 0 for none */
+  skin = 0;
   private gun: Weapon = WEAPONS.amx27;
 /** after the graphics card has been taken away and given back */
   relight() { this.scene.environment = envMap(); this.roof.relight(); }
@@ -38,7 +40,7 @@ export class Studio {
   render(dt: number) {
     this.t += dt; this.zoom += (1 - this.zoom) * (1 - Math.exp(-dt * 5)); this.spinV *= Math.exp(-dt * 4); this.swing *= Math.exp(-dt * 5.5); if (Math.abs(this.swing) < 0.002) this.swing = 0; this.spin += this.spinV * dt * 0.5; const k = 1 - Math.exp(-dt * 7); this.ox += (this.offsetX - this.ox) * k; this.oy += (this.offsetY - this.oy) * k;
     const man = this.focus === 'operator'; if ((Q.level > 0) !== this.roof.fine) { for (const o of this.roof.parts) this.scene.remove(o); this.roof.dispose(); this.roof = new Rooftop(); this.scene.add(...this.roof.parts); } this.hemi.intensity = 1.25 + this.roof.update(dt, !man) * 1.1; this.shade.visible = man; this.crowd.begin();
-    if (man) { if (this.crowd.ready(this.op).loaded) this.wore = this.op; const yaw = Math.PI + 0.32 + this.spin + this.swing, breathe = Math.sin(this.t * 1.5) * 0.006; this.man.height = 1.78; this.man.grounded = true; this.fig.pose(this.man, 0, breathe, 0, yaw, 0, dt); this.crowd.draw(this.fig.joints, 0x4fb4c4, this.wore, new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), undefined, this.t); if (this.held) { this.held.position.copy(this.fig.gunPos); this.held.quaternion.copy(this.fig.gunQuat); } if (this.held2) { this.held2.position.copy(this.fig.gun2Pos); this.held2.quaternion.copy(this.fig.gun2Quat); } }
+    if (man) { if (this.crowd.ready(this.op).loaded) this.wore = this.op; const yaw = Math.PI + 0.32 + this.spin + this.swing, breathe = Math.sin(this.t * 1.5) * 0.006; this.man.height = 1.78; this.man.grounded = true; this.fig.pose(this.man, 0, breathe, 0, yaw, 0, dt); this.crowd.draw(this.fig.joints, 0x4fb4c4, this.wore, new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), undefined, this.t, 0, this.wore === this.op ? this.skin : 0); if (this.held) { this.held.position.copy(this.fig.gunPos); this.held.quaternion.copy(this.fig.gunQuat); } if (this.held2) { this.held2.position.copy(this.fig.gun2Pos); this.held2.quaternion.copy(this.fig.gun2Quat); } }
     this.crowd.end(); if (this.held) this.held.visible = man && this.crowd.ready(this.wore).loaded; if (this.held2) this.held2.visible = this.held!.visible;
     if (!man && !this.shown.has(this.focus)) { for (const [id, o] of this.shown) if (this.shown.size > 3) { this.scene.remove(o); this.shown.delete(id); o.traverse((m) => (m as T.Mesh).geometry?.dispose()); }
       const one = buildGun(this.gun.id, this.gun.camo, false, this.gun.parts), g = this.gun.parts?.includes('dual') ? pairOf(one, buildGun(this.gun.id, this.gun.camo, false, this.gun.parts)) : one, box = new T.Box3().setFromObject(g), mid = box.getCenter(new T.Vector3()), turn = new T.Group(); g.position.sub(mid); turn.add(g); turn.userData.len = box.max.z - box.min.z; this.scene.add(turn); this.shown.set(this.focus, turn); }

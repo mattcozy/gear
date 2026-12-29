@@ -10,7 +10,7 @@ import type { Command, Player } from '../sim/player';
 import type { LockState } from '../sim/lockout';
 import { NetHost } from './host';
 import { plain, type Facts, type Seat } from './people';
-import { mindOf, type Mind } from './crew';
+import { looksOf, mindOf, type Mind } from './crew';
 
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 export const botKit = (): Kit => kitOf([withCamo(PRIMARIES[Math.floor(Math.random() * 4)], any(CAMOS)[0]), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR));
@@ -47,7 +47,7 @@ export class Engine {
   unplug(id: number, soon = false) { const p = this.match.get(id); if (!p) return; this.host.leave(p); if (!p.bot) this.left.set(id, structuredClone({ kills: p.kills, deaths: p.deaths, headshots: p.headshots, shotsFired: p.shotsFired, shotsHit: p.shotsHit, tally: this.match.tally(p) })); p.bot = true; /* one life a round: they are out of this one, whatever they carried is on the floor, and a bot has their place from the next */ if (!soon) this.sitOut(p); this.onSeats(); }
   /** Public matches: nobody's name stays on a body they have left. Somebody new has the place, from the next life on. `gone` is for good; otherwise back() still finds what was theirs */
   vacate(id: number, gone: boolean) {
-    const p = this.match.get(id); if (!p?.bot || !this.fresh || (this.minds.has(id) && p.name === this.minds.get(id)!.name)) return; const M = { ...this.fresh(p.team), /* nothing new to load in the middle of a match */ kit: p.kit }; if (gone) this.left.delete(id); this.minds.set(id, M); Object.assign(p, { name: M.name, nextKit: M.kit, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, streak: 0, bonus: 0, earned: p.earned.map(() => 0) }); this.match.forget(p); this.ops.set(id, M.op); this.bots.set(id, this.brain(p));
+    const p = this.match.get(id); if (!p?.bot || !this.fresh || (this.minds.has(id) && p.name === this.minds.get(id)!.name)) return; const M = { ...this.fresh(p.team), /* nothing new to load in the middle of a match */ kit: p.kit }; if (gone) this.left.delete(id); this.minds.set(id, M); Object.assign(p, { name: M.name, nextKit: M.kit, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, streak: 0, bonus: 0, earned: p.earned.map(() => 0) }); this.match.forget(p); this.ops.set(id, looksOf(M)); this.bots.set(id, this.brain(p));
     if (this.match.ladder) { p.alive = false; if (gone) this.match.ladder.late(p); else p.nextKit = this.match.ladder.kitFor(p); } if (!this.match.lock) { p.alive = false; p.respawn = 1.5 + Math.random() * 2; } this.onSeats();
   }
   /** the computer players in it */

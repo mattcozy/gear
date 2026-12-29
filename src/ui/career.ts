@@ -4,7 +4,7 @@ import { cue } from '../client/music';
 import { h } from './dom';
 import { PRESTIGES, RANKS, badge, prestigeIcon, rankIcon } from './ranks';
 import { camoPicture } from '../art/guns.js';
-import { CAMOS, FINISHES, MARKS, PATTERNS, PRIMARIES, RARES, SECONDARIES, camoName, withCamo, type Camo, type Weapon } from '../sim/weapons';
+import { CAMOS, DROPS, FINISHES, MARKS, PATTERNS, PRIMARIES, RARES, SECONDARIES, camoName, isDrop, withCamo, type Camo, type Weapon } from '../sim/weapons';
 import { MOST, TOP, allKills, arrives, canPick, gunKills, killsFor, owns, pickable, picksAt, picksLeft, prestigeCamo, rewardAt, showCode, readCode } from '../sim/levels';
 import { pick, prestige, progress, rank, unsaved, type Gain } from '../client/progress';
 import { backUp, forget, myCode, restore, status } from '../client/backup';
@@ -52,18 +52,18 @@ export function camos(id: string, now: Camo, custom: boolean, set: (c: Camo) => 
   const s = progress(), [base, finish] = now.split('-'), shown = PATTERNS.some(([k]) => k === base), w = GUNS.find((g) => g.id === id)!, r = rank(), here = gunKills(s, id), all = allKills(s), kills = (v: number) => `${n(v)} kill${v === 1 ? '' : 's'}`;
   const ask = asking.startsWith(id + ':') ? (asking.split(':')[1] as Camo) : null, far = (c: Camo) => { const k = killsFor(c); return k ? { ...k, had: k.every ? all : here } : null; };
   const button = (c: Camo, name: string, on: boolean) => {
-    const have = owns(s, id, c) || on, at = arrives(c), k = far(c), how = k ? `${n(k.had)}/${n(k.kills)}` : at ? `Level ${at.level}` : '1 pick';
+    const have = owns(s, id, c) || on, at = arrives(c), k = far(c), how = k ? `${n(k.had)}/${n(k.kills)}` : at ? `Level ${at.level}` : isDrop(c) ? 'Case' : '1 pick';
     return h('button', { class: (on ? 'on' : '') + (have ? '' : ' locked') + (c === ask ? ' asked' : ''), disabled: !custom && !on, 'aria-pressed': String(on), 'data-k': 'camo ' + c, 'data-first': on, 'aria-label': name + (have ? '' : `, locked, ${k ? `${k.had} of ${k.kills} kills` : how}`), style: `background-image:${sample(c)}`, onclick: tap(() => { if (!custom) return; if (have) { asking = ''; set(c); } else { asking = id + ':' + c; redraw(); } }) }, h('span', {}, name), have ? null : h('small', k ? { style: `--k:${Math.min(1, k.had / k.kills)}` } : {}, how));
   };
   /** how to get the one you pressed, right under its own row */
   const earn = (list: readonly (readonly [Camo, ...unknown[]])[]) => {
     if (!ask || owns(s, id, ask) || !list.some(([c]) => c === ask)) return null; const k = far(ask), at = arrives(ask), name = camoName(ask);
-    const box = h('div', { class: 'earn', role: 'status' }, canPick(s, id, ask) ? h('button', { class: 'go', onclick: tap(() => { if (pick(id, ask)) { asking = ''; void backUp(); set(ask); } }) }, `Use a pick on ${name}`)
+    const box = h('div', { class: 'earn', role: 'status' }, isDrop(ask) ? h('p', {}, `${name} comes from GEAR Cases, for every gun. Open them on the Cases tab.`) : canPick(s, id, ask) ? h('button', { class: 'go', onclick: tap(() => { if (pick(id, ask)) { asking = ''; void backUp(); set(ask); } }) }, `Use a pick on ${name}`)
       : h('p', {}, k ? `${name}: ${kills(k.kills)} ${k.every ? 'with any guns' : `with the ${w.name}`}. ${n(k.kills - k.had)} to go.` : at ? `${name} comes at level ${at.level}, for every gun.` : ask === 'gold' ? 'Levels 25 to 29 bring Gold picks.' : 'Level up to earn camo picks.')); requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' })); return box;
   };
   const group = (title: string, note: string, list: readonly (readonly [Camo, string, ...unknown[]])[]) => [h('h3', { class: 'camos' }, title, h('small', {}, note)), h('div', { class: 'swatches' + (list.length === 6 ? ' six' : ''), role: 'group', 'aria-label': title }, ...list.map(([c, name]) => button(c, name, c === now || (c === base && !!arrives(c))))), earn(list)];
   const free = waiting(), basic: [Camo, string][] = [...(w.camo === 'issue' ? [['issue', 'Factory'] as [Camo, string]] : []), ...CAMOS];
-  return [...group('Basic', free ? `${free} pick${free === 1 ? '' : 's'} to spend` : 'Levels bring picks', basic), ...group(`Earned with the ${w.name}`, kills(here), MARKS), ...group('For every gun', `${kills(all)}, all guns`, RARES), ...group('Levels', `You are level ${r.level}`, PATTERNS),
+  return [...group('Basic', free ? `${free} pick${free === 1 ? '' : 's'} to spend` : 'Levels bring picks', basic), ...group(`Earned with the ${w.name}`, kills(here), MARKS), ...group('For every gun', `${kills(all)}, all guns`, RARES), ...group('Levels', `You are level ${r.level}`, PATTERNS), ...group('GEAR Cases', `${DROPS.filter(([c]) => owns(s, id, c)).length} of ${DROPS.length}, every gun`, DROPS),
     shown && r.prestige && custom ? h('div', { class: 'seg finish', role: 'group', 'aria-label': 'Finish' }, ...FINISHES.map(([f, name]) => { const c = (base + f) as Camo, have = owns(s, id, c) || c === now; return h('button', { class: (finish ? '-' + finish : '') === f ? 'on' : '', disabled: !have, onclick: tap(() => set(c)) }, have ? name : `Prestige ${arrives(c)!.prestige}`); })) : null];
 }
 /** the gun wearing the camo you are asking about, so you can see it before you have it */

@@ -10,7 +10,7 @@ import { Engine, bodiesOf, type Place, type Saved } from './engine';
 import { decent } from './names';
 import { deviceHere } from './device';
 import { NET } from './wire';
-import { callsign, mindOf, newMind, split, type Mind } from './crew';
+import { callsign, looksOf, mindOf, newMind, split, type Mind } from './crew';
 import { HostClock } from './pace';
 import { about, oops } from './oops';
 import { arrange, plain, readKit, readName, sane, sideFor, type Facts, type Guest, type Seat } from './people';
@@ -185,7 +185,7 @@ export class Room {
   /** everybody in it, with computer players shared out so the sides are about as good as each other */
   private line_(people: { me: Me; team: number }[]): Place[] {
     this.recruit(false); const ffa = solo(this.setup!.mode), n = [0, 1].map((t) => people.filter((p) => p.team === t).length) as [number, number], open = n.map((v) => Math.max(0, PEOPLE / 2 - v)) as [number, number], sides = ffa ? [] : split(this.crew, open, n); let k = people.length;
-    return [...people.map((p, i) => ({ name: p.me.name, team: ffa ? i : p.team, bot: false, op: p.me.op, kit: p.me.kit })), ...(ffa ? shuffled(this.crew).map((mind) => ({ mind, team: k++ })) : sides.flatMap((l, team) => l.map((mind) => ({ mind, team })))).map(({ mind, team }) => ({ name: mind.name, team, bot: true, op: mind.op, kit: mind.kit, mind }))];
+    return [...people.map((p, i) => ({ name: p.me.name, team: ffa ? i : p.team, bot: false, op: p.me.op, kit: p.me.kit })), ...(ffa ? shuffled(this.crew).map((mind) => ({ mind, team: k++ })) : sides.flatMap((l, team) => l.map((mind) => ({ mind, team })))).map(({ mind, team }) => ({ name: mind.name, team, bot: true, op: looksOf(mind), kit: mind.kit, mind }))];
   }
   /** somebody real has this name now */
   private claim(name: string) { const k = name.toLowerCase(); this.called.add(k); const i = this.crew.findIndex((m) => m.name.toLowerCase() === k); const next = () => { const n = callsign(this.called); this.called.add(n.toLowerCase()); return n; }; if (i >= 0) this.crew[i] = { ...this.crew[i], name: next() }; this.engine?.rename(name, next); }

@@ -16,6 +16,6 @@ describe('camos earned by kills', () => {
   it('needs nothing new in the save', () => { const s = kills({ m4: 70 }); expect(owns(unpack(pack(s))!.save, 'm4', 'splinter')).toBe(true); expect(Object.keys(clean(s)).sort()).toEqual(Object.keys(blank()).sort()); });
 });
 describe('camos seen by others', () => {
-  it('old camos keep their number on the line, and every camo has one', () => { expect(PAINTS.slice(0, 20)).toEqual([...CAMOS.map(([c]) => c), ...PATTERNS.flatMap(([p]) => FINISHES.map(([f]) => p + f))]); expect(PAINTS).toHaveLength(35); expect(new Set(PAINTS).size).toBe(35); });
+  it('old camos keep their number on the line, and every camo has one', () => { expect(PAINTS.slice(0, 20)).toEqual([...CAMOS.map(([c]) => c), ...PATTERNS.flatMap(([p]) => FINISHES.map(([f]) => p + f))]); expect(PAINTS.slice(20, 35)).toEqual([...MARKS, ...RARES].map(([c]) => c)); expect(PAINTS).toHaveLength(65); expect(new Set(PAINTS).size).toBe(65); });
   it('arrive with the kit, and one nobody knows becomes the gun\'s own', () => { for (const [c] of [...MARKS, ...RARES]) expect(readKit(JSON.parse(JSON.stringify(plain(kitOf([withCamo(WEAPONS.m4, c), PISTOL]))))).guns[0].camo).toBe(c); for (const id of GUNS) for (const bad of ['mothlight', '', 7, null, 'swarm-lit']) { const w = [...PRIMARIES, ...SECONDARIES].find((g) => g.id === id)!, one = SECONDARIES.includes(w); expect(readKit({ guns: one ? [['m4', 'red'], [id, bad]] : [[id, bad]] }).guns[one ? 1 : 0].camo).toBe(w.camo as Camo); } });
 });

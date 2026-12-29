@@ -4,7 +4,7 @@ import type { SheetLook } from './parts';
 import * as game from '../client/game';
 import { CODE, room, type Want } from '../net/room';
 import { arrange } from '../net/people';
-import { kit, profile } from '../client/profile';
+import { kit, profile, wearing } from '../client/profile';
 import { operatorOf } from '../art/operators';
 import { TOUCH } from '../client/input';
 import { Lobby, MODE_NAMES, SETUP, type Mode, type Setup } from '../sim/lobby';
@@ -13,7 +13,7 @@ import type { Match } from '../sim/match';
 
 interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void, look?: SheetLook): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; /** offer a match against bots instead */ alone(title: string, why: string): void; tap(f: () => void): () => void; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
 let app: App; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
-export const card = () => ({ name: profile.name, op: profile.operator, kit: kit() });
+export const card = () => ({ name: profile.name, op: wearing(), kit: kit() });
 /** in somebody else's lobby */
 export const guest = () => room.status !== 'off' && !room.hosting;
 export const line = () => (room.moving ? 'The host left. Finding a new one' : room.finding ? 'Finding a match' : room.note ? room.note : room.status === 'opening' ? 'Getting your code' : room.status === 'joining' ? (room.returning ? 'Reconnecting' : 'Joining') : room.hosting && TOUCH ? 'Keep GEAR open on this phone' : room.status === 'lobby' && !room.hosting ? 'Waiting for the host' : '');

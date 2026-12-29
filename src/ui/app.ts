@@ -23,7 +23,7 @@ import { gunsAhead } from '../art/gunpic';
 import { actionIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { partOf, type PartId } from '../sim/parts';
 import { PRIMARIES, SECONDARIES, WEAPONS, camoName, withCamo, type Camo } from '../sim/weapons';
-import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile } from '../client/profile';
+import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile, skinOn, tintOn } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume } from '../client/audio';
 import { cue, music, setMusic } from '../client/music';
@@ -32,12 +32,16 @@ import { room } from '../net/room';
 import { plain } from '../net/people';
 import * as online from './online';
 import { newsBody, reportBody, unread } from './news';
+import { casesTab, dressing, whenWorn } from './cases';
+import { canOpen, worn } from '../sim/cases';
+import { progress } from '../client/progress';
+import { paintName } from '../client/tint';
 
-type Tab = 'play' | 'loadouts' | 'operator' | 'stats';
+type Tab = 'play' | 'loadouts' | 'operator' | 'cases' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank' | 'results';
 
 const PICS: Record<string, string> = { junction: new URL('./maps/junction.jpg', import.meta.url).href, lastcall: new URL('./maps/lastcall.jpg', import.meta.url).href, mujin: new URL('./maps/mujin.jpg', import.meta.url).href, rise: new URL('./maps/rise.jpg', import.meta.url).href, mayday: new URL('./maps/mayday.jpg', import.meta.url).href, dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href, office: new URL('./maps/office.jpg', import.meta.url).href };
-const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['stats', 'Stats']];
+const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['cases', 'Cases'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;
 let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, invite = '', titleT = 0, back: () => void = () => {}, listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
@@ -77,14 +81,14 @@ const ABOUT: Record<string, string> = {
 };
 const mapPick = (get: () => string, set: (id: string) => void) => { const about = h('p', { class: 'map-about', 'aria-live': 'polite' }), box = h('div', { class: 'map-pick', role: 'group', 'aria-label': 'Map' }), paint = () => [...box.children].forEach((c, i) => { const on = MAPS[i].id === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); if (on) about.textContent = ABOUT[MAPS[i].id] ?? ''; }); for (const m of MAPS) box.append(h('button', { onclick: tap(() => { set(m.id); paint(); }) }, h('img', { src: PICS[m.id], alt: '' }), h('span', {}, m.name))); paint(); return [box, about]; };
 
-const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
+const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.skin = skinOn(); studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
 
 /* ---------- screens ---------- */
 type Kids = (HTMLElement | null)[];
 interface Look { cls?: string; /** a tab has none. Any other screen says what it is, and how to get out */ title?: string; out?: string; left: Kids; right?: Kids; /** the yellow button, always in the same place */ foot?: Kids }
 function frame(o: Look) {
-  const menu = h('nav', {}, ...TABS.map(([t, label]) => h('button', { class: tab === t ? 'on' : '', 'data-k': 'nav ' + t, 'aria-current': tab === t ? 'page' : false, onclick: tap(() => go('menu', t)) }, label))), r = career.climb();
-  const me = h('button', { class: 'me', 'data-k': 'me', title: 'Change your name', 'aria-label': `${profile.name}, level ${r.level}. Change your name`, onclick: tap(() => nameSheet()) }, svg(career.myBadge(), 'mark-rank'), h('div', {}, h('b', {}, profile.name), h('i', { class: 'thin', style: `--v:${r.share}%` })));
+  const menu = h('nav', {}, ...TABS.map(([t, label]) => h('button', { class: (tab === t ? 'on' : '') + (t === 'cases' && canOpen(progress()) ? ' ready' : ''), 'data-k': 'nav ' + t, 'aria-current': tab === t ? 'page' : false, onclick: tap(() => go('menu', t)) }, label))), r = career.climb();
+  const me = h('button', { class: 'me', 'data-k': 'me', title: 'Change your name', 'aria-label': `${profile.name}, level ${r.level}. Change your name`, onclick: tap(() => nameSheet()) }, svg(career.myBadge(), 'mark-rank'), h('div', {}, paintName(h('b', {}, profile.name), tintOn()), h('i', { class: 'thin', style: `--v:${r.share}%` })));
   return h('div', { class: 'frame ' + (o.cls ?? '') }, h('header', {}, ...(o.title ? [h('button', { class: 'back', 'data-k': 'out', onclick: tap(() => back()) }, o.out ?? 'Back'), h('h1', {}, o.title)] : [h('b', { class: 'logo' }, 'GEAR'), menu]), h('div', { class: 'who' }, me, h('button', { class: 'cog', 'data-k': 'cog', onclick: tap(settingsSheet) }, 'Settings'))),
     h('div', { class: 'stage', onpointerdown: spin }), h('div', { class: 'body' }, h('section', { class: 'left' }, ...o.left), h('section', { class: 'right' }, ...(o.right ?? []))), o.foot?.length ? h('div', { class: 'foot' }, ...o.foot) : null);
 }
@@ -110,8 +114,9 @@ function statsTab() {
 }
 function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
-  return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.'))], foot: playFoot() });
+  return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('div', { class: 'panel' }, h('h2', {}, O.name), h('p', {}, O.about), h('p', { class: 'help' }, 'Looks only. They all play the same. Drag to turn them round.')), ...dressing(O.id, draw)], foot: playFoot() });
 }
+function casesPage() { back = () => go('menu', 'play'); const c = casesTab(draw); return frame({ cls: 'cases', left: c.left, right: c.right, foot: playFoot() }); }
 function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'play'); }; const e = editor(draw), f = frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); if (at.slot === 'augments' && !narrow()) f.querySelector('.stage')!.append(pins(draw)); return f; }
 
 /* ---------- levels ---------- */
@@ -123,7 +128,7 @@ const partName = (k: string) => { const [g, p] = k.split(':'); return `${partOf(
 const tell = (g: Gain) => { if (g.fresh.length && game.state().match.phase === 'live') game.unlocked(partName(g.fresh[0])); return g; };
 let gain: Gain | null = null, bankT = 0, risen = false;
 /** how the last match went. Shown on its own after bots, and at the top of the lobby with friends */
-let last: { word: string; score: string; kills: number; deaths: number; points: number; parts: string[] } | null = null;
+let last: { word: string; score: string; kills: number; deaths: number; points: number; parts: string[]; tokens?: number } | null = null;
 const rest = (): Screen => (last && room.status === 'off' ? 'results' : 'lobby');
 /** after a match: a new level is shown first */
 const home = () => { /* "leave this match?" means nothing once it is over */ closeSheets('.ask'); const up = risen; risen = false; if (up) void cue('level'); go(up ? 'rank' : rest()); };
@@ -132,7 +137,7 @@ const host: career.Host = { tap, modal, redraw: () => draw(), gun: wear, picks: 
 function rankPage() { const done = () => (lobby ? go(rest()) : go('menu', 'stats')); back = done; const [a, b] = career.page(host, gain, done); return frame({ cls: 'ranking', title: gain ? 'New level' : 'Pick a camo', left: a, right: b }); }
 function resultsScreen() {
   const R = last!, home = () => { lobby = null; last = null; go('menu', 'play'); }, n = (v: number, l: string) => h('div', { class: 'big' }, h('b', {}, v.toLocaleString('en-US')), h('span', {}, l)); back = home;
-  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
+  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.tokens ? h('button', { class: 'tokens-won', 'data-k': 'cases', onclick: tap(() => { lobby = null; last = null; go('menu', 'cases'); }) }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, `+${R.tokens.toLocaleString('en-US')} Crypto Tokens`), h('small', {}, canOpen(progress()) ? 'A GEAR Case is ready to open' : 'See GEAR Cases')) : null, R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
@@ -156,13 +161,13 @@ function lobbyScreen() {
 /** who is on each side. People stand out from bots, and empty places say so */
 function sides(L: Lobby, scores = false) {
   const mine = L.me.team, ffa = solo(S.mode) && !online.guest() || (online.guest() && !!room.setup && solo(room.setup.mode)), all = scores ? L.sorted() : L.members;
-  const line = (m: Member) => h('div', { class: 'p' + (m === L.me ? ' self' : '') + (m.bot ? ' bot' : '') }, m === L.me ? svg(career.myBadge(), 'mark-rank') : null, h('span', {}, m.name), h('small', {}, m === L.me ? 'You' : m.bot ? 'Bot' : online.how(m.id)), scores ? h('b', {}, `${m.kills} / ${m.deaths}`) : null);
+  const line = (m: Member) => h('div', { class: 'p' + (m === L.me ? ' self' : '') + (m.bot ? ' bot' : '') }, m === L.me ? svg(career.myBadge(), 'mark-rank') : null, paintName(h('span', {}, m.name), m === L.me ? tintOn() : m.bot ? '' : worn(room.list.find((g) => g.seat === m.id)?.op).name), h('small', {}, m === L.me ? 'You' : m.bot ? 'Bot' : online.how(m.id)), scores ? h('b', {}, `${m.kills} / ${m.deaths}`) : null);
   const side = (title: string, cls: string, who: Member[], places: number) => h('section', { class: cls }, h('h3', {}, title, scores ? h('small', {}, 'K / D') : null), ...who.map(line), ...Array.from({ length: Math.max(0, places - who.length) }, () => h('div', { class: 'p open' }, h('span', {}, 'Open'))));
   if (ffa) return [side(scores ? 'Final table' : `${all.length} players`, 'solo', all, room.status === 'off' ? 0 : LOBBY.seats)];
   const a = all.filter((m) => m.team === mine), b = all.filter((m) => m.team !== mine), n = room.status === 'off' ? 0 : 4; return [side('Your team', 'mate', a, n), side('Enemy team', 'foe', b, n)];
 }
 /** who is in the next public match, with nothing to tell one from another but you */
-const together = (L: Lobby) => h('section', { class: 'solo' }, h('h3', {}, 'Next match'), ...[L.me, ...L.members.filter((m) => m !== L.me).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))].map((m) => h('div', { class: 'p' + (m === L.me ? ' self' : '') }, m === L.me ? svg(career.myBadge(), 'mark-rank') : null, h('span', {}, m.name), m === L.me ? h('small', {}, 'You') : null)));
+const together = (L: Lobby) => h('section', { class: 'solo' }, h('h3', {}, 'Next match'), ...[L.me, ...L.members.filter((m) => m !== L.me).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))].map((m) => h('div', { class: 'p' + (m === L.me ? ' self' : '') }, m === L.me ? svg(career.myBadge(), 'mark-rank') : null, paintName(h('span', {}, m.name), m === L.me ? tintOn() : ''), m === L.me ? h('small', {}, 'You') : null)));
 function paintPlayers() { if (!listEl || !lobby) return; const key = JSON.stringify(lobby.members) + JSON.stringify(room.list) + profile.name + S.mode; if (key === listKey) return; listKey = key; listEl.replaceChildren(...(room.pub ? [together(lobby)] : sides(lobby))); }
 const loadoutSheet = () => {
   let worn = ''; shut(); if (!narrow()) at.slot = 'primary'; const box = h('div', { class: 'two' }), paint = () => { const was = box.contains(document.activeElement) ? landing(focused()) : null, e = editor(paint); box.replaceChildren(e.list, ...(e.pane ? [e.pane] : [])); box.classList.toggle('editing', !!at.slot); /* friends may start the match with this still open, so the host hears about every change as it is made */ if (room.status !== 'off') { const k = JSON.stringify(plain(kit())); if (k !== worn) { if (worn) room.update(online.card()); worn = k; } } if (was !== null) refocus(e.pane && was === 'slot ' + at.slot ? e.pane : box, was); if (screen === 'lobby') subject(); }; paint();
@@ -196,7 +201,7 @@ game.whenOver((m, me) => {
   const L = lobby; if (!L) return; if (room.status !== 'off') online.scores(L, m); else m.players.forEach((p, i) => { const q = L.members[i]; q.kills = p.kills; q.deaths = p.deaths; q.score = m.ladder ? m.scores[p.team] * 100 - p.deaths : m.tally(p).points; });
   if (m.players.length > 1) addMatch({ won: m.winner === me.team, draw: m.winner < 0, kills: me.kills, deaths: me.deaths, headshots: me.headshots, shots: me.shotsFired, hits: me.shotsHit });
   const points = m.tally(me).points, top = m.scores[me.team], others = Math.max(0, ...m.scores.filter((_, i) => i !== me.team)); last = { word: m.winner === me.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', score: m.ladder ? `Step ${Math.min(STEPS.length, top + 1)} of ${STEPS.length}` : m.players.length > 1 ? `${top} to ${others}` : `${top}`, kills: me.kills, deaths: me.deaths, points, parts: [] };
-  gain = bank(true); last.parts = gain?.parts ?? []; void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
+  gain = bank(true); last.parts = gain?.parts ?? []; last.tokens = gain?.tokens ?? 0; void backUp(); if (gain && gain.to.level > gain.from.level) { career.begin(me.kit.guns[0].id); risen = true; }
   leaving = setTimeout(() => { if (room.status !== 'off') return room.again(); if (screen !== 'match') return; game.end(); home(); }, 7000);
 });
 game.whenRestored(() => studio.relight()); game.whenPaused(() => go('paused'));
@@ -218,7 +223,7 @@ const SCROLLS = '.left, .right, .pane, .pane-pick';
 function draw() {
   const now = screen + tab, part = screen === 'menu' && tab === 'loadouts' ? [at.slot, at.paint, at.kind, at.place].join() : '', fresh = now !== drawn, turned = !fresh && part !== side, places = fresh || turned ? [] : [...root.querySelectorAll('.frame :is(' + SCROLLS + ')')].map((e) => e.scrollTop); drawn = now; side = part;
   const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen + (root.classList.contains('lit') ? ' lit' : '') + (fresh ? ' fresh-in' : turned ? ' fresh-side' : '');
-  const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, operator: operatorTab, stats: statsTab }[tab]() : null;
+  const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, operator: operatorTab, cases: casesPage, stats: statsTab }[tab]() : null;
   if (page) root.prepend(page); if (standing()) { subject(); place(); gunsAhead([...(['primary', 'secondary'] as const).map((k) => gunOf(active(), k)), ...PRIMARIES, ...SECONDARIES], standing); }
   // keep a keyboard or controller user where they were. Opening a slot puts them on the choice they already have
   if (page && !topSheet()) { const pane = page.querySelector<HTMLElement>('.pane'); refocus(pane && was === 'slot ' + at.slot ? pane : page, was); }
@@ -252,7 +257,8 @@ game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
 online.setup({ modal, item, tap, alone: (title, why) => ask(title, why, 'Private match', 'Back', playNow), lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; last = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)], () => {}, { done: 'OK', cls: 'ask' }); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !topSheet()) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
 addEventListener('pagehide', () => { if (screen === 'match' || screen === 'paused') bank(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'match' || screen === 'paused')) bank(); });
-whenChanged(() => { listKey = ''; if (screen === 'menu' && tab === 'stats' && !topSheet()) draw(); });
+whenChanged(() => { listKey = ''; if (screen === 'menu' && (tab === 'stats' || tab === 'cases') && !topSheet()) draw(); });
+whenWorn(() => { room.update(online.card()); if (standing()) subject(); });
 const wearing = () => profile.loadouts.flatMap((l) => [[l.primary, l.camo1], [l.secondary, l.camo2]] as const).filter(([id, c]) => c && c !== WEAPONS[id].camo).map(([id, c]) => `${id}:${c}`);
 export function open() { void startProgress(profile.record, wearing(), fittedNow()).then(catchUp); room.connect(); invite = /^#([A-Za-z]{4})$/.exec(location.hash)?.[1].toUpperCase() ?? ''; if (invite) history.replaceState(null, '', location.pathname + location.search); draw(); for (const src of Object.values(PICS)) new Image().src = src; }
 export function resized() { if (standing()) { subject(); place(); } }

@@ -2,6 +2,7 @@ import { skip } from './small';
 import './style.css';
 import '../ui/ui.css';
 import '../ui/career.css';
+import '../ui/cases.css';
 import { resize } from '../art/renderer';
 import { perf, settle, watch, Q } from '../art/materials.js';
 import * as game from './game';

@@ -1,6 +1,6 @@
 // Levels, prestige, what they unlock, and the save that holds it all. No browser calls: the backup server runs this file too.
 import { partsFor, type PartId } from './parts';
-import { CAMOS, MARKS, PATTERNS, PRIMARIES, RARES, SECONDARIES, WEAPONS, type Camo } from './weapons';
+import { CAMOS, MARKS, PATTERNS, PRIMARIES, RARES, SECONDARIES, WEAPONS, isDrop, type Camo } from './weapons';
 
 /* ---------- the curve: about an hour from 1 to 30 for an average player ---------- */
 export const TOP = 30, MOST = 10;
@@ -17,30 +17,36 @@ export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.poi
 export const recordWorth = (r: { kills: number; matches: number }) => r.kills * 100 + r.matches * 500;
 
 /* ---------- the save. Only facts: level and unlocks are always worked out from the points ---------- */
-export const VERSION = 1;
+export const VERSION = 2;
 export interface Entry { p: number; g: Record<string, number> }
-export interface Save { v: number; seq: number; /** one entry per device. Each device only ever adds to its own, so merging can't lose or double anything */ by: Record<string, Entry>; prestige: number; /** 'gun:camo' */ picks: string[]; /** camos already on a loadout before levels existed */ kept: string[] }
-export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [] });
+export interface Save { v: number; seq: number; /** one entry per device. Each device only ever adds to its own, so merging can't lose or double anything */ by: Record<string, Entry>; prestige: number; /** 'gun:camo' */ picks: string[]; /** camos already on a loadout before levels existed */ kept: string[];
+  /** GEAR Cases opened, one count per device like `by`, so two devices opening at once never undo each other */ cases: Record<string, number>; /** what came out of them: 'skin:vesper-3', 'camo:ember', 'name:amber' */ got: string[] }
+export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [], cases: {}, got: [] });
 export const total = (s: Save) => Object.values(s.by).reduce((a, e) => a + e.p, 0);
 
 const whole = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
 const obj = (v: unknown) => (typeof v === 'object' && v && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const pairs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}:[a-z0-9-]{1,20}$/.test(x)))].sort().slice(0, 600) : []);
+const things = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(skin|camo|name):[a-z0-9-]{1,24}$/.test(x)))].sort().slice(0, 1000) : []);
 /** keep what makes sense, drop the rest */
 export function clean(raw: unknown): Save {
   const r = obj(raw), s = blank(); s.seq = whole(r.seq, 1e12);
   for (const [k, v] of Object.entries(obj(r.by)).slice(0, 50)) { if (!/^[a-z0-9-]{4,24}$/.test(k)) continue; const e = obj(v), g: Record<string, number> = {}; for (const [w, n] of Object.entries(obj(e.g)).slice(0, 60)) if (/^[a-z0-9]{1,16}$/.test(w) && whole(n, 1e9)) g[w] = whole(n, 1e9); s.by[k] = { p: whole(e.p, 1e9), g }; }
-  s.picks = pairs(r.picks); s.kept = pairs(r.kept); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
+  s.picks = pairs(r.picks); s.kept = pairs(r.kept); s.got = things(r.got); for (const [k, n] of Object.entries(obj(r.cases)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.cases[k] = whole(n, 1e7); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
 }
 /** both saves, nothing lost. The order never matters and doing it twice changes nothing */
 export function merge(a: Save, b: Save): Save {
   const by: Record<string, Entry> = {};
   for (const k of [...new Set([...Object.keys(a.by), ...Object.keys(b.by)])].sort()) { const x = a.by[k], y = b.by[k], g: Record<string, number> = { ...x?.g }; for (const [w, n] of Object.entries(y?.g ?? {})) g[w] = Math.max(g[w] ?? 0, n); by[k] = { p: Math.max(x?.p ?? 0, y?.p ?? 0), g }; }
-  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]) };
+  const cases: Record<string, number> = {}; for (const k of [...new Set([...Object.keys(a.cases ?? {}), ...Object.keys(b.cases ?? {})])].sort()) cases[k] = Math.max(a.cases?.[k] ?? 0, b.cases?.[k] ?? 0);
+  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]), cases, got: things([...(a.got ?? []), ...(b.got ?? [])]) };
 }
 
 /** STEPS[n] turns a version n save into version n + 1. Never edit an old step: add a new one, and a sample save to test/saves.json */
-export const STEPS: Record<number, (s: any) => any> = {};
+export const STEPS: Record<number, (s: any) => any> = {
+  /* GEAR Cases: nothing opened yet */
+  1: (s) => ({ ...s, cases: {}, got: [] }),
+};
 export function upgrade(raw: any, steps = STEPS, to = VERSION): any | null { let s = raw; if (!Number.isInteger(s?.v) || s.v < 1) return null; while (s.v < to) { const f = steps[s.v]; if (!f) return null; s = { ...f(s), v: s.v + 1 }; } return s; }
 
 const hash = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
@@ -80,7 +86,7 @@ export const killsFor = (c: Camo): { kills: number; every: boolean } | null => {
 /** what kills have brought so far, as 'gun:camo', or '*:camo' for every gun */
 export const marksOwned = (s: Save) => [...GUNS.flatMap((w) => { const k = gunKills(s, w.id); return MARKS.filter(([, , at]) => k >= at).map(([c]) => `${w.id}:${c}`); }), ...RARES.filter(([, , at]) => allKills(s) >= at).map(([c]) => `*:${c}`)];
 export const owns = (s: Save, gun: string, camo: Camo) => {
-  if (GUNS.find((w) => w.id === gun)?.camo === camo) return true; const k = killsFor(camo); if (k) return s.kept.includes(`${gun}:${camo}`) || (k.every ? allKills(s) : gunKills(s, gun)) >= k.kills; const at = arrives(camo), r = rankOf(s), key = `${gun}:${camo}`;
+  if (GUNS.find((w) => w.id === gun)?.camo === camo) return true; if (isDrop(camo)) return s.got.includes('camo:' + camo); const k = killsFor(camo); if (k) return s.kept.includes(`${gun}:${camo}`) || (k.every ? allKills(s) : gunKills(s, gun)) >= k.kills; const at = arrives(camo), r = rankOf(s), key = `${gun}:${camo}`;
   return s.kept.includes(key) || (at ? (at.prestige ? r.prestige >= at.prestige : r.prestige > 0 || r.level >= at.level!) : s.picks.includes(key));
 };
 /* ---------- attachments: every gun earns its own, by kills with that gun, in the order the menu shows them ---------- */
