@@ -1,6 +1,7 @@
 // The front desk: gives out room codes, introduces players to each other and counts who is online. It never runs a match.
 // Everything it does counts against the account's free daily allowance, which another live game shares, so it stops itself long before that runs out.
 import type { Mode } from '../sim/lobby';
+import { DEVICES, readDevice } from '../net/device';
 import { Log, owner } from './log';
 import { Public, readMode, readWhere, type Pub, type Where } from './public';
 export interface Socket { send(d: string | ArrayBuffer | Uint8Array): void; close(code?: number, why?: string): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }
@@ -14,7 +15,7 @@ export const DAILY = { /** requests a day, of the account's 100,000 */ all: 2000
 export const CLOSED = 4503;
 export const FRIENDS = 7, /** seconds a match may go on after the desk has closed for the day */ CREDIT = 660; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', today = () => Math.floor(Date.now() / 864e5);
 export interface Who { id: number; /** room they are in, and whether it is theirs */ room: string; host: boolean; /** lets a host who dropped off claim the same room */ key: string; playing: boolean; /** their match goes through here */ relay: boolean;
-  /** in a public room, and the room itself if it is theirs */ /** a public host: when it was last asked if it is there, and when it last said so */ asked?: number; well?: number; open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: Mode; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number }
+  /** in a public room, and the room itself if it is theirs */ /** a public host: when it was last asked if it is there, and when it last said so */ asked?: number; well?: number; open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: Mode; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number; /** the kind of device they are on */ on?: number }
 
 export class Desk {
   readonly who = new Map<Socket, Who>(); private readonly pub: Public; private readonly log: Log; private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
@@ -36,10 +37,11 @@ export class Desk {
 
   async fetch(req: Request): Promise<Response> {
     this.spend(1); if (req.url && new URL(req.url).searchParams.has('status')) return Response.json(this.status()); const past = req.url && new URL(req.url).searchParams.get('history'); if (past) return Response.json(await this.history(Math.max(1, Math.min(31, Number(past) || 1)))); if (this.full) return new Response('full', { status: 503 }); const pair = new WebSocketPair(), s = pair[1]; this.state.acceptWebSocket(s); let id: number; do id = 1 + Math.floor(Math.random() * 65534); while ([...this.who.values()].some((w) => w.id === id));
-    this.keep(s, { id, room: '', host: false, key: '', playing: false, relay: false, from: req.headers?.get('x-from') ?? '', where: readWhere(req.headers?.get('x-where')) }); this.count(); return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+    this.keep(s, { id, room: '', host: false, key: '', playing: false, relay: false, from: req.headers?.get('x-from') ?? '', where: readWhere(req.headers?.get('x-where')), on: readDevice(req.url ? new URL(req.url).searchParams.get('on') : null) }); this.count(); return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
-  private note() { void this.log.note(this.who.size, [...this.who.values()].filter((w) => w.playing).length); }
-  private async history(days: number) { this.note(); const { online, playing } = this.status(); return { now: Math.floor(Date.now() / 1000), online, playing, marks: await this.log.read(days) }; }
+  private devices() { const n = DEVICES.map(() => 0); for (const w of this.who.values()) n[w.on ?? 6]++; return n; }
+  private note() { void this.log.note(this.who.size, [...this.who.values()].filter((w) => w.playing).length, this.devices()); }
+  private async history(days: number) { this.note(); const { online, playing } = this.status(); return { now: Math.floor(Date.now() / 1000), online, playing, on: this.devices(), names: DEVICES, marks: await this.log.read(days) }; }
   private status() { const W = [...this.who.values()]; return { online: W.length, playing: W.filter((w) => w.playing).length, 'public': ['off', 'open', 'closed'][this.pub.state], publicRooms: W.filter((w) => w.pub).length, publicPeople: W.filter((w) => w.open).length, relayGB: Math.round(this.pub.used / 1e8) / 10, requestsToday: Math.round(this.used), requestsMost: this.most }; }
   /** a code nobody is using */
   fresh() { let code = ''; do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); while (this.hostOf(code)); return code; }

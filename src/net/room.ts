@@ -8,6 +8,7 @@ import type { Kit } from '../sim/kit';
 import { NetClient } from './client';
 import { Engine, bodiesOf, type Place, type Saved } from './engine';
 import { decent } from './names';
+import { deviceHere } from './device';
 import { NET } from './wire';
 import { callsign, mindOf, newMind, split, type Mind } from './crew';
 import { HostClock } from './pace';
@@ -66,7 +67,7 @@ export class Room {
   /* ---------- the front desk ---------- */
   /** say hello to the desk, so the live count works. Safe to call again */
   connect(asked = false) {
-    if (this.ws || (!asked && this.tries >= 99) || !/^https?:$/.test(location.protocol)) return; let ws: WebSocket, opened = false; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/online'); } catch { return; } this.ws = ws; ws.binaryType = 'arraybuffer';
+    if (this.ws || (!asked && this.tries >= 99) || !/^https?:$/.test(location.protocol)) return; let ws: WebSocket, opened = false; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/online?on=' + deviceHere()); } catch { return; } this.ws = ws; ws.binaryType = 'arraybuffer';
     ws.onopen = () => { opened = this.met = true; if (this.pub && this.status !== 'off' && !this.finding) { if (this.hosting) this.tell({ t: 'host', key: this.key, code: this.code, pub: this.news() }); else this.tell({ t: 'back', code: this.code, ...this.who() }); } else if (this.hosting && !this.pub) this.tell({ t: 'host', key: this.key, code: this.code }); if (this.playing) this.tell({ t: 'play', on: true }); for (const q of this.queue.splice(0)) ws.send(q); };
     ws.onmessage = (e) => { this.tries = 0; if (typeof e.data === 'string') this.desk(JSON.parse(e.data)); else this.parcel(new Uint8Array(e.data)); };
     ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4503 || (!opened && !this.met)) this.tries = 99; this.ws = null; this.count = null; this.queue.length = 0; if (this.pub && e.code === 4503) this.ending = true; if (this.pub && this.finding) return this.fail(e.code === 4503 ? 'closed' : 'off'); if (this.trying && e.code !== 4503) { setTimeout(() => { if (this.ws) return; if (!this.trying) { if (this.returning && this.status === 'joining') this.fail('left'); return; } this.connect(true); this.tell({ t: 'join', code: this.code }); }, 3000); return this.onChange(); } if (this.status === 'opening' || (this.status === 'joining' && !this.peers.get(0)?.pipe)) this.fail('off'); else for (const p of [...this.peers.values()]) { p.desk = null; if (!this.hosting && !p.direct) this.lost(); } this.onChange();
