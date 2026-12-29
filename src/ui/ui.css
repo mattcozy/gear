@@ -258,3 +258,6 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 
 /* the search for a public match: one bar a step */
 .seek { display: grid; grid-template-columns: repeat(3, 1fr); gap: .375rem; margin-top: .75rem; } .seek i { height: 4px; border-radius: 2px; background: linear-gradient(var(--hazard), var(--hazard)) no-repeat 0 / 0 100% #ffffff26; } .seek i.done { background-size: 100% 100%; } .seek i.now { background-size: 100% 100%; animation: seek 1.5s linear backwards; } @keyframes seek { from { background-size: 0 100%; } }
+
+/* a console's browser: nothing that moves for ever, and no glass effects */
+.small #ui, .small #ui *, .small #ui::before, .small #ui::after, .small #ui *::before, .small #ui *::after, .small #hud *::after, .small #hud .edges { animation-iteration-count: 1 !important; backdrop-filter: none !important; } .small #ui::before, .small #ui::after, .small #ui *::before { animation: none !important; } .small #ui.on::after { display: none; } .small .seek i.now, .small .search h2 { will-change: auto; }
