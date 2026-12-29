@@ -11,6 +11,7 @@ import { has as fitted, type PartId } from './parts';
 import { AUG, FX, GX, PX, equipOf, gearOf, kitOf, type EquipId, type Kit } from './kit';
 import { KNIFE_OFFER, award, honour, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
 import { Gear2, shieldHit, standFoams, type Can, type Double, type Foam, type Gear2Event } from './gear2';
+import { Gear3, type Gear3Event, type Plate } from './gear3';
 import { Implants, gearMost, passThrough, soaked } from './augments';
 import { puffsAt, smokeBetween, type Cloud, type Puff } from './smoke';
 import { Lockout, type LockEvent, type LockState } from './lockout';
@@ -18,7 +19,7 @@ import { Ladder, STEPS, type LadderEvent } from './ladder';
 import { withServers } from './sites';
 import type { GameMap, Spawn } from './dockyard';
 
-export type GameEvent = Gear2Event | LockEvent | LadderEvent
+export type GameEvent = Gear2Event | Gear3Event | LockEvent | LadderEvent
   | { type: 'medal'; who: number; /** earned without a kill: what it paid with it */ medal: MedalId; points: number }
   | { type: 'move'; who: number; what: MoveEvent; speed: number }
   | { type: 'shot'; who: number; from: Vec3; impacts: Impact[] }
@@ -93,7 +94,7 @@ export class Match {
   drops: Drop[] = [];
   things: Thing[] = [];
   /** GEAR out in the world */
-  doubles: Double[] = []; cans: Can[] = []; foams: Foam[] = []; readonly tech: Gear2;
+  doubles: Double[] = []; cans: Can[] = []; foams: Foam[] = []; plates: Plate[] = []; readonly tech: Gear2; readonly tech3: Gear3;
   /** what killstreaks have in the sky */
   strikes: Strikes;
   /** what Augments keep track of */
@@ -115,7 +116,7 @@ export class Match {
   resume(s: { time: number; clock: number; scores: number[]; lock?: LockState }) { this.time = Math.max(1, s.time); this.began = 0; this.phase = 'live'; this.clock = s.clock; this.scores = [...s.scores]; if (this.lock) { this.lock.round = s.scores[0] + s.scores[1] + 1; if (s.lock) { this.lock.round = s.lock.round; this.lock.first = s.lock.first; } this.clock = this.lock.clock; } }
   /** one player's match on paper, for levels and records */
   sheet(p: Player): MatchSheet { const t = this.tally(p), w = this.winner, seconds = (this.ended < 0 ? this.time : this.ended) - this.began, played = Math.max(1, Math.ceil(seconds / 60 - 1e-6)); return { seconds, points: t.points, kills: p.kills, medals: { ...t.medals }, minutes: Array.from({ length: played }, (_, i) => t.minutes.has(i)), won: this.phase === 'over' && w === p.team, draw: this.phase === 'over' && w < 0 }; }
-  constructor(map: GameMap, /** every bit of chance in a match comes from here */ readonly random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.map = map = rules.mode === 'lockout' ? withServers(map) : map; this.strikes = new Strikes(this, random); this.tech = new Gear2(this, random); this.implants = new Implants(this, random); this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; if (rules.mode === 'ladder') this.ladder = new Ladder(this); if (rules.mode === 'lockout') { this.lock = new Lockout(this); this.lock.swapKit = (p) => { const { x, y, z, yaw, pitch, streak } = p; spawn(p, x, y, z, yaw); p.pitch = pitch; p.streak = streak; }; this.clock = this.lock.clock; } }
+  constructor(map: GameMap, /** every bit of chance in a match comes from here */ readonly random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.map = map = rules.mode === 'lockout' ? withServers(map) : map; this.strikes = new Strikes(this, random); this.tech = new Gear2(this, random); this.tech3 = new Gear3(this); this.implants = new Implants(this, random); this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; if (rules.mode === 'ladder') this.ladder = new Ladder(this); if (rules.mode === 'lockout') { this.lock = new Lockout(this); this.lock.swapKit = (p) => { const { x, y, z, yaw, pitch, streak } = p; spawn(p, x, y, z, yaw); p.pitch = pitch; p.streak = streak; }; this.clock = this.lock.clock; } }
   /** team that won, or -1 for a draw */
   get winner(): number { if (this.ladder && this.phase === 'over') return this.ladder.won < 0 && this.echo ? this.ladder.best() : this.ladder.won; const top = Math.max(...this.scores), at = this.scores.indexOf(top); return this.scores.lastIndexOf(top) === at ? at : -1; }
 
@@ -128,7 +129,7 @@ export class Match {
 
   /** Lockout: the world is put back as it was, and everyone starts again at their own end. Kills towards a killstreak carry on for whoever lived */
   reset() {
-    this.rounds = []; this.drops = []; this.things = []; this.cans = []; for (const d of this.doubles) d.body.alive = false; this.doubles = []; this.foams = []; standFoams(this.space, this.foams, this.tech.held); this.strikes.list = []; this.implants.hints.clear(); this.graves = []; this.came = []; this.thrown.clear(); this.launched.clear();
+    this.rounds = []; this.drops = []; this.things = []; this.cans = []; for (const d of this.doubles) d.body.alive = false; this.doubles = []; this.foams = []; this.plates = []; this.tech3.clear(); standFoams(this.space, this.foams, this.tech.held); this.strikes.list = []; this.implants.hints.clear(); this.graves = []; this.came = []; this.thrown.clear(); this.launched.clear();
     const lived = new Map(this.players.map((p) => [p, p.alive ? p.streak : 0])); for (const p of this.players) p.alive = false; for (const p of this.players) { this.respawn(p); p.streak = lived.get(p)!; }
   }
   /** a medal or points for something other than a kill */
@@ -194,7 +195,7 @@ export class Match {
       if (!p.alive) { if (this.lock) continue; p.respawn -= TICK; if (p.respawn <= 0) this.respawn(p); continue; }
       const c = commands.get(p.id); if (Array.isArray(c)) for (const one of c) this.drive(p, one); else this.drive(p, c ?? idle(p.yaw, p.pitch));
     }
-    this.flyRounds(); this.runThings(); this.tech.step(); this.strikes.step(); this.implants.step(); this.gather(); this.lock?.step();
+    this.flyRounds(); this.runThings(); this.tech.step(); this.tech3.step(); this.strikes.step(); this.implants.step(); this.gather(); this.lock?.step();
     this.targets.forEach((t, index) => { if (t.down > 0 && (t.down -= TICK) <= 0) { t.health = 100; this.events.push({ type: 'target', index, up: true }); } });
     if (this.phase === 'live' && !this.lock && (this.clock <= 0 || Math.max(...this.scores) >= this.rules.limit)) this.finish();
   }
@@ -205,7 +206,7 @@ export class Match {
     if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap }; p.protection = HEALTH.protection; } else if (this.lock) c = this.lock.drive(p, c); if (this.ladder) c = this.ladder.drive(p, c);
     // flying a missile, your body just stands there
     if (!this.echo && c.streak) this.strikes.press(p, c.streak - 1, c.yaw, c.pitch); if (p.steer) { if (!this.echo) this.strikes.steer(p, c); c = idle(p.yaw, p.pitch); }
-    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); else if (!this.echo) { this.tech.moved(p, what); if (what === 'hook') this.events.push({ type: 'hook', who: p.id, at: { ...p.reel!.hook! } }); } }, this.covers);
+    stepPlayer(p, c, this.space, TICK, (what) => { this.events.push({ type: 'move', who: p.id, what, speed: Math.hypot(p.vx, p.vz) }); if (what === 'thud') this.slammed(p); else if (!this.echo) { this.tech.moved(p, what); this.tech3.moved(p, what); if (what === 'hook') this.events.push({ type: 'hook', who: p.id, at: { ...p.reel!.hook! } }); } }, this.covers);
     this.keepIn(p); if (this.map.fall !== undefined && p.y < this.map.fall) return this.fell(p); if (wearing(p, 'magnet') && (c.fire && !c.assisted && !p.triggerHeld || c.gear) && p.active < gearOf('magnet').time - 0.05) { this.repel(p); p.triggerHeld = true; } else if (!c.fire) p.triggerHeld = false;
     if (p.knife > 0) this.stab(p);
     if (p.ready >= 0) this.hold(p, c.equip);

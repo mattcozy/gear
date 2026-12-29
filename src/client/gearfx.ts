@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { canister, Double, Foam, hookModel, hoodShape, lie, Ripples, Shield, showpieces, ThirdArm, Winch } from '../art/devices';
 import { doubleKey, doublePicture, paintDouble } from '../art/doubles';
+import { Ghosts, MagPlate, showpieces3 } from '../art/devices3';
 import { Veiled } from '../art/gearview2';
 import type { Effects } from '../art/effects';
 import type { Crowd, Figure } from '../art/figures';
@@ -21,8 +22,8 @@ const UP = new T.Vector3(0, 1, 0), v = new T.Vector3(), w = new T.Vector3(), loc
 const gunOf = (p: Player) => p.kit.guns[0].id + p.kit.guns[0].camo;
 
 export class GearFx {
-  private folk = new Map<number, Kept>(); private doubles = new Map<number, { o: Double; x: number; y: number; z: number; yaw: number; snd: number; own: number; seen: number }>(); private dying: { o: Double | Foam; root: T.Group }[] = []; private foams = new Map<number, { o: Foam; age: number; h: number }>(); private cans = new Map<number, T.Group>(); private ripples = new Ripples(); private servo = 0;
-  constructor(private stage: T.Object3D, private fx: Effects, private crowd: Crowd) { stage.add(this.ripples.mesh); }
+  private folk = new Map<number, Kept>(); private doubles = new Map<number, { o: Double; x: number; y: number; z: number; yaw: number; snd: number; own: number; seen: number }>(); private dying: { o: Double | Foam; root: T.Group }[] = []; private foams = new Map<number, { o: Foam; age: number; h: number }>(); private cans = new Map<number, T.Group>(); private ripples = new Ripples(); private servo = 0; private plates = new Map<number, MagPlate>(); private ghosts = new Ghosts();
+  constructor(private stage: T.Object3D, private fx: Effects, private crowd: Crowd) { stage.add(this.ripples.mesh, this.ghosts.mesh); }
   private of(id: number): Kept { let k = this.folk.get(id); if (!k) this.folk.set(id, (k = { open: 0, up: 0, seen: 1, was: 0, servo: 0 })); return k; }
   private armOf(p: Player, k: Kept) { const g = p.kit.guns.find((q) => q.category === 'Pistol'), key = (g?.id ?? '') + (g?.camo ?? 'obsidian') + (g?.parts?.join() ?? ''); if (!k.arm || k.armKey !== key) { k.arm?.root.removeFromParent(); k.arm = new ThirdArm(g?.camo ?? 'obsidian', g?.parts ?? [], undefined, g?.id); k.armKey = key; k.arm.root.visible = false; this.stage.add(k.arm.root); } return k.arm; }
   private shieldOf(k: Kept) { if (!k.shield) { k.shield = new Shield(); k.shield.root.visible = false; k.shield.root.traverse((o) => { const m = o as T.Mesh; o.castShadow = m.isMesh && !(m.material as T.Material).transparent; }); this.stage.add(k.shield.root); } return k.shield; }
@@ -32,7 +33,7 @@ export class GearFx {
   private sample: Double | null = null; private pieces: T.Object3D[] | null = null;
   rehearse(s: Scene, world: T.Scene, gun: (p: Player) => T.Group): T.Object3D[] {
     for (const p of s.match.players) { const g = p.kit.gear, k = g === 'sleeve' || g === 'arm' || g === 'hood' || g === 'winch' ? this.of(p.id) : null; if (g === 'double') paintDouble(doubleKey(s.op(p.id), s.colour(p), gunOf(p)), this.crowd, s.op(p.id), s.colour(p), gun(p), p, world); if (!k || p === s.me) continue; if (g === 'sleeve') this.shieldOf(k); else if (g === 'arm') this.armOf(p, k); else if (g === 'winch') this.winchOf(k); else this.hoodOf(k); }
-    const out = [...(this.pieces ??= showpieces())]; if (s.match.players.some((p) => p.kit.gear === 'double')) { if (!this.sample) { this.sample = new Double(doublePicture('')); this.sample.set(1, 1, 0.01); } out.push(this.sample.root); } return out;
+    const out = [...(this.pieces ??= [...showpieces(), ...showpieces3()])]; if (s.match.players.some((p) => p.kit.gear === 'double')) { if (!this.sample) { this.sample = new Double(doublePicture('')); this.sample.set(1, 1, 0.01); } out.push(this.sample.root); } return out;
   }
   event(e: GameEvent, s: Scene) {
     const { match, me, hands } = s;
@@ -40,7 +41,7 @@ export class GearFx {
       const p = match.get(e.who); if (!p) return; const at_ = p === me ? undefined : p, g = p.kit.gear;
       if (e.what === 'geared') { if (g === 'ear') { this.fx.ring(p, '#9a9488', 0.9); if (p === me) s.shake(0.9); } }
       else if (e.what === 'folded' && g === 'sleeve') sound.device('sleeve_fold', at_); else if (e.what === 'smashed') { (p === me ? hands.gear.worn.shield : this.folk.get(p.id)?.shield)?.shatter(); sound.device('sleeve_break', at_); const f = this.front(p, 0.6); this.fx.spray(p === me ? this.front(p, 1.6) : f, p === me ? 16 : 34, '#c9d3d0', 3.4, 0.7, { x: 0, y: 0.6, z: 0 }); this.fx.smoke(f, 0.3, 1.1, 0.5, '#a9adaa', 0.35, 0.2); if (p === me) s.shake(1.6); }
-      else if (e.what === 'gearoff') { if (g === 'arm') sound.device('arm_fold', at_); else if (g === 'hood') sound.device('hood_off', at_); }
+      else if (e.what === 'gearoff') { if (g === 'arm') sound.device('arm_fold', at_); else if (g === 'hood') sound.device('hood_off', at_); else if (g === 'specs' && p === me) sound.device('specs_off'); }
       else if (e.what === 'hook') { const h = p.reel?.hook; if (p === me && h) this.bite(h, p, true, s); } else if (e.what === 'hooked') { sound.device('winch_stop', at_); this.fx.ring({ x: p.x, y: p.y + 0.3, z: p.z }, '#9a9488', 0.6); if (p === me) { s.shake(0.7); hands.land(false); } } else if (e.what === 'unhook') { sound.device('winch_free', at_); if (p === me) s.shake(0.4); } else if (e.what === 'nohook') { if (p === me) sound.device('winch_miss'); }
     } else if (e.type === 'hook') { const p = match.get(e.who); if (p && p !== me) this.bite(e.at, p, false, s);
     } else if (e.type === 'shield') {
@@ -49,7 +50,12 @@ export class GearFx {
       const mine = e.who === me.id; if (e.what === 'out') sound.device('double_out', mine ? undefined : e.from, mine ? 0.8 : 1); else if (e.what === 'turn') { if (mine) sound.device('double_turn'); }
       else if (e.what === 'shot') { const p = match.get(e.who); if (p) sound.shoot(p.weapon.id, e.from); this.fx.smoke(e.from, 0.12, 0.3, 0.05, '#ffd9a0', 1, 0); }
       else { const d = [...this.doubles.values()].find((q) => q.own === e.who); if (e.what === 'hit') { d?.o.hit(); sound.device('double_hit', e.to); this.fx.spray(e.to, 5, '#b9c6c8', 1.6, 0.35, { x: 0, y: 0.3, z: 0 }); } else if (d) { d.o.tear(); sound.device('double_down', d); this.fx.spray({ x: d.x, y: d.y + 1.5, z: d.z }, 14, '#b9c6c8', 1.8, 0.6, { x: 0, y: 0.4, z: 0 }); } }
-    } else if (e.type === 'tremor') { if (e.who === me.id) { this.ripples.add(e.at, e.power); sound.device('ear_step', e.at, 0.35 + e.power * 0.65); } }
+    } else if (e.type === 'plate') {
+      const blue = '#56c8ff'; if (e.what === 'down') { sound.device('plate_down', e.at); this.fx.ring(e.at, blue, 1.4); if (e.who === me.id) s.shake(0.6); }
+      else if (e.what === 'caught') { sound.device('plate_caught', e.at); this.fx.ring(e.at, blue, 0.6); let best: MagPlate | null = null, b = 4; for (const P of match.plates) { const d = Math.hypot(P.x - e.at.x, P.z - e.at.z); if (d < b) { b = d; best = this.plates.get(P.id) ?? null; } } best?.catch(); if (match.get(e.who) !== me && Math.hypot(me.x - e.at.x, me.z - e.at.z) < 0.6) s.shake(0.9); }
+      else sound.device('plate_gone', e.at);
+    } else if (e.type === 'seen') { if (e.who === me.id) { if (e.foe < 0) { sound.device('specs_pulse'); this.fx.ring({ x: me.x, y: me.y, z: me.z }, '#56c8ff', 2.4); } else this.ghosts.add(e.at, e.tall, me); } }
+    else if (e.type === 'tremor') { if (e.who === me.id) { this.ripples.add(e.at, e.power); sound.device('ear_step', e.at, 0.35 + e.power * 0.65); } }
     else if (e.type === 'foam') {
       const o = e.who === me.id; if (e.what === 'toss') sound.device('foam_toss', o ? undefined : e.at); else if (e.what === 'bounce') sound.bounce(e.at, 7); else if (e.what === 'grow') { sound.device('foam_grow', e.at); for (let i = 0; i < 6; i++) this.fx.smoke({ x: e.at.x + (Math.random() - 0.5) * 1.6, y: e.at.y + 0.3 + Math.random(), z: e.at.z + (Math.random() - 0.5) * 1.6 }, 0.3, 1.1, 0.7, '#d9d1b8', 0.3, 0.5); }
       else if (e.what === 'hit') { const near = this.wallAt(match, e.at); if (near) { const l = local(near.f, e.at); near.g.o.chip({ x: l.x, y: e.at.y - near.f.y, z: l.z }); } sound.device('foam_hit', e.at); this.fx.impact(e.at, near ? this.face(near.f, e.at) : { x: 0, y: 1, z: 0 }, 'foam'); }
@@ -96,7 +102,9 @@ export class GearFx {
     for (const f of match.foams) { let q = this.foams.get(f.id); if (!q) { const o = new Foam(f.left + f.right, f.high, GX.foam.thick), m = (f.right - f.left) / 2; o.root.position.set(f.x + Math.cos(f.yaw) * m, f.y, f.z - Math.sin(f.yaw) * m); o.root.rotation.y = f.yaw; this.stage.add(o.root); this.foams.set(f.id, (q = { o, age: 0, h: 1 })); } q.age = Math.max(q.age + dt, f.age); q.o.grow(Math.min(1, q.age / (GX.foam.grow * 1.1)), f.up); q.o.harm(1 - f.health); }
     for (const [id, q] of this.foams) if (!match.foams.some((f) => f.id === id)) { q.o.crumble(); this.dying.push({ o: q.o, root: q.o.root }); this.foams.delete(id); }
     for (let i = this.dying.length - 1; i >= 0; i--) { const d = this.dying[i]; if (d.o instanceof Double) d.o.set(1, 0, dt, s.calm); else d.o.update(dt); if (d.o.done) { d.root.removeFromParent(); d.o.dispose(); this.dying.splice(i, 1); } }
-    this.haul(dt, s); this.ripples.update(dt, s.cam.position, s.calm);
+    for (const P of match.plates) { let o = this.plates.get(P.id); if (!o) { o = new MagPlate(); this.stage.add(o.root); this.plates.set(P.id, o); } o.root.position.set(P.x, P.y, P.z); o.root.rotation.y = P.yaw; o.set(P.age, clock, dt); }
+    for (const [id, o] of this.plates) if (!match.plates.some((P) => P.id === id)) { o.root.removeFromParent(); o.dispose(); this.plates.delete(id); }
+    this.haul(dt, s); this.ripples.update(dt, s.cam.position, s.calm); this.ghosts.update(dt);
   }
   /** Winch Gloves: the hook goes out, bites, and the cable stays tight until it lets go and whips home */
   private lines = new Map<number, { cable: T.Mesh; hook: T.Group; out: number; to: T.Vector3; seen: number }>();
@@ -111,5 +119,5 @@ export class GearFx {
     for (const [id, l] of this.lines) if (!s.match.get(id)) { l.cable.removeFromParent(); l.hook.removeFromParent(); this.lines.delete(id); }
   }
   private drop(id: number, k: Kept) { for (const o of [k.shield?.root, k.arm?.root, k.winch?.root, k.cowl]) o?.removeFromParent(); this.folk.delete(id); }
-  clear() { for (const l of this.lines.values()) { l.cable.removeFromParent(); l.hook.removeFromParent(); } this.lines.clear(); for (const [id, k] of [...this.folk]) { k.hood?.off(); this.drop(id, k); } for (const q of this.doubles.values()) { q.o.root.removeFromParent(); q.o.dispose(); } this.doubles.clear(); for (const o of this.cans.values()) o.removeFromParent(); this.cans.clear(); for (const q of this.foams.values()) { q.o.root.removeFromParent(); q.o.dispose(); } this.foams.clear(); for (const d of this.dying.splice(0)) { d.root.removeFromParent(); d.o.dispose(); } this.ripples.clear(); this.last.clear(); }
+  clear() { for (const l of this.lines.values()) { l.cable.removeFromParent(); l.hook.removeFromParent(); } this.lines.clear(); for (const [id, k] of [...this.folk]) { k.hood?.off(); this.drop(id, k); } for (const q of this.doubles.values()) { q.o.root.removeFromParent(); q.o.dispose(); } this.doubles.clear(); for (const o of this.cans.values()) o.removeFromParent(); this.cans.clear(); for (const q of this.foams.values()) { q.o.root.removeFromParent(); q.o.dispose(); } this.foams.clear(); for (const d of this.dying.splice(0)) { d.root.removeFromParent(); d.o.dispose(); } this.ripples.clear(); this.ghosts.clear(); for (const o of this.plates.values()) { o.root.removeFromParent(); o.dispose(); } this.plates.clear(); this.last.clear(); }
 }

@@ -57,7 +57,7 @@ export const AUG = {
 } as const;
 
 /* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
-export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'ear' | 'foam' | 'arm' | 'winch';
+export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'ear' | 'foam' | 'arm' | 'winch' | 'plate' | 'specs';
 export interface Gear { id: GearId; name: string; short: string; about: string; /** seconds to put it on, gun down */ rig: number; time: number }
 export const GEARS: Gear[] = [
   { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
@@ -74,6 +74,8 @@ export const GEARS: Gear[] = [
   { id: 'foam', name: 'Hard Foam', short: 'FOAM', about: 'Throw a canister that grows into a wall in half a second. It stops bullets and people for 20 seconds, or until it breaks.', rig: 0.55, time: 20 },
   { id: 'arm', name: 'Third Arm', short: 'ARM', about: 'A machine arm unfolds over your shoulder for 12 seconds and fires your sidearm at whoever is in front of you, while you use your own gun.', rig: 0.9, time: 12 },
   { id: 'winch', name: 'Winch Glove', short: 'WINCH', about: 'A motor on your forearm fires a steel hook and hauls you to whatever it bites, up to 28 meters away. Three hauls in 15 seconds. Jump to let go early.', rig: 0.7, time: 15 },
+  { id: 'plate', name: 'Mag Plate', short: 'PLATE', about: 'Crack your knuckles and swipe forward. A square of magnetic floor lights up ahead of you for 20 seconds, and any enemy who steps on it can barely walk: no sprint, no slide, hardly a jump.', rig: 0.9, time: 20 },
+  { id: 'specs', name: 'Pulse Glasses', short: 'PULSE', about: 'Put the glasses on. For 7 seconds they send out four pulses, and every enemy within 40 meters shows through the walls for a moment after each one.', rig: 0.6, time: 7 },
 ];
 export const gearOf = (id: string) => GEARS.find((g) => g.id === id) ?? GEARS[0];
 export const GX = {
@@ -96,11 +98,15 @@ export const GX = {
   ear: { range: 28, /** metres to a step */ stride: 1.7, run: 2.3, /** slower than this is no step */ least: 1.2, walk: 0.45, sprint: 0.8, land: 1 },
   foam: { throw: 11, lift: 2, gravity: 13, grow: 0.5, wide: 3.4, high: 2.1, thick: 0.6, health: 420, life: 20, /** how wide a panel is, more or less */ panel: 0.68, /** blasts count this many times over */ blast: 3 },
   arm: { range: 24, half: 0.7, every: 0.34, damage: 12, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
+  /** Mag Plate: how far ahead it lands, half its width, how high off it still counts, and what it leaves you: walking pace, jump, and seconds it hangs on after you step off */
+  plate: { out: 3.6, half: 2, over: 0.4, walk: 0.3, hop: 0.45, linger: 0.5, life: 20 },
+  /** Pulse Glasses: how far they see, seconds between pulses, how many, and how long a body stays shown */
+  specs: { range: 40, every: 1.75, pulses: 4, shown: 1.3 },
   winch: { range: 28, speed: 16, hauls: 3, /** what is left of the speed at each end, and the metres it takes to get to and from full */ ease: 0.3, away: 1.5, close: 2.2, /** shooting with one hand */ spread: 0.03, /** letting go: how much speed you keep, the hop on top, the most of it that goes up and how long it carries you */ keep: 0.75, hop: 3, up: 7, glide: 0.6, /** how far under the bite you hang, how high you can end up, and the shortest haul worth firing for */ hang: 1.35, top: 7.5, least: 1, /** how much higher than usual it can help you over a ledge */ boost: 0.9, /** it won't leave you hanging over a drop deeper than this */ drop: 12, /** metres hauled before the button fires again */ again: 1 },
 } as const;
 
 /** what bots bring */
-export const BOT_GEAR: GearId[] = ['stim', 'knees', 'magnet', 'sleeve', 'double', 'hood', 'ear', 'foam', 'arm'];
+export const BOT_GEAR: GearId[] = ['stim', 'knees', 'magnet', 'sleeve', 'double', 'hood', 'ear', 'foam', 'arm', 'plate', 'specs'];
 
 /* Attachments whose work isn't one of the gun's own numbers. The rest are in parts.ts. */
 export const PX = {

@@ -23,6 +23,8 @@ import townTakes from '../audio/town.json';
 import townUrl from '../audio/town.m4a?url';
 import blows from '../audio/hits.json';
 import blowsUrl from '../audio/hits.m4a?url';
+import plates from '../audio/plate.json';
+import platesUrl from '../audio/plate.m4a?url';
 import { fetchTape, openTape } from './tape';
 import type { Vec3 } from '../sim/solid';
 
@@ -62,10 +64,10 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder, townTakes] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder, townTakes, plates] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl, townUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder', 'town'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl, townUrl, platesUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder', 'town', 'plate'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
 const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
@@ -99,6 +101,7 @@ const RIG_LOUD = 0.75;
 const DEVICES: Record<string, [reach: number, wet: number, gain: number, wander?: number]> = {
   sleeve_hit: [34, 0.1, 0.85, 0.07], sleeve_fold: [18, 0.05, 0.75], sleeve_break: [44, 0.2, 1], double_out: [20, 0.05, 0.7], double_loop: [17, 0.02, 0.34, 0.01], double_turn: [12, 0.02, 0.5], double_hit: [28, 0.06, 0.7, 0.08], double_down: [32, 0.1, 0.85], hood_off: [14, 0.02, 0.6], ear_step: [60, 0.02, 0.3, 0.06],
   foam_toss: [16, 0.02, 0.7], foam_grow: [36, 0.12, 0.95], foam_hit: [30, 0.06, 0.8, 0.09], foam_down: [40, 0.2, 1], arm_shot: [60, 0.16, 0.62, 0.05], arm_servo: [14, 0.02, 0.42, 0.12], arm_fold: [16, 0.03, 0.7], winch_fire: [52, 0.14, 0.95, 0.03], winch_stop: [36, 0.1, 0.9, 0.03], winch_free: [34, 0.08, 0.8, 0.03], winch_miss: [10, 0.02, 0.7, 0.03], smoke_pop: [48, 0.2, 0.9, 0.03],
+  plate_down: [40, 0.14, 0.9, 0.03], plate_caught: [30, 0.08, 0.85, 0.06], plate_gone: [24, 0.06, 0.7], specs_pulse: [1, 0.05, 0.55, 0.03], specs_off: [8, 0.02, 0.6],
 };
 
 /** Lockout: how far each carries, how much of the place answers, how loud */

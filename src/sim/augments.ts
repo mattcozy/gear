@@ -19,7 +19,7 @@ export const rushing = (p: Player) => (p.rush > 0 ? AUG.adrenal.speed : 1);
 /** one tick of what the implants do to your own body: healing, wearing off, the pump */
 export function stepBody(p: Player, dt: number, on: (e: MoveEvent) => void) {
   const A = AUG.adrenal, H = AUG.hibernate, wears = has(p, 'mesh') ? AUG.mesh.wears : 1;
-  p.blind = Math.max(0, p.blind - dt * wears); p.slowed = Math.max(0, p.slowed - dt * wears); p.radio = Math.max(0, p.radio - dt);
+  p.blind = Math.max(0, p.blind - dt * wears); p.slowed = Math.max(0, p.slowed - dt * wears); p.drag = Math.max(0, p.drag - dt); p.radio = Math.max(0, p.radio - dt);
   if (p.rush > 0) { p.rush -= dt; if (p.rush <= 0) p.rush = -1; } else if (p.rush === 0 && p.health > 0 && p.health < A.below && has(p, 'adrenal')) { p.rush = A.time; on('pump'); }
   p.calm = has(p, 'hibernate') && settled(p) ? p.calm + dt : 0; const calm = cold(p);
   if (p.health < HEALTH.max && p.sinceHurt > HEALTH.regenWait * (p.rush > 0 ? A.heal : 1) * (calm ? H.wait : 1)) p.health = Math.min(HEALTH.max, p.health + HEALTH.regenRate * (calm ? H.heal : 1) * dt);

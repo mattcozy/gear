@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 29', title: 'Two new GEAR', lines: [
+    'Mag Plate: crack your knuckles and swipe forward. A square of magnetic floor lights up for 20 seconds, and enemies who step on it can barely walk.',
+    'Pulse Glasses: four pulses in 7 seconds, and every enemy within 40 meters shows through the walls after each one.',
+  ] },
   { date: 'December 29', title: 'Pre-game lobby', lines: [
     'Public matches open with a short countdown. One map comes up, and if more than half the lobby votes to skip it, another takes its place.',
     'Everyone\u2019s rank shows next to their name while you wait.',
