@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import samples from './saves.json';
 import { DAILY, challenges, checkIn, claimed, dailyTokens, loginPay, play, progressOn, streak, untilTomorrow, type Played } from '../src/sim/daily';
 import { blank, clean, merge, pack, unpack, type Save } from '../src/sim/levels';
-import { tokens } from '../src/sim/cases';
+import { prestigeGift, tokens } from '../src/sim/cases';
 
 const D = 20816, match = (o: Partial<Played> = {}): Played => ({ kills: 0, headshots: 0, won: false, points: 0, guns: {}, ...o });
 const withDaily = (daily: Save['daily']): Save => ({ ...blank(), daily });
@@ -37,6 +37,10 @@ describe('daily challenges and the login streak', () => {
   });
   it('reads older saves with no daily rewards, and the newest one with them', () => {
     expect(unpack(samples['5'])!.save.daily).toEqual({}); const six = unpack(samples['6'])!.save; expect(six.daily['0123456789abcdef'].t).toBe(425); expect(tokens(six)).toBe(tokens(unpack(samples['5'])!.save) + 425);
+  });
+  it('gives two free cases for every prestige, once each, kept through the backup', () => {
+    const keys = Array.from({ length: 10 }, (_, i) => prestigeGift(i + 1)); expect(new Set(keys.map(([k]) => k)).size).toBe(10); for (const [k, n] of keys) { expect(k).toMatch(/^[a-f0-9]{8,16}$/); expect(n).toBe(1000); }
+    const s = { ...blank(), gifts: Object.fromEntries([prestigeGift(1), prestigeGift(2)]) }; expect(tokens(s)).toBe(4500); expect(tokens(merge(s, s))).toBe(4500); expect(clean(JSON.parse(JSON.stringify(s))).gifts).toEqual(s.gifts);
   });
   it('says how long until tomorrow', () => { expect(untilTomorrow(0)).toBe('24h 0m'); expect(untilTomorrow(1439)).toBe('1m'); expect(untilTomorrow(600)).toBe('14h 0m'); });
 });

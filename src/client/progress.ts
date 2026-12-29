@@ -2,7 +2,7 @@
 import { blank, canPick, marksOwned, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
 import type { Camo } from '../sim/weapons';
 import { checkIn as dailyIn, play as dailyPlay, type Challenge, type Played } from '../sim/daily';
-import { GIFTS, canOpen, giftText, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
+import { GIFTS, canOpen, giftText, prestigeGift, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
 
 const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -92,6 +92,6 @@ export const minutesIn = () => { const d = new Date(); return d.getHours() * 60 
 export function checkIn(): { paid: number; streak: number } | null { if (!begun || frozen) return null; sync(); if (frozen) return null; const r = dailyIn(save.daily, dev, dayNow()); if (!r.paid) return null; save = { ...save, daily: r.all }; write(true); return { paid: r.paid, streak: r.streak }; }
 /** a finished match counts towards today's challenges. Whatever it completes is paid in the same write */
 export function dailyMatch(g: Played): { paid: number; done: Challenge[] } | null { if (!begun || frozen) return null; sync(); if (frozen) return null; const r = dailyPlay(save.daily, dev, dayNow(), g); save = { ...save, daily: r.all }; write(true); return { paid: r.paid, done: r.done }; }
-export function prestige() { sync(); if (!rankOf(save).canPrestige) return false; save = { ...save, prestige: Math.min(MOST, save.prestige + 1, Math.floor(total(save) / CLIMB)) }; write(true); return true; }
+export function prestige() { sync(); if (!rankOf(save).canPrestige) return false; const p = Math.min(MOST, save.prestige + 1, Math.floor(total(save) / CLIMB)), [key, n] = prestigeGift(p); save = { ...save, prestige: p, gifts: save.gifts[key] ? save.gifts : { ...save.gifts, [key]: n } }; write(true); return true; }
 
 if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === A || e.key === B) { const was = JSON.stringify(save); sync(); if (JSON.stringify(save) !== was) tell(); } });

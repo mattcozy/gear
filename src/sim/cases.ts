@@ -68,6 +68,9 @@ export function roll(_s: Save, a: number, b: number): Item {
   const pool = ITEMS.filter((i) => i.tier === k); return pool[Math.min(pool.length - 1, Math.floor(Math.max(0, b) * pool.length))];
 }
 
+/** every prestige gives two cases' worth of tokens, kept like a gift code under its own key so each prestige pays once, on any device */
+export const PRESTIGE_CASES = 2;
+export const prestigeGift = (n: number): [string, number] => ['ffffffff' + n.toString(16).padStart(4, '0'), PRESTIGE_CASES * TOKENS.price];
 /* ---------- gift codes: only a hash of each is kept here, since anyone can read this file. Each works once per save ---------- */
 export const GIFTS: Record<string, number> = {
   /* Matt's test code, Dec 29, 2026 */ '1a9153a8b087b1c894f15722ae31cc8a28af6bf2133c274d6d29904c1f91eb8f': 5000,
