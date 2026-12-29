@@ -1,13 +1,13 @@
 // GEAR Cases: the Cases tab, the case breaking open, the reel of everything inside running past the line, and what you wear from them on the Operator tab.
 import { h } from './dom';
-import { tap } from './parts';
+import { modal, tap } from './parts';
 import { camoPicture } from '../art/guns.js';
 import { skinColours } from '../art/skins';
 import { OPERATORS, operatorOf, type OperatorId } from '../art/operators';
 import { ITEMS, MELEE, NAMES, SCENES, SKINS, TIERS, TOKENS, canOpen, itemOf, missing, odds, opened, type Item, type Kind } from '../sim/cases';
 import { PICS } from './pics';
 import { isDrop, type Camo } from '../sim/weapons';
-import { openCase, progress, tokens } from '../client/progress';
+import { openCase, progress, redeem, tokens } from '../client/progress';
 import { backUp } from '../client/backup';
 import { meleeOn, profile, saveProfile, sceneOn, skinOn, tintOn, CUSTOM } from '../client/profile';
 import { paintName } from '../client/tint';
@@ -44,6 +44,13 @@ export function cardOf(it: Item, locked = false) {
   return h('div', { class: `case-card t${it.tier}${locked ? ' locked' : ''}`, style: `--tier:${TIERS[it.tier].hue}` }, art, h('b', {}, it.name), h('small', {}, it.kind === 'skin' ? operatorOf(it.op).name : KIND[it.kind]));
 }
 
+/** a gift code, typed in. Each works once */
+function redeemSheet(draw: () => void) {
+  const i = h('input', { type: 'text', maxLength: 24, placeholder: 'Gift code', autocomplete: 'off', spellcheck: false, 'aria-label': 'Gift code' }), say = h('p', { class: 'help', role: 'status' }, 'Each code works once.');
+  const go = h('button', { class: 'go', 'data-k': 'redeem', onclick: tap(() => { void redeem(i.value).then((r) => { say.textContent = r === null ? 'That code doesn’t work.' : r === 'used' ? 'You’ve already used that code.' : `+${n(r)} Crypto Tokens added.`; if (typeof r === 'number') { void backUp(); draw(); } }); }) }, 'Redeem');
+  modal('Redeem a code', [i, go, say], draw, { done: 'Close', plain: true }); setTimeout(() => i.focus(), 30);
+}
+
 /* ---------- the tab ---------- */
 let show: Kind = 'skin';
 /** what the Cases tab shows. `draw` paints the whole menu again */
@@ -55,7 +62,7 @@ export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLEl
     h('p', { class: 'help' }, ready ? `A case costs ${n(TOKENS.price)}. Anything can come out, repeats included.` : `A case costs ${n(TOKENS.price)}. Play to earn ${n(TOKENS.price - have)} more: every ${TOKENS.points} points you score brings a token.`),
     h('button', { class: 'go', 'data-first': true, 'data-k': 'open case', disabled: !ready, onclick: tap(() => openSequence(draw)) }, h('span', {}, ready ? 'Open a GEAR Case' : 'Not enough tokens yet'), h('small', {}, `${n(TOKENS.price)} tokens`)),
     h('div', { class: 'odds', 'aria-label': 'What the next case can hold' }, ...TIERS.map((t, i) => (p[i] > 0 ? h('span', { style: `--tier:${t.hue}` }, h('i', {}), `${t.name} ${p[i] < 0.01 ? '<1' : Math.round(p[i] * 100)}%`) : null))),
-    h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`))];
+    h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`), h('button', { class: 'plain', 'data-k': 'redeem code', onclick: tap(() => redeemSheet(draw)) }, 'Redeem a code'))];
   const tabsEl = h('div', { class: 'tabs', role: 'tablist' }, ...(['skin', 'camo', 'name', 'melee', 'scene'] as const).map((k) => h('button', { role: 'tab', class: k === show ? 'on' : '', 'aria-selected': String(k === show), 'data-k': 'tab ' + k, onclick: tap(() => { show = k; draw(); }) }, { skin: 'Skins', camo: 'Camos', name: 'Names', melee: 'Melee', scene: 'Scenes' }[k])));
   const list = ITEMS.filter((i) => i.kind === show), grid = (items: Item[]) => h('div', { class: 'case-grid' }, ...items.map((i) => cardOf(i, !owns(i.id))));
   const body = show === 'skin' ? OPERATORS.map((o) => h('div', { class: 'case-group' }, h('h3', {}, o.name, h('small', {}, `${list.filter((i) => i.op === o.id && owns(i.id)).length} of ${SKINS[o.id].length}`)), grid(list.filter((i) => i.op === o.id)))) : [grid(list)];

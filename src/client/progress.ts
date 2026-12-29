@@ -1,7 +1,7 @@
 // Your level on this device: three copies, each with a checksum, merged on the way in. Nobody gets reset.
 import { blank, canPick, marksOwned, merge, pack, partsOwned, rankOf, recordWorth, total, unpack, worth, CLIMB, MOST, type Rank, type Save, type Summary } from '../sim/levels';
 import type { Camo } from '../sim/weapons';
-import { canOpen, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
+import { GIFTS, canOpen, giftText, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
 
 const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -72,6 +72,11 @@ function askToStay() { if (asked) return; asked = true; try { void navigator.sto
 /* ---------- spending ---------- */
 export function pick(gun: string, camo: Camo) { sync(); if (!canPick(save, gun, camo)) return false; save = { ...save, picks: [...save.picks, `${gun}:${camo}`].sort() }; write(true); return true; }
 /* ---------- GEAR Cases ---------- */
+/** a gift code: the tokens it gives, 'used' if this save already had it, or null if it isn't one */
+export async function redeem(typed: string): Promise<number | 'used' | null> {
+  const t = giftText(typed); if (t.length < 6) return null; let hex = ''; try { hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join(''); } catch { return null; }
+  const n = GIFTS[hex]; if (!n) return null; sync(); const key = hex.slice(0, 12); if (save.gifts[key] || frozen) return 'used'; save = { ...save, gifts: { ...save.gifts, [key]: n } }; write(true); return n;
+}
 export const tokens = () => tokensIn(save);
 /** open one: the tokens go and what came out is kept in the same write, before anything is shown, so closing the page mid-animation can never lose it. `dup` if it was already yours, which hands back TOKENS.back in the same write. Null if it can't be opened */
 export function openCase(r: () => number = Math.random): { id: string; dup: boolean } | null {

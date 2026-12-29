@@ -17,12 +17,12 @@ export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.poi
 export const recordWorth = (r: { kills: number; matches: number }) => r.kills * 100 + r.matches * 500;
 
 /* ---------- the save. Only facts: level and unlocks are always worked out from the points ---------- */
-export const VERSION = 4;
+export const VERSION = 5;
 export interface Entry { p: number; g: Record<string, number> }
 export interface Save { v: number; seq: number; /** one entry per device. Each device only ever adds to its own, so merging can't lose or double anything */ by: Record<string, Entry>; prestige: number; /** 'gun:camo' */ picks: string[]; /** camos already on a loadout before levels existed */ kept: string[];
   /** GEAR Cases opened, one count per device like `by`, so two devices opening at once never undo each other */ cases: Record<string, number>; /** what came out of them: 'skin:vesper-3', 'camo:ember', 'name:amber' */ got: string[];
-  /** where each device stood when Crypto Tokens were reset to a fresh start: points scored and cases opened before then don't count for tokens */ since: Record<string, { p: number; c: number }>; /** duplicates out of a case, per device: each hands back some tokens */ dupes: Record<string, number> }
-export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [], cases: {}, got: [], since: {}, dupes: {} });
+  /** where each device stood when Crypto Tokens were reset to a fresh start: points scored and cases opened before then don't count for tokens */ since: Record<string, { p: number; c: number }>; /** duplicates out of a case, per device: each hands back some tokens */ dupes: Record<string, number>; /** gift codes used, by the first characters of their hash, and the tokens each gave */ gifts: Record<string, number> }
+export const blank = (): Save => ({ v: VERSION, seq: 0, by: {}, prestige: 0, picks: [], kept: [], cases: {}, got: [], since: {}, dupes: {}, gifts: {} });
 export const total = (s: Save) => Object.values(s.by).reduce((a, e) => a + e.p, 0);
 
 const whole = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
@@ -36,7 +36,7 @@ export function clean(raw: unknown): Save {
   const r = obj(raw), s = blank(); s.seq = whole(r.seq, 1e12);
   for (const [k, v] of Object.entries(obj(r.by)).slice(0, 50)) { if (!/^[a-z0-9-]{4,24}$/.test(k)) continue; const e = obj(v), g: Record<string, number> = {}; for (const [w, n] of Object.entries(obj(e.g)).slice(0, 60)) if (/^[a-z0-9]{1,16}$/.test(w) && whole(n, 1e9)) g[w] = whole(n, 1e9); s.by[k] = { p: whole(e.p, 1e9), g }; }
   s.picks = pairs(r.picks); s.kept = pairs(r.kept); s.got = things(r.got); for (const [k, n] of Object.entries(obj(r.cases)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.cases[k] = whole(n, 1e7);
-  if (typeof r.v === 'number' && r.v >= 3) { for (const [k, v] of Object.entries(obj(r.since)).slice(0, 60)) if (/^[a-z0-9-]{4,24}$/.test(k)) s.since[k] = { p: whole(obj(v).p, 1e9), c: whole(obj(v).c, 1e7) }; for (const [k, n] of Object.entries(obj(r.dupes)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.dupes[k] = whole(n, 1e7); } else s.since = cutoff(s); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
+  if (typeof r.v === 'number' && r.v >= 3) { for (const [k, v] of Object.entries(obj(r.since)).slice(0, 60)) if (/^[a-z0-9-]{4,24}$/.test(k)) s.since[k] = { p: whole(obj(v).p, 1e9), c: whole(obj(v).c, 1e7) }; for (const [k, n] of Object.entries(obj(r.dupes)).slice(0, 50)) if (/^[a-z0-9-]{4,24}$/.test(k) && whole(n, 1e7)) s.dupes[k] = whole(n, 1e7); for (const [k, n] of Object.entries(obj(r.gifts)).slice(0, 50)) if (/^[a-f0-9]{8,16}$/.test(k) && whole(n, 1e6)) s.gifts[k] = whole(n, 1e6); } else s.since = cutoff(s); s.prestige = Math.min(whole(r.prestige, MOST), Math.floor(total(s) / CLIMB)); return s;
 }
 /** two starting lines for the same device: the later one, since the earlier came from a copy that hadn't caught up */
 const later = (a: Save['since'] = {}, b: Save['since'] = {}) => { const out: Save['since'] = {}; for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) out[k] = { p: Math.max(a[k]?.p ?? 0, b[k]?.p ?? 0), c: Math.max(a[k]?.c ?? 0, b[k]?.c ?? 0) }; return out; };
@@ -46,7 +46,7 @@ export function merge(a: Save, b: Save): Save {
   const by: Record<string, Entry> = {};
   for (const k of [...new Set([...Object.keys(a.by), ...Object.keys(b.by)])].sort()) { const x = a.by[k], y = b.by[k], g: Record<string, number> = { ...x?.g }; for (const [w, n] of Object.entries(y?.g ?? {})) g[w] = Math.max(g[w] ?? 0, n); by[k] = { p: Math.max(x?.p ?? 0, y?.p ?? 0), g }; }
   const cases = most(a.cases, b.cases);
-  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]), cases, got: things([...(a.got ?? []), ...(b.got ?? [])]), since: later(a.since, b.since), dupes: most(a.dupes, b.dupes) };
+  return { v: VERSION, seq: Math.max(a.seq, b.seq), by, prestige: Math.max(a.prestige, b.prestige), picks: pairs([...a.picks, ...b.picks]), kept: pairs([...a.kept, ...b.kept]), cases, got: things([...(a.got ?? []), ...(b.got ?? [])]), since: later(a.since, b.since), dupes: most(a.dupes, b.dupes), gifts: most(a.gifts, b.gifts) };
 }
 
 /** STEPS[n] turns a version n save into version n + 1. Never edit an old step: add a new one, and a sample save to test/saves.json */
@@ -57,6 +57,8 @@ export const STEPS: Record<number, (s: any) => any> = {
   2: (s) => ({ ...s, since: cutoff(s), dupes: {} }),
   /* melee weapons and menu backgrounds can come out of cases: nothing to change, but older versions must not tidy them away */
   3: (s) => s,
+  /* gift codes */
+  4: (s) => ({ ...s, gifts: {} }),
 };
 export function upgrade(raw: any, steps = STEPS, to = VERSION): any | null { let s = raw; if (!Number.isInteger(s?.v) || s.v < 1) return null; while (s.v < to) { const f = steps[s.v]; if (!f) return null; s = { ...f(s), v: s.v + 1 }; } return s; }
 

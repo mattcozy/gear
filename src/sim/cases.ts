@@ -52,7 +52,7 @@ export const itemOf = (id: string) => ITEMS.find((i) => i.id === id);
 /** everyone starts with 2,500, then a token for every ten points scored after that, and a case for 500: about one case every two matches. A duplicate hands back 250 */
 export const TOKENS = { start: 2500, points: 10, price: 500, /** handed back for a duplicate */ back: 250 } as const;
 const after = (s: Save, k: string) => s.since[k] ?? { p: 0, c: 0 };
-export const earnedTokens = (s: Save) => TOKENS.start + Math.floor(Object.entries(s.by).reduce((a, [k, e]) => a + Math.max(0, e.p - after(s, k).p), 0) / TOKENS.points) + Object.values(s.dupes).reduce((a, n) => a + n, 0) * TOKENS.back;
+export const earnedTokens = (s: Save) => TOKENS.start + Math.floor(Object.entries(s.by).reduce((a, [k, e]) => a + Math.max(0, e.p - after(s, k).p), 0) / TOKENS.points) + Object.values(s.dupes).reduce((a, n) => a + n, 0) * TOKENS.back + Object.values(s.gifts).reduce((a, n) => a + n, 0);
 export const opened = (s: Save) => Object.values(s.cases).reduce((a, n) => a + n, 0);
 const spent = (s: Save) => Object.entries(s.cases).reduce((a, [k, n]) => a + Math.max(0, n - after(s, k).c), 0) * TOKENS.price;
 /** what you can spend now. Two devices opening cases while apart can only ever bring this to zero */
@@ -66,6 +66,13 @@ export function roll(_s: Save, a: number, b: number): Item {
   const p = odds(); let x = Math.min(0.999999, Math.max(0, a)), k = 0; while (k < p.length - 1 && x >= p[k]) { x -= p[k]; k++; }
   const pool = ITEMS.filter((i) => i.tier === k); return pool[Math.min(pool.length - 1, Math.floor(Math.max(0, b) * pool.length))];
 }
+
+/* ---------- gift codes: only a hash of each is kept here, since anyone can read this file. Each works once per save ---------- */
+export const GIFTS: Record<string, number> = {
+  /* Matt's test code, Dec 29, 2026 */ '1a9153a8b087b1c894f15722ae31cc8a28af6bf2133c274d6d29904c1f91eb8f': 5000,
+};
+/** the code as typed: capitals, no spaces or dashes */
+export const giftText = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /* ---------- what someone wears, carried with their operator as 'vesper.3.amber', so it reaches everyone the operator already does ---------- */
 export const dress = (op: string, skin: number, name: string) => [op, skin || '', name].join('.').replace(/\.+$/, '');

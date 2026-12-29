@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import samples from './saves.json';
-import { ITEMS, MELEE, NAMES, SCENES, SKINS, TIERS, TOKENS, canOpen, dress, missing, odds, roll, tokens, worn } from '../src/sim/cases';
+import { GIFTS, ITEMS, MELEE, NAMES, SCENES, SKINS, giftText, TIERS, TOKENS, canOpen, dress, missing, odds, roll, tokens, worn } from '../src/sim/cases';
 import { blank, clean, merge, owns, pack, unpack, type Save } from '../src/sim/levels';
 import { DROPS, isCamo, camoName } from '../src/sim/weapons';
 import { PAINTS } from '../src/net/wire';
@@ -43,6 +43,10 @@ describe('GEAR Cases', () => {
   });
   it('reads every older save', () => { const r = unpack(samples['1'])!; expect(r.save.cases).toEqual({}); expect(r.save.got).toEqual([]); expect(tokens(r.save)).toBe(2500); const two = unpack(samples['2'])!; expect(two.save.got).toEqual(['camo:ember', 'skin:vesper-1']); expect(unpack(pack(two.save))!.save).toEqual(two.save); const three = unpack(samples['3'])!.save; expect(three.since).toEqual({ '0123456789abcdef': { p: 61200, c: 2 }, 'r-0123456789abcdef': { p: 4100, c: 0 } }); expect(three.dupes).toEqual({ '0123456789abcdef': 1 }); expect(tokens(three)).toBe(2500 + 250); });
   it('hands back 250 tokens for a duplicate, kept per device like everything else', () => { const s = { ...blank(), cases: { phone001: 3 }, dupes: { phone001: 2 } }; expect(tokens(s)).toBe(2500 - 1500 + 500); expect(tokens(merge(s, { ...blank(), cases: { laptop01: 1 }, dupes: { laptop01: 1 } }))).toBe(2500 - 2000 + 750); expect(clean({ ...s, v: 3 }).dupes).toEqual({ phone001: 2 }); expect(clean({ ...s, v: 2 }).dupes).toEqual({}); });
+  it('adds a gift code’s tokens once, and keeps them through merges', () => {
+    const g = unpack(samples['5'])!.save; expect(g.gifts).toEqual({ '0a1b2c3d4e5f': 5000 }); expect(tokens(g)).toBe(2500 + 250 - 500 + 5000); expect(merge(g, g).gifts).toEqual(g.gifts); expect(tokens(merge(g, blank()))).toBe(tokens(g));
+    expect(clean({ ...g, v: 5, gifts: { 'nothex!': 99, '0a1b2c3d4e5f': 5000 } }).gifts).toEqual({ '0a1b2c3d4e5f': 5000 }); expect(giftText(' test-ab cd ')).toBe('TESTABCD'); for (const [k, n] of Object.entries(GIFTS)) { expect(k).toMatch(/^[a-f0-9]{64}$/); expect(n).toBeGreaterThan(0); }
+  });
   it('sends what you wear with your operator, and ignores anything odd', () => {
     expect(dress('vesper', 3, 'amber')).toBe('vesper.3.amber'); expect(dress('wren', 0, '')).toBe('wren'); expect(dress('static', 0, 'prism')).toBe('static..prism');
     expect(worn('vesper.3.amber')).toEqual({ op: 'vesper', skin: 3, name: 'amber' }); expect(worn('cinder')).toEqual({ op: 'cinder', skin: 0, name: '' }); expect(worn('bulwark.99.<b>')).toEqual({ op: 'bulwark', skin: 0, name: '' }); expect(worn(undefined).skin).toBe(0);
