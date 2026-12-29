@@ -145,7 +145,7 @@ function leaveLobby() { const out = () => { lobby = null; last = null; room.leav
 const carrying = (b: HTMLElement) => { const m = mini(active(), 'primary'); if (m) b.append(m); return b; };
 /** public play: the search, then the pause between matches. Leaving is one press, and the next match starts by itself */
 function publicScreen() {
-  back = leaveLobby; listKey = ''; listEl = room.finding || !room.list.length ? null : h('div', { class: 'teams' }); const away = room.finding || room.status === 'joining';
+  back = leaveLobby; listKey = ''; const away = online.searching(); listEl = away || !room.list.length ? null : h('div', { class: 'teams' });
   return frame({ cls: away ? 'home' : 'in-lobby in-public', title: 'Public match', out: away ? 'Cancel' : 'Leave', left: [last && !away ? h('p', { class: 'last' }, h('b', {}, last.word), ` ${last.score}. You got ${last.kills} ${last.kills === 1 ? 'kill' : 'kills'}.`) : null, ...online.between((id) => PICS[id]), h('div', { class: 'menu-list' }, carrying(item('Loadout', () => loadoutSheet(), `${active().name}: ${gunOf(active(), 'primary').name}`)))], right: listEl ? [listEl] : [] });
 }
 function lobbyScreen() {

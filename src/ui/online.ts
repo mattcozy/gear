@@ -28,12 +28,25 @@ const open = () => room.count?.pub === 1;
 export const publicNote = () => (open() || (!room.count && performance.now() < 12000) ? 'Straight into a match. Four modes, and every map.' : room.count?.pub ? 'Full for now. It opens again soon.' : 'Can\u2019t be reached right now.');
 /** pressed before the line is up: give it a moment before saying nobody can be reached */
 export const goPublic = (tries = 12): void => { if (!open() && !room.count && tries > 0) { const at = app.screen(); return void setTimeout(() => { if (app.screen() === at && !document.querySelector('.modal')) goPublic(tries - 1); }, 250); } if (!open()) room.connect(); if (open()) findSheet(); else app.alone(room.count?.pub ? 'Public matches are full' : 'Can\u2019t reach public matches', room.count?.pub ? 'They open again soon. You can start a private match until then.' : 'Check your connection and try again. You can start a private match until then.'); };
-const found = (mode: Want, done: () => void) => () => { done(); room.find(mode, card()); };
+/** The search takes 5 to 15 seconds, different every time and the same for every kind of match. `?quick` skips it for the test runs */
+const STEPS = ['Finding available matches', 'Matching you for the best ping', 'Getting your match ready'], QUICK = new URLSearchParams(location.search).has('quick');
+let began = 0, takes = 0;
+export const searching = () => room.pub && !room.moving && (room.finding || room.status === 'joining');
+/** when each step begins, as shares of the wait */
+const MARKS = [0, 0.4, 0.78, 1];
+const found = (mode: Want, done: () => void) => () => {
+  done(); began = performance.now(); const mine = began; takes = QUICK ? 0 : 5000 + Math.random() * 10000; room.find(mode, card(), takes);
+  if (takes) [MARKS[1] * takes, MARKS[2] * takes, takes + 5000].forEach((t) => setTimeout(() => { if (began === mine && searching() && app.screen() === 'lobby' && !document.querySelector('.modal')) app.draw(); }, t + 20));
+};
+function steps() {
+  const past = performance.now() - began, at = Math.max(0, STEPS.findIndex((_, i) => past < MARKS[i + 1] * takes || i === STEPS.length - 1));
+  return h('div', { class: 'search', role: 'status' }, h('h2', {}, STEPS[at] + '\u2026'), h('p', {}, room.want === 'any' ? 'Any mode' : MODE_NAMES[room.want]), h('div', { class: 'seek', 'aria-hidden': 'true' }, ...STEPS.map((_, i) => { const e = h('i', { class: i < at ? 'done' : i === at ? 'now' : '' }), long = (MARKS[i + 1] - MARKS[i]) * takes; if (i === at) { e.style.animationDuration = long + 'ms'; e.style.animationDelay = -Math.min(long, past - MARKS[i] * takes) + 'ms'; } return e; })), past > takes + 5000 ? h('p', {}, 'Taking a little longer than usual.') : null);
+}
 const PICKS: [Mode, string][] = [['tdm', `Four against four. First to ${SETUP.limit.tdm}.`], ['ffa', `Everyone for themselves. First to ${SETUP.limit.ffa}.`], ['lockout', `One life a round. First to ${SETUP.limit.lockout}.`], ['ladder', 'Every kill gives you the next gun.']];
 function findSheet() { const done: () => void = app.modal('Public match', [h('button', { class: 'way any', 'data-first': true, onclick: app.tap(found('any', () => done())) }, h('b', {}, 'Any mode'), h('span', {}, 'The quickest way in. New modes and maps to pick from after every match.')), h('div', { class: 'menu-list' }, ...PICKS.map(([m, note]) => app.item(MODE_NAMES[m], found(m, () => done()), note)))], () => app.draw(), { done: 'Back', plain: true, cls: 'finding' }); }
 /** what stands in the lobby's left column during public play: the search, or the vote for the next map */
 export function between(pic: (map: string) => string): HTMLElement[] {
-  const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : room.finding || room.status === 'joining' ? 'Finding a match' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : room.finding || room.status === 'joining' ? `${room.want === 'any' ? 'Any mode' : MODE_NAMES[room.want]}. This takes a few seconds.` : 'It starts by itself.'))];
+  if (searching()) return [steps()]; const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : 'It starts by itself.'))];
   return [h('div', { class: 'vote' }, h('h2', { role: 'timer' }, `Next match in ${V.left}`), h('p', {}, new Set(V.modes).size > 1 ? 'Pick the mode and map you want.' : 'Pick the map you want.'), h('div', {}, ...V.maps.map((id, i) => h('button', { class: 'opt' + (V.mine === i ? ' on' : ''), 'data-k': 'map' + i, 'data-first': i === 0, 'aria-pressed': String(V.mine === i), onclick: app.tap(() => room.choose(i)) }, h('img', { src: pic(id), alt: '' }), h('span', {}, mapOf(id).name), new Set(V.modes).size > 1 ? h('em', {}, MODE_NAMES[V.modes[i]]) : null, h('small', {}, V.counts[i] === 1 ? '1 vote' : `${V.counts[i] ?? 0} votes`)))))];
 }
 /** the live count, kept up to date wherever it is shown */
