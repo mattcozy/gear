@@ -88,3 +88,7 @@
 .case-open.won.t3, .case-open.won.t4 { animation: quake .5s ease-out; } @keyframes quake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
 .case-open.won .flash { background: radial-gradient(circle, #fff, color-mix(in srgb, var(--tier) 60%, transparent) 40%, transparent 72%); animation: flash .7s ease-out; } .case-open.won.t4 .flash { animation: flash 1.2s ease-out; }
 @media (max-height: 520px) { .crate { width: min(15rem, 45vw); } .crate .decrypt { bottom: -1.8rem; } .crate .lock { width: 1.6rem; height: 1.2rem; } }
+#ui .melee-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; width: 100%; padding: .3rem .8rem .3rem .4rem; background: #0c1012; border: 2px solid var(--line); text-align: left; }
+#ui .melee-row:hover { background: #1c2326; } .melee-row .art { display: grid; place-items: center; width: 3.5rem; height: 2.6rem; } .melee-row .art svg { width: 100%; height: 100%; } .melee-row .art.issue { font: 700 .9375rem/1 'Saira Condensed'; color: var(--soft); }
+.melee-row div { display: grid; } #ui .melee-row small { font-size: .9375rem; } .melee-row b { font-size: 1.1875rem; } .melee-row em { font-style: normal; color: var(--hazard); font-weight: 700; }
+#ui .tint-head { font-size: 1.25rem; display: flex; justify-content: space-between; align-items: baseline; margin-top: .4rem; }

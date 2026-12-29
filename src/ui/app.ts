@@ -32,7 +32,7 @@ import { room } from '../net/room';
 import { plain } from '../net/people';
 import * as online from './online';
 import { newsBody, reportBody, unread } from './news';
-import { casesTab, dressing, whenWorn } from './cases';
+import { casesTab, dressing, nameColours, whenWorn } from './cases';
 import { PICS } from './pics';
 import { canOpen, worn } from '../sim/cases';
 import { progress } from '../client/progress';
@@ -69,7 +69,7 @@ function settingsSheet() {
 }
 function nameSheet(then: () => void = () => {}) {
   const i = h('input', { type: 'text', maxLength: 14, value: profile.named ? profile.name : '', placeholder: 'Up to 14 letters', autocomplete: 'off', spellcheck: false, 'aria-label': 'Your name', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); done(); } } });
-  const done = modal(profile.named ? 'Your name' : 'What should we call you?', [i, h('p', { class: 'help' }, 'Other players see this. Change it any time by pressing your name at the top.'), profile.named ? null : h('button', { class: 'plain', onclick: tap(() => { done(); career.backup(host, true); }) }, 'Played before? Enter your backup code')], () => { profile.name = cleanName(i.value, profile.name); profile.named = true; saveProfile(); if (lobby) lobby.me.name = profile.name; room.update(online.card()); draw(); then(); }, { done: profile.named ? 'Save' : 'Continue' }); setTimeout(() => i.focus(), 30);
+  const done = modal(profile.named ? 'Your name' : 'What should we call you?', [i, h('p', { class: 'help' }, 'Other players see this. Change it any time by pressing your name at the top.'), h('h3', { class: 'tint-head' }, 'Name colour', h('small', {}, 'From GEAR Cases')), nameColours(draw), profile.named ? null : h('button', { class: 'plain', onclick: tap(() => { done(); career.backup(host, true); }) }, 'Played before? Enter your backup code')], () => { profile.name = cleanName(i.value, profile.name); profile.named = true; saveProfile(); if (lobby) lobby.me.name = profile.name; room.update(online.card()); draw(); then(); }, { done: profile.named ? 'Save' : 'Continue' }); setTimeout(() => i.focus(), 30);
 }
 /** the match about to be played: where, and by which rules. With `change` the whole card opens Match setup */
 const mapCard = (id: string, note: string, change?: () => void) => h(change ? 'button' : 'div', { class: 'map-card', 'data-k': 'map', onclick: change && tap(change) }, h('img', { src: PICS[id], alt: '' }), h('div', {}, h('b', {}, mapOf(id).name), h('span', {}, note)), change && h('em', {}, 'Change'));
@@ -88,7 +88,7 @@ type Kids = (HTMLElement | null)[];
 interface Look { cls?: string; /** a tab has none. Any other screen says what it is, and how to get out */ title?: string; out?: string; left: Kids; right?: Kids; /** the yellow button, always in the same place */ foot?: Kids }
 function frame(o: Look) {
   const menu = h('nav', {}, ...TABS.map(([t, label]) => h('button', { class: (tab === t ? 'on' : '') + (t === 'cases' && canOpen(progress()) ? ' ready' : ''), 'data-k': 'nav ' + t, 'aria-current': tab === t ? 'page' : false, onclick: tap(() => go('menu', t)) }, label))), r = career.climb();
-  const me = h('button', { class: 'me', 'data-k': 'me', title: 'Change your name', 'aria-label': `${profile.name}, level ${r.level}. Change your name`, onclick: tap(() => nameSheet()) }, svg(career.myBadge(), 'mark-rank'), h('div', {}, paintName(h('b', {}, profile.name), tintOn()), h('i', { class: 'thin', style: `--v:${r.share}%` })));
+  const me = h('button', { class: 'me', 'data-k': 'me', title: 'Change your name and its colour', 'aria-label': `${profile.name}, level ${r.level}. Change your name and its colour`, onclick: tap(() => nameSheet()) }, svg(career.myBadge(), 'mark-rank'), h('div', {}, paintName(h('b', {}, profile.name), tintOn()), h('i', { class: 'thin', style: `--v:${r.share}%` })));
   return h('div', { class: 'frame ' + (o.cls ?? '') }, h('header', {}, ...(o.title ? [h('button', { class: 'back', 'data-k': 'out', onclick: tap(() => back()) }, o.out ?? 'Back'), h('h1', {}, o.title)] : [h('b', { class: 'logo' }, 'GEAR'), menu]), h('div', { class: 'who' }, me, h('button', { class: 'cog', 'data-k': 'cog', onclick: tap(settingsSheet) }, 'Settings'))),
     h('div', { class: 'stage', onpointerdown: spin }), h('div', { class: 'body' }, h('section', { class: 'left' }, ...o.left), h('section', { class: 'right' }, ...(o.right ?? []))), o.foot?.length ? h('div', { class: 'foot' }, ...o.foot) : null);
 }

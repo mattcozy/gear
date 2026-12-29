@@ -124,18 +124,24 @@ export function openSequence(draw: () => void) {
 let onWear = () => {}; export const whenWorn = (f: () => void) => { onWear = f; };
 
 /* ---------- the Operator tab: skins and name colour ---------- */
+const pick = (k: string, active: boolean, have: boolean, label: string, kids: (HTMLElement | null)[], f: () => void, after: () => void, tier = -1) => h('button', { class: 'look' + (active ? ' on' : '') + (have ? '' : ' locked'), disabled: !have, 'aria-pressed': String(active), 'data-k': k, 'aria-label': label + (have ? '' : ', from GEAR Cases'), style: tier >= 0 ? `--tier:${TIERS[tier].hue}` : '', onclick: tap(() => { f(); saveProfile(); onWear(); after(); }) }, ...kids);
+/** a grid that paints itself again when something in it is picked, for use inside a sheet */
+const live = (cls: string, kids: (after: () => void) => HTMLElement[], also: () => void) => { const box = h('div', { class: cls }), paint = () => box.replaceChildren(...kids(() => { paint(); also(); })); paint(); return box; };
+/** name colours: shown with your name, where you change it */
+export const nameColours = (also: () => void) => live('looks names', (after) => { const tint = tintOn(); return [pick('name none', !tint, true, 'Plain', [h('b', {}, 'Aa'), h('span', {}, 'Plain')], () => { profile.tint = ''; }, after), ...NAMES.map(([k, name, , tier]) => { const b = h('b', {}, 'Aa'); paintName(b, k); return pick('name ' + k, tint === k, owns('name:' + k), name, [b, h('span', {}, name)], () => { profile.tint = k; }, after, tier); })]; }, also);
+const blade = (k: string) => { const a = h('i', { class: 'art' }); a.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${BLADES[k]}</svg>`; return a; };
+/** the knife's looks, in a sheet of their own */
+function meleeSheet(draw: () => void) {
+  const grid = live('looks', (after) => { const m = meleeOn(); return [pick('melee none', !m, true, 'Knife', [h('i', { class: 'art issue' }, 'Knife'), h('span', {}, 'Knife')], () => { profile.melee = ''; }, after), ...MELEE.map(([k, name, tier]) => pick('melee ' + k, m === k, owns('melee:' + k), name, [blade(k), h('span', {}, name)], () => { profile.melee = k; }, after, tier))]; }, () => {});
+  modal('Melee', [h('p', { class: 'help' }, 'Looks only. Every one is the knife underneath.'), grid], draw, { done: 'Done' });
+}
 export function dressing(op: OperatorId, draw: () => void): HTMLElement[] {
-  const on = skinOn(op), tint = tintOn(), melee = meleeOn(), scene = sceneOn(), skins = ITEMS.filter((i) => i.kind === 'skin' && i.op === op);
-  const pick = (k: string, active: boolean, have: boolean, label: string, kids: (HTMLElement | null)[], f: () => void, tier = -1) => h('button', { class: 'look' + (active ? ' on' : '') + (have ? '' : ' locked'), disabled: !have, 'aria-pressed': String(active), 'data-k': k, 'aria-label': label + (have ? '' : ', from GEAR Cases'), style: tier >= 0 ? `--tier:${TIERS[tier].hue}` : '', onclick: tap(() => { f(); saveProfile(); onWear(); draw(); }) }, ...kids);
+  const on = skinOn(op), melee = meleeOn(), scene = sceneOn(), skins = ITEMS.filter((i) => i.kind === 'skin' && i.op === op), M = MELEE.find(([k]) => k === melee);
   const art = (i: Item) => { const a = h('i', { class: 'art' }); a.innerHTML = bust(op, i.n!); return a; };
-  const issue = h('i', { class: 'art issue' }, 'Issue');
   return [h('div', { class: 'panel dress' },
     h('h3', {}, 'Skin', h('small', {}, `${skins.filter((i) => owns(i.id)).length} of ${skins.length} from GEAR Cases`)),
-    h('div', { class: 'looks' }, pick('skin 0', !on, true, 'As issued', [issue, h('span', {}, 'Issue')], () => { profile.skins[op] = 0; }), ...skins.map((i) => pick('skin ' + i.n, on === i.n, owns(i.id), i.name, [art(i), h('span', {}, i.name)], () => { profile.skins[op] = i.n; }, i.tier))),
-    h('h3', {}, 'Name colour', h('small', {}, 'Menus and matches')),
-    h('div', { class: 'looks names' }, pick('name none', !tint, true, 'Plain', [h('b', {}, 'Aa'), h('span', {}, 'Plain')], () => { profile.tint = ''; }), ...NAMES.map(([k, name, , tier]) => { const b = h('b', {}, 'Aa'); paintName(b, k); return pick('name ' + k, tint === k, owns('name:' + k), name, [b, h('span', {}, name)], () => { profile.tint = k; }, tier); })),
-    h('h3', {}, 'Melee', h('small', {}, 'Looks only, same as the knife')),
-    h('div', { class: 'looks' }, pick('melee none', !melee, true, 'Knife', [h('i', { class: 'art issue' }, 'Knife'), h('span', {}, 'Knife')], () => { profile.melee = ''; }), ...MELEE.map(([k, name, tier]) => { const a = h('i', { class: 'art' }); a.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${BLADES[k]}</svg>`; return pick('melee ' + k, melee === k, owns('melee:' + k), name, [a, h('span', {}, name)], () => { profile.melee = k; }, tier); })),
+    h('div', { class: 'looks' }, pick('skin 0', !on, true, 'As issued', [h('i', { class: 'art issue' }, 'Issue'), h('span', {}, 'Issue')], () => { profile.skins[op] = 0; }, draw), ...skins.map((i) => pick('skin ' + i.n, on === i.n, owns(i.id), i.name, [art(i), h('span', {}, i.name)], () => { profile.skins[op] = i.n; }, draw, i.tier))),
+    h('button', { class: 'melee-row', 'data-k': 'melee', onclick: tap(() => meleeSheet(draw)) }, M ? blade(M[0]) : h('i', { class: 'art issue' }, 'Knife'), h('div', {}, h('small', {}, 'Melee'), h('b', {}, M ? M[1] : 'Knife')), h('em', {}, 'Change')),
     h('h3', {}, 'Background', h('small', {}, 'Behind you in the menus')),
-    h('div', { class: 'looks' }, pick('scene none', !scene, true, 'Rooftop', [h('i', { class: 'art issue' }, 'Rooftop'), h('span', {}, 'Rooftop')], () => { profile.scene = ''; }), ...SCENES.map(([k, name, tier]) => pick('scene ' + k, scene === k, owns('scene:' + k), name, [h('i', { class: 'art', style: `background:url(${PICS[k]}) center / cover` }), h('span', {}, name)], () => { profile.scene = k; }, tier))))];
+    h('div', { class: 'looks' }, pick('scene none', !scene, true, 'Rooftop', [h('i', { class: 'art issue' }, 'Rooftop'), h('span', {}, 'Rooftop')], () => { profile.scene = ''; }, draw), ...SCENES.map(([k, name, tier]) => pick('scene ' + k, scene === k, owns('scene:' + k), name, [h('i', { class: 'art', style: `background:url(${PICS[k]}) center / cover` }), h('span', {}, name)], () => { profile.scene = k; }, draw, tier))))];
 }
