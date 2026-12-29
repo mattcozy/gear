@@ -2,7 +2,8 @@
 import { h } from './dom';
 import type { SheetLook } from './parts';
 import * as game from '../client/game';
-import { CODE, room, type Want } from '../net/room';
+import { CODE, Room, room, type Want } from '../net/room';
+import { rank } from '../client/progress';
 import { arrange } from '../net/people';
 import { kit, profile, wearing } from '../client/profile';
 import { operatorOf } from '../art/operators';
@@ -13,7 +14,7 @@ import type { Match } from '../sim/match';
 
 interface App { modal(title: string, body: (HTMLElement | null)[], close?: () => void, look?: SheetLook): () => void; item(label: string, f: (() => void) | null, note?: string): HTMLElement; /** offer a match against bots instead */ alone(title: string, why: string): void; tap(f: () => void): () => void; lobby(): Lobby | null; setLobby(l: Lobby | null): void; screen(): string; draw(): void; go(s: 'lobby'): void; /** the lobby, by way of the new level if there is one */ home(): void; /** out of online play altogether, and why */ menu(why: string): void; /** add what this match has earned so far */ bank(): void; begun(ticket: string): void; redraw(): void; stopLeaving(): void; loading(map: string, then: () => void): void }
 let app: App; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
-export const card = () => ({ name: profile.name, op: wearing(), kit: kit() });
+export const card = () => { const r = rank(); return { name: profile.name, op: wearing(), kit: kit(), rank: r.prestige * 100 + r.level }; };
 /** in somebody else's lobby */
 export const guest = () => room.status !== 'off' && !room.hosting;
 export const line = () => (room.moving ? 'The host left. Finding a new one' : room.finding ? 'Finding a match' : room.note ? room.note : room.status === 'opening' ? 'Getting your code' : room.status === 'joining' ? (room.returning ? 'Reconnecting' : 'Joining') : room.hosting && TOUCH ? 'Keep GEAR open on this phone' : room.status === 'lobby' && !room.hosting ? 'Waiting for the host' : '');
@@ -29,7 +30,7 @@ export const publicNote = () => (open() || (!room.count && performance.now() < 1
 /** pressed before the line is up: give it a moment before saying nobody can be reached */
 export const goPublic = (tries = 12): void => { if (!open() && !room.count && tries > 0) { const at = app.screen(); return void setTimeout(() => { if (app.screen() === at && !document.querySelector('.modal')) goPublic(tries - 1); }, 250); } if (!open()) room.connect(); if (open()) findSheet(); else app.alone(room.count?.pub ? 'Public matches are full' : 'Can\u2019t reach public matches', room.count?.pub ? 'They open again soon. You can start a private match until then.' : 'Check your connection and try again. You can start a private match until then.'); };
 /** The search takes 5 to 15 seconds, different every time and the same for every kind of match. `?quick` skips it for the test runs */
-const STEPS = ['Finding available matches', 'Matching you for the best ping', 'Getting your match ready'], QUICK = new URLSearchParams(location.search).has('quick');
+const STEPS = ['Finding available matches', 'Matching you for the best ping', 'Getting your match ready'], QUICK = new URLSearchParams(location.search).has('quick'); if (QUICK) Room.first = 0;
 let began = 0, takes = 0;
 export const searching = () => room.pub && !room.moving && (room.finding || room.status === 'joining');
 /** when each step begins, as shares of the wait */
@@ -44,10 +45,14 @@ function steps() {
 }
 const PICKS: [Mode, string][] = [['tdm', `Four against four. First to ${SETUP.limit.tdm}.`], ['ffa', `Everyone for themselves. First to ${SETUP.limit.ffa}.`], ['lockout', `One life a round. First to ${SETUP.limit.lockout}.`], ['ladder', 'Every kill gives you the next gun.']];
 function findSheet() { const done: () => void = app.modal('Public match', [h('button', { class: 'way any', 'data-first': true, onclick: app.tap(found('any', () => done())) }, h('b', {}, 'Any mode'), h('span', {}, 'The quickest way in. New modes and maps to pick from after every match.')), h('div', { class: 'menu-list' }, ...PICKS.map(([m, note]) => app.item(MODE_NAMES[m], found(m, () => done()), note)))], () => app.draw(), { done: 'Back', plain: true, cls: 'finding' }); }
-/** what stands in the lobby's left column during public play: the search, or the vote for the next map */
+/** what stands in the lobby's left column during public play: the search, or the map that came up, the countdown and the vote to skip it */
 export function between(pic: (map: string) => string): HTMLElement[] {
   if (searching()) return [steps()]; const V = room.vote; if (!V) return [h('div', { class: 'search', role: 'status' }, h('h2', {}, room.moving ? 'Finding a new host' : 'Next match soon'), h('p', {}, room.moving ? 'The host left. You stay in the same match.' : 'It starts by itself.'))];
-  return [h('div', { class: 'vote' }, h('h2', { role: 'timer' }, `Next match in ${V.left}`), h('p', {}, new Set(V.modes).size > 1 ? 'Pick the mode and map you want.' : 'Pick the map you want.'), h('div', {}, ...V.maps.map((id, i) => h('button', { class: 'opt' + (V.mine === i ? ' on' : ''), 'data-k': 'map' + i, 'data-first': i === 0, 'aria-pressed': String(V.mine === i), onclick: app.tap(() => room.choose(i)) }, h('img', { src: pic(id), alt: '' }), h('span', {}, mapOf(id).name), new Set(V.modes).size > 1 ? h('em', {}, MODE_NAMES[V.modes[i]]) : null, h('small', {}, V.counts[i] === 1 ? '1 vote' : `${V.counts[i] ?? 0} votes`)))))];
+  const open = !V.used && !V.mine;
+  return [h('div', { class: 'vote' + (V.left <= 5 ? ' soon' : '') }, h('div', { class: 'vote-top' }, h('h2', { role: 'timer' }, 'Match starts in ', h('b', {}, String(V.left))), h('small', {}, MODE_NAMES[V.mode])),
+    h('div', { class: 'up' + (V.used ? ' new' : '') }, h('img', { src: pic(V.map), alt: '' }), h('div', {}, h('small', {}, V.used ? 'Map skipped. Up next' : 'Up next'), h('b', {}, mapOf(V.map).name))),
+    h('div', { class: 'skip-row' }, h('button', { class: 'plain skip' + (V.mine ? ' on' : ''), 'data-k': 'skip', 'data-first': open, disabled: !open, 'aria-pressed': String(V.mine), onclick: app.tap(() => room.skip()) }, V.used ? 'Locked in' : V.mine ? 'Voted to skip' : 'Vote to skip'),
+      V.used ? null : h('div', { class: 'skips', role: 'status', 'aria-label': `${V.skips} of ${V.need} votes to skip` }, ...Array.from({ length: V.need }, (_, i) => h('i', { class: i < V.skips ? 'in' : '' })), h('span', {}, `${V.skips}/${V.need}`))))];
 }
 /** the live count, kept up to date wherever it is shown */
 export const countEl = () => (count = h('small', { class: 'online-count' }, said()));

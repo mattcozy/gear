@@ -10,13 +10,13 @@ import { Engine, bodiesOf, type Place, type Saved } from './engine';
 import { decent } from './names';
 import { deviceHere } from './device';
 import { NET } from './wire';
-import { callsign, looksOf, mindOf, newMind, split, type Mind } from './crew';
+import { callsign, looksOf, mindOf, newMind, rankOf, split, type Mind } from './crew';
 import { HostClock } from './pace';
 import { about, oops } from './oops';
 import { arrange, plain, readKit, readName, sane, sideFor, type Facts, type Guest, type Seat } from './people';
 
 export type Status = 'off' | 'opening' | 'joining' | 'lobby' | 'starting' | 'playing';
-export interface Me { name: string; op: string; kit: Kit }
+export interface Me { name: string; op: string; kit: Kit; /** prestige × 100 + level */ rank?: number }
 export interface Began { map: string; rules: Rules; seats: Seat[]; client: NetClient; /** names this match and your place in it */ ticket: string }
 /** a line to one other device. `fast` may lose things, `sure` may not */
 interface Pipe { kind: 'direct' | 'desk'; fast(a: Uint8Array): void; sure(m: object): void; close(): void; /** when something last came in on it */ heard: number }
@@ -26,15 +26,19 @@ interface Peer { id: number; pc: RTCPeerConnection | null; /** straight to them,
 export type Want = Mode | 'any';
 export const MODES: Mode[] = ['tdm', 'ffa', 'lockout', 'ladder'];
 const readWant = (v: unknown): Want => (MODES.includes(v as Mode) ? (v as Mode) : 'any'), shuffled = <X>(a: readonly X[]) => { const M = [...a]; for (let i = M.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [M[i], M[j]] = [M[j], M[i]]; } return M; };
-/** between two public matches: the maps on offer, the votes, which one is yours, and seconds left */
-export interface Vote { maps: string[]; /** the mode each map comes with */ modes: Mode[]; counts: number[]; mine: number; left: number }
+/** before a public match: the map that came up and its mode, the votes to skip it and how many it takes, whether yours is one, whether the one skip is used, and seconds left */
+export interface Vote { map: string; mode: Mode; skips: number; need: number; mine: boolean; used: boolean; left: number }
+/** prestige × 100 + level, from anybody */
+export const readRank = (v: unknown) => { const n = Math.floor(Number(v)); return n > 0 && n <= 1030 && n % 100 >= 1 && n % 100 <= 30 ? n : 1; };
 /** letters in a code */
 export const CODE = 4;
 const PEOPLE = 8, STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }], enc = new TextEncoder(), dec = new TextDecoder();
 /** milliseconds: to get any line at all, to wait for a silent host, to hold a silent player's place, and how quiet a direct line may go in a match and outside one before the desk takes over */
 const WAIT = { line: 12000, host: 40000, /** how long to keep trying to get back in after that */ back: 60000, guest: 90000, quiet: 800, idle: 3500 } as const;
 /** Public matches, in milliseconds: how long a silent host is given in a match and while one is loading, to reach a room before trying the next, and to find a new host before looking for another match. Then seconds between matches, and until an idle player is warned and removed */
-const PUB = { /** the chance that a computer player is gone after a match */ go: 0.22, /** how long the last host's own place is kept */ keep: 15000, quiet: 2500, retry: 3500, load: 15000, line: 8000, move: 15000, save: 2000, bytes: 240000, lobby: 12, warn: 60, out: 90, tries: 6 } as const;
+/** how likely a computer player is to vote to skip, each second: on its own, and more for every skip already in */
+const SKIP = { alone: 0.012, follow: 0.025 } as const;
+const PUB = { /** the chance that a computer player is gone after a match */ go: 0.22, /** how long the last host's own place is kept */ keep: 15000, quiet: 2500, retry: 3500, load: 15000, line: 8000, move: 15000, save: 2000, bytes: 240000, lobby: 15, /** after a skip */ after: 10, warn: 60, out: 90, tries: 6 } as const;
 /** this device, as somewhere to run a match: a PC on a steady line first, a phone last */
 const fit = () => { const n = (globalThis.navigator ?? {}) as Navigator & { connection?: { type?: string; effectiveType?: string }; deviceMemory?: number }, touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, c = n.connection; return Math.max(0, (touch ? 1 : 5) + (n.hardwareConcurrency >= 8 ? 2 : n.hardwareConcurrency >= 4 ? 1 : 0) + ((n.deviceMemory ?? 4) >= 8 ? 1 : 0) - (c?.type === 'cellular' ? 1 : 0) - (c?.effectiveType && c.effectiveType !== '4g' ? 2 : 0)); };
 /** what a key looks like to other people: enough to know it again, useless for pretending to be its owner */
@@ -50,7 +54,7 @@ export class Room {
   /** people with the game open, and how many of those are in a match. Null until known */
   count: { online: number; playing: number; /** public matches: 1 open, 2 closed for now. Missing when they are switched off */ pub?: number } | null = null;
   /** in a public match, or looking for one */ pub = false; /** what you asked for */ want: Want = 'any'; /** still looking */ finding = false; /** the host is gone and somebody else is taking over */ moving = false; /** seconds until you are removed for doing nothing. 0 when all is well */ idle = 0; /** between public matches */ vote: Vote | null = null;
-  /** public: who else will be in the next match */ others: string[] = [];
+  /** public: who else will be in the next match */ others: string[] = []; /** public: everybody's rank by name, prestige × 100 + level */ ranks: Record<string, number> = {};
   /** seconds since the host was last heard, once it is long enough to say so */
   waiting = 0;
   /** anything above changed */ onChange: () => void = () => {};
@@ -60,7 +64,7 @@ export class Room {
   /** back to the lobby. `gone` means there is no lobby left to go back to */ onEnd: (gone: boolean) => void = () => {};
 
   private ws: WebSocket | null = null; private queue: string[] = []; private tries = 0; private met = false; private me: Me | null = null; private peers = new Map<number, Peer>(); private engine: Engine | null = null; client: NetClient | null = null; private body = 0; private clockStop: () => void = () => {}; private bundle: { id: number; a: Uint8Array }[] = []; private held = new Map<string, number>(); private lastFacts = 0; private playing = false; private nextSeat = 1; private sheet: MatchSheet | null = null; private tickets = new Map<string, string>();
-  private ice: RTCIceServer[] | null = null; private useDesk = false; private boss = 0; private tried: string[] = []; private movedAt = 0; private asked = 0; private saved: Saved | null = null; private seats: Seat[] = []; private savedAt = 0; private ticketMine = ''; private began = 0; private rx = 0; private sentRx = 0; private rxAt = 0; private counted = new WeakMap<RTCPeerConnection, number>(); private ending = false; private near = false; private silent = 0; private next_: ReturnType<typeof setTimeout> | undefined; private votes = new Map<number, number>();
+  private ice: RTCIceServer[] | null = null; private useDesk = false; private boss = 0; private tried: string[] = []; private movedAt = 0; private asked = 0; private saved: Saved | null = null; private seats: Seat[] = []; private savedAt = 0; private ticketMine = ''; private began = 0; private rx = 0; private sentRx = 0; private rxAt = 0; private counted = new WeakMap<RTCPeerConnection, number>(); private ending = false; private near = false; private silent = 0; private next_: ReturnType<typeof setTimeout> | undefined; private skips = new Set<string>(); /** the map of the last match */ private last = '';
   private crew: Mind[] = []; /** every name anybody here has had, in lower case */ private called = new Set<string>(); private readonly key: string; private readonly mapReady = new Set<number>();
   constructor() { let k = ''; try { k = sessionStorage.getItem('gear.key') ?? ''; if (!k) sessionStorage.setItem('gear.key', (k = crypto.randomUUID())); } catch { k = k || Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); } this.key = k; }
 
@@ -78,7 +82,7 @@ export class Room {
   private desk(m: any) {
     if (m.t === 'count') { this.count = { online: m.online, playing: m.playing, pub: m.pub }; this.onChange(); }
     else if (m.t === 'room') { this.code = m.code; if (this.status === 'opening') this.status = 'lobby'; this.refresh(); }
-    else if (m.t === 'open') { this.code = m.code; this.finding = false; this.hosting = true; this.hostTeam = 0; this.nextSeat = 1; { const mode = this.want === 'any' ? (MODES.includes(m.mode) ? m.mode : 'tdm') : this.want; this.setup = this.rules_(this.pick(1, mode)[0], mode); } this.status = 'lobby'; this.go(); }
+    else if (m.t === 'open') { this.code = m.code; this.finding = false; this.hosting = true; this.hostTeam = 0; this.nextSeat = 1; { const mode = this.want === 'any' ? (MODES.includes(m.mode) ? m.mode : 'tdm') : this.want; this.setup = this.rules_(this.pick(1, mode)[0], mode); } this.status = 'lobby'; if (Room.first > 0) { this.between(true); this.refresh(); } else this.go(); }
     else if (m.t === 'door' && m.open) { if (this.hosting || this.status === 'off') return; if (!this.pub) { this.pub = true; this.beat(); } this.ice = m.ice; this.useDesk = !!m.desk; this.outside = false; this.boss = m.by; this.code = m.code; if (this.status !== 'joining' && !this.moving) this.adrift(true); /* give this line time to open before saying it is no good either */ if (this.moving) this.asked = performance.now() + PUB.retry; this.hang(); this.call(); }
     else if (m.t === 'stay') this.tell({ t: 'join', code: this.code, ...this.who() }); else if (m.t === 'well') { if (this.hosting) this.tell({ t: 'well' }); } else if (m.t === 'boss') this.promote(m.code); else if (m.t === 'moved') this.demote();
     else if (m.t === 'shut' && m.why === 'closed') this.fail('closed'); else if (m.t === 'shut' && this.pub && !this.hosting && !this.finding) { this.outside = true; this.adrift(); }
@@ -128,7 +132,7 @@ export class Room {
     const n = m.n_; if (typeof n !== 'number') return [m]; if (!p.owe) { p.owe = true; setTimeout(() => { p.owe = false; p.pipe?.sure({ t: 'ack', n: p.got }); }, 150); } if (n <= p.got) return []; if (['hello', 'bye', 'leave', 'no', 'hand'].includes(m.t)) { p.got = n; for (const k of p.early.keys()) if (k <= n) p.early.delete(k); return [m]; }
     if (p.early.size < 200) p.early.set(n, m); const out: any[] = []; for (let e; (e = p.early.get(p.got + 1)); ) { p.early.delete(++p.got); out.push(e); } return out;
   }
-  private card() { const m = this.me!; return { name: m.name, op: m.op, kit: plain(m.kit) }; }
+  private card() { const m = this.me!; return { name: m.name, op: m.op, kit: plain(m.kit), rank: m.rank }; }
 
   /* ---------- what they say to each other ---------- */
   private packet(p: Peer, a: Uint8Array) { p.heard = performance.now(); if (this.hosting) { if (p.body >= 0) this.engine?.receive(p.body, a); } else this.take(a); }
@@ -142,9 +146,9 @@ export class Room {
     if (m.t === 'ping') return p[kind]?.sure({ t: 'pong', at: m.at }); if (m.t === 'pong') { p.ping = performance.now() - m.at; return; } if (m.t === 'ack') { p.acks = true; p.out = p.out.filter((x) => x.n > m.n); return; } for (const x of this.next(p, m)) { if (this.hosting) this.fromGuest(p, x); else this.fromHost(x); }
   }
   private fromHost(m: any) {
-    if (m.t === 'no') this.fail(m.why); else if (this.pub && m.t === 'save') this.saved = m.s; else if (this.pub && m.t === 'hand') this.adrift(true); else if (m.t === 'idle') { this.idle = Number(m.left) || 0; this.onChange(); } else if (m.t === 'vote' && Array.isArray(m.maps)) { const same = this.vote && `${this.vote.maps}${this.vote.modes}` === `${m.maps}${m.modes}`; this.vote = { maps: m.maps, modes: m.maps.map((_: unknown, i: number) => (MODES.includes(m.modes?.[i]) ? m.modes[i] : 'tdm')), counts: m.counts, mine: same ? this.vote!.mine : -1, left: Number(m.left) || 0 }; this.onChange(); }
+    if (m.t === 'no') this.fail(m.why); else if (this.pub && m.t === 'save') this.saved = m.s; else if (this.pub && m.t === 'hand') this.adrift(true); else if (m.t === 'idle') { this.idle = Number(m.left) || 0; this.onChange(); } else if (m.t === 'vote' && typeof m.map === 'string') { const same = this.vote?.map === m.map; this.vote = { map: m.map, mode: MODES.includes(m.mode) ? m.mode : 'tdm', skips: Number(m.skips) || 0, need: Number(m.need) || 1, mine: same && this.vote!.mine, used: !!m.used, left: Number(m.left) || 0 }; this.onChange(); }
     else if (this.pub && this.moving && this.status === 'playing' && m.t === 'start' && this.client && this.client.match.map.id === m.map && this.body === m.body) this.carryOn(m.seats);
-    else if (m.t === 'room') { this.tried.length = 0; this.finding = false; if (this.pub) for (const g of m.list) g.name = decent(readName(g.name)); if (this.moving && this.status === 'lobby') this.moving = false; this.list = m.list; this.others = this.pub && Array.isArray(m.others) ? m.others.slice(0, PEOPLE).map((n: unknown) => decent(readName(n))) : []; this.seat = m.seat; this.setup = m.setup; this.code = m.code; if (this.status === 'joining') this.status = 'lobby'; this.returning = false; this.note = ''; this.onChange(); }
+    else if (m.t === 'room') { this.tried.length = 0; this.finding = false; if (this.pub) for (const g of m.list) g.name = decent(readName(g.name)); if (this.moving && this.status === 'lobby') this.moving = false; this.list = m.list; this.others = this.pub && Array.isArray(m.others) ? m.others.slice(0, PEOPLE).map((n: unknown) => decent(readName(n))) : []; this.ranks = {}; if (this.pub && m.ranks && typeof m.ranks === 'object') for (const [k, v] of Object.entries(m.ranks).slice(0, PEOPLE)) this.ranks[decent(readName(k))] = readRank(v); this.seat = m.seat; this.setup = m.setup; this.code = m.code; if (this.status === 'joining') this.status = 'lobby'; this.returning = false; this.note = ''; this.onChange(); }
     else if (m.t === 'start') this.start(m.map, m.rules, m.seats, m.body, String(m.ticket ?? '').slice(0, 40)); else if (m.t === 'seats') { this.people(m.seats); } else if (m.t === 'kit') this.client?.kit(m.id, m.n, readKit(m.kit)); else if (m.t === 'facts') { if (this.client && Array.isArray(m.all)) { this.sheet = this.fair_(m.sheet) ?? this.sheet; this.client.facts(m.all); } }
     else if (m.t === 'over') this.finish(m.all, this.fair_(m.sheet), m.scores); else if (m.t === 'lobby') { this.moving = false; this.toLobby(); } else if (m.t === 'bye') { if (this.pub) { this.tell({ t: 'leave' }); this.pub = this.finding = this.moving = false; this.idle = 0; this.vote = null; } this.close(); this.note = WHY[m.why] ?? WHY.left; this.status = 'off'; this.stopClient(); this.onEnd(true); this.onChange(); }
   }
@@ -156,11 +160,11 @@ export class Room {
       if (this.pub && !this.suits(p, readWant(m.want), p.seat >= 0 || !!m.ticket || this.held.has(mark(p.key)))) { this.post(p, { t: 'no', why: 'full' }); return void setTimeout(() => this.drop(p), 500); }
       if (p.seat < 0) { if ([...this.peers.values()].filter((q) => q.seat >= 0).length >= PEOPLE - 1) { this.post(p, { t: 'no', why: 'full' }); return void setTimeout(() => this.drop(p), 500); } p.seat = this.nextSeat++; p.team = sideFor([this.hostTeam, ...[...this.peers.values()].filter((q) => q !== p && q.seat >= 0).map((q) => q.team)]); }
       if (this.pub && m.ticket && this.held.has(mark(p.key))) this.tickets.set(p.key, String(m.ticket).slice(0, 40));
-      this.refresh(); if (this.engine && !this.engine.over) this.dropIn(p); else if (this.pub && m.ticket) this.post(p, { t: 'lobby' }); if (this.pub) this.showVote();
+      this.refresh(); if (this.engine && !this.engine.over) this.dropIn(p); else if (this.pub && m.ticket) this.post(p, { t: 'lobby' }); if (this.pub) this.tally();
     } else if (p.seat < 0) return; else if (m.t === 'me') { this.card_(p, m); if (p.body >= 0) this.engine?.kitNext(p.body, p.me.kit); this.refresh(); }
-    else if (m.t === 'side') { p.team = m.team === 1 ? 1 : 0; this.refresh(); } else if (m.t === 'ready' && (p.body < 0 || !this.engine)) this.post(p, { t: 'lobby' }); else if (m.t === 'ready') { p.ready = true; this.mapReady.add(p.id); this.engine?.plug(p.body, (a) => p.pipe?.fast(a), () => (p.pipe?.kind === 'desk' ? NET.slow : NET.every)); this.refresh(); } else if (m.t === 'leave') { this.held.delete(mark(p.key)); /* they hung up themselves. Hanging up on them too would cut off the line they may already be coming back on */ p.desk = null; this.drop(p); } else if (m.t === 'vote') { this.votes.set(p.id, Number(m.i)); this.showVote(); }
+    else if (m.t === 'side') { p.team = m.team === 1 ? 1 : 0; this.refresh(); } else if (m.t === 'ready' && (p.body < 0 || !this.engine)) this.post(p, { t: 'lobby' }); else if (m.t === 'ready') { p.ready = true; this.mapReady.add(p.id); this.engine?.plug(p.body, (a) => p.pipe?.fast(a), () => (p.pipe?.kind === 'desk' ? NET.slow : NET.every)); this.refresh(); } else if (m.t === 'leave') { this.held.delete(mark(p.key)); /* they hung up themselves. Hanging up on them too would cut off the line they may already be coming back on */ p.desk = null; this.drop(p); } else if (m.t === 'skip') { if (this.vote && m.map === this.vote.map) { this.skips.add('p' + p.id); this.tally(); } }
   }
-  private card_(p: Peer, m: any) { p.me = { name: this.only(this.pub ? decent(readName(m.name)) : readName(m.name), p), op: String(m.op ?? '').slice(0, 20), kit: readKit(m.kit) }; if (this.pub) this.claim(p.me.name); }
+  private card_(p: Peer, m: any) { p.me = { name: this.only(this.pub ? decent(readName(m.name)) : readName(m.name), p), op: String(m.op ?? '').slice(0, 20), kit: readKit(m.kit), rank: readRank(m.rank) }; if (this.pub) this.claim(p.me.name); }
   private all(m: { t: string } & Record<string, unknown>) { for (const p of this.peers.values()) if (p.seat >= 0) this.post(p, m); }
 
   /* ---------- hosting ---------- */
@@ -168,12 +172,12 @@ export class Room {
   host(me: Me, setup: Setup) { this.leave(); this.me = me; this.setup = setup; this.hosting = true; this.status = 'opening'; this.note = ''; this.hostTeam = 0; this.nextSeat = 1; this.connect(true); if (!this.ws) return this.fail('off'); if (this.ws.readyState === 1) this.tell({ t: 'host', key: this.key, code: '' }); this.beat(); this.refresh(); }
   /** tell everyone who is here and what the host picked. Call it after changing the setup */
   refresh() {
-    if (this.hosting && this.me) { if (this.pub) this.others = this.crew.slice(0, this.room_).map((m) => m.name); const host: Guest = { seat: 0, name: this.me.name, op: this.me.op, team: this.hostTeam, host: true, link: 'host', ready: true }; this.list = [host, ...[...this.peers.values()].filter((p) => p.seat >= 0).sort((a, b) => a.seat - b.seat).map((p): Guest => ({ seat: p.seat, name: p.me.name, op: p.me.op, team: p.team, host: false, link: p.pipe?.kind ?? 'lost', ready: p.ready }))]; for (const p of this.peers.values()) if (p.seat >= 0) this.post(p, { t: 'room', seat: p.seat, list: this.list, setup: this.setup, code: this.code, others: this.pub ? this.others : undefined }); }
+    if (this.hosting && this.me) { if (this.pub) { const B = this.crew.slice(0, this.room_); this.others = B.map((m) => m.name); this.ranks = { [this.me.name]: readRank(this.me.rank) }; for (const p of this.peers.values()) if (p.seat >= 0) this.ranks[p.me.name] = readRank(p.me.rank); for (const m of B) this.ranks[m.name] = rankOf(m); } const host: Guest = { seat: 0, name: this.me.name, op: this.me.op, team: this.hostTeam, host: true, link: 'host', ready: true }; this.list = [host, ...[...this.peers.values()].filter((p) => p.seat >= 0).sort((a, b) => a.seat - b.seat).map((p): Guest => ({ seat: p.seat, name: p.me.name, op: p.me.op, team: p.team, host: false, link: p.pipe?.kind ?? 'lost', ready: p.ready }))]; for (const p of this.peers.values()) if (p.seat >= 0) this.post(p, { t: 'room', seat: p.seat, list: this.list, setup: this.setup, code: this.code, others: this.pub ? this.others : undefined, ranks: this.pub ? this.ranks : undefined }); }
     this.onChange();
   }
   /** the host starts the match for everyone in the lobby */
   go() {
-    if (!this.hosting || !this.setup || !this.me) return; this.stopEngine(); if (this.pub) this.deal(); const S = this.setup, rules = rulesFor(S), here = [...this.peers.values()].filter((p) => p.seat >= 0 && p.pipe).sort((a, b) => a.seat - b.seat), people = [{ me: this.me, team: this.hostTeam }, ...here]; this.held.clear(); this.tickets.clear(); this.mapReady.clear();
+    if (!this.hosting || !this.setup || !this.me) return; this.stopEngine(); if (this.pub) this.deal(); const S = this.setup; this.last = S.map; const rules = rulesFor(S), here = [...this.peers.values()].filter((p) => p.seat >= 0 && p.pipe).sort((a, b) => a.seat - b.seat), people = [{ me: this.me, team: this.hostTeam }, ...here]; this.held.clear(); this.tickets.clear(); this.mapReady.clear();
     const E = (this.engine = new Engine(S.map, rules, this.pub ? this.line_(people) : arrange(people.map((p) => ({ name: p.me.name, team: p.team })), S).map((a, i) => ({ ...a, op: people[i]?.me.op ?? '', kit: people[i]?.me.kit ?? null })), S.skill));
     this.wire(E);
     here.forEach((p, i) => { p.body = i + 1; p.ready = false; this.held.set(mark(p.key), i + 1); this.ticket(p.key, true); }); const seats = E.seats(); for (const p of here) this.post(p, { t: 'start', map: S.map, rules: wireRules(rules), seats, body: p.body, ticket: this.ticket(p.key) }); this.start(S.map, rules, seats, 0, this.ticket(this.key, true)); if (this.pub) this.tell({ t: 'state', ...this.news() });
@@ -283,25 +287,30 @@ export class Room {
   /* ---------- running a public room ---------- */
   private news() { const E = this.engine, live = !!E && !E.over; return { ...this.who(), mode: this.setup?.mode ?? 'tdm', any: this.free, map: this.setup?.map ?? '', live, left: live ? (/* the clock there is the round's */ E.match.lock ? 7200 : E.match.phase === 'warmup' ? E.rules.seconds : E.match.clock) : 0 }; }
   private rules_(map: string, mode: Mode): Setup { return { ...structuredClone(SETUP), map, mode, mates: 3, foes: 4, rivals: 7, skill: 'normal', minutes: 10 }; }
-  /** maps this mode can use, and not the last one */
-  private pick(n: number, mode: Mode) { return shuffled(MAPS.map((m) => m.id).filter((id) => id !== this.setup?.map && (mode !== 'lockout' || SITES[id]))).slice(0, n); }
+  /** maps this mode can use, and not the last one played or the one on offer */
+  private pick(n: number, mode: Mode) { return shuffled(MAPS.map((m) => m.id).filter((id) => id !== this.last && id !== this.vote?.map && (mode !== 'lockout' || SITES[id]))).slice(0, n); }
   /** nobody here asked for one mode, so each vote brings new ones */
   private get free() { return this.want === 'any' && [...this.peers.values()].every((p) => p.want === 'any'); }
   /** Somebody who came for one mode gets it: this room plays it, or will from the next match on because nobody here minds. Whoever was here before stays, whatever is on */
   private suits(p: Peer, want: Want, back: boolean) {
     const S = this.setup; if (S && !back && want !== 'any' && want !== S.mode) { if (this.engine || !this.free) return false; this.setup = this.rules_(S.map, want); }
-    p.want = want; const V = this.vote; if (V && want !== 'any' && want === this.setup?.mode && V.modes.some((m) => m !== want)) { this.offer(); V.left = Math.max(V.left, 6); this.tell({ t: 'state', ...this.news() }); } return true;
+    p.want = want; const V = this.vote; if (V && want !== 'any' && want === this.setup?.mode && V.mode !== want) { this.offer(); V.left = Math.max(V.left, 6); this.tell({ t: 'state', ...this.news() }); } return true;
   }
-  /** three things to choose from: other maps, and other modes too when nobody minds */
-  private offer() { const V = this.vote; if (!V) return; const mode = this.setup!.mode; V.modes = this.free ? shuffled(MODES).slice(0, 3) : [mode, mode, mode]; V.maps = []; for (const m of V.modes) V.maps.push(this.pick(9, m).find((id) => !V.maps.includes(id))!); V.counts = [0, 0, 0]; V.mine = -1; this.votes.clear(); }
+  /** One map comes up, with another mode too when nobody here minds. `keep`: the one already set, for the first match */
+  private offer(keep = false) { const V = this.vote; if (!V) return; const S = this.setup!, mode = !keep && this.free ? shuffled(MODES)[0] : S.mode, map = keep ? S.map : (this.pick(1, mode)[0] ?? S.map); this.setup = this.rules_(map, mode); V.map = map; V.mode = mode; V.mine = false; V.skips = 0; this.skips.clear(); }
   /** two people with one name would be hard to tell apart */
   private only(name: string, p: Peer) { const used = new Set([this.me?.name, ...[...this.peers.values()].filter((q) => q !== p && q.seat >= 0 && q.key !== p.key).map((q) => q.me.name)]); let out = name; for (let n = 2; used.has(out); n++) out = `${name.slice(0, 11)} ${n}`; return out; }
   /** even sides for the next match: best, worst, worst, best */
   private deal() { this.near = false; if (solo(this.setup!.mode)) return; const P = [...this.peers.values()].filter((p) => p.seat >= 0), up = Math.random() < 0.5 ? 1 : 0; [null, ...P.sort(() => Math.random() - 0.5)].forEach((p, i) => { const team = (((i + 1) >> 1) + up) & 1; if (p) p.team = team; else this.hostTeam = team; }); }
-  /** the pause between matches: three maps to choose from, then the next one starts by itself */
-  private between() { this.recruit(true); this.vote = { maps: [], modes: [], counts: [], mine: -1, left: PUB.lobby }; this.offer(); this.tell({ t: 'state', ...this.news() }); let left: number = PUB.lobby; clearTimeout(this.next_); const go = () => { if (!this.hosting || this.status !== 'lobby' || !this.vote) return; const n = this.votes.size, all = [...this.peers.values()].filter((p) => p.seat >= 0).length + 1; if (n >= all && left > 3) left = 3; this.vote.left = --left; if (left > 0) { this.showVote(); this.next_ = setTimeout(go, 1000); return; } const V = this.vote, top = Math.max(...V.counts), best = V.maps.map((_, i) => i).filter((i) => V.counts[i] === top), i = best[Math.floor(Math.random() * best.length)]; this.setup = this.rules_(V.maps[i], V.modes[i]); this.go(); }; this.next_ = setTimeout(go, 1000); this.showVote(); }
-  private showVote() { const V = this.vote; if (!V || !this.hosting) return; V.counts = V.maps.map((_, i) => [...this.votes.values()].filter((v) => v === i).length); this.all({ t: 'vote', maps: V.maps, modes: V.modes, counts: V.counts, left: V.left }); this.onChange(); }
-  choose(i: number) { if (!this.vote || !this.vote.maps[i]) return; this.vote.mine = i; if (this.hosting) { this.votes.set(-1, i); this.showVote(); } else { this.post(this.peers.get(0), { t: 'vote', i }); this.onChange(); } }
+  /** The lobby before a public match: one map comes up and a countdown runs. Anybody here can vote to skip it, the computer players too, and more of them do once others have. More than half skips it, once */
+  private between(first = false) { this.recruit(!first); this.vote = { map: '', mode: 'tdm', skips: 0, need: 1, mine: false, used: false, left: first ? Room.first : PUB.lobby }; this.offer(first); this.tell({ t: 'state', ...this.news() }); clearTimeout(this.next_); const go = () => { const V = this.vote; if (!this.hosting || this.status !== 'lobby' || !V) return; if (--V.left > 0) { this.lean(); this.tally(); this.next_ = setTimeout(go, 1000); return; } this.go(); }; this.next_ = setTimeout(go, 1000); this.tally(); }
+  /** computer players make up their minds, a second at a time, and not in the first or last two seconds */
+  private lean() { const V = this.vote; if (!V || V.used || V.left < 2 || V.left > PUB.lobby - 2) return; for (const m of this.crew.slice(0, this.room_)) if (!this.skips.has('b' + m.name) && Math.random() < SKIP.alone + SKIP.follow * this.skips.size) this.skips.add('b' + m.name); }
+  /** count the skips of whoever is still here, and move on to another map once there are enough */
+  private tally() { const V = this.vote; if (!V || !this.hosting) return; const here = new Set(['h', ...[...this.peers.values()].filter((p) => p.seat >= 0).map((p) => 'p' + p.id), ...this.crew.slice(0, this.room_).map((m) => 'b' + m.name)]); V.need = Math.floor(here.size / 2) + 1; V.skips = [...this.skips].filter((k) => here.has(k)).length; V.mine = this.skips.has('h'); if (!V.used && V.skips >= V.need) { V.used = true; this.offer(); V.left = PUB.after; this.refresh(); this.tell({ t: 'state', ...this.news() }); } this.showVote(); }
+  private showVote() { const V = this.vote; if (!V || !this.hosting) return; this.all({ t: 'vote', map: V.map, mode: V.mode, skips: V.skips, need: V.need, used: V.used, left: V.left }); this.onChange(); }
+  /** vote to skip the map that came up */
+  skip() { const V = this.vote; if (!V || V.mine || V.used) return; V.mine = true; if (this.hosting) { this.skips.add('h'); this.tally(); } else { this.post(this.peers.get(0), { t: 'skip', map: V.map }); this.onChange(); } }
   private fair_(s: MatchSheet | null | undefined) { return this.pub ? sane(s, (performance.now() - this.began) / 1000 + 600, this.client?.match.rules.limit ?? SETUP.limit.tdm, this.setup?.mode) : s ?? null; }
   /** people who stopped playing: a warning, then their place goes to someone else */
   private idlers() {
@@ -344,7 +353,7 @@ export class Room {
     }, this.pub ? 330 : 1000);
   }
   /** tests: skip the direct line */
-  static forceDesk = false;
+  static forceDesk = false; /** seconds of lobby before the first public match. 0 goes straight in */ static first: number = PUB.lobby;
 }
 /** "no time limit" doesn't survive JSON */
 const wireRules = (r: Rules) => ({ ...r, seconds: Number.isFinite(r.seconds) ? r.seconds : null });

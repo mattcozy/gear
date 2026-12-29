@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 29', title: 'Pre-game lobby', lines: [
+    'Public matches open with a short countdown. One map comes up, and if more than half the lobby votes to skip it, another takes its place.',
+    'Everyone\u2019s rank shows next to their name while you wait.',
+  ] },
   { date: 'December 29', title: 'GEAR Cases', lines: [
     'Everyone starts with 2,500 Crypto Tokens, and every match earns more. Spend them on the Cases tab to crack open a GEAR Case and watch the reel stop.',
     '30 operator skins, 30 camos for every gun, 12 name colours, and rare finds: six melee weapons and a menu background for every map. From Scripted all the way up to Super Intelligent.',

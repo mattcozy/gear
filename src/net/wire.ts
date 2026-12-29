@@ -10,7 +10,7 @@ import type { Command, Player } from '../sim/player';
 import type { Vec3 } from '../sim/solid';
 import { LYING, SPENT, STAGES, WHYS, type Lockout } from '../sim/lockout';
 
-export const NET = { /** goes up when old and new copies of the game can't talk */ version: 29, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** most commands in one packet, counting those said before that the host hasn't run yet */ repeat: 14, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15, /** packets taken from one player at once, after either page stood still */ burst: 40, /** ticks to carry others on when nothing newer has come */ guess: 6 } as const;
+export const NET = { /** goes up when old and new copies of the game can't talk */ version: 30, /** ticks between packets, both ways: 30 a second */ every: 2, /** and through the front desk, which counts them: 10 a second */ slow: 6, /** ticks of silence before a bot looks after your body */ quiet: 150, /** most commands in one packet, counting those said before that the host hasn't run yet */ repeat: 14, /** furthest back a shot is judged, in ticks */ rewind: 24, /** most ticks a late player may catch up on */ credit: 15, /** packets taken from one player at once, after either page stood still */ burst: 40, /** ticks to carry others on when nothing newer has come */ guess: 6 } as const;
 
 export class Writer {
   private b = new DataView(new ArrayBuffer(4096)); n = 0;

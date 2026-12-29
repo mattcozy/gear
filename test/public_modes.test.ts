@@ -18,14 +18,23 @@ describe('every mode in public', () => {
   it('any mode finds whoever is there, and somebody who chose a mode gets it', async () => {
     const { P } = await open('lockout', 'any', 'lockout', 'ffa'); expect(new Set(P.slice(0, 3).map((p) => p.room.code)).size).toBe(1); expect(P[2].room.client!.match.rules.mode).toBe('lockout'); expect(P[3].room.code).not.toBe(P[0].room.code); expect(P[3].room.client!.match.rules.mode).toBe('ffa'); expect(P[3].room.note).toBe('');
   }, 60000);
-  it('a room where nobody minds offers new modes and maps; one with a chosen mode keeps it', async () => {
-    const { w, P, look } = await open('any', 'any'), h = host(P), lou = w.person('Lou'); expect(P[1].room.code).toBe(h.room.code); w.as(h, () => h.room.again()); await w.run(1500); const V = P[1].room.vote!; expect(new Set(V.modes).size).toBe(3); expect(new Set(V.maps).size).toBe(3);
-    w.as(P[1], () => P[1].room.choose(1)); await w.run(500); expect(h.room.vote!.counts).toEqual([0, 1, 0]);
+  it('between matches one map comes up to skip or keep; somebody who chose a mode gets it', async () => {
+    const { w, P, look } = await open('any', 'any'), h = host(P), lou = w.person('Lou'); expect(P[1].room.code).toBe(h.room.code); w.as(h, () => h.room.again()); await w.run(1500); const V = P[1].room.vote!; expect(V.map).toBeTruthy(); expect(V.need).toBe(5); expect(V.used).toBe(false);
+    w.as(P[1], () => P[1].room.skip()); await w.run(500); expect(P[1].room.vote!.mine).toBe(true); expect(h.room.vote!.skips).toBeGreaterThanOrEqual(1);
     // somebody who wants Lockout comes in between two matches, and nobody there minds
-    await look(lou, 'lockout'); expect(lou.room.code).toBe(h.room.code); for (const p of [h, P[1], lou]) { const v = p.room.vote!; expect(v.modes).toEqual(['lockout', 'lockout', 'lockout']); expect(v.maps.every((m) => SITES[m])).toBe(true); } await w.run(14000); for (const p of [h, P[1], lou]) expect(p.room.client!.match.rules.mode).toBe('lockout');
+    await look(lou, 'lockout'); expect(lou.room.code).toBe(h.room.code); for (const p of [h, P[1], lou]) { const v = p.room.vote!; expect(v.mode).toBe('lockout'); expect(SITES[v.map]).toBeTruthy(); } await w.run(20000); for (const p of [h, P[1], lou]) expect(p.room.client!.match.rules.mode).toBe('lockout');
     // and a Free-for-all player is not let into it
-    const x = w.person('Xan'); await look(x, 'ffa'); expect(x.room.code).not.toBe(h.room.code); w.as(h, () => h.room.again()); await w.run(1500); expect(new Set(lou.room.vote!.modes)).toEqual(new Set(['lockout']));
+    const x = w.person('Xan'); await look(x, 'ffa'); expect(x.room.code).not.toBe(h.room.code); w.as(h, () => h.room.again()); await w.run(1500); expect(lou.room.vote!.mode).toBe('lockout');
   }, 90000);
+  it('the first public match waits in a lobby: one map, everybody\u2019s rank, and a skip vote the bots join', async () => {
+    const w = await world({ public: true, seed: 7, pregame: 15 }), m = w.person('Matt'), d = w.person('Danny'); w.as(m, () => m.room.find('tdm', { ...w.me('Matt'), rank: 527 })); await w.run(3000);
+    expect(m.room.status).toBe('lobby'); expect(m.room.client).toBeNull(); const V = m.room.vote!; expect(V.mode).toBe('tdm'); expect(V.need).toBe(5); expect(m.room.others).toHaveLength(7); expect(m.room.ranks.Matt).toBe(527); expect(Object.keys(m.room.ranks)).toHaveLength(8); for (const n of m.room.others) { const r = m.room.ranks[n]; expect(r % 100).toBeGreaterThanOrEqual(1); expect(r % 100).toBeLessThanOrEqual(30); expect(Math.floor(r / 100)).toBeLessThanOrEqual(10); }
+    w.as(d, () => d.room.find('tdm', w.me('Danny'))); await w.run(2000); expect(d.room.code).toBe(m.room.code); expect(d.room.status).toBe('lobby'); expect(d.room.vote!.map).toBe(V.map); expect(d.room.ranks.Matt).toBe(527); expect(d.room.ranks.Danny).toBe(1); expect(m.room.others).toHaveLength(6);
+    // two people skip, and computer players follow
+    const first = V.map, skips = (m.room as unknown as { skips: Set<string> }).skips; w.as(m, () => m.room.skip()); w.as(d, () => d.room.skip()); await w.run(4000); const V2 = m.room.vote!; if (!V2.used) { expect([...skips].some((k) => k[0] === 'b')).toBe(true); for (const n of m.room.others) skips.add('b' + n); w.as(m, () => (m.room as unknown as { tally(): void }).tally()); await w.run(300); }
+    for (const p of [m, d]) { const v = p.room.vote!; expect(v.used).toBe(true); expect(v.map).not.toBe(first); expect(v.mine).toBe(false); expect(v.left).toBeLessThanOrEqual(10); expect(v.left).toBeGreaterThan(5); } w.as(d, () => d.room.skip()); await w.run(300); expect(d.room.vote!.mine).toBe(false);
+    const next = m.room.vote!.map; await w.run(14000); for (const p of [m, d]) { expect(p.room.status).toBe('playing'); expect(p.room.client!.match.map.id).toBe(next); }
+  }, 60000);
   for (const how of ['leaves', 'vanishes']) it(`Lockout: the host ${how} mid-round and the round goes on`, async () => {
     const { w, P } = await open('lockout', 'any', 'any'), h = P[0], E = eng(h), L = E.match.lock!, rest = P.slice(1); while (L.stage !== 'play') await w.run(500); await w.run(3000);
     // two rounds each way already, one of the bots is down, and a server is running

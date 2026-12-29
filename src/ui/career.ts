@@ -17,6 +17,10 @@ const pics = new Map<Camo, string>(); const sample = (c: Camo) => { let p = pics
 export const chip = (c: Camo) => h('i', { class: 'chip', style: `background-image:${sample(c)}` });
 export const waiting = () => picksLeft(progress(), 'pick') + picksLeft(progress(), 'gold');
 export const myBadge = () => { const r = rank(); return badge(r.prestige, r.level); };
+/** prestige × 100 + level, yours */
+export const myRank = () => { const r = rank(); return r.prestige * 100 + r.level; };
+/** somebody's plate and level, for a line in a lobby */
+export const plate = (code: number) => { const i = h('i', { class: 'mark-rank' }); i.innerHTML = badge(Math.floor(code / 100), code % 100); return [i, h('em', { class: 'lvl' }, String(code % 100))]; };
 /** where you are on the ladder, for the small bar by your name */
 export const climb = () => { const r = rank(); return { level: r.level, share: r.of ? Math.round((r.into / r.of) * 100) : 100 }; };
 export const bar = () => { const r = rank(); return h('div', { class: 'climb' }, h('i', { style: `--v:${r.of ? Math.round((r.into / r.of) * 100) : 100}%` }), h('span', {}, r.of ? `${n(r.into)} of ${n(r.of)} to level ${r.level + 1}` : r.canPrestige ? 'Ready to prestige' : 'Top of the ladder')); };

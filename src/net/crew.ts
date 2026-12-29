@@ -65,3 +65,6 @@ export const newMind = (used: Set<string>): Mind => { const name = callsign(used
 export function split(minds: Mind[], open: [number, number], people: [number, number] = [0, 0], random: R = Math.random): Mind[][] {
   let best: Mind[][] = [[], []], least = Infinity; for (let m = 0; m < 1 << minds.length; m++) { const a = minds.filter((_, i) => m & (1 << i)); if (a.length !== Math.min(open[0], minds.length)) continue; const b = minds.filter((x) => !a.includes(x)), sum = (l: Mind[]) => l.reduce((n, x) => n + x.level, 0), off = Math.abs(sum(a) + people[0] * LEVELS.mid - sum(b) - people[1] * LEVELS.mid) + random() * 0.15; if (off < least) { least = off; best = [a, b]; } } return best;
 }
+
+/** The rank they show, as prestige × 100 + level: about a third never prestiged, and the better ones have played longer. Their own dice, so nothing else about them changes */
+export const rankOf = (m: Mind) => { const r = rng(m.seed ^ 0x2c1b3c6d), up = Math.max(0, Math.min(1, (m.level - LEVELS.low) / (LEVELS.high - LEVELS.low))), p = r() < 0.42 - up * 0.18 ? 0 : Math.min(10, 1 + Math.floor(r() ** (1.9 - up * 0.8) * 10)); return p * 100 + 1 + Math.floor((p ? r() : r() ** 0.75) * 30); };
