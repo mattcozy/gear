@@ -5,7 +5,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k === 'class') e.className = String(v); else if (k.startsWith('on')) e.addEventListener(k.slice(2), v as EventListener); else if (k in e && !k.startsWith('aria')) (e as unknown as Record<string, unknown>)[k] = v; else e.setAttribute(k, v === true ? '' : String(v)); }
   if (tag === 'button' && !props.type) (e as HTMLButtonElement).type = 'button';
-  e.append(...kids.flat().filter((k): k is Node | string => k != null && k !== false)); return e;
+  // one real node at a time: some Safari extensions swap append() for one that breaks on plain text
+  for (const k of kids.flat()) if (k != null && k !== false) e.appendChild(k instanceof Node ? k : document.createTextNode(String(k))); return e;
 }
 
 /* ---------- controllers and arrow keys move between buttons ---------- */
