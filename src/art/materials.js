@@ -48,13 +48,14 @@ const apply = () => {
   if (Q.lite && window.__lent?.bare) Object.assign(Q, { parts: 0.2 });
   window.__lite = Q.lite;
   R.toneMapping = Q.lite ? T.ACESFilmicToneMapping : T.NoToneMapping;
-  R.setPixelRatio(Q.lite ? Math.min(window.devicePixelRatio || 1, 1) * (window.__lent?.bare ? 0.55 : 0.75) : Math.min(window.devicePixelRatio || 1, 1.75));
+  R.setPixelRatio(Q.lite ? Math.min(window.devicePixelRatio || 1, 1) * (window.__lent?.small ? 0.5 : window.__lent?.bare ? 0.55 : 0.75) : Math.min(window.devicePixelRatio || 1, 1.75));
   R.setSize(innerWidth, innerHeight, false);
   rungs = ladder();
   climb(0);
 };
 
 export function setQuality(l) {
+  if (window.__lent?.small) l = 'lite'; // a console has one setting, whatever was picked before
   Q.auto = l === 'auto';
   Q.lite = l === 'lite' || (Q.auto && weak());
   Q.level = Q.lite ? 0 : Q.auto ? guess() : l;
