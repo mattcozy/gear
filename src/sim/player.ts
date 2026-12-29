@@ -253,7 +253,7 @@ function move(p: Player, c: Command, space: Space, dt: number, on: (e: MoveEvent
     tx = p.slideX * v; tz = p.slideZ * v; grip = MOVE.slideGrip;
     if (p.slide <= 0) p.crouching = !canStand(p, space);
   } else {
-    const top = p.sprinting || (p.hop && wantsSprint) ? MOVE.sprint : p.crouching && p.grounded ? MOVE.crouch : MOVE.walk;
+    const top = p.sprinting || (p.hop && wantsSprint) ? MOVE.sprint : p.crouching && p.grounded && !has(p, 'servo') ? MOVE.crouch : MOVE.walk;
     const v = (top + (Math.min(top, MOVE.aim) - top) * p.aim) * p.weapon.moveScale * (p.slowed > 0 ? 0.55 : 1) * rushing(p) * (p.rig >= 0 ? 0.7 : p.guard > 0 ? GX.sleeve.move : 1);
     tx = (side * cos - fwd * sin) * v; tz = (-side * sin - fwd * cos) * v;
     // letting go of the stick mid-air keeps your momentum

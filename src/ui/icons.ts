@@ -171,6 +171,9 @@ const I: Record<AugmentId, string> = {
   // a vest of net
   mesh: '<path d="M14 4c0 6-3 9-8 10v28h36V14c-5-1-8-4-8-10h-5c0 9-10 9-10 0z"/><path d="M7 26l16 16M7 37l5 5M14 17l25 25M26 14l16 16M41 20L20 42M41 33l-9 9M32 14L7 39M18 16L7 27" class="w" style="stroke-width:2.2"/>',
   // a crescent moon over a flat line of heat
+  servo: '<path d="M17 4h10l5 14-6 7-6 10 11 4-2 5-20-3 2-10 8-12z"/><circle cx="25" cy="19" r="4" class="w"/><path d="m15 32 6-8" class="w"/>',
+  smartfuse: '<path d="M4 33Q13 1 25 35Q33 15 41 32" class="w"/><path d="m20 39 5-4 5 4M37 35l4-3 4 3"/><circle cx="6" cy="30" r="3"/>',
+  memory: '<circle cx="24" cy="24" r="19"/><path d="M24 8v16l12 6" class="w"/><circle cx="16" cy="29" r="3"/><path d="M6 38h9M3 43h8"/>',
   hibernate: '<path d="M27 3a16 16 0 1 0 14 22A14 14 0 0 1 27 3z"/><path d="M4 42h11l3-4 4 7 3-3h19" class="w"/>',
   // balls running in a ring
   bearings: '<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="7"/><circle cx="24" cy="10.5" r="4.2" class="d"/><circle cx="35.7" cy="17.2" r="4.2" class="d"/><circle cx="35.7" cy="30.7" r="4.2" class="d"/><circle cx="24" cy="37.5" r="4.2" class="d"/><circle cx="12.3" cy="30.7" r="4.2" class="d"/><circle cx="12.3" cy="17.2" r="4.2" class="d"/>',

@@ -325,24 +325,56 @@ export class Match {
     // cooked too long
     if (e.id === 'frag' && p.ready >= FX.frag.fuse) { p.ready = -1; p.tossed = 0.4; p.gear--; const a = eyeOf(p); this.explode({ x: a.x, y: a.y - 0.3, z: a.z }, p, { ...FX.frag, self: 1, name: 'Frag' }); return; }
     if (held || p.ready < 0.12) return;
-    const a = aimOf(p), d = forwardOf(a.yaw, a.pitch), eye = eyeOf(p), c = Math.cos(a.yaw), s = Math.sin(a.yaw), cooked = e.id === 'frag' ? p.ready : 0; p.ready = -1; p.tossed = THROW_TIME; p.gear--; p.protection = 0;
-    let from = { x: eye.x + d.x * 0.4 - c * 0.12, y: eye.y + d.y * 0.4 - 0.02, z: eye.z + d.z * 0.4 + s * 0.12 }; if (!this.space.clear(eye, from)) from = { ...eye };
+    const t = this.throwStart(p, this.nextId++); p.ready = -1; p.tossed = THROW_TIME; p.gear--; p.protection = 0;
     // two mines at once is the limit: the oldest goes
     if (e.id === 'mine') { const mine = this.things.filter((t) => t.kind === 'mine' && t.who === p.id); if (mine.length > 1) this.things.splice(this.things.indexOf(mine[0]), 1); }
-    this.things.push({ id: this.nextId++, kind: e.id, who: p.id, ...from, vx: d.x * e.throw + p.vx * 0.35, vy: d.y * e.throw + e.lift, vz: d.z * e.throw + p.vz * 0.35, age: cooked, stuck: -1, yaw: a.yaw, pitch: a.pitch, tick: 0 }); this.events.push({ type: 'toss', who: p.id, kind: e.id });
+    this.things.push(t); this.events.push({ type: 'toss', who: p.id, kind: e.id });
+  }
+  private throwStart(p: Player, id: number): Thing {
+    const e = equipOf(p.kit.equipment);
+    const a = aimOf(p), d = forwardOf(a.yaw, a.pitch), eye = eyeOf(p), c = Math.cos(a.yaw), s = Math.sin(a.yaw), cooked = e.id === 'frag' ? p.ready : 0;
+    let from = { x: eye.x + d.x * 0.4 - c * 0.12, y: eye.y + d.y * 0.4 - 0.02, z: eye.z + d.z * 0.4 + s * 0.12 }; if (!this.space.clear(eye, from)) from = { ...eye };
+    return { id, kind: e.id, who: p.id, ...from, vx: d.x * e.throw + p.vx * 0.35, vy: d.y * e.throw + e.lift, vz: d.z * e.throw + p.vz * 0.35, age: cooked, stuck: -1, yaw: a.yaw, pitch: a.pitch, tick: 0 };
+  }
+  private flyEquipment(t: Thing, by?: Player) {
+    t.vy -= equipOf(t.kind).gravity * TICK; if (by) this.tech.deflect(t, by); const sticks = t.kind !== 'frag' && t.kind !== 'flash' && t.kind !== 'smoke'; if (t.kind === 'smoke' && t.tick > 0) t.tick += TICK;
+    this.fly(t, 1.42, 0.62, (speed, n, d) => {
+      if (by && speed > 1.5) this.events.push({ type: 'land', kind: t.kind, at: { x: t.x, y: t.y, z: t.z }, speed }); if (!sticks) { if (n.y > 0.6 && !t.tick) t.tick = TICK; return false; }
+      if (t.kind === 'tknife') { t.yaw = Math.atan2(-d.x, -d.z); t.pitch = Math.asin(clampOne(d.y)); t.stuck = 0; return true; }
+      // everything else has to end up on a floor: off a wall it drops straight down
+      if (n.y < 0.6) { t.vx *= 0.05; t.vz *= 0.05; return false; } t.stuck = 0; return true;
+    });
+    const low = this.space.ground(t.x, t.z) + 0.05; if (t.y < low) { t.y = low; if (sticks) t.stuck = Math.max(0, t.stuck); else { t.vy = Math.abs(t.vy) * 0.3; t.tick ||= TICK; } }
+  }
+  private smokeFloor(t: Thing) {
+    if (t.tick < FX.smoke.fuse) return null;
+    const y = this.space.floor(t.x, t.y, t.z, 0.05, 0.05) + 0.05;
+    return t.y - y <= 0.6 || t.age >= 8 ? y : null;
+  }
+  /** Release now, against the current terrain. Player interventions still happen on the host. */
+  throwPath(p: Player): Vec3[] {
+    const t = this.throwStart(p, 0), points: Vec3[] = [], point = () => ({ x: t.x, y: t.y, z: t.z });
+    const fuse = t.kind === 'frag' ? FX.frag.fuse : t.kind === 'flash' ? FX.flash.fuse : Infinity;
+    if (t.kind === 'frag') {
+      t.age = Math.max(0.12, t.age + TICK);
+      if (t.age >= fuse) { const eye = eyeOf(p); return [{ ...eye, y: eye.y - 0.3 }]; }
+    }
+    points.push(point());
+    for (let i = 1; i <= 10 / TICK; i++) {
+      const x = t.x, z = t.z; t.age += TICK; this.flyEquipment(t);
+      if (t.age >= fuse) { points.push({ x, y: t.y + (t.kind === 'frag' ? 0.12 : 0.1), z }); break; }
+      const floor = t.kind === 'smoke' ? this.smokeFloor(t) : null;
+      if (floor !== null) t.y = floor;
+      if (t.stuck >= 0 || floor !== null) { points.push(point()); break; }
+      if (i % 3 === 0) points.push(point());
+    }
+    return points;
   }
   private runThings() {
     this.things = this.things.filter((t) => {
       const by = this.get(t.who); if (!by) return false; t.age += TICK; const at = { x: t.x, y: t.y, z: t.z }, foe = (q: Player) => q.alive && q !== by && q.team !== by.team, near = (q: Player, r: number) => Math.hypot(q.x - t.x, q.z - t.z) < r && t.y > q.y - 0.4 && t.y < q.y + q.height + 0.2;
       if (t.stuck < 0) {
-        this.implants.bat(t, by); t.vy -= equipOf(t.kind).gravity * TICK; this.tech.deflect(t, by); const sticks = t.kind !== 'frag' && t.kind !== 'flash' && t.kind !== 'smoke'; if (t.kind === 'smoke' && t.tick > 0) t.tick += TICK;
-        this.fly(t, 1.42, 0.62, (speed, n, d) => {
-          if (speed > 1.5) this.events.push({ type: 'land', kind: t.kind, at: { x: t.x, y: t.y, z: t.z }, speed }); if (!sticks) { if (n.y > 0.6 && !t.tick) t.tick = TICK; return false; }
-          if (t.kind === 'tknife') { t.yaw = Math.atan2(-d.x, -d.z); t.pitch = Math.asin(clampOne(d.y)); t.stuck = 0; return true; }
-          // everything else has to end up on a floor: off a wall it drops straight down
-          if (n.y < 0.6) { t.vx *= 0.05; t.vz *= 0.05; return false; } t.stuck = 0; return true;
-        });
-        const low = this.space.ground(t.x, t.z) + 0.05; if (t.y < low) { t.y = low; if (sticks) t.stuck = Math.max(0, t.stuck); else { t.vy = Math.abs(t.vy) * 0.3; t.tick ||= TICK; } }
+        this.implants.bat(t, by); this.flyEquipment(t, by);
         if (t.kind === 'tknife') {
           const q = this.players.find((q) => foe(q) && Math.hypot(q.x - t.x, q.z - t.z) < 0.46 && t.y > q.y && t.y < q.y + q.height + 0.05), sp = Math.hypot(t.vx, t.vz) || 1; if (q && t.stuck < 0 && sp > 4) { this.damage(q, by, 1000, false, { x: t.vx / sp, y: 0.2, z: t.vz / sp }, at, Math.hypot(by.x - q.x, by.z - q.z), 'Throwing knife'); if (q.protection <= 0) { t.vx = t.vz = 0; } }
           const i = this.targets.findIndex((g) => g.down <= 0 && Math.hypot(g.x - t.x, g.z - t.z) < 0.4 && t.y > g.y && t.y < g.y + 1.8); if (i >= 0 && t.stuck < 0) { this.dent(i, by, 1000, false, 0); t.vx *= -0.1; t.vz *= -0.1; }
@@ -352,7 +384,7 @@ export class Match {
         case 'frag': if (t.age < FX.frag.fuse) return true; this.explode({ ...at, y: t.y + 0.12 }, by, { ...FX.frag, self: 1, name: 'Frag' }); return false;
         case 'flash': if (t.age < FX.flash.fuse) return true; this.dazzle({ ...at, y: t.y + 0.1 }, by); return false;
         case 'smoke': {
-          const S = FX.smoke; if (t.stuck >= 0) return t.stuck < S.time + S.fade; const y = this.space.floor(t.x, t.y, t.z, 0.05, 0.05) + 0.05; if (t.tick < S.fuse || (t.y - y > 0.6 && t.age < 8)) return true;
+          const S = FX.smoke; if (t.stuck >= 0) return t.stuck < S.time + S.fade; const y = this.smokeFloor(t); if (y === null) return true;
           t.y = y; t.vx = t.vy = t.vz = 0; t.stuck = 0; t.pitch = 0; const up = this.things.filter((q) => q.kind === 'smoke' && q !== t && q.stuck >= 0 && q.stuck < S.time).sort((a, b) => b.stuck - a.stuck); for (const q of up.slice(0, Math.max(0, up.length - S.clouds + 1))) q.stuck = S.time; this.events.push({ type: 'smoke', at: { x: t.x, y: t.y, z: t.z } }); return true;
         }
         case 'tknife': {

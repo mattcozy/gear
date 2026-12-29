@@ -2,11 +2,10 @@
 import { Match, hitPlayer, type GameEvent, type MatchFacts, type Rules, type Thing } from '../sim/match';
 import type { GameMap } from '../sim/maps';
 import { wrap } from '../sim/solid';
-import { eyeOf, forwardOf, has, jolt, spreadOf, makePlayer, stepParts, type Command, type Player } from '../sim/player';
+import { eyeOf, forwardOf, jolt, spreadOf, makePlayer, stepParts, type Command, type Player } from '../sim/player';
 import { WEAPONS } from '../sim/weapons';
 import { GX, AUG, PX, gearOf, type EquipId, type Kit } from '../sim/kit';
 import { bodyOf, standFoams } from '../sim/gear2';
-import { settled } from '../sim/augments';
 import { RUNGS, rung } from '../sim/ladder';
 import { STAGES, WHYS, type Lockout } from '../sim/lockout';
 import { MOVE } from '../sim/tuning';
@@ -119,7 +118,7 @@ export class NetClient {
     const m = this.match, along = b ? Math.max(0, Math.min(1, (this.view - a.tick) / (b.tick - a.tick))) : 0;
     for (const q of m.players) {
       if (q === this.me) continue; const A = a.poses.get(q.id), B = b?.poses.get(q.id), drawn = { x: q.x, y: q.y, z: q.z }, stood = q.alive; if (!A) { q.alive = false; continue; } const same = B && B.life === A.life && A.flags & F.alive, k = same ? along : 0, T = same ? B : A, dt = same ? (b.tick - a.tick) / 60 : 1;
-      this.wear(q, A.kit); q.vx = (T.x - A.x) / dt; q.vy = (T.y - A.y) / dt; q.vz = (T.z - A.z) / dt; q.x = A.x + (T.x - A.x) * k; q.y = A.y + (T.y - A.y) * k; q.z = A.z + (T.z - A.z) * k; q.yaw = A.yaw + wrap(T.yaw - A.yaw) * k; q.pitch = A.pitch + (T.pitch - A.pitch) * k; q.height = A.height + (T.height - A.height) * k; this.dress(q, A.flags); this.guess(q, A, S[i - 1]?.poses.get(q.id), ahead, i ? a.tick - S[i - 1].tick : 1, drawn, stood); /* Hibernate shows in how they lie, so nobody has to send it */ q.calm = has(q, 'hibernate') && settled(q) ? q.calm + Math.max(0, this.view - had) / 60 : 0; gearIn(q, A.gear, q.active > 0); /* only the cable is drawn from it: where they are comes in their packets */ if (q.kit.gear === 'winch') { const hook = this.bites.get(q.id); q.reel = q.active > 0 && A.gear[0] && hook ? { path: [], at: [0], gone: 0, speed: 0, hook } : null; }
+      this.wear(q, A.kit); q.vx = (T.x - A.x) / dt; q.vy = (T.y - A.y) / dt; q.vz = (T.z - A.z) / dt; q.x = A.x + (T.x - A.x) * k; q.y = A.y + (T.y - A.y) * k; q.z = A.z + (T.z - A.z) * k; q.yaw = A.yaw + wrap(T.yaw - A.yaw) * k; q.pitch = A.pitch + (T.pitch - A.pitch) * k; q.height = A.height + (T.height - A.height) * k; this.dress(q, A.flags); this.guess(q, A, S[i - 1]?.poses.get(q.id), ahead, i ? a.tick - S[i - 1].tick : 1, drawn, stood); q.calm = A.cold ? AUG.hibernate.still : 0; gearIn(q, A.gear, q.active > 0); /* only the cable is drawn from it: where they are comes in their packets */ if (q.kit.gear === 'winch') { const hook = this.bites.get(q.id); q.reel = q.active > 0 && A.gear[0] && hook ? { path: [], at: [0], gone: 0, speed: 0, hook } : null; }
     }
     const seen = (i: Item) => { let s = this.seen.get(i.id); if (!s) this.seen.set(i.id, (s = { first: this.view, stuck: -1 })); return s; }, thing = (i: Item, stuck: number): Thing => ({ id: i.id, kind: i.kind as EquipId, who: i.who, x: i.x, y: i.y, z: i.z, vx: 0, vy: 0, vz: 0, age: (this.view - seen(i).first) / 60, stuck, yaw: ((i.a << 24) >> 24) / 127 * Math.PI, pitch: ((i.b << 24) >> 24) / 127 * Math.PI, tick: 0 });
     const flying = [...a.moving.values()].map((A) => { const B = b?.moving.get(A.id); return B ? { ...A, x: A.x + (B.x - A.x) * along, y: A.y + (B.y - A.y) * along, z: A.z + (B.z - A.z) * along } : A; });

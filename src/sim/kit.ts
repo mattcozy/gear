@@ -24,7 +24,7 @@ export const FX = {
 /* Augments: one implant in the body, one in the hands, one in the head. They work all match and never need a button. Each is strong in one situation and does nothing in the rest: that is the balance. Numbers are here, what each does is where it happens (look for `has(p,`). */
 export type Place = 'Body' | 'Hands' | 'Head';
 export const PLACES: [Place, string][] = [['Body', 'How you move and stay alive'], ['Hands', 'How you fight'], ['Head', 'What you know']];
-export type AugmentId = 'carbon' | 'evasion' | 'tendons' | 'adrenal' | 'mesh' | 'hibernate' | 'bearings' | 'harness' | 'draw' | 'loads' | 'reflex' | 'salvage' | 'tracking' | 'trace' | 'echo' | 'nape' | 'blackbox' | 'machine';
+export type AugmentId = 'carbon' | 'evasion' | 'tendons' | 'adrenal' | 'mesh' | 'hibernate' | 'bearings' | 'harness' | 'draw' | 'loads' | 'reflex' | 'salvage' | 'tracking' | 'trace' | 'echo' | 'nape' | 'blackbox' | 'machine' | 'servo' | 'smartfuse' | 'memory';
 export interface Augment { id: AugmentId; name: string; group: Place; about: string }
 export const AUGMENTS: Augment[] = [
   { id: 'carbon', name: 'Carbon Fiber', group: 'Body', about: 'Sprint never runs out.' },
@@ -33,18 +33,21 @@ export const AUGMENTS: Augment[] = [
   { id: 'adrenal', name: 'Adrenaline', group: 'Body', about: 'The first time you are badly hurt, you run faster for 4 seconds and start healing sooner. Once a life.' },
   { id: 'mesh', name: 'Blast Padding', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
   { id: 'hibernate', name: 'Cold Suit', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
+  { id: 'servo', name: 'Servo Legs', group: 'Body', about: 'Move at normal walking speed while crouched.' },
   { id: 'bearings', name: 'Quick Reload', group: 'Hands', about: 'Reload and swap guns faster.' },
   { id: 'harness', name: 'Tactical Harness', group: 'Hands', about: 'Carry a second piece of equipment.' },
   { id: 'draw', name: 'Quick Draw', group: 'Hands', about: 'Your gun is up at once after a sprint, a climb or a throw.' },
   { id: 'loads', name: 'Piercing Rounds', group: 'Hands', about: 'Bullets go through thin walls, doors and crates at half strength.' },
   { id: 'reflex', name: 'Grenade Deflector', group: 'Hands', about: 'A powered sleeve sees grenades coming and slaps them back the way they came. Needs 10 seconds before it can do it again.' },
   { id: 'salvage', name: 'Resupply', group: 'Hands', about: 'Every second kill gives you back a piece of equipment.' },
+  { id: 'smartfuse', name: 'Smart Fuse', group: 'Hands', about: 'See the predicted landing point and bounce path of your equipment before throwing it.' },
   { id: 'tracking', name: 'Tracking', group: 'Head', about: 'See enemy footprints for 2 seconds. Crouch-walking leaves none.' },
   { id: 'trace', name: 'Shot Tracer', group: 'Head', about: 'Microphones in your helmet work out where shots came from. One that hits or just misses you leaves a line in the air back to the gun.' },
   { id: 'echo', name: 'Radar Decoy', group: 'Head', about: 'Your radio lies for you. When you fire, enemy radar shows you somewhere you aren’t.' },
   { id: 'nape', name: 'Rear Sensor', group: 'Head', about: 'A camera on the back of your neck watches for gun barrels. Feel it when someone outside your view aims at you, and from which side.' },
   { id: 'blackbox', name: 'Radio Tap', group: 'Head', about: 'Walk over someone you killed to read their radio. You see their team on your radar for 3 seconds.' },
   { id: 'machine', name: 'Tech Scanner', group: 'Head', about: 'Pick up the signal every machine gives off. See enemy mines, equipment and machines through walls, up to 30 meters away.' },
+  { id: 'memory', name: 'Signal Memory', group: 'Head', about: 'Your radar remembers enemy positions for four additional seconds after losing their signal.' },
 ];
 export const augOf = (id: string) => AUGMENTS.find((a) => a.id === id);
 /** one to a place, in the order body, hands, head. The first one given for a place wins */
@@ -122,7 +125,7 @@ export const PX = {
 export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: number[] }> = { easy: { knows: ['dot', 'mag', 'gyro'], chance: [0.2] }, normal: { knows: ['dot', 'silencer', 'barrel', 'choke', 'mag', 'gyro', 'feed', 'laser', 'holo', 'brake', 'quick', 'grip'], chance: [0.4, 0.4] } };
 
 /** Augments bots carry: one of each kind, from those that do something for the way they play. Nobody who can't sit still gets Hibernate, and footprints and outlines are for eyes */
-export const BOT_AUGS: Record<'easy' | 'normal', AugmentId[]> = { easy: ['carbon', 'tendons', 'mesh', 'bearings', 'harness', 'salvage', 'echo', 'blackbox'], normal: ['carbon', 'evasion', 'tendons', 'adrenal', 'mesh', 'bearings', 'harness', 'draw', 'reflex', 'salvage', 'trace', 'echo', 'nape', 'blackbox'] };
+export const BOT_AUGS: Record<'easy' | 'normal', AugmentId[]> = { easy: ['servo', 'carbon', 'tendons', 'mesh', 'bearings', 'harness', 'salvage', 'echo', 'blackbox'], normal: ['servo', 'carbon', 'evasion', 'tendons', 'adrenal', 'mesh', 'bearings', 'harness', 'draw', 'reflex', 'salvage', 'trace', 'echo', 'nape', 'blackbox'] };
 
 /* Killstreaks: pick three. What each one does is in streaks.ts. */
 export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';

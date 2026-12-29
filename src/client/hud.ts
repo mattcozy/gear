@@ -1,3 +1,4 @@
+import { BLIP_TIME, canRemember, RadarMemory } from './radar';
 import { RUNGS, TOP } from '../sim/ladder';
 import { stepOf } from './ladderview';
 import { solo } from '../sim/match';
@@ -25,7 +26,7 @@ const add = (cls: string, html = '') => { const e = document.createElement('div'
 /** while you fly, drive or aim something: which, metres up, seconds left, and health or reload from 0 to 1 */
 export interface Seat { kind: StreakId; high: number; left: number; health?: number; reload?: number }
 const SEATS: Partial<Record<StreakId, { fire: string; bar: string }>> = { hellfall: { fire: 'Fire to split', bar: '' }, nest: { fire: 'Fire to shoot. One hit kills', bar: '' }, gunner: { fire: 'Fire to shoot. Rounds explode', bar: 'Heat' }, hotwire: { fire: 'Fire the cannon', bar: 'Health' } };
-interface Blip { x: number; z: number; t: number; far?: boolean }
+interface Blip { x: number; z: number; t: number; far: boolean; remember: boolean }
 
 /** what sits in the middle of each view. A tenth of the short side is 10 units */
 const RETICLE: Record<string, string> = {
@@ -117,7 +118,7 @@ export class Hud {
   /** 0 to 1: opening a care crate */
   crate(k: number) { const q = Math.round(Math.max(0, Math.min(1, k)) * 100) / 100; if (q === this.boxK) return; this.boxK = q; this.box.classList.toggle('on', q > 0); this.box.style.setProperty('--k', String(q)); }
   private fade = add('fade'); private cheap = add('cheap');
-  private map = document.createElement('canvas'); private g = this.map.getContext('2d')!; private plan: HTMLCanvasElement; private blips = new Map<number, Blip>(); private shown = ''; private gap = -1; private noteT = 0;
+  private map = document.createElement('canvas'); private g = this.map.getContext('2d')!; private plan: HTMLCanvasElement; private memory = new RadarMemory(); private blips = new Map<number, Blip>(); private shown = ''; private gap = -1; private noteT = 0;
 
   private white = add('white');
 
@@ -189,8 +190,8 @@ export class Hud {
   private acting = ''; act(a: Act) { if (a === this.acting || !this.btn) return; this.acting = a; const b = this.btn.act, say = { jump: 'Jump', climb: 'Climb', slide: 'Slide', knife: 'Knife', drop: 'Drop', stand: 'Stand', crouch: 'Crouch' }[a]; b.innerHTML = actionIcon(a === 'stand' || a === 'crouch' ? 'jump' : a) + `<em>${say}</em>`; b.setAttribute('aria-label', say); b.dataset.act = a; }
   empty() { for (const e of [this.slots.children[1] as HTMLElement, this.btn?.gear]) { if (!e) continue; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } this.say('GEAR used. It comes back next life.', 1.4); }
   /** someone fired without a silencer: show where they were, then let it fade */
-  ping(p: Player, now: number, far = false) { this.blips.set(p.id, { x: p.x, z: p.z, t: now, far }); }
-  reset(team: number, rules: Rules) { this.newMatch = true; this.worth(rules.mode === 'lockout' ? LOCK.pay : rules.mode === 'ladder' ? LADDER.pay : 1); this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = solo(rules.mode); this.score.style.display = this.tdm && rules.mode !== 'lockout' && rules.mode !== 'ladder' ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
+  ping(id: number, at: { x: number; z: number }, now: number, far: boolean, remember: boolean) { this.blips.set(id, { x: at.x, z: at.z, t: now, far, remember }); this.memory.contacts.delete(id); }
+  reset(team: number, rules: Rules) { this.newMatch = true; this.worth(rules.mode === 'lockout' ? LOCK.pay : rules.mode === 'ladder' ? LADDER.pay : 1); this.clearMedals(); this.gearText = this.runText = ''; this.lived = false; this.hush(); this.knifeT = 0; this.blips.clear(); this.memory.contacts.clear(); this.feed.replaceChildren(); this.team = team; this.tdm = rules.mode !== 'practice'; this.ffa = solo(rules.mode); this.score.style.display = this.tdm && rules.mode !== 'lockout' && rules.mode !== 'ladder' ? '' : 'none'; this.final.className = 'abs final'; this.table.className = 'abs table'; this.boardOn = false; this.timer.textContent = ''; this.counted = 0; this.noteT = 0; this.note.textContent = ''; this.shown = this.scoreText = ''; this.tags.forEach((t) => { t.style.opacity = '0'; }); }
   scope(on: boolean, gun = '') { this.lens.classList.toggle('on', on); if (on && this.lens.dataset.gun !== gun) this.lens.dataset.gun = gun; }
   count(n: number) { if (n === this.counted) return; this.counted = n; this.timer.textContent = n > 0 ? String(n) : ''; if (n > 0 && n < 4) sound.tick(); }
   result(t: string, m: Match, me: Player) { this.say('', 0); this.clearMedals(); this.fade.style.opacity = '0'; this.final.children[0].textContent = t; this.final.children[1].textContent = m.ladder ? `Step ${stepOf(m.scores[me.team])} of ${m.rules.limit}` : `${m.scores[me.team]} to ${this.rival(m)}`; this.final.className = 'abs final on ' + t.toLowerCase(); setTimeout(() => { if (this.final.classList.contains('on')) { this.fill(m, me); this.table.className = 'abs table on low'; } }, 1500); }
@@ -243,10 +244,20 @@ export class Hud {
     const g = this.g, k = (px / 34), P = this.plan; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.fillStyle = '#14181ab8'; g.fillRect(0, 0, px, px); g.save(); g.translate(px / 2, px * 0.56); g.rotate(yaw); g.scale(k, k); g.translate(-x, -z); g.globalAlpha = 0.9; g.drawImage(P, -this.gm.halfX - 2, -this.gm.halfZ - 2, this.gm.halfX * 2 + 4, this.gm.halfZ * 2 + 4); g.globalAlpha = 1;
     const dot = (X: number, Z: number, c: string, a: number, r = 0.85) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(X, Z, r, 0, 7); g.fill(); g.globalAlpha = 1; };
     for (const p of match.players) if (p !== me && p.alive && p.team === me.team) dot(p.x, p.z, '#6fb9d6', 1);
-    for (const [id, b] of this.blips) { const a = 1 - (match.time - b.t) / 1.6; if (a <= 0) { this.blips.delete(id); continue; } 
+    const remember = canRemember(match, me);
+    if (!remember && this.memory.contacts.size) this.memory.contacts.clear();
+    for (const [id, b] of this.blips) { const a = 1 - (match.time - b.t) / BLIP_TIME; if (a <= 0) { this.blips.delete(id); continue; }
       // a satellite sees past the edge of the radar: those further off sit on its rim
       let X = b.x, Z = b.z, r = 1.05; if (b.far) { const c = Math.cos(yaw), s = Math.sin(yaw), u = (X - x) * c - (Z - z) * s, v = (X - x) * s + (Z - z) * c, q = Math.min(1, 16 / Math.abs(u || 1e-6), (v < 0 ? 18 : 14) / Math.abs(v || 1e-6)); if (q < 1) { X = x + (u * c + v * s) * q; Z = z + (-u * s + v * c) * q; r = 0.8; } }
+      if (!remember) b.remember = false;
+      if (b.remember) {
+        const dx = X - x, dz = Z - z, u = dx * Math.cos(yaw) - dz * Math.sin(yaw), v = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        if (Math.abs(u) <= 17 && v >= -34 * 0.56 && v <= 34 * 0.44) this.memory.seen(id, X, Z, b.t);
+      }
       dot(X, Z, '#ff5a2e', Math.min(1, a * 1.6), r); }
+    this.memory.draw(match.time, (b, alpha) => {
+      g.globalAlpha = alpha; g.lineWidth = 0.35; g.strokeStyle = '#ffad78'; g.beginPath(); g.arc(b.x, b.z, 1.1, 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1;
+    });
     this.onRadar?.(g, match, me, x, z, yaw); g.restore(); g.save(); g.translate(px / 2, px * 0.56); g.scale(k, k); g.fillStyle = '#f4f2ea'; g.beginPath(); g.moveTo(0, -1.35); g.lineTo(0.95, 1.05); g.lineTo(0, 0.5); g.lineTo(-0.95, 1.05); g.fill(); g.restore();
   }
 }
