@@ -4,17 +4,18 @@ import { tap } from './parts';
 import { camoPicture } from '../art/guns.js';
 import { skinColours } from '../art/skins';
 import { OPERATORS, operatorOf, type OperatorId } from '../art/operators';
-import { ITEMS, NAMES, SKINS, TIERS, TOKENS, canOpen, itemOf, missing, odds, opened, type Item } from '../sim/cases';
+import { ITEMS, MELEE, NAMES, SCENES, SKINS, TIERS, TOKENS, canOpen, itemOf, missing, odds, opened, type Item, type Kind } from '../sim/cases';
+import { PICS } from './pics';
 import { isDrop, type Camo } from '../sim/weapons';
 import { openCase, progress, tokens } from '../client/progress';
 import { backUp } from '../client/backup';
-import { profile, saveProfile, skinOn, tintOn, CUSTOM } from '../client/profile';
+import { meleeOn, profile, saveProfile, sceneOn, skinOn, tintOn, CUSTOM } from '../client/profile';
 import { paintName } from '../client/tint';
 import { sound, unlock } from '../client/audio';
 
 const n = (v: number) => v.toLocaleString('en-US');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const KIND = { skin: 'Operator skin', camo: 'Camo, every gun', name: 'Name colour' } as const;
+const KIND: Record<Kind, string> = { skin: 'Operator skin', camo: 'Camo, every gun', name: 'Name colour', melee: 'Melee weapon', scene: 'Menu background' };
 const owns = (id: string) => progress().got.includes(id);
 
 /* ---------- pictures: drawn here, nothing to download ---------- */
@@ -28,14 +29,23 @@ function bust(op: string, k: number) {
     : p === 6 ? `<path d="M18 92v-8h8l4-6M82 92v-8h-8l-4-6M40 80h20" fill="none" stroke="${l}" stroke-width="1.6"/>` : p === 7 ? `<path d="M22 98 30 70M78 98 70 70M50 98V74" stroke="${l}" stroke-width="2" opacity=".85"/>` : '';
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 100c2-20 10-30 28-34h28c18 4 26 14 28 34z" fill="${c.cloth}"/>${marks}<path d="M35 70h30l-4 30H39z" fill="${c.plate}"/><path d="M33 46c0-14 7-24 17-24s17 10 17 24c0 9-6 18-17 18s-17-9-17-18z" fill="${c.cloth}"/><path d="M36 44c0-6 6-8 14-8s14 2 14 8v4H36z" fill="${c.plate}"/><rect x="37" y="45" width="26" height="6" rx="2.5" fill="${l}" style="filter:drop-shadow(0 0 3px ${l})"/><path d="M42 58h16" stroke="${b}" stroke-width="3"/></svg>`;
 }
+/** a melee weapon's outline, drawn flat */
+const BLADES: Record<string, string> = {
+  karambit: '<path d="M44 74c-4-14 2-30 16-40 8-6 18-8 22-6-10 2-18 8-22 16-4 8-4 18 0 26z" fill="#c3cad0"/><rect x="38" y="72" width="12" height="16" rx="3" fill="#25292c"/><circle cx="44" cy="94" r="6" fill="none" stroke="#c3cad0" stroke-width="3"/>',
+  katana: '<path d="M24 78 84 14c2 0 3 1 3 3L30 82z" fill="#d4dade"/><circle cx="27" cy="80" r="6" fill="#1d2022"/><path d="M12 96 26 82" stroke="#2c3136" stroke-width="7" stroke-linecap="round"/>',
+  pickaxe: '<path d="M30 92 66 30" stroke="#7a5432" stroke-width="7" stroke-linecap="round"/><path d="M40 20c14 2 30 10 40 24-12-8-26-12-40-12zM66 30" fill="#b9c0c5"/><path d="M62 26c-10-6-24-10-36-8 12-6 30-4 40 4z" fill="#b9c0c5"/>',
+  mace: '<path d="M30 92 58 40" stroke="#25292c" stroke-width="7" stroke-linecap="round"/><circle cx="62" cy="34" r="14" fill="#a9b0b5"/><path d="M62 14v8M62 46v8M42 34h8M74 34h8M48 20l6 6M76 48l-6-6M76 20l-6 6M48 48l6-6" stroke="#e2e7ea" stroke-width="5" stroke-linecap="round"/>',
+  knuckles: '<g fill="none" stroke="#d4ac52" stroke-width="5"><circle cx="30" cy="44" r="9"/><circle cx="48" cy="40" r="9"/><circle cx="66" cy="40" r="9"/><circle cx="84" cy="44" r="9"/></g><path d="M24 58c20 14 46 14 66 0l-4 14c-18 10-40 10-58 0z" fill="#d4ac52"/>',
+  steak: '<path d="M22 80 74 24c4 0 6 3 4 7L34 84z" fill="#c9cfd3"/><path d="M26 76l3 1 1-4 3 1 1-4 3 1 1-4 3 1 1-4 3 1 1-4 3 1 1-4 3 1" fill="none" stroke="#8a9196" stroke-width="1.5"/><path d="M10 94 26 80" stroke="#4a2a18" stroke-width="9" stroke-linecap="round"/>',
+};
 /** one thing from a case, as a card: its picture, its name, and how rare it is along the bottom */
 export function cardOf(it: Item, locked = false) {
-  const art = h('div', { class: 'art' }); if (it.kind === 'camo') art.style.backgroundImage = `url(${camoPic(it.id.slice(5))})`; else if (it.kind === 'skin') art.innerHTML = bust(it.op!, it.n!); else { const t = h('b', { class: 'nm' }, profile.name); paintName(t, it.id.slice(5)); art.append(t); }
+  const art = h('div', { class: 'art' }); const key = it.id.slice(it.id.indexOf(':') + 1); if (it.kind === 'camo') art.style.backgroundImage = `url(${camoPic(key)})`; else if (it.kind === 'scene') art.style.backgroundImage = `url(${PICS[key]})`; else if (it.kind === 'melee') art.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${BLADES[key] ?? ''}</svg>`; else if (it.kind === 'skin') art.innerHTML = bust(it.op!, it.n!); else { const t = h('b', { class: 'nm' }, profile.name); paintName(t, it.id.slice(5)); art.append(t); }
   return h('div', { class: `case-card t${it.tier}${locked ? ' locked' : ''}`, style: `--tier:${TIERS[it.tier].hue}` }, art, h('b', {}, it.name), h('small', {}, it.kind === 'skin' ? operatorOf(it.op).name : KIND[it.kind]));
 }
 
 /* ---------- the tab ---------- */
-let show: 'skin' | 'camo' | 'name' = 'skin';
+let show: Kind = 'skin';
 /** what the Cases tab shows. `draw` paints the whole menu again */
 export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLElement[] } {
   const s = progress(), have = tokens(), ready = canOpen(s), all = ITEMS.length, found = all - missing(s).length, p = odds(s);
@@ -46,10 +56,10 @@ export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLEl
     h('button', { class: 'go', 'data-first': true, 'data-k': 'open case', disabled: !ready, onclick: tap(() => openSequence(draw)) }, h('span', {}, ready ? 'Open a GEAR Case' : 'Not enough tokens yet'), h('small', {}, `${n(TOKENS.price)} tokens`)),
     h('div', { class: 'odds', 'aria-label': 'What the next case can hold' }, ...TIERS.map((t, i) => (p[i] > 0 ? h('span', { style: `--tier:${t.hue}` }, h('i', {}), `${t.name} ${p[i] < 0.01 ? '<1' : Math.round(p[i] * 100)}%`) : null))),
     h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`))];
-  const tabsEl = h('div', { class: 'tabs', role: 'tablist' }, ...(['skin', 'camo', 'name'] as const).map((k) => h('button', { role: 'tab', class: k === show ? 'on' : '', 'aria-selected': String(k === show), 'data-k': 'tab ' + k, onclick: tap(() => { show = k; draw(); }) }, k === 'skin' ? 'Skins' : k === 'camo' ? 'Camos' : 'Names')));
+  const tabsEl = h('div', { class: 'tabs', role: 'tablist' }, ...(['skin', 'camo', 'name', 'melee', 'scene'] as const).map((k) => h('button', { role: 'tab', class: k === show ? 'on' : '', 'aria-selected': String(k === show), 'data-k': 'tab ' + k, onclick: tap(() => { show = k; draw(); }) }, { skin: 'Skins', camo: 'Camos', name: 'Names', melee: 'Melee', scene: 'Scenes' }[k])));
   const list = ITEMS.filter((i) => i.kind === show), grid = (items: Item[]) => h('div', { class: 'case-grid' }, ...items.map((i) => cardOf(i, !owns(i.id))));
   const body = show === 'skin' ? OPERATORS.map((o) => h('div', { class: 'case-group' }, h('h3', {}, o.name, h('small', {}, `${list.filter((i) => i.op === o.id && owns(i.id)).length} of ${SKINS[o.id].length}`)), grid(list.filter((i) => i.op === o.id)))) : [grid(list)];
-  return { left, right: [h('div', { class: 'case-shelf' }, tabsEl, h('p', { class: 'help' }, show === 'skin' ? 'Wear them from the Operator tab.' : show === 'camo' ? 'Each one works on every gun. Pick them in Loadouts.' : 'Shown on your name in menus and in matches. Pick one on the Operator tab.'), ...body)] };
+  return { left, right: [h('div', { class: 'case-shelf' }, tabsEl, h('p', { class: 'help' }, show === 'skin' ? 'Wear them from the Operator tab.' : show === 'camo' ? 'Each one works on every gun. Pick them in Loadouts.' : show === 'melee' ? 'Looks only: every one is the knife underneath. Pick one on the Operator tab.' : show === 'scene' ? 'A map behind your operator in the menus. Pick one on the Operator tab.' : 'Shown on your name in menus and in matches. Pick one on the Operator tab.'), ...body)] };
 }
 
 /* ---------- opening one: built to make you wait for it ---------- */
@@ -96,9 +106,9 @@ export function openSequence(draw: () => void) {
   function finish() { if (over) return; cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = []; land(); }
   function land() {
     if (over) return; over = true; sound.caseWon(it.tier); box.className = `modal case-open won t${it.tier}`; box.style.setProperty('--tier', TIERS[it.tier].hue);
-    const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = canOpen(progress());
-    const put = () => { if (it.kind === 'skin') { profile.operator = it.op as OperatorId; profile.skins[it.op as OperatorId] = it.n; } else if (it.kind === 'name') profile.tint = it.id.slice(5); else if (isDrop(it.id.slice(5))) profile.loadouts[profile.active].camo1 = it.id.slice(5) as Camo; saveProfile(); onWear(); };
-    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : 'A colour for your name, in menus and in matches'));
+    const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' || it.kind === 'scene' || it.kind === 'melee' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = canOpen(progress());
+    const put = () => { if (it.kind === 'skin') { profile.operator = it.op as OperatorId; profile.skins[it.op as OperatorId] = it.n; } else if (it.kind === 'name') profile.tint = it.id.slice(5); else if (it.kind === 'melee') profile.melee = it.id.slice(6); else if (it.kind === 'scene') profile.scene = it.id.slice(6); else if (isDrop(it.id.slice(5))) profile.loadouts[profile.active].camo1 = it.id.slice(5) as Camo; saveProfile(); onWear(); };
+    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A colour for your name, in menus and in matches'));
     const foot = h('div', { class: 'case-foot' }, wear && !dup ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: dup ? 'go' : 'plain', 'data-first': dup, 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw); }) }, 'Open another') : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !(wear && !dup) && !again, onclick: tap(close) }, 'Done'));
     reel.after(shown); box.querySelector('.case-foot')!.replaceWith(foot); title.textContent = title.dataset.t = dup ? 'Duplicate' : 'New'; (foot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
@@ -108,7 +118,7 @@ let onWear = () => {}; export const whenWorn = (f: () => void) => { onWear = f; 
 
 /* ---------- the Operator tab: skins and name colour ---------- */
 export function dressing(op: OperatorId, draw: () => void): HTMLElement[] {
-  const on = skinOn(op), tint = tintOn(), skins = ITEMS.filter((i) => i.kind === 'skin' && i.op === op);
+  const on = skinOn(op), tint = tintOn(), melee = meleeOn(), scene = sceneOn(), skins = ITEMS.filter((i) => i.kind === 'skin' && i.op === op);
   const pick = (k: string, active: boolean, have: boolean, label: string, kids: (HTMLElement | null)[], f: () => void, tier = -1) => h('button', { class: 'look' + (active ? ' on' : '') + (have ? '' : ' locked'), disabled: !have, 'aria-pressed': String(active), 'data-k': k, 'aria-label': label + (have ? '' : ', from GEAR Cases'), style: tier >= 0 ? `--tier:${TIERS[tier].hue}` : '', onclick: tap(() => { f(); saveProfile(); onWear(); draw(); }) }, ...kids);
   const art = (i: Item) => { const a = h('i', { class: 'art' }); a.innerHTML = bust(op, i.n!); return a; };
   const issue = h('i', { class: 'art issue' }, 'Issue');
@@ -116,5 +126,9 @@ export function dressing(op: OperatorId, draw: () => void): HTMLElement[] {
     h('h3', {}, 'Skin', h('small', {}, `${skins.filter((i) => owns(i.id)).length} of ${skins.length} from GEAR Cases`)),
     h('div', { class: 'looks' }, pick('skin 0', !on, true, 'As issued', [issue, h('span', {}, 'Issue')], () => { profile.skins[op] = 0; }), ...skins.map((i) => pick('skin ' + i.n, on === i.n, owns(i.id), i.name, [art(i), h('span', {}, i.name)], () => { profile.skins[op] = i.n; }, i.tier))),
     h('h3', {}, 'Name colour', h('small', {}, 'Menus and matches')),
-    h('div', { class: 'looks names' }, pick('name none', !tint, true, 'Plain', [h('b', {}, 'Aa'), h('span', {}, 'Plain')], () => { profile.tint = ''; }), ...NAMES.map(([k, name, , tier]) => { const b = h('b', {}, 'Aa'); paintName(b, k); return pick('name ' + k, tint === k, owns('name:' + k), name, [b, h('span', {}, name)], () => { profile.tint = k; }, tier); })))];
+    h('div', { class: 'looks names' }, pick('name none', !tint, true, 'Plain', [h('b', {}, 'Aa'), h('span', {}, 'Plain')], () => { profile.tint = ''; }), ...NAMES.map(([k, name, , tier]) => { const b = h('b', {}, 'Aa'); paintName(b, k); return pick('name ' + k, tint === k, owns('name:' + k), name, [b, h('span', {}, name)], () => { profile.tint = k; }, tier); })),
+    h('h3', {}, 'Melee', h('small', {}, 'Looks only, same as the knife')),
+    h('div', { class: 'looks' }, pick('melee none', !melee, true, 'Knife', [h('i', { class: 'art issue' }, 'Knife'), h('span', {}, 'Knife')], () => { profile.melee = ''; }), ...MELEE.map(([k, name, tier]) => { const a = h('i', { class: 'art' }); a.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${BLADES[k]}</svg>`; return pick('melee ' + k, melee === k, owns('melee:' + k), name, [a, h('span', {}, name)], () => { profile.melee = k; }, tier); })),
+    h('h3', {}, 'Background', h('small', {}, 'Behind you in the menus')),
+    h('div', { class: 'looks' }, pick('scene none', !scene, true, 'Rooftop', [h('i', { class: 'art issue' }, 'Rooftop'), h('span', {}, 'Rooftop')], () => { profile.scene = ''; }), ...SCENES.map(([k, name, tier]) => pick('scene ' + k, scene === k, owns('scene:' + k), name, [h('i', { class: 'art', style: `background:url(${PICS[k]}) center / cover` }), h('span', {}, name)], () => { profile.scene = k; }, tier))))];
 }

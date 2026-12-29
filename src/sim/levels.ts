@@ -17,7 +17,7 @@ export const worth = (s: Summary, easy = false) => Math.max(0, Math.round((s.poi
 export const recordWorth = (r: { kills: number; matches: number }) => r.kills * 100 + r.matches * 500;
 
 /* ---------- the save. Only facts: level and unlocks are always worked out from the points ---------- */
-export const VERSION = 3;
+export const VERSION = 4;
 export interface Entry { p: number; g: Record<string, number> }
 export interface Save { v: number; seq: number; /** one entry per device. Each device only ever adds to its own, so merging can't lose or double anything */ by: Record<string, Entry>; prestige: number; /** 'gun:camo' */ picks: string[]; /** camos already on a loadout before levels existed */ kept: string[];
   /** GEAR Cases opened, one count per device like `by`, so two devices opening at once never undo each other */ cases: Record<string, number>; /** what came out of them: 'skin:vesper-3', 'camo:ember', 'name:amber' */ got: string[];
@@ -28,7 +28,7 @@ export const total = (s: Save) => Object.values(s.by).reduce((a, e) => a + e.p, 
 const whole = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
 const obj = (v: unknown) => (typeof v === 'object' && v && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const pairs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}:[a-z0-9-]{1,20}$/.test(x)))].sort().slice(0, 600) : []);
-const things = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(skin|camo|name):[a-z0-9-]{1,24}$/.test(x)))].sort().slice(0, 1000) : []);
+const things = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(skin|camo|name|melee|scene):[a-z0-9-]{1,24}$/.test(x)))].sort().slice(0, 1000) : []);
 /** the token reset: every device's points and cases as they are now */
 export const cutoff = (s: { by?: Record<string, { p?: unknown }>; cases?: Record<string, unknown> }) => { const out: Record<string, { p: number; c: number }> = {}; for (const k of new Set([...Object.keys(obj(s.by)), ...Object.keys(obj(s.cases))])) out[k] = { p: whole(obj(obj(s.by)[k]).p, 1e9), c: whole(obj(s.cases)[k], 1e7) }; return out; };
 /** keep what makes sense, drop the rest. A save from before the token reset gets its starting line drawn now */
@@ -55,6 +55,8 @@ export const STEPS: Record<number, (s: any) => any> = {
   1: (s) => ({ ...s, cases: {}, got: [] }),
   /* Crypto Tokens start again from 2,500: what was played before this counts for levels, not tokens */
   2: (s) => ({ ...s, since: cutoff(s), dupes: {} }),
+  /* melee weapons and menu backgrounds can come out of cases: nothing to change, but older versions must not tidy them away */
+  3: (s) => s,
 };
 export function upgrade(raw: any, steps = STEPS, to = VERSION): any | null { let s = raw; if (!Number.isInteger(s?.v) || s.v < 1) return null; while (s.v < to) { const f = steps[s.v]; if (!f) return null; s = { ...f(s), v: s.v + 1 }; } return s; }
 

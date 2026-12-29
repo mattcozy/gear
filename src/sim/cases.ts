@@ -32,13 +32,19 @@ export const NAMES: [string, string, string, number][] = [
   ['prism', 'Prism', '#f5ad3e', 4],
 ];
 export const nameOf = (id: string) => NAMES.find(([k]) => k === id);
+/** melee weapons: looks only, every one is the knife underneath */
+export const MELEE: [string, string, number][] = [['karambit', 'Karambit', 4], ['katana', 'Katana', 4], ['pickaxe', 'Pickaxe', 3], ['mace', 'Mace', 3], ['knuckles', 'Brass Knuckles', 3], ['steak', 'Steak Knife', 3]];
+/** menu backgrounds: a map behind your operator in place of the rainy roof */
+export const SCENES: [string, string, number][] = [['dockyard', 'Dockyard Grid', 3], ['stack', 'The Stack', 3], ['baths', 'The Baths', 3], ['store', 'Bargain Morty’s', 3], ['office', '9 to 5', 3], ['mayday', 'Mayday Raceway', 3], ['rise', 'Rise', 3], ['mujin', 'Mujin Auto-Rail', 3], ['junction', 'Junction', 4], ['lastcall', 'Last Call', 4]];
 
-export type Kind = 'skin' | 'camo' | 'name';
+export type Kind = 'skin' | 'camo' | 'name' | 'melee' | 'scene';
 export interface Item { id: string; kind: Kind; name: string; tier: number; /** skins: whose, and which of the ten */ op?: string; n?: number }
 export const ITEMS: Item[] = [
   ...Object.entries(SKINS).flatMap(([op, list]) => list.map((name, i): Item => ({ id: `skin:${op}-${i + 1}`, kind: 'skin', name, tier: SKIN_TIER[i], op, n: i + 1 }))),
   ...DROPS.map(([c, name, tier]): Item => ({ id: 'camo:' + c, kind: 'camo', name, tier })),
   ...NAMES.map(([k, name, , tier]): Item => ({ id: 'name:' + k, kind: 'name', name, tier })),
+  ...MELEE.map(([k, name, tier]): Item => ({ id: 'melee:' + k, kind: 'melee', name, tier })),
+  ...SCENES.map(([k, name, tier]): Item => ({ id: 'scene:' + k, kind: 'scene', name, tier })),
 ];
 export const itemOf = (id: string) => ITEMS.find((i) => i.id === id);
 

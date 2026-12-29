@@ -17,6 +17,7 @@ import type { Camo, Weapon } from '../sim/weapons';
 import { has as fitted, type PartId } from '../sim/parts';
 import { KNIFE } from '../sim/weapons';
 import { flatMetal } from './materials.js';
+import { meleeModel } from './melee';
 const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** a bump that rises from a to b, holds, and falls from c to d */
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
@@ -80,11 +81,19 @@ export class ViewModel {
   threw() { this.away = 1; if (this.item) this.item.visible = false; }
   /** Gun Ladder's last step */ private bare = false;
   private blade = new T.Group(); private held = new T.Group(); private drum = 0; private drumTo = 0;
+  /** the knife as issued, swing and held, and whatever stands in for it now */
+  private stock: T.Object3D[] = []; private worn: T.Object3D[] = []; private meleeId = '';
+  /** a melee weapon from GEAR Cases in place of the knife, or '' for the knife. Built before a match starts, never during one */
+  melee(id: string) {
+    if (id === this.meleeId || !this.stock.length) return; this.meleeId = id; for (const o of this.worn) o.removeFromParent(); this.worn = []; const [a, b] = this.stock;
+    const one = id ? meleeModel(id) : null, two = id ? meleeModel(id) : null; a.visible = b.visible = !one; if (!one || !two) return;
+    one.rotation.copy(a.rotation); one.position.copy(a.position); a.parent!.add(one); two.position.copy(b.position); two.position.x -= 0.004; b.parent!.add(two); this.worn = [one, two];
+  }
   private buildKnife() {
     const steel = flatMetal('#9aa1a6', 0.28, 0.75), dark = flatMetal('#1f2325', 0.8, 0), sh = new T.Shape(); sh.moveTo(-0.013, 0); sh.lineTo(0.014, 0); sh.lineTo(0.015, 0.1); sh.quadraticCurveTo(0.013, 0.15, -0.012, 0.178); sh.closePath();
     const edge = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1 }).translate(0, 0.055, -0.0015), steel), guard = new T.Mesh(new T.BoxGeometry(0.05, 0.009, 0.018).translate(0, 0.052, 0), dark), grip = new T.Mesh(new T.CylinderGeometry(0.0125, 0.0135, 0.11, 10), dark);
-    edge.rotation.y = guard.rotation.y = Math.PI / 2; const knife = new T.Group(); knife.add(edge, guard, grip); knife.rotation.set(-0.45, 0, -0.35); this.blade.add(knife, arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.blade.visible = false; this.root.add(this.blade);
-    const fist = arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', 1) as T.Group; fist.position.x -= 0.034; fist.position.y -= 0.02; this.held.add(fightingKnife(steel, dark), fist); this.held.scale.setScalar(0.86); this.held.visible = false; this.root.add(this.held);
+    edge.rotation.y = guard.rotation.y = Math.PI / 2; const knife = new T.Group(); knife.add(edge, guard, grip); knife.rotation.set(-0.45, 0, -0.35); this.stock = [knife]; this.blade.add(knife, arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.blade.visible = false; this.root.add(this.blade);
+    const fist = arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', 1) as T.Group; fist.position.x -= 0.034; fist.position.y -= 0.02; const own = fightingKnife(steel, dark); this.stock.push(own); this.held.add(own, fist); this.held.scale.setScalar(0.86); this.held.visible = false; this.root.add(this.held);
   }
   /** below 1 for people who asked for less movement */ calm = 1; private oneHand = false;
   fire() {

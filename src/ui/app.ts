@@ -23,7 +23,7 @@ import { gunsAhead } from '../art/gunpic';
 import { actionIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { partOf, type PartId } from '../sim/parts';
 import { PRIMARIES, SECONDARIES, WEAPONS, camoName, withCamo, type Camo } from '../sim/weapons';
-import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile, skinOn, tintOn } from '../client/profile';
+import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile, sceneOn, skinOn, tintOn } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume } from '../client/audio';
 import { cue, music, setMusic } from '../client/music';
@@ -33,6 +33,7 @@ import { plain } from '../net/people';
 import * as online from './online';
 import { newsBody, reportBody, unread } from './news';
 import { casesTab, dressing, whenWorn } from './cases';
+import { PICS } from './pics';
 import { canOpen, worn } from '../sim/cases';
 import { progress } from '../client/progress';
 import { paintName } from '../client/tint';
@@ -40,7 +41,6 @@ import { paintName } from '../client/tint';
 type Tab = 'play' | 'loadouts' | 'operator' | 'cases' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank' | 'results';
 
-const PICS: Record<string, string> = { junction: new URL('./maps/junction.jpg', import.meta.url).href, lastcall: new URL('./maps/lastcall.jpg', import.meta.url).href, mujin: new URL('./maps/mujin.jpg', import.meta.url).href, rise: new URL('./maps/rise.jpg', import.meta.url).href, mayday: new URL('./maps/mayday.jpg', import.meta.url).href, dockyard: new URL('./maps/dockyard.jpg', import.meta.url).href, stack: new URL('./maps/stack.jpg', import.meta.url).href, baths: new URL('./maps/baths.jpg', import.meta.url).href, store: new URL('./maps/store.jpg', import.meta.url).href, office: new URL('./maps/office.jpg', import.meta.url).href };
 const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['cases', 'Cases'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;
@@ -81,7 +81,7 @@ const ABOUT: Record<string, string> = {
 };
 const mapPick = (get: () => string, set: (id: string) => void) => { const about = h('p', { class: 'map-about', 'aria-live': 'polite' }), box = h('div', { class: 'map-pick', role: 'group', 'aria-label': 'Map' }), paint = () => [...box.children].forEach((c, i) => { const on = MAPS[i].id === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); if (on) about.textContent = ABOUT[MAPS[i].id] ?? ''; }); for (const m of MAPS) box.append(h('button', { onclick: tap(() => { set(m.id); paint(); }) }, h('img', { src: PICS[m.id], alt: '' }), h('span', {}, m.name))); paint(); return [box, about]; };
 
-const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.skin = skinOn(); studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
+const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.skin = skinOn(); studio.backdrop(sceneOn() ? PICS[sceneOn()] : ''); studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
 
 /* ---------- screens ---------- */
 type Kids = (HTMLElement | null)[];

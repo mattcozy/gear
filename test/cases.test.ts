@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import samples from './saves.json';
-import { ITEMS, NAMES, SKINS, TIERS, TOKENS, canOpen, dress, missing, odds, roll, tokens, worn } from '../src/sim/cases';
+import { ITEMS, MELEE, NAMES, SCENES, SKINS, TIERS, TOKENS, canOpen, dress, missing, odds, roll, tokens, worn } from '../src/sim/cases';
 import { blank, clean, merge, owns, pack, unpack, type Save } from '../src/sim/levels';
 import { DROPS, isCamo, camoName } from '../src/sim/weapons';
 import { PAINTS } from '../src/net/wire';
@@ -13,6 +13,10 @@ describe('GEAR Cases', () => {
     expect(DROPS).toHaveLength(30); expect(NAMES).toHaveLength(12); expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
     for (const i of ITEMS) expect(TIERS[i.tier]).toBeDefined(); for (const t of TIERS.keys()) expect(ITEMS.some((i) => i.kind === 'camo' && i.tier === t) && ITEMS.some((i) => i.kind === 'name' && i.tier === t) && ITEMS.some((i) => i.kind === 'skin' && i.tier === t)).toBe(true);
     for (const [c] of DROPS) { expect(isCamo(c)).toBe(true); expect(PAINTS).toContain(c); expect(camoName(c)).not.toBe(c); expect(c).not.toContain('-'); }
+  });
+  it('holds six rare melee weapons and a rare menu background for every map', () => {
+    expect(MELEE).toHaveLength(6); expect(SCENES).toHaveLength(10); for (const i of ITEMS.filter((x) => x.kind === 'melee' || x.kind === 'scene')) expect(i.tier).toBeGreaterThanOrEqual(3);
+    const u = unpack(samples['4'])!.save; expect(u.got).toContain('melee:katana'); expect(clean({ ...u, v: 4, got: ['scene:rise', 'melee:mace'] }).got).toEqual(['melee:mace', 'scene:rise']);
   });
   it('starts everyone at 2,500 tokens, then earns them by playing: about a case every two matches', () => {
     expect(tokens(blank())).toBe(2500); expect(tokens(at(4990))).toBe(2500 + 499); expect(canOpen(blank())).toBe(true);
@@ -29,7 +33,7 @@ describe('GEAR Cases', () => {
   it('can give duplicates, at the odds it shows', () => {
     const s = at(1e8, { got: ITEMS.map((i) => i.id) }), count = [0, 0, 0, 0, 0]; for (let i = 0; i < 20000; i++) count[roll(s, (i + 0.5) / 20000, 0.3).tier]++; odds(s).forEach((p, i) => expect(count[i] / 20000).toBeCloseTo(p, 2));
     expect(canOpen(s)).toBe(true); expect(roll(s, 0.999999, 0.999).tier).toBe(4); expect(roll(s, 0, 0).tier).toBe(0); expect(odds(s).map((p) => Math.round(p * 100))).toEqual([50, 27, 14, 7, 2]);
-    const seen = new Set<string>(); for (let i = 0; i < 4000; i++) seen.add(roll(s, Math.random(), Math.random()).id); expect(seen.size).toBe(ITEMS.length); expect(missing(blank())).toHaveLength(ITEMS.length);
+    const seen = new Set<string>(); for (let i = 0; i < 20000; i++) seen.add(roll(s, Math.random(), Math.random()).id); expect(seen.size).toBe(ITEMS.length); expect(missing(blank())).toHaveLength(ITEMS.length);
   });
   it('keeps every case and drop when two devices merge, and spends tokens only once', () => {
     const a = at(20000, { cases: { phone001: 2 }, got: ['camo:ember', 'name:amber'] }), b = { ...at(0), by: { laptop01: { p: 5000, g: {} } }, cases: { laptop01: 1 }, got: ['skin:wren-2'] }, m = merge(a, b);

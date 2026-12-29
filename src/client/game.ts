@@ -40,7 +40,7 @@ import { readKit, type Seat } from '../net/people';
 import { setEar, sound } from './audio';
 import { GearFx } from './gearfx';
 import { forgetDoubles } from '../art/doubles';
-import { profile, tintOn } from './profile';
+import { meleeOn, profile, tintOn } from './profile';
 import { worn } from '../sim/cases';
 import { LadderView } from './ladderview';
 import { RUNGS, TOP } from '../sim/ladder';
@@ -110,12 +110,12 @@ export function begin(s: Setup) {
   // everyone in a match gets someone different until the six run out
   const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...(here().length ? here() : OPERATORS).map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
   for (const o of s.others) { const p = match.add(o.name, o.team, true, outfit(botKit(), s.skill, match.random)); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); /* computer players dress up too, now and then */ ghosts.set(p.id, ghostOf(p, cast.pop()!, Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 5) : 0)); }
-  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); gunKills = {}; yaw = me.yaw; pitch = 0; hurt = shake = 0; pace.reset(); tapFire = tapJump = false; killer = null; shownOver = false; remember(); eyes.reset(me); playing = true; hands.ready(s.you.kit.guns); hands.forget(); hands.gear.ready(s.you.kit.gear, me); hands.draw(); opened(s.rules); rehearse(); resume(); closing = false; if (match.phase === 'warmup' || match.lock) opening(match.clock);
+  match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); gunKills = {}; yaw = me.yaw; pitch = 0; hurt = shake = 0; pace.reset(); tapFire = tapJump = false; killer = null; shownOver = false; remember(); eyes.reset(me); playing = true; hands.ready(s.you.kit.guns); hands.melee(meleeOn()); hands.forget(); hands.gear.ready(s.you.kit.gear, me); hands.draw(); opened(s.rules); rehearse(); resume(); closing = false; if (match.phase === 'warmup' || match.lock) opening(match.clock);
 }
 /** a match with other people. The room feeds it; everything drawn is the same */
 export function beginOnline(b: Began) {
   relevel(); loadMap(b.map); end(); net = b.client; net.onFix = (_, life, by) => { if (life) eyes.reset(me); else eyes.shift(by); }; match = net.match; me = net.me; bots = []; for (const o of OPERATORS) crowd.ready(o.id); people(b.seats);
-  match.events = []; hud.reset(me.team, b.rules); gunKills = {}; yaw = me.yaw; pitch = 0; hurt = shake = 0; pace.reset(); tapFire = tapJump = false; killer = null; shownOver = false; remember(); eyes.reset(me); playing = true; hands.ready(me.kit.guns); hands.forget(); hands.gear.ready(me.kit.gear, me); hands.draw(); opened(b.rules); rehearse(); resume(); closing = false; if (match.phase === 'warmup') opening(match.clock);
+  match.events = []; hud.reset(me.team, b.rules); gunKills = {}; yaw = me.yaw; pitch = 0; hurt = shake = 0; pace.reset(); tapFire = tapJump = false; killer = null; shownOver = false; remember(); eyes.reset(me); playing = true; hands.ready(me.kit.guns); hands.melee(meleeOn()); hands.forget(); hands.gear.ready(me.kit.gear, me); hands.draw(); opened(b.rules); rehearse(); resume(); closing = false; if (match.phase === 'warmup') opening(match.clock);
 }
 /** give everyone a body. Again whenever someone comes or goes */
 export function people(seats: Seat[]) {

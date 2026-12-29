@@ -27,6 +27,13 @@ export class Studio {
   /** builds every shader and picture while the title is up, so the first look at the menu doesn't stutter */
   private prime() { const cam = this.cam; cam.position.set(0, 1.12, 5); cam.lookAt(0, 0.93, 0); cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.roof.back.visible = true; compile(this.scene, cam); this.roof.reflect(this.scene, cam, true); this.roof.blur(this.scene, 0, 0); }
   op: OperatorId = 'vesper';
+  /** a map's picture behind the operator in place of the roof, from GEAR Cases. '' for the roof */
+  private pic: T.Texture | null = null; private picUrl = ''; private night = new T.Color('#070b0f');
+  backdrop(url: string) {
+    if (url === this.picUrl) return; this.picUrl = url; this.pic?.dispose(); this.pic = null; const s = this.scene;
+    for (const o of this.roof.parts) s.remove(o); if (!url) { s.add(...this.roof.parts); s.background = this.night; s.fog = this.fog; s.backgroundIntensity = 1; return; }
+    new T.TextureLoader().load(url, (t) => { if (this.picUrl !== url) { t.dispose(); return; } t.colorSpace = T.SRGBColorSpace; this.pic = t; s.background = t; s.backgroundIntensity = 0.62; s.fog = null; }, undefined, () => { if (this.picUrl === url) { this.picUrl = ''; s.add(...this.roof.parts); } });
+  }
   /** which of their five GEAR Cases skins, 0 for none */
   skin = 0;
   private gun: Weapon = WEAPONS.amx27;
@@ -39,14 +46,15 @@ export class Studio {
   drag(px: number) { this.spinV = px * 0.6; this.spin += px * 0.009; }
   render(dt: number) {
     this.t += dt; this.zoom += (1 - this.zoom) * (1 - Math.exp(-dt * 5)); this.spinV *= Math.exp(-dt * 4); this.swing *= Math.exp(-dt * 5.5); if (Math.abs(this.swing) < 0.002) this.swing = 0; this.spin += this.spinV * dt * 0.5; const k = 1 - Math.exp(-dt * 7); this.ox += (this.offsetX - this.ox) * k; this.oy += (this.offsetY - this.oy) * k;
-    const man = this.focus === 'operator'; if ((Q.level > 0) !== this.roof.fine) { for (const o of this.roof.parts) this.scene.remove(o); this.roof.dispose(); this.roof = new Rooftop(); this.scene.add(...this.roof.parts); } this.hemi.intensity = 1.25 + this.roof.update(dt, !man) * 1.1; this.shade.visible = man; this.crowd.begin();
+    const man = this.focus === 'operator'; if ((Q.level > 0) !== this.roof.fine) { for (const o of this.roof.parts) this.scene.remove(o); this.roof.dispose(); this.roof = new Rooftop(); if (!this.picUrl) this.scene.add(...this.roof.parts); } this.hemi.intensity = 1.25 + this.roof.update(dt, !man) * 1.1; this.shade.visible = man; this.crowd.begin();
     if (man) { if (this.crowd.ready(this.op).loaded) this.wore = this.op; const yaw = Math.PI + 0.32 + this.spin + this.swing, breathe = Math.sin(this.t * 1.5) * 0.006; this.man.height = 1.78; this.man.grounded = true; this.fig.pose(this.man, 0, breathe, 0, yaw, 0, dt); this.crowd.draw(this.fig.joints, 0x4fb4c4, this.wore, new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), undefined, this.t, 0, this.wore === this.op ? this.skin : 0); if (this.held) { this.held.position.copy(this.fig.gunPos); this.held.quaternion.copy(this.fig.gunQuat); } if (this.held2) { this.held2.position.copy(this.fig.gun2Pos); this.held2.quaternion.copy(this.fig.gun2Quat); } }
     this.crowd.end(); if (this.held) this.held.visible = man && this.crowd.ready(this.wore).loaded; if (this.held2) this.held2.visible = this.held!.visible;
     if (!man && !this.shown.has(this.focus)) { for (const [id, o] of this.shown) if (this.shown.size > 3) { this.scene.remove(o); this.shown.delete(id); o.traverse((m) => (m as T.Mesh).geometry?.dispose()); }
       const one = buildGun(this.gun.id, this.gun.camo, false, this.gun.parts), g = this.gun.parts?.includes('dual') ? pairOf(one, buildGun(this.gun.id, this.gun.camo, false, this.gun.parts)) : one, box = new T.Box3().setFromObject(g), mid = box.getCenter(new T.Vector3()), turn = new T.Group(); g.position.sub(mid); turn.add(g); turn.userData.len = box.max.z - box.min.z; this.scene.add(turn); this.shown.set(this.focus, turn); }
     for (const [id, g] of this.shown) { g.visible = id === this.focus; if (g.visible) { g.position.set(0, 1.25, 0); g.rotation.set(0.12, Math.PI / 2 + 0.25 + Math.sin(this.t * 0.35) * 0.22 + this.spin + this.swing, 0); } }
     const cam = this.cam; cam.fov = 30; const len = man ? 0 : (this.shown.get(this.focus)?.userData.len ?? 0.9), dist = man ? 2.04 / (0.536 * this.fit) - this.zoom * 0.2 : Math.max(0.8, (len * 0.98) / (0.536 * Math.max(0.2, this.room) * (view.w / view.h))) - this.zoom * 0.06; const sway = man && !this.calm.matches ? dist * 0.012 : 0; cam.position.set(Math.sin(this.t * 0.13) * sway, (man ? 1.12 : 1.3) + Math.sin(this.t * 0.17) * sway * 0.35, dist); this.fog.near = dist + 4; this.fog.far = dist + 46; cam.lookAt(0, man ? 0.93 : 1.25, 0); cam.setViewOffset(view.w, view.h, -this.ox * view.w * 0.5, this.oy * view.h * 0.5, view.w, view.h); cam.aspect = view.w / view.h; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    if (man) { this.crowd.ready(this.wore).mesh.traverse(wet); this.roof.reflect(this.scene, cam, Math.abs(this.spinV) > 0.02 || this.swing !== 0 || this.zoom < 0.99); } else this.roof.blur(this.scene, this.ox, this.oy);
+    const P = this.pic?.image as { width: number; height: number } | undefined; if (P && this.pic) { const a = P.width / P.height, v = view.w / view.h, t = this.pic; if (v > a) { t.repeat.set(1, a / v); t.offset.set(0, (1 - a / v) / 2); } else { t.repeat.set(v / a, 1); t.offset.set((1 - v / a) / 2, 0); } }
+    if (this.picUrl) { /* nothing to reflect or blur: the picture is the background */ } else if (man) { this.crowd.ready(this.wore).mesh.traverse(wet); this.roof.reflect(this.scene, cam, Math.abs(this.spinV) > 0.02 || this.swing !== 0 || this.zoom < 0.99); } else this.roof.blur(this.scene, this.ox, this.oy);
     cine(this.scene, cam, 0, 0, view.w, view.h, { time: this.t % 10, expo: 1.15 });
   }
 }
