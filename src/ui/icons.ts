@@ -34,6 +34,10 @@ const P: Record<GearId, string> = {
   arm: '<path d="M4 44c0-9 4-14 12-14 7 0 11 4 12 14"/><path d="M12 30L7 14 22 7"/><circle cx="7" cy="14" r="3.5" style="fill:currentColor"/><circle cx="23" cy="7" r="3" style="fill:currentColor"/><path d="M23 8l3 9M23 17h21v6H31v8h-6v-8h-2z" class="w"/>',
   // a drum of cable on a forearm, and the hook it has thrown
   winch: '<path d="M4 45l9-9M12 44l8-8"/><circle cx="19" cy="29" r="9"/><circle cx="19" cy="29" r="3" class="t"/><path d="M25 22L36 11" class="t"/><path d="M33 14l4-4c4-4 8 0 6 4-1 3-5 4-8 3M31 9l3 3" class="w"/>',
+  // a square of floor, lit, and the swipe that sent it
+  plate: '<path d="M4 40l10-12h30L34 40z"/><path d="M9 34h30M18 28l-6 12M29 28l-4 12" class="t"/><path d="M8 18c8-9 22-11 32-5M36 8l4 5-6 2" class="w"/>',
+  // a pair of glasses, and the pulse going out from them
+  specs: '<rect x="5" y="25" width="15" height="10" rx="3"/><rect x="28" y="25" width="15" height="10" rx="3"/><path d="M20 29c2-2 6-2 8 0"/><path d="M8 17c10-7 22-7 32 0M14 10c7-4 13-4 20 0" class="w"/><path d="M14 43h20" class="t"/>',
 };
 const svg = (d: string) => `<svg class="gi" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 export const gearIcon = (id: GearId) => svg(P[id]);

@@ -7,6 +7,7 @@ import type { Nav } from './nav';
 import { AUGMENTS, BOT_AUGS, BOT_PARTS, PX, GX, PLACES, equipOf, type Kit } from './kit';
 import { partsFor, withParts, type PartId } from './parts';
 import { wearing } from './gear';
+import { onPlate, standing } from './gear3';
 import { BLADE, KNIFE } from './weapons';
 import { LockPlan, views, type Task } from './bot_lock';
 
@@ -53,7 +54,17 @@ export class Bot {
   constructor(readonly me: Player, private match: Match, private nav: Nav, public skill: Skill, private random: () => number = Math.random, /** without one they all play alike */ private habit: Habit | null = null) { if (!onto.has(match)) onto.set(match, new Map()); this.marks = onto.get(match)!; this.plan = new LockPlan(me, match, nav, random); }
   private between([a, b]: [number, number]) { return a + (b - a) * this.random(); }
 
-  command(): Command { const c = this.choose(); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
+  command(): Command { const c = this.choose(); if (this.match.plates.length && this.me.alive) this.plates(c); if (this.match.map.fall !== undefined && this.me.alive) this.mind(c); return c; }
+  /** Mag Plate: caught on one, walk off the nearest edge unless there is someone to shoot. Walking up to one, go round it */
+  private plates(c: Command) {
+    const p = this.me, foes = this.match.plates.filter((P) => P.team !== p.team), s = Math.sin(c.yaw), k = Math.cos(c.yaw); if (!foes.length) return;
+    const go = (x: number, z: number) => { const l = Math.hypot(x, z) || 1; x /= l; z /= l; c.forward = -(s * x + k * z); c.right = k * x - s * z; c.sprint = c.crouch = false; };
+    const on = foes.find((P) => standing(P, p)); if (on) { c.sprint = c.crouch = false; if (this.foe) return; const dx = p.x - on.x, dz = p.z - on.z, C = Math.cos(on.yaw), S = Math.sin(on.yaw), a = dx * C - dz * S, b = dx * S + dz * C; if (Math.abs(a) > Math.abs(b)) go(Math.sign(a) * C, -Math.sign(a) * S); else go(Math.sign(b) * S, Math.sign(b) * C); return; }
+    if (this.foe) return; const dx = -s * c.forward + k * c.right, dz = -k * c.forward - s * c.right, l = Math.hypot(dx, dz); if (l < 0.1) return;
+    const ahead = foes.find((P) => Math.abs(P.y - p.y) < 1 && [0.8, 1.6].some((d) => onPlate(P, p.x + (dx / l) * d, p.z + (dz / l) * d, 0.3))); if (!ahead) return;
+    // sideways, away from its middle, and a little on
+    let x = -dz / l, z = dx / l; if (x * (ahead.x - p.x) + z * (ahead.z - p.z) > 0) { x = -x; z = -z; } go(x + (dx / l) * 0.15, z + (dz / l) * 0.15);
+  }
   /** where there is a drop: never step, slide or jump towards it */
   private mind(c: Command) {
     const p = this.me, s = Math.sin(c.yaw), k = Math.cos(c.yaw), over = (dx: number, dz: number) => { const l = Math.hypot(dx, dz); return l > 0.01 && [0.45, 0.9, 1.4].some((d) => this.match.space.floor(p.x + (dx / l) * d, p.y, p.z + (dz / l) * d) < this.match.map.fall!); }, dx = -s * c.forward + k * c.right, dz = -k * c.forward - s * c.right;
@@ -78,7 +89,7 @@ export class Bot {
     const H = this.habit; if (H && this.slow > 0 && !this.foe) { this.slow -= TICK; return c; }
     this.gearWait -= TICK; this.dodge -= TICK; const f = this.foe, G = p.kit.gear;
     // GEAR: put it on in a quiet moment, except the magnet, which is for getting someone out of your face
-    if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' || G === 'double' || G === 'hood' ? !f && this.path.length > 8 : G === 'ear' ? !f && this.path.length > 3 : G === 'arm' ? (f ? Math.hypot(f.x - p.x, f.z - p.z) < GX.arm.range - 4 : this.path.length > 14) : G === 'sleeve' ? !!f && Math.hypot(f.x - p.x, f.z - p.z) < 16 && this.seen < 0.8 : G === 'foam' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) > 9 : false)) c.gear = true;
+    if (p.power > 0 && p.active <= 0 && p.rig < 0 && p.grounded && this.gearWait < 0 && (G === 'magnet' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) < 9 : G === 'stim' || G === 'knees' || G === 'double' || G === 'hood' ? !f && this.path.length > 8 : G === 'ear' ? !f && this.path.length > 3 : G === 'arm' ? (f ? Math.hypot(f.x - p.x, f.z - p.z) < GX.arm.range - 4 : this.path.length > 14) : G === 'sleeve' ? !!f && Math.hypot(f.x - p.x, f.z - p.z) < 16 && this.seen < 0.8 : G === 'foam' ? !!f && p.health < 60 && Math.hypot(f.x - p.x, f.z - p.z) > 9 : G === 'plate' ? !!f && this.seen > this.react && Math.hypot(f.x - p.x, f.z - p.z) > 2.5 && Math.hypot(f.x - p.x, f.z - p.z) < 7.5 && Math.abs(wrap(Math.atan2(-(f.x - p.x), -(f.z - p.z)) - p.yaw)) < 0.3 : G === 'specs' ? !f && this.path.length > 3 : false)) c.gear = true;
     if (p.felt && p.felt.time > this.stepped) { this.stepped = p.felt.time + 0.8; if (!f) { this.lastSeen = { x: p.felt.x, y: p.felt.y, z: p.felt.z }; this.path = []; } }
     // a wall went up or came down: think again
     if (this.built !== this.match.space.version) { this.built = this.match.space.version; if (this.path.length) { this.lastSeen ??= this.path[this.path.length - 1]; this.path = []; } }

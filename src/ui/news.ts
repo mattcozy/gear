@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 30', title: 'Two new GEAR', lines: [
+    'Mag Plate: crack your knuckles and swipe forward. A square of magnetic floor lights up for 20 seconds, and enemies who step on it can barely walk.',
+    'Pulse Glasses: four pulses in 7 seconds, and every enemy within 40 meters shows through the walls after each one.',
+  ] },
   { date: 'December 30', title: 'Kill Switch and a new Singularity', lines: [
     'Kill Switch, at 20 kills: two blasts, 10 seconds apart, take out every enemy on the map. Singularity is now everyone\u2019s at 30 kills, and the machine takes over every screen before you win.',
     'Killstreaks now go with every loadout, three at three different kill counts. Free-for-all runs to 60.',

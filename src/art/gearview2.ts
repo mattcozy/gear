@@ -9,7 +9,7 @@ import { wrap } from '../sim/solid';
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 const mesh = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; }, box = (w: number, h: number, d: number, r = 0.006) => rbox(w, h, d, r) as T.BufferGeometry;
 const UP = new T.Vector3(0, 1, 0), SIDE = new T.Vector3(1, 0, 0), q0 = new T.Quaternion(), q1 = new T.Quaternion(), v0 = new T.Vector3(), v1 = new T.Vector3();
-export const isNew = (id: GearId) => ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm', 'winch'].includes(id);
+export const isNew = (id: GearId) => ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm', 'winch', 'plate', 'specs'].includes(id);
 export type Tick = (u: number, inn: number, p: Player, t: number) => void;
 
 /** the hands for each one. `L` and `R` are empty-handed arms; the machine itself, once it is on, is drawn by Worn */
@@ -41,6 +41,28 @@ export function gesture(id: GearId, g: T.Group, L: T.Group, R: T.Group): Tick {
       // placed by the forearm, not the hand: the machine is what you are looking at
       lie(q0, v0.set(F.to[0], F.to[1], F.to[2]), UP).invert(); lie(q1, v0.set(0.86, 0.2, -0.46), v1.set(-0.12, 1, 0.75)).multiply(q0); L.quaternion.copy(q1); L.position.set(0.02 - go * 0.1, -0.62 + up * 0.44 - jolt * 0.018 - go * 0.36, -0.47).sub(v0.set(F.at[0], F.at[1], F.at[2]).applyQuaternion(q1)); L.visible = true;
       R.position.set(0.24 - clap * 0.17, -0.6 + ramp(0.04, 0.24, u) * 0.56 - clap * 0.045 - ramp(0.5, 0.74, u) * 0.55, -0.4 - clap * 0.03); R.rotation.set(-0.75, 0.5 + clap * 0.2, -0.5 - clap * 0.2, 'YXZ'); R.visible = u < 0.8; W.set(u > 0.5 && u < 0.8 ? 26 : 0, true, dt); };
+  }
+  if (id === 'plate') {
+    // fist into palm for the knuckles, the glove fills with charge, then the hand sweeps forward along the floor
+    const glow = mesh(new T.SphereGeometry(0.05, 14, 10), new T.MeshBasicMaterial({ color: new T.Color('#62cfff').multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false })); glow.renderOrder = 5; g.add(glow);
+    return (u) => {
+      const up = ramp(0, 0.18, u), crack = [0.11, 0.19, 0.26].reduce((n, a) => n + hump(a - 0.03, a, a, a + 0.05, u), 0), hot = ramp(0.3, 0.62, u) * (1 - ramp(0.9, 1, u)), swipe = ramp(0.64, 0.86, u), go = ramp(0.86, 1, u);
+      L.position.set(-0.06 - swipe * 0.14, -0.6 + up * 0.42 - swipe * 0.4, -0.42 - crack * 0.01); L.rotation.set(0.2, -0.6, 0.9 - swipe * 0.4, 'YXZ'); L.visible = u < 0.9;
+      R.position.set(0.07 - swipe * 0.02, -0.6 + up * 0.44 - crack * 0.02 + swipe * 0.02 - go * 0.5, -0.41 - swipe * 0.28); R.rotation.set(-0.3 + swipe * 1.1, 0.5 - swipe * 0.3, -0.6 + swipe * 0.4, 'YXZ'); R.visible = true;
+      glow.position.set(R.position.x - 0.02, R.position.y + 0.03, R.position.z - 0.05); glow.scale.setScalar(0.6 + hot * 0.6 + Math.sin(u * 90) * 0.05 * hot); (glow.material as T.MeshBasicMaterial).opacity = hot * 0.55; glow.visible = hot > 0.01;
+    };
+  }
+  if (id === 'specs') {
+    // a pair of glasses comes up in the right hand, the arms click open and they go on
+    const specs = new T.Group(), frame = poly('#1c1f22', 0.5), lens = new T.MeshBasicMaterial({ color: new T.Color('#3a8fc0'), transparent: true, opacity: 0.55, depthWrite: false });
+    for (const sx of [-1, 1]) specs.add(mesh(box(0.054, 0.03, 0.006, 0.008), frame, sx * 0.033, 0, 0), mesh(box(0.046, 0.023, 0.002, 0.006), lens, sx * 0.033, 0, -0.004), mesh(box(0.004, 0.006, 0.09, 0.002), frame, sx * 0.06, 0.006, 0.045));
+    specs.add(mesh(box(0.014, 0.006, 0.004, 0.002), frame, 0, 0.008, 0)); g.add(specs);
+    return (u) => {
+      const up = ramp(0, 0.3, u), on = ramp(0.36, 0.6, u), go = ramp(0.62, 0.9, u); L.visible = false;
+      R.position.set(0.16 - on * 0.14, -0.6 + up * 0.5 + on * 0.1 - go * 0.6, -0.42 + on * 0.2); R.rotation.set(-0.5 + on * 0.6, 0.4, -0.3, 'YXZ'); R.visible = true;
+      specs.position.set(R.position.x - 0.05, R.position.y + 0.07, R.position.z - 0.04); specs.rotation.set(0.15 - on * 0.15, -0.3 + on * 0.3, 0); specs.scale.setScalar(1 + on * 0.6); specs.visible = u < 0.6;
+      lens.color.lerpColors(new T.Color('#3a8fc0'), new T.Color('#9fe6ff').multiplyScalar(1.6), ramp(0.5, 0.6, u));
+    };
   }
   if (id === 'foam') {
     const c = canister(); c.scale.setScalar(0.82); g.add(c); return (u) => { const up = ramp(0.04, 0.34, u), wind = hump(0.36, 0.5, 0.52, 0.66, u), go = ramp(0.6, 0.76, u), end = ramp(0.8, 1, u); L.position.set(-0.17 + go * 0.1, -0.6 + up * 0.44 + wind * 0.07 - end * 0.45, -0.44 + wind * 0.09 - go * 0.3); L.rotation.set(0.1 + wind * 0.45 - go * 0.95, -0.15, 0.1 + wind * 0.2, 'YXZ'); L.visible = true; c.visible = u < 0.74; c.position.set(0.012, 0.03, -0.028).applyEuler(L.rotation).add(L.position); c.rotation.set(L.rotation.x + 0.1, L.rotation.y, L.rotation.z - 0.15, 'YXZ'); };
