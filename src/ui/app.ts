@@ -25,7 +25,7 @@ import { partOf, type PartId } from '../sim/parts';
 import { PRIMARIES, SECONDARIES, WEAPONS, camoName, withCamo, type Camo } from '../sim/weapons';
 import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile, sceneOn, skinOn, tintOn } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
-import { setVolume } from '../client/audio';
+import { setVolume, sound } from '../client/audio';
 import { cue, music, setMusic } from '../client/music';
 import { TOUCH } from '../client/input';
 import { room } from '../net/room';
@@ -144,7 +144,7 @@ function resultsScreen() {
 const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves', lockout: 'Lockout', ladder: 'Gun Ladder' };
 const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.refresh(); return; } lobby?.arrange(S); };
 const rulesLine = (s: Setup) => s.mode === 'ladder' ? 'Gun Ladder, first to the top' : `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
-function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); }
+function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); sound.lobby(); }
 function leaveLobby() { const out = () => { lobby = null; last = null; room.leave(); go('menu', 'play'); }; if (room.status === 'off' || room.pub) out(); else ask('Leave the lobby?', room.hosting ? 'You are the host, so this closes it for everyone.' : 'You can come back with the same code.', 'Leave', 'Stay', out); }
 /** the loadout button, with what is on the gun */
 const carrying = (b: HTMLElement) => { const m = mini(active(), 'primary'); if (m) b.append(m); return b; };

@@ -269,3 +269,4 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 .ranked .p .mark-rank { margin-left: -.3rem; } .teams .lvl { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffc94f; min-width: 1.3rem; margin-left: -.2rem; font-size: .9375rem; } .teams .self .lvl { color: #fff; }
 @media (max-height: 520px) { .vote { gap: .3rem; padding-block: .4rem .5rem; } .vote .up img { aspect-ratio: 16/5; } .vote .up b { font-size: 1.75rem; } .vote .up > div { padding-top: 1rem; } #ui .skip { min-height: 2.6rem; } .ranked .p .mark-rank { width: 1.3rem; height: 1.3rem; } }
 @media (prefers-reduced-motion: reduce) { .vote.soon h2 b, .vote .up.new { animation: none; } }
+.vote h2.filling b { animation: wait 2.4s ease-in-out infinite; }

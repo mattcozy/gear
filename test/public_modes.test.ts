@@ -28,10 +28,13 @@ describe('every mode in public', () => {
   }, 90000);
   it('the first public match waits in a lobby: one map, everybody\u2019s rank, and a skip vote the bots join', async () => {
     const w = await world({ public: true, seed: 7, pregame: 15 }), m = w.person('Matt'), d = w.person('Danny'); w.as(m, () => m.room.find('tdm', { ...w.me('Matt'), rank: 527 })); await w.run(3000);
-    expect(m.room.status).toBe('lobby'); expect(m.room.client).toBeNull(); const V = m.room.vote!; expect(V.mode).toBe('tdm'); expect(V.need).toBe(5); expect(m.room.others).toHaveLength(7); expect(m.room.ranks.Matt).toBe(527); expect(Object.keys(m.room.ranks)).toHaveLength(8); for (const n of m.room.others) { const r = m.room.ranks[n]; expect(r % 100).toBeGreaterThanOrEqual(1); expect(r % 100).toBeLessThanOrEqual(30); expect(Math.floor(r / 100)).toBeLessThanOrEqual(10); }
-    w.as(d, () => d.room.find('tdm', w.me('Danny'))); await w.run(2000); expect(d.room.code).toBe(m.room.code); expect(d.room.status).toBe('lobby'); expect(d.room.vote!.map).toBe(V.map); expect(d.room.ranks.Matt).toBe(527); expect(d.room.ranks.Danny).toBe(1); expect(m.room.others).toHaveLength(6);
+    expect(m.room.status).toBe('lobby'); expect(m.room.client).toBeNull(); const V = m.room.vote!; expect(V.mode).toBe('tdm'); expect(m.room.ranks.Matt).toBe(527); const seen = [m.room.others.length];
+    w.as(d, () => d.room.find('tdm', w.me('Danny'))); await w.run(2000); expect(d.room.code).toBe(m.room.code); expect(d.room.status).toBe('lobby'); expect(d.room.vote!.map).toBe(V.map); expect(d.room.ranks.Matt).toBe(527); expect(d.room.ranks.Danny).toBe(1);
+    // the others come in one by one, and the countdown waits for them
+    for (let i = 0; i < 40 && m.room.vote!.wait; i++) { expect(m.room.vote!.left).toBe(15); seen.push(m.room.others.length); await w.run(500); } expect(m.room.vote!.wait).toBe(false); expect(m.room.others).toHaveLength(6); expect(Object.keys(m.room.ranks)).toHaveLength(8); expect(m.room.vote!.need).toBe(5); expect(Math.max(...seen)).toBe(Math.max(...seen.slice(-1)));
+    for (const n of m.room.others) { const r = m.room.ranks[n]; expect(r % 100).toBeGreaterThanOrEqual(1); expect(r % 100).toBeLessThanOrEqual(30); expect(Math.floor(r / 100)).toBeLessThanOrEqual(10); }
     // two people skip, and computer players follow
-    const first = V.map, skips = (m.room as unknown as { skips: Set<string> }).skips; w.as(m, () => m.room.skip()); w.as(d, () => d.room.skip()); await w.run(4000); const V2 = m.room.vote!; if (!V2.used) { expect([...skips].some((k) => k[0] === 'b')).toBe(true); for (const n of m.room.others) skips.add('b' + n); w.as(m, () => (m.room as unknown as { tally(): void }).tally()); await w.run(300); }
+    const first = m.room.vote!.map, skips = (m.room as unknown as { skips: Set<string> }).skips; w.as(m, () => m.room.skip()); w.as(d, () => d.room.skip()); await w.run(4000); const V2 = m.room.vote!; if (!V2.used) { expect([...skips].some((k) => k[0] === 'b')).toBe(true); for (const n of m.room.others) skips.add('b' + n); w.as(m, () => (m.room as unknown as { tally(): void }).tally()); await w.run(300); }
     for (const p of [m, d]) { const v = p.room.vote!; expect(v.used).toBe(true); expect(v.map).not.toBe(first); expect(v.mine).toBe(false); expect(v.left).toBeLessThanOrEqual(10); expect(v.left).toBeGreaterThan(5); } w.as(d, () => d.room.skip()); await w.run(300); expect(d.room.vote!.mine).toBe(false);
     const next = m.room.vote!.map; await w.run(14000); for (const p of [m, d]) { expect(p.room.status).toBe('playing'); expect(p.room.client!.match.map.id).toBe(next); }
   }, 60000);
@@ -63,3 +66,8 @@ it('points a stranger’s device reports are believed up to what each mode can p
   const s = (o: object) => ({ seconds: 900, points: 1e6, kills: 999, medals: { encrypt: 99, high: 99, ladder: 9 }, minutes: [], won: true, draw: false, ...o });
   const lock = sane(s({}), 900, 6, 'lockout')!; expect(lock.kills).toBe(44); expect(lock.medals).toEqual({ encrypt: 11, high: 44 }); const ladder = sane(s({ kills: 40, points: 6000 }), 600, 18, 'ladder')!; expect([ladder.kills, ladder.points, ladder.medals.ladder]).toEqual([40, 6000, 1]); expect(sane(s({}), 900, 75, 'tdm')!.kills).toBe(75);
 });
+it('a new public lobby can be found empty, part full or one short', async () => {
+  const counts = new Set<number>();
+  for (const seed of [3, 11, 19, 27, 35, 43]) { const w = await world({ public: true, seed, pregame: 15 }), m = w.person('Matt'); w.as(m, () => m.room.find('tdm', w.me('Matt'))); await w.run(400); counts.add(m.room.others.length); w.as(m, () => m.room.leave()); await w.run(500); shut(); }
+  expect(counts.size).toBeGreaterThan(2);
+}, 60000);
