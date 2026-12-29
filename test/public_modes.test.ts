@@ -71,3 +71,9 @@ it('a new public lobby can be found empty, part full or one short', async () => 
   for (const seed of [3, 11, 19, 27, 35, 43]) { const w = await world({ public: true, seed, pregame: 15 }), m = w.person('Matt'); w.as(m, () => m.room.find('tdm', w.me('Matt'))); await w.run(400); counts.add(m.room.others.length); w.as(m, () => m.room.leave()); await w.run(500); shut(); }
   expect(counts.size).toBeGreaterThan(2);
 }, 60000);
+it('a computer player or two can leave the lobby before the match, and others take their places', async () => {
+  const w = await world({ public: true, seed: 9, pregame: 15 }), m = w.person('Matt'); w.as(m, () => m.room.find('tdm', w.me('Matt'))); for (let i = 0; i < 40 && (!m.room.vote || m.room.vote.wait); i++) await w.run(500);
+  const was = [...m.room.others]; expect(was).toHaveLength(7); w.as(m, () => (m.room as unknown as { churn(): void }).churn()); await w.run(50); const fewer = m.room.others.length; expect(fewer).toBeLessThan(7); expect(fewer).toBeGreaterThanOrEqual(5);
+  await w.run(8000); expect(m.room.others).toHaveLength(7); expect(m.room.others.filter((n) => !was.includes(n)).length).toBe(7 - fewer); expect(Object.keys(m.room.ranks)).toHaveLength(8);
+  await w.run(15000); expect(m.room.status).toBe('playing'); expect((m.room as unknown as { engine: { match: { players: unknown[] } } }).engine.match.players).toHaveLength(8);
+}, 60000);
