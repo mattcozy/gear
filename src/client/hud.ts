@@ -12,7 +12,7 @@ import { sound } from './audio';
 import { EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { STREAKS, streakOf, type StreakId } from '../sim/streaks';
-import { TOP } from '../sim/kit';
+import { TOP as BIG } from '../sim/kit';
 import { LADDER, HEALTH, LOCK } from '../sim/tuning';
 import { Q } from '../art/materials.js';
 import type { Act } from './onebutton';
@@ -69,7 +69,7 @@ export class Hud {
   /** what to press for a killstreak. A controller has two ways in: right for the biggest you hold, left for the smallest */
   private key(me: Player, i: number) { if (this.device === 'touch') return ''; if (this.device === 'mouse') return String(3 + i); const all = me.earned.map((n, k) => (n > 0 ? k : -1)).filter((k) => k >= 0), best = me.top ? 4 : all.length ? all[all.length - 1] : 3, low = all.length ? all[0] : me.bonus ? 3 : 4; return i === best ? '►' : i === low ? '◄' : ''; }
   /** the streak on each of the five */
-  private streakAt(me: Player, i: number) { return i < 3 ? streakOf(me.kit.streaks[i]) : i === 3 ? STREAKS[me.bonus - 1] ?? null : me.top ? TOP : null; }
+  private streakAt(me: Player, i: number) { return i < 3 ? streakOf(me.kit.streaks[i]) : i === 3 ? STREAKS[me.bonus - 1] ?? null : me.top ? BIG : null; }
   /* ---------- the offer: something of yours is ready, and this is how to use it ----------
      It comes up in the middle when you earn a streak, again when you come back to life still holding one, and now and then while it goes unused. GEAR gets the same at the start of each life. */
   private offerBox = document.createElement('button'); private offerT = 0; private offered = -2; private idleT = 0; private lived = false; /** a streak has been waiting: played once, softly */ onWaiting: () => void = () => {}; onGear: () => void = () => {};
