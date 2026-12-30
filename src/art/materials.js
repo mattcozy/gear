@@ -3,6 +3,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { R, view, pace } from './renderer';
+import { trickle } from './trickle';
 /* ---------- quality ---------- */
 export const LEVELS = ['Low', 'Medium', 'High', 'Ultra'];
 // Lite: for consoles and weak browsers. No offscreen effects at all, low resolution, simple light. Picked automatically on consoles.
@@ -734,6 +735,7 @@ const part = (t, k) => {
   return t;
 };
 export function warm(scene, cam) {
+  if (window.__lent?.small) return trickle(scene, cam);
   if (Q.lite) {
     try {
       R.compile(scene, cam);

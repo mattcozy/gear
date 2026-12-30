@@ -4,6 +4,7 @@ import '../ui/ui.css';
 import '../ui/career.css';
 import '../ui/cases.css';
 import { resize } from '../art/renderer';
+import { drip } from '../art/trickle';
 import { perf, settle, watch, Q } from '../art/materials.js';
 import * as game from './game';
 import * as app from '../ui/app';
@@ -20,7 +21,7 @@ setVolume(settings.volume); setMusic(settings.music, settings.volume); app.open(
 // ?perf shows how this device is coping
 let readout: typeof import('./readout') | null = null; if (new URLSearchParams(location.search).has('perf')) void import('./readout').then((m) => { readout = m; });
 let last = performance.now(), running = true;
-function frame(now: number) { const raw = (now - last) / 1000; if (running && skip(raw)) return void requestAnimationFrame(frame); last = now; perf(raw); if (running) requestAnimationFrame(frame); readout?.open(); try { app.step(Math.min(0.12, Math.max(0, raw))); } catch (e) { oops('Drawing', e); } readout?.close(raw, game.tools.scene); }
+function frame(now: number) { const raw = (now - last) / 1000; if (running && skip(raw)) return void requestAnimationFrame(frame); last = now; perf(raw); if (running) requestAnimationFrame(frame); readout?.open(); try { drip(); app.step(Math.min(0.12, Math.max(0, raw))); } catch (e) { oops('Drawing', e); } readout?.close(raw, game.tools.scene); }
 requestAnimationFrame((t) => { last = t; frame(t); document.getElementById('boot')?.remove(); });
 const refit = () => { resize(); settle(30); app.resized(); };
 addEventListener('resize', refit); addEventListener('orientationchange', () => setTimeout(refit, 250));

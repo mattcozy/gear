@@ -1,7 +1,7 @@
 // One match on this device: draws it, plays its sound, and feeds it your controls. The screens around it live in ui/.
 import * as T from 'three';
 import { rumble } from './rumble';
-import { R, canvas, resize, view } from '../art/renderer';
+import { R, canvas, everyRenderer, renew, resize, view } from '../art/renderer';
 import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
 import { itemModel, shards } from '../art/items';
@@ -47,7 +47,7 @@ import { RUNGS, TOP } from '../sim/ladder';
 import { LockView } from './lockview';
 import { MODE_NAMES } from '../sim/lobby';
 import { cue, hush, opening } from './music';
-import { fall, falls, lent, tell } from './lent';
+import { fall, falls, lent, note, tell, trail } from './lent';
 import { lean, small } from './small';
 
 const FOE = 0xff5a2e, MATE = 0x6fb9d6;
@@ -97,7 +97,7 @@ const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))),
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {
-  if (gm.id === id) return; end(); const old = small ? null : world; scene.remove(stage); /* a console never holds two maps at once */ if (small) { dropWorld(world); world = null as never; scene = null as never; } gm = mapOf(id); world = buildWorld(id); scene = world.scene; if (small) lean(scene); settle_(); if (old) dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
+  if (gm.id === id) return; note('map ' + id); end(); const old = small ? null : world; scene.remove(stage); /* a console never holds two maps at once */ if (small) { dropWorld(world); world = null as never; scene = null as never; } gm = mapOf(id); world = buildWorld(id); scene = world.scene; if (small) lean(scene); settle_(); if (old) dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
 }
 export const mapNow = () => gm.id;
 const here = () => OPERATORS.filter((o) => crowd.ready(o.id).loaded);
@@ -289,12 +289,13 @@ hands.noise = (name) => sound.gun(name);
 hands.eject = (kind, n, side = 1) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < n; i++) { const r = kind === 'red' ? (Math.random() - 0.5) * 0.12 : side < 0 ? -0.1 : 0.16, d = kind === 'red' ? 0.3 : 0.34; fx.shell({ x: me.x + c * r - s * d, y: me.y + me.eye - (kind === 'red' ? 0.16 : 0.1), z: me.z - s * r - c * d }, yaw, me.y, kind); } };
 let heat: T.Object3D | null = null;
 function rehearse() {
+  note('ready ' + gm.id);
   match.strikes.ready(); senses.parade(true); lockup.parade(true);
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
   const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), (mark ??= coverMark()), /* and the places it can go are found now, not at the first scan */ ...(match.covers() && []), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   smoke.parade(true, cam); hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
-  warm(scene, cam); cam.updateMatrixWorld(); cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
+  warm(scene, cam); cam.updateMatrixWorld(); /* a console never draws all of it in one frame: its shaders are built a few at a time instead (warm) */ if (!small) cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
   senses.parade(false); lockup.parade(false); for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } smoke.parade(false, cam); hands.gear.parade(false); hands.parade(false); for (const g of extra) stage.remove(g); for (const b of beams) { b.hide(); b.group.rotation.set(0, 0, 0); stage.add(b.group); }
 }
 /* ---------- what attachments do on this screen ---------- */
@@ -463,18 +464,32 @@ export function pause() { if (paused || !playing || match.phase === 'over') retu
 // phones take the graphics card away from a page left in the background. three.js sets itself up again; the map has to be built again too, under whatever is on screen
 let shownAt = performance.now(); document.addEventListener('visibilitychange', () => { shownAt = performance.now(); });
 /** what this device draws with, and how much it was asked to do */
-export const load = () => { const g = R.getContext(), who = g.isContextLost() ? null : g.getExtension('WEBGL_debug_renderer_info'), i = R.info; return `${Q.lite ? 'lite' : 'level ' + Q.level}${lent().bare ? ' bare' : ''} | ${Math.round(Q.fps)} fps | pictures ${i.memory.textures} shapes ${i.memory.geometries} shaders ${i.programs?.length ?? 0} | ${playing ? `${gm.id} ${Math.round(match.time)}s` : 'menu'} | ${card || (card = who ? String(g.getParameter(who.UNMASKED_RENDERER_WEBGL)).slice(0, 90) : '')} | ${view.w}x${view.h} ${navigator.hardwareConcurrency} cores | heap ${Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6)} MB | ${Math.round(performance.now() / 1000)}s on the page`; }; let card = ''; load();
-// lost in full view is a crash, not a phone tidying up. Next time starts lighter, and if the browser doesn't hand the graphics back by itself, that is now. A console never carries on with what broke it
-canvas.addEventListener('webglcontextlost', () => {
-  const seen = !document.hidden && performance.now() - shownAt > 2500; pause(); settle(120); if (!seen) return;
-  tell('The graphics crashed while playing', `${falls() + 1} this week | ${load()} | ${navigator.userAgent}`); fall(); if (settings.graphics !== 'auto') { settings.graphics = 'auto'; save(); }
-  const e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;background:#14181a;color:#e9e6dc;font:500 22px/1.4 "Saira Condensed",sans-serif;text-align:center;padding:28px'; e.textContent = 'The graphics stopped. Starting again, lighter this time.'; document.body.append(e);
-  setTimeout(() => { if (lent().small || R.getContext().isContextLost()) location.reload(); else e.remove(); }, lent().small ? 1500 : 5000);
-});
+export const load = () => { const g = R.getContext(), who = g.isContextLost() ? null : g.getExtension('WEBGL_debug_renderer_info'), i = R.info; return `${Q.lite ? 'lite' : 'level ' + Q.level}${lent().bare ? ' bare' : ''} | ${Math.round(Q.fps)} fps | pictures ${i.memory.textures} shapes ${i.memory.geometries} shaders ${i.programs?.length ?? 0} | ${playing ? `${gm.id} ${Math.round(match.time)}s` : 'menu'} | ${card || (card = who ? String(g.getParameter(who.UNMASKED_RENDERER_WEBGL)).slice(0, 90) : '')} | ${view.w}x${view.h} ${navigator.hardwareConcurrency} cores | heap ${Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6)} MB | triangles ${i.render.triangles} | parallel shaders ${g.isContextLost() ? '?' : R.extensions.has('KHR_parallel_shader_compile') ? 'yes' : 'no'} | ${Math.round(performance.now() / 1000)}s on the page`; }; let card = ''; load();
+// lost in full view is a crash, not a phone tidying up. Next time starts lighter
+const cover = (t: string | null) => { let e = document.getElementById('lost'); if (t === null) return void e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'lost'; e.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;background:#14181a;color:#e9e6dc;font:500 22px/1.4 "Saira Condensed",sans-serif;text-align:center;padding:28px'; document.body.append(e); } e.textContent = t; };
+let lostAt = 0, held = false;
+function lost() {
+  const seen = !document.hidden && performance.now() - shownAt > 2500, was = playing && !paused; pause(); settle(120);
+  if (seen) { tell('The graphics crashed while playing', `${falls() + 1} this week | ${load()} | ${trail()} | ${navigator.userAgent}`); fall(); if (settings.graphics !== 'auto') { settings.graphics = 'auto'; save(); } }
+  if (!small) { if (seen) { cover('The graphics stopped. Starting again, lighter this time.'); setTimeout(() => { if (R.getContext().isContextLost()) location.reload(); else cover(null); }, 5000); } return; }
+  // A console stays on the page. Starting the page again kept the browser's block on it and threw the player out of the match; here the match carries on while the graphics come back
+  if (lostAt) return; lostAt = performance.now(); held = was; cover(playing ? 'The Xbox restarted its graphics. You\u2019re still in the match, back in a moment.' : 'The Xbox restarted its graphics. Back in a moment.'); setTimeout(again, 4000);
+}
+/** the browser hands the graphics back to a page that lost them when it is ready, and blocks it for a minute or so if it thinks the page caused it. Ask on a new canvas until it says yes */
+function again() {
+  if (!lostAt) return; if (!R.getContext().isContextLost()) return void back(); if (document.hidden) return void setTimeout(again, 3000);
+  const c = canvas.cloneNode() as HTMLCanvasElement; let gl: WebGL2RenderingContext | null = null; try { gl = c.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'default' }) as WebGL2RenderingContext | null; } catch { gl = null; }
+  const gone = Math.round((performance.now() - lostAt) / 1000);
+  if (gl && !gl.isContextLost()) { renew(c, gl); tell('A console got its graphics back', `after ${gone}s | ${playing ? 'in a match' : 'menu'} | ${navigator.userAgent}`); return void back(); }
+  // two and a half minutes is far longer than the browser's block. Something else is wrong, and starting again is all that is left
+  if (gone > 150) { tell('A console never got its graphics back', `${gone}s | ${navigator.userAgent}`); lostAt = 0; return void location.reload(); }
+  if (gone > 10) cover(`The Xbox restarted its graphics and is holding them back for a moment. ${playing ? 'You\u2019re still in the match. ' : ''}Back as soon as it lets go.`); setTimeout(again, 6000);
+}
+function back() { if (!R.getContext().isContextLost()) { forgetEnv(); forgetDoubles(); rebuild(); } cover(null); lostAt = 0; if (held && playing) resume(); held = false; }
+everyRenderer((r) => { r.domElement.addEventListener('webglcontextlost', () => { if (r === R) lost(); }); r.domElement.addEventListener('webglcontextrestored', () => { if (r === R) back(); }); });
 // consoles can't be tested here, so they say how it is going: once at the menu, once after a minute and a half of play
-if (lent().small) { let s = 0, said = 0; const hi = (t: string) => tell(t, `${load()} | sound ${lent().ogg ? 'opus' : 'aac'} | ${navigator.userAgent}`); setTimeout(() => hi('A console reached the menu'), 8000); setInterval(() => { if (playing && !paused && !document.hidden) s += 5; if ((s >= 20 && said === 0) || (s >= 90 && said === 1)) { said++; hi(`A console has played ${s} seconds`); } }, 5000); }
-canvas.addEventListener('webglcontextrestored', () => { forgetEnv(); forgetDoubles(); rebuild(); });
-function rebuild() { const old = world; scene.remove(stage); world = buildWorld(gm.id); scene = world.scene; settle_(); dropWorld(old); warm(scene, cam); if (playing) rehearse(); settle(120); onRestored(); }
+if (lent().small) { let s = 0, said = 0; const hi = (t: string) => tell(t, `${load()} | sound ${lent().ogg ? 'opus' : 'aac'} | ${navigator.userAgent}`); setTimeout(() => hi('A console reached the menu'), 8000); setInterval(() => { if (playing && !paused && !document.hidden) s += 5; if ((s >= 20 && said === 0) || (s >= 90 && said === 1) || (s >= 240 && said === 2)) { said++; hi(`A console has played ${s} seconds | ${trail()}`); } }, 5000); }
+function rebuild() { const old = world; scene.remove(stage); /* one map at a time on a console */ if (small) dropWorld(old); world = buildWorld(gm.id); scene = world.scene; if (small) lean(scene); settle_(); if (!small) dropWorld(old); warm(scene, cam); if (playing) rehearse(); settle(120); onRestored(); }
 export let onRestored: () => void = () => {}; export const whenRestored = (f: () => void) => { onRestored = f; };
 input.onLockLost = pause; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 

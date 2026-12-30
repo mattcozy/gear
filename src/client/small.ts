@@ -1,12 +1,12 @@
 // What a console's browser is spared. Its graphics gave out after two to four minutes with memory steady, whatever was on screen, so this is about how much is sent to it every frame.
 import * as T from 'three';
-import { R } from '../art/renderer';
+import { everyRenderer } from '../art/renderer';
 import { lent } from './lent';
 export const small = !!lent().small;
 if (small) {
   document.documentElement.classList.add('small');
   // three.js shrinks any picture bigger than the card says it can take, so say very little: a sixteenth of the room for the biggest ones
-  (R.capabilities as { maxTextureSize: number }).maxTextureSize = 256;
+  everyRenderer((r) => { (r.capabilities as { maxTextureSize: number }).maxTextureSize = 256; });
 }
 /** leave this frame out? A console draws a steady 30 a second, in menus and matches: half of everything it is sent */
 export const skip = (sec: number) => small && sec < 0.026;

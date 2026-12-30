@@ -8,3 +8,7 @@ export const fall = () => { try { localStorage.setItem(FELL, `${falls() + 1} ${D
 export const forgive = () => { try { localStorage.removeItem(FELL); } catch { /* private window */ } };
 /** tell the people building the game. No names, nothing about the player */
 export const tell = (text: string, info: string) => { void fetch('/api/report', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, who: 'automatic', info: info.slice(0, 480) }) }).catch(() => {}); };
+/** the last few things the game did, with the seconds since, for a crash report */
+const done: [string, number][] = [];
+export const note = (what: string) => { done.push([what, performance.now()]); if (done.length > 6) done.shift(); };
+export const trail = () => done.map(([w, t]) => `${w} ${Math.round((performance.now() - t) / 1000)}s ago`).join(', ');
