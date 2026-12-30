@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 30', title: 'New map: Operation 55', lines: [
+    'Fab 55, a chip plant on the coast, at night. An army raided it five years ago and carried off its machines. Fight through the bunkers, both fabs, the pad and the tank yard.',
+  ] },
   { date: 'December 30', title: 'Two new GEAR', lines: [
     'Mag Plate: crack your knuckles and swipe forward. A square of magnetic floor lights up for 20 seconds, and enemies who step on it can barely walk.',
     'Pulse Glasses: four pulses in 7 seconds, and every enemy within 40 meters shows through the walls after each one.',

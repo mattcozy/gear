@@ -10,6 +10,7 @@ import { MORE } from './spawn_more';
 import { MUJIN_RAW } from './map_mujin';
 import { JUNCTION_RAW } from './map_junction';
 import { LASTCALL_RAW } from './map_lastcall';
+import { OP55_RAW, OP55_ROOFS } from './map_op55';
 import { BATH_GAPS, BATHS_SOLIDS, BATHS_SPAWNS, BATHS_TARGETS, ROOFS, ground as bathGround, inPool } from './map_baths';
 
 /** stops grenades leaving through a roof. Drawn by the map itself. */
@@ -43,8 +44,10 @@ export const RISE: GameMap = { ...RISE_MAP, solids: [...RISE_MAP.solids, ...roof
 export const MUJIN: GameMap = MUJIN_RAW;
 export const JUNCTION: GameMap = JUNCTION_RAW;
 export const LASTCALL: GameMap = LASTCALL_RAW;
+/** two plant buildings with roofs, open air everywhere else, so like Rise it has no `gaps` */
+export const OP55: GameMap = { ...OP55_RAW, solids: [...OP55_RAW.solids, ...OP55_ROOFS.flatMap(([x, z, w, d, b]) => roof(x, z, w, d, b, []))] };
 export { STACK };
-export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN, JUNCTION, LASTCALL];
+export const MAPS: GameMap[] = [DOCKYARD, STACK, BATHS, STORE, OFFICE, MAYDAY, RISE, MUJIN, JUNCTION, LASTCALL, OP55];
 // the places set by hand come first: `home` counts from the start of the list
 for (const m of MAPS) if (m.spawns.length < 40) m.spawns.push(...MORE[m.id].map(([x, y, z, yaw]) => ({ x, y, z, yaw })));
 export const mapOf = (id: string) => MAPS.find((m) => m.id === id) ?? DOCKYARD;

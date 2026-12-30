@@ -79,7 +79,7 @@ const mapCard = (id: string, note: string, change?: () => void) => h(change ? 'b
 /** each map in one line */
 const ABOUT: Record<string, string> = {
   dockyard: 'A container port that loads itself.', stack: 'A server tower that never stopped growing.', baths: 'Old city baths, drained and rewired.', store: 'A discount store with the lights still on.', office: 'An office that kept working after everyone left.',
-  mayday: 'A crashed plane on a closed city street.', rise: 'Two hospital buildings and the street between them.', mujin: 'A station quarter run without people.', junction: 'The next town up the line. The change already reached it.', lastcall: 'Harlow, the last normal town. It is next.',
+  mayday: 'A crashed plane on a closed city street.', rise: 'Two hospital buildings and the street between them.', mujin: 'A station quarter run without people.', junction: 'The next town up the line. The change already reached it.', lastcall: 'Harlow, the last normal town. It is next.', op55: 'Fab 55, a chip plant on the coast, raided five years ago.',
 };
 const mapPick = (get: () => string, set: (id: string) => void) => { const about = h('p', { class: 'map-about', 'aria-live': 'polite' }), box = h('div', { class: 'map-pick', role: 'group', 'aria-label': 'Map' }), paint = () => [...box.children].forEach((c, i) => { const on = MAPS[i].id === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); if (on) about.textContent = ABOUT[MAPS[i].id] ?? ''; }); for (const m of MAPS) box.append(h('button', { onclick: tap(() => { set(m.id); paint(); }) }, h('img', { src: PICS[m.id], alt: '' }), h('span', {}, m.name))); paint(); return [box, about]; };
 

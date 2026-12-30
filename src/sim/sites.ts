@@ -21,6 +21,8 @@ export const SITES: Record<string, { from: 0 | 1; at: [Site, Site] }> = {
   junction: { from: 0, at: [S(14.5, 0, -11.4, 2), S(11.5, 0, 7.2, 2)] },
   // both are in the bar: A under the pictures on the long wall, B beside the kegs by the low door
   lastcall: { from: 0, at: [S(22.3, 0, -14.46, 2), S(14.4, 0, 4.46, 0)] },
+  // A against the long wall in the north lane, B against the wall in the tank yard
+  op55: { from: 0, at: [S(7.68, 0, -22, 3), S(13.9, 0, 3.8, 3)] },
 };
 export const LETTERS = ['A', 'B'] as const;
 
