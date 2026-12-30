@@ -4,7 +4,6 @@ import { rumble } from './rumble';
 import { R, canvas, everyRenderer, renew, resize, view } from '../art/renderer';
 import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
-import type { Stand } from '../art/studio';
 import { itemModel, shards } from '../art/items';
 import { Smoke } from '../art/smoke';
 import { anchorModel, cable, coverMark, jacketModel } from '../art/gearview';
@@ -102,8 +101,6 @@ export function loadMap(id: string) {
   if (gm.id === id) return; note('map ' + id); end(); const old = small ? null : world; scene.remove(stage); /* a console never holds two maps at once */ if (small) { dropWorld(world); world = null as never; scene = null as never; } gm = mapOf(id); world = buildWorld(id); scene = world.scene; if (small) lean(scene); settle_(); if (old) dropWorld(old); navFor(gm); hud.setMap(gm); placePlates(); warm(scene, cam); settle(60);
 }
 export const mapNow = () => gm.id;
-/** the menu: a GEAR Cases background is the real map, loaded the way a match loads it, so only one map is ever in memory */
-export function menuMap(id: string): Stand | null { if (!MAPS.some((m) => m.id === id)) return null; loadMap(id); return { scene, expo: world.expo, stage, tick: (t, dt) => world.update(t, dt), map: gm }; }
 const here = () => OPERATORS.filter((o) => crowd.ready(o.id).loaded);
 export const soldiersHere = () => here().length === OPERATORS.length;
 /** wait for the soldiers to download, but never for ever */
