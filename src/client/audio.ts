@@ -24,10 +24,16 @@ import townUrl from '../audio/town.m4a?url';
 import blows from '../audio/hits.json';
 import blowsUrl from '../audio/hits.m4a?url';
 import lobbyUrl from '../audio/cues/lobby.m4a?url';
+import leaveUrl from '../audio/cues/leave.m4a?url';
 import { fetchTape, openTape } from './tape';
 import type { Vec3 } from '../sim/solid';
 
-let lobbyTape: AudioBuffer | null = null, lobbyAsk: Promise<AudioBuffer | null> | null = null;
+const TAPES = { lobby: lobbyUrl, leave: leaveUrl }, held = new Map<string, AudioBuffer>(), asking = new Map<string, Promise<AudioBuffer | null>>();
+/** one short rendered sound in your own ears, unpacked the first time it is asked for. Gain 0 only gets it ready; too late is not played */
+function cueTape(name: keyof typeof TAPES, gain: number) {
+  if (!ac) return; const c = ac, asked = performance.now(), play = (b: AudioBuffer | null) => { const o = near(undefined, 1, 0); if (!gain || !b || !o || performance.now() - asked > 1500) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = gain; s.connect(g).connect(o.node); s.start(o.t); s.onended = () => g.disconnect(); };
+  const b = held.get(name); if (b) return play(b); let q = asking.get(name); if (!q) { q = openTape(c, TAPES[name], name).then((x) => { held.set(name, x); return x; }).catch(() => { asking.delete(name); return null; }); asking.set(name, q); } void q.then(play);
+}
 let ac: AudioContext | null = null, master: GainNode, echo: GainNode, noiseBuf: AudioBuffer, volume = 0.8;
 const ear = { x: 0, y: 0, z: 0, yaw: 0 };
 export function setVolume(v: number) { volume = v; if (ac) master.gain.setTargetAtTime(v * 0.62, ac.currentTime, 0.02); }
@@ -130,11 +136,10 @@ export const sound = {
   tablet(at?: Vec3) { hit(near(at, 16, 0.03), 'tablet', 0.75, { wander: 0.01 }); }, toss_beacon(at?: Vec3) { hit(near(at, 18, 0.04), 'toss_beacon', 0.75, { wander: 0.01 }); }, canister(at?: Vec3) { hit(near(at, 22, 0.06), 'canister', 0.85, { wander: 0.01 }); }, stray_shot(at?: Vec3) { hit(near(at, 70, 0.2), 'stray_shot', 0.7, { wander: 0.04 }); }, turret(at?: Vec3) { hit(near(at, 95, 0.3), 'turret', 0.8, { wander: 0.03 }); }, robot_cannon(at?: Vec3) { hit(near(at, 120, 0.45), 'robot_cannon', 0.95, { wander: 0.03 }); }, skitter(at?: Vec3) { hit(near(at, 26, 0.05), 'skitter', 0.6, { wander: 0.02 }); }, gallop(at?: Vec3) { hit(near(at, 42, 0.12), 'gallop', 0.85, { wander: 0.04 }); }, clamp(at?: Vec3) { hit(near(at, 34, 0.1), 'clamp', 0.95, { wander: 0.05 }); }, zap(at?: Vec3) { hit(near(at, 36, 0.12), 'zap', 0.75, { wander: 0.08 }); }, hum(at?: Vec3) { hit(near(at, 26, 0.05), 'hum', 0.5, { wander: 0 }); }, rail(at?: Vec3) { hit(near(at, 150, 0.7), 'rail', 1, { wander: 0.02 }); }, slam(at?: Vec3) { hit(near(at, 130, 0.5), 'slam', 1.15, { wander: 0.02 }); }, sizzle(at?: Vec3) { hit(near(at, 30, 0.05), 'sizzle', 0.55, { wander: 0 }); }, powerdown(at?: Vec3) { hit(near(at, 45, 0.15), 'powerdown', 0.85, { wander: 0.01 }); }, powerup(at?: Vec3) { hit(near(at, 45, 0.15), 'powerup', 0.8, { wander: 0.01 }); }, spike(at?: Vec3) { hit(near(at, 50, 0.2), 'spike', 0.9, { wander: 0.07 }); }, laser(at?: Vec3) { hit(near(at, 48, 0.2), 'laser', 0.75, { wander: 0 }); }, rise(at?: Vec3) { hit(near(at, 1000, 0.4), 'rise', 0.95, { wander: 0 }); }, collapse(at?: Vec3) { hit(near(at, 1000, 0.6), 'collapse', 1.2, { wander: 0 }); }, crate(at?: Vec3) { hit(near(at, 40, 0.12), 'crate', 0.85, { wander: 0.03 }); },
   /** a killstreak is yours: the cue, then its answer. And later, quietly, that it is still waiting */
   ready() { const o = near(undefined, 1, 0.12); hit(o, 'earned', 1, { wander: 0 }); hit(o, 'earned', 0.55, { wander: 0, when: 0.34 }); }, waiting() { hit(near(undefined, 1, 0.05), 'earned', 0.22, { wander: 0 }); },
-  /** Into a lobby: a steel blast door slams, two bolts drive home and a radio squelch crackles open. Rendered by tools/sfx/lobby.py. `warm` only gets it ready */
-  lobby(warm = false) {
-    if (!ac) return; const c = ac, asked = performance.now(), play = (b: AudioBuffer | null) => { const o = near(undefined, 1, 0); if (warm || !b || !o || performance.now() - asked > 1500) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 1.15; s.connect(g).connect(o.node); s.start(o.t); s.onended = () => g.disconnect(); };
-    if (lobbyTape) return play(lobbyTape); void (lobbyAsk ??= openTape(c, lobbyUrl, 'lobby').then((b) => (lobbyTape = b)).catch(() => { lobbyAsk = null; return null; })).then(play);
-  },
+  /** Into a lobby, and somebody else coming in: a pull of air, a heavy latch and one cold ping. Rendered by tools/sfx/lobby.py. `warm` only gets it ready */
+  lobby(warm = false, gain = 1.15) { cueTape('lobby', warm ? 0 : gain); },
+  /** somebody leaving the lobby: the ping falls away and the latch lets go */
+  left(gain = 0.8) { cueTape('leave', gain); },
   /* GEAR Cases: the seal letting go, each card going past the line, and what came out, brighter the rarer it is */
   caseOpen() { const o = near(undefined, 1, 0.1); hush_(o, 2600, 1.2, 0.5, 0.2, 0.02); thump(o, 110, 42, 0.3, 0.8, 0.42); hit(o, 'sweep', 0.35, { wander: 0, when: 0.4 }); },
   caseTick(k = 1) { const o = near(undefined, 1, 0); thump(o, 2300 + k * 300, 1500, 0.022, 0.08 + k * 0.05); },

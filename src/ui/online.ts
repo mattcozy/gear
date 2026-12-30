@@ -38,7 +38,7 @@ export const searching = () => room.pub && !room.moving && (room.finding || room
 /** when each step begins, as shares of the wait */
 const MARKS = [0, 0.4, 0.78, 1], STUCK = [0, 0.15, 0.88, 1], marks = () => (slow ? STUCK : MARKS);
 const found = (mode: Want, done: () => void) => () => {
-  done(); sound.lobby(true); began = performance.now(); const mine = began; takes = QUICK ? 0 : wait(); const M = marks(); room.find(mode, card(), takes);
+  done(); sound.lobby(true); sound.left(0); began = performance.now(); const mine = began; takes = QUICK ? 0 : wait(); const M = marks(); room.find(mode, card(), takes);
   if (takes) [M[1] * takes, M[2] * takes, slow ? 15000 : takes + 5000].forEach((t) => setTimeout(() => { if (began === mine && searching() && app.screen() === 'lobby' && !document.querySelector('.modal')) app.draw(); }, t + 20));
 };
 function steps() {
@@ -95,12 +95,12 @@ let lock: { release(): Promise<void> } | null = null; const awake = async (on: b
 let hid = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden) { lock = null; if (room.status === 'playing' || room.hosting) void awake(true); room.woke(performance.now() - hid); } else hid = performance.now(); });
 
 export function setup(a: App) {
-  app = a; let key = '', out = true, mine = false, shown: number | undefined, was_ = room.status;
+  app = a; let key = '', out = true, mine = false, shown: number | undefined, was_ = room.status, heads = 0, rang = 0;
   room.onChange = () => {
     // somebody else's lobby is gone, or never opened: nothing to stay in, so back to the menu with the reason
     if (mine && room.status === 'off') { mine = false; if (room.note && app.screen() === 'lobby') { out = true; key = ''; return app.menu(room.note); } } if (room.status !== 'off') mine = guest() || room.pub;
     if (room.count?.pub !== shown) { shown = room.count?.pub; if (app.screen() === 'menu' && !document.querySelector('.modal')) app.redraw(); }
-    if (count) count.textContent = said(); void awake(room.status === 'playing' || room.hosting); if (room.status !== 'off' && !app.lobby()) app.setLobby(new Lobby(profile.name)); if (room.status === 'lobby' && (was_ === 'joining' || was_ === 'opening')) sound.lobby(); was_ = room.status; const off = room.status === 'off', L = app.lobby(); if (off && !out && L) { L.mine = 0; L.members = L.members.filter((m) => !m.bot).slice(0, 1); L.members[0].id = 0; L.members[0].name = profile.name; L.arrange(game.lastSetup()); } out = off; sync(); const now = [room.status, room.code, room.note, room.list.length, JSON.stringify(room.setup), room.finding, room.moving, room.others.join(), JSON.stringify(room.vote)].join(); if (now === key) return; const was = key; key = now;
+    if (count) count.textContent = said(); void awake(room.status === 'playing' || room.hosting); if (room.status !== 'off' && !app.lobby()) app.setLobby(new Lobby(profile.name)); if (room.status === 'lobby' && (was_ === 'joining' || was_ === 'opening')) sound.lobby(); { /* somebody coming into the pre-game lobby, or leaving it */ const n = room.list.length + room.others.length, on = room.pub && room.status === 'lobby' && was_ === 'lobby' && !!room.vote; if (on && heads && n !== heads && performance.now() - rang > 350) { if (n > heads) sound.lobby(false, 0.75); else sound.left(); rang = performance.now(); } heads = room.status === 'lobby' ? n : 0; } was_ = room.status; const off = room.status === 'off', L = app.lobby(); if (off && !out && L) { L.mine = 0; L.members = L.members.filter((m) => !m.bot).slice(0, 1); L.members[0].id = 0; L.members[0].name = profile.name; L.arrange(game.lastSetup()); } out = off; sync(); const now = [room.status, room.code, room.note, room.list.length, JSON.stringify(room.setup), room.finding, room.moving, room.others.join(), JSON.stringify(room.vote)].join(); if (now === key) return; const was = key; key = now;
     if (guest() && app.screen() === 'menu') return app.go('lobby'); if (was) app.redraw();
   };
   room.onStart = (b) => { app.stopLeaving(); game.end(); app.loading(b.map, () => { if (room.client !== b.client) return; app.begun(b.ticket); game.beginOnline(b); room.ready(); }); };
