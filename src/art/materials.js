@@ -764,10 +764,11 @@ export function cine(scene, cam, x, y, w, h, o = {}) {
     R.setScissorTest(true);
     R.setViewport(x, view.h - y - h, w, h);
     R.setScissor(x, view.h - y - h, w, h);
-    R.setClearColor(scene.background || 0, 1);
+    // a plain colour is cleared to; a picture (a menu background from GEAR Cases) is drawn by three itself
+    const bg = scene.background, flat = !bg || bg.isColor;
+    R.setClearColor(flat && bg ? bg : 0, 1);
     R.clear();
-    const bg = scene.background;
-    scene.background = null;
+    if (flat) scene.background = null;
     R.toneMappingExposure = (o.expo || 1.15) * 1.1;
     R.render(scene, cam);
     scene.background = bg;
@@ -781,10 +782,10 @@ export function cine(scene, cam, x, y, w, h, o = {}) {
   cam.updateProjectionMatrix();
   R.setScissorTest(false);
   R.setRenderTarget(s.main);
-  R.setClearColor(scene.background || 0, 1);
+  const bg = scene.background, flat = !bg || bg.isColor;
+  R.setClearColor(flat && bg ? bg : 0, 1);
   R.clear();
-  const bg = scene.background;
-  scene.background = null;
+  if (flat) scene.background = null;
   R.render(scene, cam);
   scene.background = bg;
   const ao = Q.ao && Q.trim < 2,

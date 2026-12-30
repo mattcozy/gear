@@ -3,6 +3,7 @@
 import { DROPS } from './weapons';
 import type { Save } from './levels';
 import { dailyTokens } from './daily';
+import { MAPS } from './maps';
 
 /** how rare, named for how far a machine mind has come: the share of cases that land on each, while it still has something you don't own */
 export const TIERS = [
@@ -35,8 +36,8 @@ export const NAMES: [string, string, string, number][] = [
 export const nameOf = (id: string) => NAMES.find(([k]) => k === id);
 /** melee weapons: looks only, every one is the knife underneath */
 export const MELEE: [string, string, number][] = [['karambit', 'Karambit', 4], ['katana', 'Katana', 4], ['pickaxe', 'Pickaxe', 3], ['mace', 'Mace', 3], ['knuckles', 'Brass Knuckles', 3], ['steak', 'Steak Knife', 3]];
-/** menu backgrounds: a map behind your operator in place of the rainy roof */
-export const SCENES: [string, string, number][] = [['dockyard', 'Dockyard Grid', 3], ['stack', 'The Stack', 3], ['baths', 'The Baths', 3], ['store', 'Bargain Morty’s', 3], ['office', '9 to 5', 3], ['mayday', 'Mayday Raceway', 3], ['rise', 'Rise', 3], ['mujin', 'Mujin Auto-Rail', 3], ['junction', 'Junction', 4], ['lastcall', 'Last Call', 4]];
+/** menu backgrounds: a map behind your operator in place of the rainy roof. Every map is one, so a new map joins the cases by itself. The first eight are rare, every later one a tier rarer still. Its picture is in src/ui/pics.ts */
+export const SCENES: [string, string, number][] = MAPS.map((m, i) => [m.id, m.name, i < 8 ? 3 : 4]);
 
 export type Kind = 'skin' | 'camo' | 'name' | 'melee' | 'scene';
 export interface Item { id: string; kind: Kind; name: string; tier: number; /** skins: whose, and which of the ten */ op?: string; n?: number }

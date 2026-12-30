@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import samples from './saves.json';
+import { MAPS } from '../src/sim/maps';
+import { PICS } from '../src/ui/pics';
 import { GIFTS, ITEMS, MELEE, NAMES, SCENES, SKINS, giftText, TIERS, TOKENS, canOpen, dress, missing, odds, roll, tokens, worn } from '../src/sim/cases';
 import { blank, clean, merge, owns, pack, unpack, type Save } from '../src/sim/levels';
 import { DROPS, isCamo, camoName } from '../src/sim/weapons';
@@ -15,7 +17,7 @@ describe('GEAR Cases', () => {
     for (const [c] of DROPS) { expect(isCamo(c)).toBe(true); expect(PAINTS).toContain(c); expect(camoName(c)).not.toBe(c); expect(c).not.toContain('-'); }
   });
   it('holds six rare melee weapons and a rare menu background for every map', () => {
-    expect(MELEE).toHaveLength(6); expect(SCENES).toHaveLength(10); for (const i of ITEMS.filter((x) => x.kind === 'melee' || x.kind === 'scene')) expect(i.tier).toBeGreaterThanOrEqual(3);
+    expect(MELEE).toHaveLength(6); expect(SCENES.map(([k]) => k)).toEqual(MAPS.map((m) => m.id)); expect(SCENES.map(([k]) => k)).toContain('op55'); for (const [k] of SCENES) expect(PICS[k], k).toBeTruthy(); for (const i of ITEMS.filter((x) => x.kind === 'melee' || x.kind === 'scene')) expect(i.tier).toBeGreaterThanOrEqual(3);
     const u = unpack(samples['4'])!.save; expect(u.got).toContain('melee:katana'); expect(clean({ ...u, v: 4, got: ['scene:rise', 'melee:mace'] }).got).toEqual(['melee:mace', 'scene:rise']);
   });
   it('starts everyone at 2,500 tokens, then earns them by playing: about a case every two matches', () => {
