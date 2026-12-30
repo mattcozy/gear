@@ -83,7 +83,11 @@ const ABOUT: Record<string, string> = {
 };
 const mapPick = (get: () => string, set: (id: string) => void) => { const about = h('p', { class: 'map-about', 'aria-live': 'polite' }), box = h('div', { class: 'map-pick', role: 'group', 'aria-label': 'Map' }), paint = () => [...box.children].forEach((c, i) => { const on = MAPS[i].id === get(); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); if (on) about.textContent = ABOUT[MAPS[i].id] ?? ''; }); for (const m of MAPS) box.append(h('button', { onclick: tap(() => { set(m.id); paint(); }) }, h('img', { src: PICS[m.id], alt: '' }), h('span', {}, m.name))); paint(); return [box, about]; };
 
-const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.skin = skinOn(); studio.backdrop(sceneOn() ? PICS[sceneOn()] : ''); studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
+let inMap = '', mapT: ReturnType<typeof setTimeout> | undefined;
+/** a GEAR Cases background: your operator stands in the real map, on the menu only. A map takes a moment to load, so the menu shows first */
+const standIn = () => { const want = screen === 'menu' ? sceneOn() : ''; if (want === inMap) return; inMap = want; clearTimeout(mapT); studio.stand(null); if (want) mapT = setTimeout(() => { if (inMap === want && screen === 'menu') studio.stand(game.menuMap(want)); }, 150); };
+whenWorn(() => standIn());
+const subject = () => { if (screen === 'rank') { const t = career.trying(), w = withCamo(t.gun, t.camo); studio.show(w); return; } const k = screen === 'menu' && tab === 'loadouts' && !narrow() ? at.slot : null; studio.op = profile.operator; studio.skin = skinOn();  studio.carry(gunOf(active(), 'primary')); studio.show(k === 'primary' || k === 'secondary' ? career.wishing(gunOf(active(), k)) : null); };
 
 /* ---------- screens ---------- */
 type Kids = (HTMLElement | null)[];
@@ -229,7 +233,7 @@ function draw() {
   const now = screen + tab, part = screen === 'menu' && tab === 'loadouts' ? [at.slot, at.paint, at.kind, at.place].join() : '', fresh = now !== drawn, turned = !fresh && part !== side, places = fresh || turned ? [] : [...root.querySelectorAll('.frame :is(' + SCROLLS + ')')].map((e) => e.scrollTop); drawn = now; side = part;
   const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen + (root.classList.contains('lit') ? ' lit' : '') + (fresh ? ' fresh-in' : turned ? ' fresh-side' : '');
   const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, streaks: streakTab, operator: operatorTab, cases: casesPage, stats: statsTab }[tab]() : null;
-  if (page) root.prepend(page); if (standing()) { subject(); place(); gunsAhead([...(['primary', 'secondary'] as const).map((k) => gunOf(active(), k)), ...PRIMARIES, ...SECONDARIES], standing); }
+  if (page) root.prepend(page); standIn(); if (standing()) { subject(); place(); gunsAhead([...(['primary', 'secondary'] as const).map((k) => gunOf(active(), k)), ...PRIMARIES, ...SECONDARIES], standing); }
   // keep a keyboard or controller user where they were. Opening a slot puts them on the choice they already have
   if (page && !topSheet()) { const pane = page.querySelector<HTMLElement>('.pane'); refocus(pane && was === 'slot ' + at.slot ? pane : page, was); }
   if (places.some(Boolean)) root.querySelectorAll('.frame :is(' + SCROLLS + ')').forEach((e, i) => { if (places[i]) e.scrollTop = places[i]; }); paintPlayers();
