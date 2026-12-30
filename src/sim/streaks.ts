@@ -63,11 +63,11 @@ export class Strikes {
   /** a kill. Those made by a streak don't count towards the next */
   scored(by: Player, weapon: string) {
     if (NAMES.has(weapon)) return; by.streak++; by.kit.streaks.forEach((id, i) => { if (by.streak === streakOf(id).kills) { by.earned[i] = Math.min(2, by.earned[i] + 1); this.say(by.id, id, 'ready'); } });
-    // everyone's last one needs no button: it goes off as it is earned
-    if (by.streak === TOP.kills && this.m.phase === 'live') { this.say(by.id, TOP.id, 'call'); this.call(by, TOP.id, { x: 0, y: 0, z: 0 }); }
+    // everyone's last one: its own button, the fifth
+    if (by.streak === TOP.kills) { by.top = 1; this.say(by.id, TOP.id, 'ready'); }
   }
-  /** which one a button calls: your three, then the one from a crate */
-  held(p: Player, i: number): StreakId | null { return i === 3 ? STREAKS[p.bonus - 1]?.id ?? null : p.earned[i] > 0 ? p.kit.streaks[i] ?? null : null; }
+  /** which one a button calls: your three, the one from a crate, then Singularity */
+  held(p: Player, i: number): StreakId | null { return i === 4 ? (p.top > 0 ? TOP.id : null) : i === 3 ? STREAKS[p.bonus - 1]?.id ?? null : p.earned[i] > 0 ? p.kit.streaks[i] ?? null : null; }
 
   /** where something would go if you called it now, looking this way */
   spot(p: Player, id: StreakId, yaw: number, pitch: number): Spot {
@@ -91,7 +91,7 @@ export class Strikes {
   press(p: Player, i: number, yaw = p.yaw, pitch = p.pitch) {
     if (this.m.phase !== 'live' || !p.alive) return; if (p.steer) { const s = this.list.find((q) => q.id === p.steer); if (s && s.age > 0.4) { if (s.kind === 'hellfall') this.split(s, p); else if (s.kind === 'hotwire') this.wreck(s); else this.drop(s); } return; }
     const id = this.held(p, i); if (!id) return; let at: Spot | null = null; if (streakOf(id).place) { at = p.bot ? this.botSpot(p, id) : this.spot(p, id, yaw, pitch); if (!at?.ok) return; }
-    if (i === 3) p.bonus = 0; else p.earned[i]--; p.protection = 0; this.say(p.id, id, 'call'); this.call(p, id, at ?? { x: p.x, y: p.y, z: p.z });
+    if (i === 3) p.bonus = 0; else if (i === 4) p.top = 0; else p.earned[i]--; p.protection = 0; this.say(p.id, id, 'call'); this.call(p, id, at ?? { x: p.x, y: p.y, z: p.z });
   }
   /** a clear patch of floor beside you */
   private beside(p: Player, a: number, far: number): Vec3 { const S = this.m.space; for (let k = 0; k < 8; k++) { const d = forwardOf(p.yaw + a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.8, 0), x = p.x + d.x * far, z = p.z + d.z * far; if (S.blocked(x, p.y, z, 0.8, 0.4, 0.34) || !S.clear({ x: p.x, y: p.y + 0.5, z: p.z }, { x, y: p.y + 0.5, z })) continue; return { x, y: S.floor(x, p.y, z), z }; } return { x: p.x, y: p.y, z: p.z }; }
@@ -188,7 +188,7 @@ export class Strikes {
 
   step() {
     const m = this.m; for (const p of m.players) if (!p.alive) this.born.delete(p.id); else if (!this.born.has(p.id)) this.born.set(p.id, m.time); if (m.phase !== 'live') { this.list = []; for (const p of m.players) p.steer = 0; return; }
-    for (const p of m.players) if (p.bot && p.alive && (p.bonus > 0 || p.earned.some((n) => n > 0)) && this.random() < TICK * 0.4) this.press(p, p.bonus > 0 ? 3 : p.earned.findIndex((n) => n > 0));
+    for (const p of m.players) if (p.bot && p.alive && (p.top > 0 || p.bonus > 0 || p.earned.some((n) => n > 0)) && this.random() < TICK * 0.4) this.press(p, p.top > 0 ? 4 : p.bonus > 0 ? 3 : p.earned.findIndex((n) => n > 0));
     for (const s of [...this.list]) {
       if (!this.list.includes(s)) continue; const by = m.get(s.who); if (!by) { this.drop(s); continue; } s.age += TICK;
       const auto = by.bot, c = s.ctl; if (PILOTED.has(s.kind) && s.kind !== 'hellfall' && !auto && by.steer !== s.id) { if (s.kind === 'hotwire') this.wreck(s); else this.drop(s); continue; }

@@ -270,3 +270,6 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 @media (max-height: 520px) { .vote { gap: .3rem; padding-block: .4rem .5rem; } .vote .up img { aspect-ratio: 16/5; } .vote .up b { font-size: 1.75rem; } .vote .up > div { padding-top: 1rem; } #ui .skip { min-height: 2.6rem; } .ranked .p .mark-rank { width: 1.3rem; height: 1.3rem; } }
 @media (prefers-reduced-motion: reduce) { .vote.soon h2 b, .vote .up.new { animation: none; } }
 .vote h2.filling b { animation: wait 2.4s ease-in-out infinite; }
+/* the Killstreaks tab: the three in use and everyone's Singularity on the left, every choice on the right */
+.streakset { display: grid; gap: .5rem; align-content: start; } .streakset h2 { margin: 0; } .streakset .kitlist { grid-auto-rows: minmax(2.75rem, 3.6rem); flex: none; } #ui .streakset .kitrow.nil span { color: var(--soft); } #ui .streakset .kitrow.top { border-color: #ff3a2a99; }
+.streakpick { display: grid; gap: .5rem; align-content: start; }

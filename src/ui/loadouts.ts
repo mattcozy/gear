@@ -6,13 +6,13 @@ import * as career from './career';
 import { augIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { MOST, SHUTS, SLOTS, cleanParts, partOf, partsFor, withParts, type Part, type PartId, type Slot as Place } from '../sim/parts';
 import { gunSlot } from '../art/gunpic';
-import { AUGMENTS, EQUIPMENT, GEARS, PICKABLE, PLACES, STREAKS, TOP, augOf, cleanAugs, equipOf, gearOf, streakOf, threeOf, type AugmentId, type Gear, type GearId, type Place as Site, type StreakId } from '../sim/kit';
+import { AUGMENTS, EQUIPMENT, GEARS, PICKABLE, PLACES, TOP, augOf, cleanAugs, equipOf, gearOf, streakOf, threeOf, type AugmentId, type Gear, type GearId, type Place as Site, type StreakId } from '../sim/kit';
 import { KINDS, PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Category, type Weapon } from '../sim/weapons';
 import { gunKills, ownsPart, partAt } from '../sim/levels';
 import { progress } from '../client/progress';
 import { CUSTOM, READY, active, cleanName, gunOf, profile, saveProfile, worn, type Loadout } from '../client/profile';
 
-export type Slot = 'primary' | 'secondary' | 'gear' | 'equipment' | 'augments' | 'streaks' | 'ready';
+export type Slot = 'primary' | 'secondary' | 'gear' | 'equipment' | 'augments' | 'ready';
 /** which slot is open. Null shows the list alone */
 interface At { slot: Slot | null; paint: 'gun' | 'parts' | 'camo'; /** the slot just closed, to put the focus back on */ left: string; /** the kind of gun being looked through, if it isn't the one carried */ kind: Category | null; /** the place on the gun that is open, and the attachment last pressed */ place: Place; look: PartId | null; /** waiting for one of the three to come off */ extra: PartId | null; /** the place on the operator that is open. Null on a phone shows the whole operator first */ site: Site | null }
 export const at: At = { slot: null, paint: 'gun', left: '', kind: null, place: 'sight', look: null, extra: null, site: null };
@@ -21,7 +21,7 @@ export const shut = () => { at.left = at.slot ? (at.slot === 'ready' ? 'ready' :
 /** B or Esc inside the editor: one step at a time. False once there is nothing left to step out of */
 export const stepOut = () => { if (at.extra) { at.extra = null; return true; } if (!at.slot) return false; if (at.site && narrow()) { seen = 'site ' + at.site; at.site = null; return true; } shut(); return true; };
 /** the three being picked, oldest first. Only a full three is ever saved */
-let picks: { of: Loadout; ids: StreakId[]; last: StreakId } | null = null, /** where the focus belongs once an implant is in or out */ seen = '';
+let picks: { ids: StreakId[]; last: StreakId } | null = null, /** where the focus belongs once an implant is in or out */ seen = '';
 
 /** the gun whose outline stands for its kind */
 const FACE: Record<Category, string> = { 'Assault rifle': 'm4', SMG: 'fpsmc', LMG: 'mp60', Shotgun: 'quad', Sniper: 'kar98', Launcher: 'bucker', Pistol: 'pistol' };
@@ -72,23 +72,23 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
   const custom = profile.active < CUSTOM, L = active(), slot = at.slot, keep = () => { saveProfile(); changed(); };
   const pick = (i: number) => { profile.active = i; if (i < CUSTOM && slot === 'ready') at.slot = null; career.forgetAsk(); keep(); };
   const open = (k: Slot) => tap(() => { at.slot = k; fresh(); changed(); });
-  if (picks?.of !== L || slot !== 'streaks') picks = null; const chosen = picks?.ids ?? profile.streaks, worn = SITES.map((s) => [s, fitted(L, s)] as const);
+  const worn = SITES.map((s) => [s, fitted(L, s)] as const);
 
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Loadout' }, ...profile.loadouts.map((l, i) => h('button', { class: profile.active === i ? 'on' : '', 'data-k': 'chip' + i, 'aria-pressed': String(profile.active === i), 'aria-label': l.name, onclick: tap(() => pick(i)) }, String(i + 1))), h('button', { class: 'wide' + (custom ? '' : ' on') + (slot === 'ready' ? ' open' : ''), 'data-k': 'ready', onclick: open('ready') }, 'Ready-made'));
   const name = h('div', { class: 'using' }, custom ? h('input', { type: 'text', class: 'rename', maxLength: 16, value: L.name, 'aria-label': 'Loadout name. Type to change it', title: 'Rename', 'data-k': 'rename', spellcheck: false, onchange: (e: Event) => { L.name = cleanName((e.target as HTMLInputElement).value, `Loadout ${profile.active + 1}`, 16); keep(); } }) : h('b', { class: 'rename' }, L.name), h('span', {}, 'In use'));
   const tile = (k: Slot, label: string, value: string | HTMLElement, art: HTMLElement | null, cls = '') => h('button', { class: `kitrow ${cls}${slot === k ? ' on' : ''}`, 'data-first': !slot && k === 'primary', 'data-k': 'slot ' + k, 'aria-pressed': String(slot === k), onclick: open(k) }, h('div', {}, h('small', {}, label), typeof value === 'string' ? h('span', {}, value) : value), art);
   const armed = (k: 'primary' | 'secondary') => h('div', { class: 'armed' }, h('span', {}, gunOf(L, k).name), mini(L, k));
-  const thumb = (k: 'primary' | 'secondary') => { const g = gunOf(L, k); return gunSlot(g.id, g.camo, g.parts); }, order = STREAKS.filter((s) => chosen.includes(s.id));
+  const thumb = (k: 'primary' | 'secondary') => { const g = gunOf(L, k); return gunSlot(g.id, g.camo, g.parts); };
   const list = h('div', { class: 'build' }, h('div', { class: 'which' }, chips, name), h('div', { class: 'kitlist' },
     tile('primary', 'Primary', armed('primary'), thumb('primary'), 'gunny'), tile('secondary', 'Secondary', armed('secondary'), thumb('secondary'), 'gunny'),
     tile('gear', 'GEAR', gearOf(L.gear).name, svg(gearIcon(L.gear))), tile('equipment', 'Equipment', equipOf(L.equipment).name, svg(equipIcon(L.equipment))),
-    tile('augments', 'Augments', h('div', { class: 'worn' }, ...worn.map(([p, a]) => h('span', { class: a ? '' : 'nil' }, a ? svg(augIcon(a.id)) : h('i', { class: 'none' }), h('b', {}, a?.name ?? 'Add ' + p.toLowerCase())))), null, 'long augs'), tile('streaks', 'Killstreaks, every loadout', order.map((s) => s.name).join(', ') + (order.length < 3 ? ', pick more' : ''), h('div', { class: 'trio' }, ...order.map((s) => svg(streakIcon(s.id)))), 'long')));
+    tile('augments', 'Augments', h('div', { class: 'worn' }, ...worn.map(([p, a]) => h('span', { class: a ? '' : 'nil' }, a ? svg(augIcon(a.id)) : h('i', { class: 'none' }), h('b', {}, a?.name ?? 'Add ' + p.toLowerCase())))), null, 'long augs')));
   if (!slot) return { list, pane: null };
 
   const opt = (key: string, label: string, on: boolean, f: () => void, art: HTMLElement | null = null, note = '') => h('button', { class: 'opt' + (on ? ' on' : ''), disabled: !custom && !on, 'data-first': on, 'data-k': key, 'aria-pressed': String(on), onclick: tap(() => { if (custom) f(); }) }, art, h('span', {}, label), note ? h('small', {}, note) : null);
   /** top: what is chosen, and what it does. Under it: the choices */
   const pane = (title: string, top: (HTMLElement | null)[], ...choices: (HTMLElement | null)[]) => h('div', { class: 'pane of-' + slot },
-    h('div', { class: 'pane-top' }, h('div', { class: 'pane-head' }, h('button', { class: 'back', 'data-k': 'shut', onclick: tap(() => { stepOut(); changed(); }) }, narrow() ? 'Back' : 'Close'), h('h2', {}, title)), ...top, custom || slot === 'ready' || slot === 'streaks' ? null : h('p', { class: 'help' }, 'Ready-made loadouts can’t be changed. Pick 1 to 5 to build your own.')),
+    h('div', { class: 'pane-top' }, h('div', { class: 'pane-head' }, h('button', { class: 'back', 'data-k': 'shut', onclick: tap(() => { stepOut(); changed(); }) }, narrow() ? 'Back' : 'Close'), h('h2', {}, title)), ...top, custom || slot === 'ready' ? null : h('p', { class: 'help' }, 'Ready-made loadouts can’t be changed. Pick 1 to 5 to build your own.')),
     h('div', { class: 'pane-pick' }, ...choices), h('div', { class: 'pane-foot' }, h('button', { class: 'go', 'data-k': 'pane done', onclick: tap(() => { stepOut(); changed(); }) }, 'Done')));
   const says = (b: string, text: string) => h('p', { class: 'say' }, h('b', {}, b), ' ', text);
 
@@ -136,14 +136,17 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
     const p = pane(small ? site : 'Augments', [], spots, h('p', { class: 'kindly' }, h('b', {}, KNOW[site] + '.'), TOUCH ? null : h('small', {}, 'Q and E, or LB and RB')), six); p.classList.add('fit-one');
     return { list, pane: p };
   }
-  if (slot === 'streaks') {
-    // the same three for every loadout. Pressing one you have takes it out. One at a kill count you already have swaps with it; otherwise a fourth pushes out the one picked longest ago
-    const short = chosen.length < 3, kills = (id: StreakId) => streakOf(id).kills, last = streakOf(picks?.last ?? chosen[0]);
-    const flip = (id: StreakId) => { const rest = chosen.filter((x) => x !== id && kills(x) !== kills(id)), ids = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...rest.slice(-2), id]; picks = { of: L, ids, last: id }; if (ids.length === 3) profile.streaks = threeOf(ids); keep(); };
-    return { list, pane: pane(short ? `Killstreaks: pick ${3 - chosen.length} more` : 'Killstreaks', [says(`${last.name}, ${last.kills} kills.`, last.about)], h('div', { class: 'opts streaks' }, ...PICKABLE.map((s) => { const clash = chosen.find((x) => x !== s.id && kills(x) === s.kills), b = opt(s.id, s.name, chosen.includes(s.id), () => flip(s.id), svg(streakIcon(s.id)), String(s.kills)); b.disabled = false; b.onclick = tap(() => flip(s.id)); b.setAttribute('aria-label', `${s.name}, ${s.kills} kills${clash ? `. Swaps out ${streakOf(clash).name}` : ''}`); return b; })),
-      h('p', { class: 'help' }, `The number is how many kills in one life it takes. Pick three, each at a different number. They go with every loadout. ${TOP.name} is everyone's at ${TOP.kills} kills.`)) };
-  }
   return { list, pane: pane('Ready-made', [says('Pick one and play.', 'Your own five stay as they are.')], h('div', { class: 'opts pair' }, ...READY.map((l, i) => { const b = opt('made' + i, l.name, profile.active === CUSTOM + i, () => {}, gunSlot(gunOf(l, 'primary').id, gunOf(l, 'primary').camo, l.parts1), `${gunOf(l, 'primary').name}, ${gearOf(l.gear).name}`); b.disabled = false; b.onclick = tap(() => pick(CUSTOM + i)); return b; }))) };
 }
 /** where the focus belongs after a change: on the slot just closed, or wherever it was */
 export const landing = (was: string) => { const to = at.left || was; at.left = ''; return to; };
+/** the Killstreaks tab: one set of three for every loadout, no two at the same number of kills. Pressing one you have takes it out; one at a kill count you already have swaps with it; otherwise a fourth pushes out the one picked longest ago */
+export function streakPage(changed: () => void): { left: HTMLElement[]; right: HTMLElement[] } {
+  const chosen = picks?.ids ?? profile.streaks, kills = (id: StreakId) => streakOf(id).kills, short = chosen.length < 3, last = streakOf(picks?.last ?? chosen[chosen.length - 1] ?? 'signal');
+  const flip = (id: StreakId) => { const rest = chosen.filter((x) => x !== id && kills(x) !== kills(id)), ids = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...rest.slice(-2), id]; picks = ids.length === 3 ? null : { ids, last: id }; if (ids.length === 3) { profile.streaks = threeOf(ids); picks = { ids: profile.streaks, last: id }; } saveProfile(); changed(); };
+  const row = (id: StreakId | undefined, n: number) => { const s = id ? streakOf(id) : null; return h('div', { class: 'kitrow' + (s ? '' : ' nil') }, h('div', {}, h('small', {}, s ? `${s.kills} kills` : `Pick ${3 - n} more`), h('span', {}, s?.name ?? 'Empty')), s ? svg(streakIcon(s.id)) : null); };
+  const left = [h('div', { class: 'streakset' }, h('h2', {}, short ? `Killstreaks: pick ${3 - chosen.length} more` : 'Killstreaks'), h('p', { class: 'help' }, 'The same three go with every loadout, each at a different number of kills.'), h('div', { class: 'kitlist' }, ...[0, 1, 2].map((i) => row(chosen[i], i)), h('div', { class: 'kitrow top' }, h('div', {}, h('small', {}, `${TOP.kills} kills, everyone`), h('span', {}, TOP.name)), svg(streakIcon(TOP.id)))))];
+  const right = [h('div', { class: 'streakpick' }, h('p', { class: 'say' }, h('b', {}, `${last.name}, ${last.kills} kills.`), ' ', last.about), h('div', { class: 'opts streaks' }, ...PICKABLE.map((s) => { const on = chosen.includes(s.id), clash = chosen.find((x) => x !== s.id && kills(x) === s.kills), b = h('button', { class: 'opt' + (on ? ' on' : ''), 'data-k': s.id, 'data-first': on && s.id === chosen[0], 'aria-pressed': String(on), 'aria-label': `${s.name}, ${s.kills} kills${clash ? `. Swaps out ${streakOf(clash).name}` : ''}`, onclick: tap(() => flip(s.id)) }, svg(streakIcon(s.id)), h('span', {}, s.name), h('small', {}, String(s.kills))); return b; })),
+    h('p', { class: 'help' }, `The number is how many kills in one life it takes. Streak kills don't count. ${TOP.name} is everyone's at ${TOP.kills}, on its own button.`))];
+  return { left, right };
+}

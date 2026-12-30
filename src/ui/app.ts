@@ -5,7 +5,7 @@ import { STEPS } from '../sim/ladder';
 import { forgive } from '../client/lent';
 import { h, move, PadNav } from './dom';
 import { ask, closeSheets, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
-import { at, editor, landing, mini, pins, shut, stepOut } from './loadouts';
+import { at, editor, landing, mini, pins, shut, stepOut, streakPage } from './loadouts';
 import * as game from '../client/game';
 import { Studio } from '../art/studio';
 import { setQuality, MAXL } from '../art/materials.js';
@@ -40,10 +40,10 @@ import { dailyChip, greet } from './daily';
 import type { Challenge } from '../sim/daily';
 import { paintName } from '../client/tint';
 
-type Tab = 'play' | 'loadouts' | 'operator' | 'cases' | 'stats';
+type Tab = 'play' | 'loadouts' | 'streaks' | 'operator' | 'cases' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank' | 'results';
 
-const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['operator', 'Operator'], ['cases', 'Cases'], ['stats', 'Stats']];
+const TABS: [Tab, string][] = [['play', 'Play'], ['loadouts', 'Loadouts'], ['streaks', 'Streaks'], ['operator', 'Operator'], ['cases', 'Cases'], ['stats', 'Stats']];
 const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;
 let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, invite = '', titleT = 0, back: () => void = () => {}, listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
@@ -59,7 +59,7 @@ function set<K extends keyof Settings>(k: K, v: Settings[K]) { settings[k] = v; 
 const TOUCHES: [string, string, string][] = [[actionIcon('fire'), 'Fire', 'Auto-fire also shoots when you hold your aim on someone'], [actionIcon('aim'), 'Aim', 'Tap on, tap off'], [actionIcon('jump'), 'Jump and climb', 'On a wall it lets you drop'], [actionIcon('slide'), 'Crouch', 'Slide, if you are sprinting'], [equipIcon('frag'), 'Equipment', 'Hold, then let go to throw'], [gearIcon('boots'), 'GEAR', 'Once per life'], [streakIcon('overwatch'), 'Killstreaks', 'Under the map. Tap one when it lights up. One from a crate sits beside them'], [actionIcon('knife'), 'Knife', 'Shows up when an enemy is close'], ['', 'Rounds left', 'Tap to reload'], ['', 'Gun name', 'Tap to swap guns'], ['', 'Score', 'Tap for the scoreboard'], ['', 'Left thumb', 'Move. All the way up sprints'], ['', 'Right thumb', 'Look, also from any button']];
 /** the same guide for the one-button set */
 const ONE: [string, string, string][] = [[actionIcon('fire'), 'Fire', 'Tap to shoot from the hip. Hold to aim and keep shooting. With a scope, hold to look and let go to shoot'], [actionIcon('jump'), 'Action', 'Jump. Standing still, hold it to crouch'], [actionIcon('climb'), 'Action, at a ledge', 'Climb'], [actionIcon('slide'), 'Action, while running', 'Slide'], [actionIcon('knife'), 'Action, near an enemy', 'Knife'], ...TOUCHES.filter(([, a]) => !['Fire', 'Aim', 'Jump and climb', 'Crouch', 'Knife', 'Left thumb', 'Right thumb'].includes(a)), ['', 'Left thumb', 'Move. A normal push runs, a gentle one walks'], ['', 'Right thumb', 'Look, also from any button. A quick swipe turns further']];
-const KEYS: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Fire', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Sprint', 'Shift', 'Click left stick'], ['Jump and climb', 'Space', 'A'], ['Slide or crouch', 'C', 'Click right stick'], ['Reload', 'R', 'X'], ['Swap guns', 'X or wheel', 'Y'], ['Knife', 'V', 'B'], ['Equipment', 'G', 'RB'], ['GEAR', 'Q', 'LB'], ['Killstreaks', '3, 4, 5. From a crate: 6', 'D-pad right: best, left: first'], ['Cancel a placement', 'Esc or right click', 'B'], ['Scoreboard', 'Tab', 'View or D-pad up'], ['Pause', 'Esc', 'Menu or D-pad down']];
+const KEYS: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Fire', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Sprint', 'Shift', 'Click left stick'], ['Jump and climb', 'Space', 'A'], ['Slide or crouch', 'C', 'Click right stick'], ['Reload', 'R', 'X'], ['Swap guns', 'X or wheel', 'Y'], ['Knife', 'V', 'B'], ['Equipment', 'G', 'RB'], ['GEAR', 'Q', 'LB'], ['Killstreaks', '3, 4, 5. From a crate: 6. Singularity: 7', 'D-pad right: biggest, left: first'], ['Cancel a placement', 'Esc or right click', 'B'], ['Scoreboard', 'Tab', 'View or D-pad up'], ['Pause', 'Esc', 'Menu or D-pad down']];
 const buttons = () => h('div', { class: 'controls' }, ...(TOUCH ? (settings.thumbs === 'one' ? ONE : TOUCHES).map(([i, a, b]) => h('div', { class: 'ctl' }, svg(i), h('b', {}, a), h('span', {}, b))) : [h('div', { class: 'ctl key head' }, h('span', {}, ''), h('span', {}, 'Keyboard'), h('span', {}, 'Controller')), ...KEYS.map(([a, b, c]) => h('div', { class: 'ctl key' }, h('b', {}, a), h('span', {}, b), h('span', {}, c)))]));
 type Page = 'aim' | 'sound' | 'graphics' | 'buttons'; let page: Page = 'aim';
 function settingsSheet() {
@@ -119,6 +119,7 @@ function operatorTab() {
   return frame({ cls: 'operators', left: [h('div', { class: 'opts pair' }, ...OPERATORS.map((o) => h('button', { class: 'opt' + (o === O ? ' on' : ''), 'data-first': o === O, 'data-k': o.id, 'aria-pressed': String(o === O), onclick: tap(() => { profile.operator = o.id; saveProfile(); room.update(online.card()); draw(); }) }, h('span', {}, o.name), h('small', {}, o.role))))], right: [h('p', { class: 'op-about' }, h('b', {}, `${O.name}, ${O.role}. `), O.about), ...dressing(O.id, draw)], foot: playFoot() });
 }
 function casesPage() { back = () => go('menu', 'play'); const c = casesTab(draw); return frame({ cls: 'cases', left: c.left, right: c.right, foot: playFoot() }); }
+function streakTab() { back = () => go('menu', 'play'); const p = streakPage(draw); return frame({ cls: 'streaking', left: p.left, right: p.right, foot: playFoot() }); }
 function loadoutTab() { back = () => { if (stepOut()) draw(); else go('menu', 'play'); }; const e = editor(draw), f = frame({ cls: 'building' + (at.slot ? ' editing' : ''), left: [e.list], right: [e.pane], foot: playFoot() }); if (at.slot === 'augments' && !narrow()) f.querySelector('.stage')!.append(pins(draw)); return f; }
 
 /* ---------- levels ---------- */
@@ -227,7 +228,7 @@ const SCROLLS = '.left, .right, .pane, .pane-pick';
 function draw() {
   const now = screen + tab, part = screen === 'menu' && tab === 'loadouts' ? [at.slot, at.paint, at.kind, at.place].join() : '', fresh = now !== drawn, turned = !fresh && part !== side, places = fresh || turned ? [] : [...root.querySelectorAll('.frame :is(' + SCROLLS + ')')].map((e) => e.scrollTop); drawn = now; side = part;
   const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen + (root.classList.contains('lit') ? ' lit' : '') + (fresh ? ' fresh-in' : turned ? ' fresh-side' : '');
-  const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, operator: operatorTab, cases: casesPage, stats: statsTab }[tab]() : null;
+  const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, streaks: streakTab, operator: operatorTab, cases: casesPage, stats: statsTab }[tab]() : null;
   if (page) root.prepend(page); if (standing()) { subject(); place(); gunsAhead([...(['primary', 'secondary'] as const).map((k) => gunOf(active(), k)), ...PRIMARIES, ...SECONDARIES], standing); }
   // keep a keyboard or controller user where they were. Opening a slot puts them on the choice they already have
   if (page && !topSheet()) { const pane = page.querySelector<HTMLElement>('.pane'); refocus(pane && was === 'slot ' + at.slot ? pane : page, was); }

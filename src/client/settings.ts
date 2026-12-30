@@ -7,10 +7,10 @@ const KEY = 'gear.settings.v2';
 const num = (v: unknown, a: number, b: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 const one = <V extends string>(v: unknown, all: readonly V[], d: V) => (all.includes(v as V) ? (v as V) : d);
-/** `longer`: saved after Free-for-all went from 30 to 60. Before that, a 30 was only the old default, so it moves up */
+/** `longer`: saved after Free-for-all went from 30 to 45. Before that, a 30 was only the old default, so it moves up */
 function setup(v: unknown, raised: boolean, longer: boolean): Setup {
   const s = (typeof v === 'object' && v ? v : {}) as Record<string, unknown>, L = (s.limit ?? {}) as Record<string, unknown>, D = SETUP, pick = (x: unknown, all: number[], d: number) => (all.includes(x as number) ? (x as number) : d), goal = (m: keyof typeof LIMITS) => pick(raised ? L[m] : LIMITS[m][WERE[m].indexOf(L[m] as number)], LIMITS[m], D.limit[m]);
-  return { map: one(s.map, MAPS.map((m) => m.id), D.map), mode: one(s.mode, ['tdm', 'ffa', 'lockout', 'ladder'] as const, D.mode), mates: pick(s.mates, [0, 1, 2, 3], D.mates), foes: pick(s.foes, [0, 1, 2, 3, 4], D.foes), rivals: pick(s.rivals, [0, 1, 3, 5, 7], D.rivals), skill: one(s.skill, ['easy', 'normal'] as const, D.skill), limit: { tdm: goal('tdm'), ffa: !longer && goal('ffa') === 30 ? 60 : goal('ffa'), lockout: goal('lockout'), ladder: D.limit.ladder }, minutes: pick(s.minutes, [0, 5, 10], D.minutes) };
+  return { map: one(s.map, MAPS.map((m) => m.id), D.map), mode: one(s.mode, ['tdm', 'ffa', 'lockout', 'ladder'] as const, D.mode), mates: pick(s.mates, [0, 1, 2, 3], D.mates), foes: pick(s.foes, [0, 1, 2, 3, 4], D.foes), rivals: pick(s.rivals, [0, 1, 3, 5, 7], D.rivals), skill: one(s.skill, ['easy', 'normal'] as const, D.skill), limit: { tdm: goal('tdm'), ffa: !longer && goal('ffa') === 30 ? 45 : goal('ffa'), lockout: goal('lockout'), ladder: D.limit.ladder }, minutes: pick(s.minutes, [0, 5, 10], D.minutes) };
 }
 function load(): Settings {
   let s: Record<string, unknown> = {}; try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* unreadable save: start fresh */ }

@@ -8,7 +8,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
   ] },
   { date: 'December 30', title: 'Kill Switch and a new Singularity', lines: [
     'Kill Switch, at 20 kills: two blasts, 10 seconds apart, take out every enemy on the map. Singularity is now everyone\u2019s at 30 kills, and the machine takes over every screen before you win.',
-    'Killstreaks now go with every loadout, three at three different kill counts. Free-for-all runs to 60.',
+    'Killstreaks now go with every loadout, three at three different kill counts. Free-for-all runs to 45.',
   ] },
   { date: 'December 29', title: 'Daily challenges and streaks', lines: [
     'Three new challenges every day pay Crypto Tokens, and every match counts toward them.',
