@@ -1,7 +1,7 @@
 // The computer players of a public match: a made-up name, how good they are, how they like to play and what they bring. Each comes from one number, so the next host can have the same ones.
 import { EASY, NORMAL, outfit, type Habit, type Skill } from '../sim/bot';
 import { CAMOS, FINISHES, MARKS, PATTERNS, PISTOL, PRIMARIES, SECONDARIES, withCamo, type Camo } from '../sim/weapons';
-import { BOT_GEAR, STREAKS, kitOf, type EquipId, type Kit } from '../sim/kit';
+import { BOT_GEAR, botStreaks, kitOf, type EquipId, type Kit } from '../sim/kit';
 import type { OperatorId } from '../art/operators';
 import { rude } from './names';
 import { NAMES, dress } from '../sim/cases';
@@ -54,7 +54,7 @@ export function mindOf(seed: number, name = ''): Mind {
   const r = rng(seed), level = Math.max(LEVELS.low, Math.min(LEVELS.high, LEVELS.mid + bell(r) * LEVELS.spread)), skill = skillAt(level, r), /** 0 sits and waits, 1 runs at everything */ rush = Math.max(0, Math.min(1, 0.52 + bell(r) * 0.27)), lively = r();
   if (level > 0.35 && r() < 0.8) { const often = between(0.7, 2.6, r); skill.chain = [2.5 * often, 7 * often]; }
   let k = r() * 100; const kind = KINDS.find(([c, n]) => (k -= n + (c === 'SMG' || c === 'Shotgun' ? (rush - 0.5) * 16 : c === 'Sniper' || c === 'LMG' ? (0.5 - rush) * 12 : 0)) < 0)?.[0] ?? 'Assault rifle', gun = any(PRIMARIES.filter((g) => g.category === kind), r), side = r() < 0.3 ? SECONDARIES[1] : PISTOL, camo = paint(r);
-  const kit = outfit(kitOf([camo ? withCamo(gun, camo) : gun, camo && r() < 0.3 ? withCamo(side, camo) : side], any<EquipId>(['frag', 'frag', 'frag', 'flash', 'flash', 'thermite', 'smoke'], r), [], any(BOT_GEAR, r), [any(STREAKS.slice(0, 5), r), any(STREAKS.slice(5, 11), r), any(STREAKS.slice(11, 16), r)].map((s) => s.id)), level > 0.5 ? 'normal' : 'easy', r);
+  const kit = outfit(kitOf([camo ? withCamo(gun, camo) : gun, camo && r() < 0.3 ? withCamo(side, camo) : side], any<EquipId>(['frag', 'frag', 'frag', 'flash', 'flash', 'thermite', 'smoke'], r), [], any(BOT_GEAR, r), botStreaks(r)), level > 0.5 ? 'normal' : 'easy', r);
   return { seed, name, op: any(OPS, r), kit, level, skill, habit: { jog: between(0.35, 0.02, r) * (1.3 - rush), camp: (1 - rush) * between(0.25, 0.6, r), stay: [1.5, between(3, 10, r)], push: (rush - 0.5) * 1.5, hop: lively * lively * 0.3, duck: r() < 0.4 ? r() * 0.3 : 0.03, wait: [0.1, between(0.4, 2.2, r)] } };
 }
 /** what they wear from GEAR Cases, the way real players would: about half a skin, mostly plain ones, and a few a name colour. Their own dice, so nothing else about them changes */

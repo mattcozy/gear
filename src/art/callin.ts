@@ -7,7 +7,7 @@ import type { StreakId } from '../sim/kit';
 type Move = 'tablet' | 'beacon' | 'canister';
 const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 const MOVE: Partial<Record<StreakId, Move>> = { care: 'beacon', overclock: 'beacon', gridlock: 'beacon', stray: 'canister', rats: 'canister', turncoat: 'canister', hound: 'canister' }, moveOf = (id: StreakId): Move => MOVE[id] ?? 'tablet';
-const COLOR: Record<StreakId, string> = { signal: '#7fe3ff', stray: '#7fe3ff', care: '#7fe3ff', rats: '#ff4a26', turncoat: '#7fe3ff', hotwire: '#ffc23a', gridlock: '#7fe3ff', hellfall: '#ff5a2e', nest: '#ffd27a', overclock: '#ff7a22', overwatch: '#7fe3ff', gunner: '#ff8a3a', hound: '#ff4a26', blackout: '#e4eef2', takeover: '#5fe8d0', reaper: '#ff3a22', singularity: '#ffb45c' };
+const COLOR: Record<StreakId, string> = { signal: '#7fe3ff', stray: '#7fe3ff', care: '#7fe3ff', rats: '#ff4a26', turncoat: '#7fe3ff', hotwire: '#ffc23a', gridlock: '#7fe3ff', hellfall: '#ff5a2e', nest: '#ffd27a', overclock: '#ff7a22', overwatch: '#7fe3ff', gunner: '#ff8a3a', hound: '#ff4a26', blackout: '#e4eef2', takeover: '#5fe8d0', reaper: '#ff3a22', killswitch: '#ff3a2a', singularity: '#ff2a1e' };
 /** these put you behind the machine's eye, so the screen comes up to yours */
 const DIVE = new Set<StreakId>(['hellfall', 'nest', 'gunner', 'hotwire']), AIMED = new Set<StreakId>(['hellfall', 'nest', 'gunner', 'hotwire', 'overwatch', 'reaper']);
 const LONG = { tablet: 0.95, beacon: 0.9, canister: 1 }, GOES = { tablet: 0.6, beacon: 0.66, canister: 0.76 };

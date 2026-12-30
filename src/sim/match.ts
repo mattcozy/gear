@@ -60,7 +60,7 @@ export type Phase = 'warmup' | 'live' | 'over';
 export interface Rules { mode: 'tdm' | 'ffa' | 'practice' | 'lockout' | 'ladder'; limit: number; seconds: number; warmup: number }
 export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 3 };
 /** everyone for themselves: each player is a team of one */
-export const FFA: Rules = { mode: 'ffa', limit: 30, seconds: 600, warmup: 3 };
+export const FFA: Rules = { mode: 'ffa', limit: 60, seconds: 600, warmup: 3 };
 /** rounds instead of kills. It keeps its own clocks: see LOCK */
 export const LOCKOUT: Rules = { mode: 'lockout', limit: LOCK.rounds, seconds: Infinity, warmup: 0 };
 /** a step up for every kill. First through the last one wins */

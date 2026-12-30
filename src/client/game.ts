@@ -14,7 +14,7 @@ import { forgetGuns, heldOf, holdOf, laserAt, LaserLine, muzzleAt, worldGun } fr
 import { has as fitted, type PartId } from '../sim/parts';
 import { OPERATORS, operatorOf, type OperatorId } from '../art/operators';
 import { MAPS, mapOf, type GameMap } from '../sim/maps';
-import { BOT_GEAR, AUG, EQUIPMENT, kitOf, type EquipId, type Kit } from '../sim/kit';
+import { BOT_GEAR, AUG, EQUIPMENT, botStreaks, kitOf, type EquipId, type Kit } from '../sim/kit';
 import { wearing } from '../sim/gear';
 import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
 import { CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
@@ -27,6 +27,7 @@ import { Input } from './input';
 import { Assist } from './assist';
 import { OneButton } from './onebutton';
 import { Hud } from './hud';
+import { Takeover } from './takeover';
 import { Senses } from './senses';
 import { cold, machines, traceOf } from '../sim/augments';
 import { STREAKS, STRIKE_KINDS, SX, streakOf, type Strike, type StreakId } from '../sim/streaks';
@@ -64,7 +65,7 @@ const crowd = new Crowd(stage, Q.level > 1), fx = new Effects(stage), hands = ne
 const settle_ = () => { scene.environment = envMap(); scene.environmentIntensity = world.env; scene.add(stage); }; settle_();
 
 const navFor = (m: GameMap): Nav => navOf(m, new Match(m).space, m.spawns.slice(0, 1));
-export const input = new Input(canvas); const assist = new Assist(), thumbs = new OneButton(); export const hud = new Hud(gm, input.pad); hud.btn = input.btn; const senses = new Senses(stage, hud.root);
+export const input = new Input(canvas); const assist = new Assist(), thumbs = new OneButton(); export const hud = new Hud(gm, input.pad); hud.btn = input.btn; const takeover = new Takeover(hud.root); const senses = new Senses(stage, hud.root);
 /** Lockout's servers, key and screen */
 const lockup = new LockView(stage, fx, hud); hud.onRadar = (g, m, p, x, z, a) => lockup.radar(g, m, p, x, z, a); lockup.canFirst = (p) => !Q.lite && hands.holds(p.weapon);
 /** first round, and names over the door */
@@ -93,7 +94,7 @@ export let onPause: () => void = () => {}; export const whenPaused = (f: () => v
 /** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 const botGun = (w: Weapon) => (w.camo === 'issue' && Math.random() < 0.45 ? w : withCamo(w, any(CAMOS)[0]));
-const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR), [any(STREAKS.slice(0, 5)), any(STREAKS.slice(5, 11)), any(STREAKS.slice(11, 16))].map((s) => s.id));
+const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR), botStreaks(Math.random));
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {
@@ -211,7 +212,7 @@ function handle(e: GameEvent) {
     const by = match.get(e.who), S = STREAKS.find((s) => s.id === e.kind); if (!by || !S) return; const mine = by === me, ours = by.team === me.team;
     if (e.what === 'ready') { if (mine) { sound.ready(); if (input.device === 'touch') navigator.vibrate?.([40, 60, 90]); const i = me.kit.streaks.indexOf(S.id); hud.offer(i >= 0 && me.earned[i] > 0 ? i : 3); } }
     else if (e.what === 'down') { hud.say(ours ? `Enemy ${S.name} destroyed` : `${S.name} destroyed`, 2); }
-    else { sound.called(ours, S.id); if (S.id === 'singularity') hud.title(S.name, ours ? 'Hold on. Your side wins' : 'It is over'); if (!mine || !S.pilot) hud.say(mine ? S.name : `${ours ? by.name : 'Enemy'} ${ours ? 'called' : ''} ${S.name}`.replace(/  +/g, ' '), 2.2); if ((S.id === 'hellfall' || S.id === 'overclock') && !ours) sound.inbound(); if (S.id === 'blackout') { sound.powerdown(); if (!ours) shake = Math.min(2, shake + 1); } if (S.id === 'takeover' || S.id === 'reaper') sound.powerup(); if (S.id === 'singularity') sound.rise(); if (S.id === 'signal') sweepT = 0; }
+    else { sound.called(ours, S.id); if (S.id === 'singularity') hud.title(S.name, mine ? 'You win in 15 seconds' : ours ? `${by.name} wins it for your side in 15 seconds` : 'The machine is taking over'); if (S.id === 'killswitch') { hud.title(S.name, ours ? 'Two blasts. Every enemy goes down' : 'Two blasts are coming. Nowhere is safe'); sound.powerdown(); if (!ours) sound.inbound(); } if (!mine || !S.pilot) hud.say(mine ? S.name : `${ours ? by.name : 'Enemy'} ${ours ? 'called' : ''} ${S.name}`.replace(/  +/g, ' '), 2.2); if ((S.id === 'hellfall' || S.id === 'overclock') && !ours) sound.inbound(); if (S.id === 'blackout') { sound.powerdown(); if (!ours) shake = Math.min(2, shake + 1); } if (S.id === 'takeover' || S.id === 'reaper') sound.powerup(); if (S.id === 'singularity') sound.rise(); if (S.id === 'signal') sweepT = 0; }
   } else if (e.type === 'strafe') {
     const S = e.kind, mine = e.who === me.id && me.steer > 0, d = dirTo(e.from, e.to); fired.set(S + e.who, clock);
     if (S === 'gridlock') { fx.spray(e.to, 8, '#a9ecff', 2.4, 0.3, { x: 0, y: 0.5, z: 0 }, 2); fx.tracer(e.from, e.to); sound.zap(e.to); return; } if (S === 'hound') { sound.clamp(e.from); fx.flesh(e.to, d, false); return; }
@@ -326,6 +327,7 @@ function scan(dt: number) {
 interface Flown { o: T.Group; x: number; y: number; z: number; puff: number; snd: number; yaw: number }
 const flown = new Map<number, Flown>(), marks = Array.from({ length: 8 }, () => heatMark(FOE)), fired = new Map<string, number>(), aimMarks = new Map<number, T.Group>(); let rotorT = 0, roarT = 0, sweepT = 0, wasFlying = 0, perch = { x: 0, z: 0 }, homeYaw = 0, homePitch = 0, gloom = 0, swallowed = 0, cooked = 0, crateT = 0, wasDark = false, hole = 0;
 /** choosing a spot, and the hands calling one in. The streak itself goes off when the hands say so */
+const warned = new Map<number, number>();
 let spot4: { id: StreakId; i: number; ok: boolean } | null = null, calling: { id: StreakId; i: number; t: number; sent: boolean } | null = null, dropAim = false;
 const begin4 = (id: StreakId, i: number) => { spot4 = spot4 && { ...spot4 }; calling = { id, i, t: 0, sent: false }; hands.call.start(id); const s = streakOf(id); if (s.place) sound.toss_beacon(); else if (id === 'stray' || id === 'rats' || id === 'hound') sound.canister(); else sound.tablet(); };
 const callIn = (i: number) => {
@@ -339,7 +341,7 @@ function calls(dt: number) {
   if (calling && !paused) { calling.t += dt; if (!calling.sent && calling.t >= callTime(calling.id)) { calling.sent = true; if (!spot4 || spot4.ok) streakPress = calling.i + 1; else hud.say('No room there', 1.2); spot4 = null; } if (calling.t > 1) calling = null; }
   for (const g of aimMarks.values()) if (g.parent) stage.remove(g); if (spot4) { const at = match.strikes.spot(me, spot4.id, yaw, pitch), g = markOf(reachOf(spot4.id)); spot4.ok = at.ok; g.position.set(at.x, at.y + 0.06, at.z); g.rotation.y = yaw; setMark(g, at.ok); stage.add(g); } hud.placing(spot4 && !calling ? streakOf(spot4.id).name : null, !!spot4?.ok);
 }
-const clearStrikes = () => { for (const f of flown.values()) stage.remove(f.o); flown.clear(); for (const m of marks) { m.visible = false; m.removeFromParent(); } for (const g of aimMarks.values()) g.removeFromParent(); wasFlying = 0; spot4 = calling = null; dropAim = false; hands.call.stop(); gloom = swallowed = cooked = crateT = hole = 0; wasDark = false; world.swallow(0); hud.dark(false); hud.heat(0); hud.crate(0); hud.placing(null, false); hud.fly(me, null); };
+const clearStrikes = () => { for (const f of flown.values()) stage.remove(f.o); flown.clear(); for (const m of marks) { m.visible = false; m.removeFromParent(); } for (const g of aimMarks.values()) g.removeFromParent(); wasFlying = 0; spot4 = calling = null; dropAim = false; hands.call.stop(); gloom = swallowed = cooked = crateT = hole = 0; takeover.reset(); wasDark = false; world.swallow(0); hud.dark(false); hud.heat(0); hud.crate(0); hud.placing(null, false); hud.fly(me, null); };
 /** the machine you are steering, if any. Your eyes go with it, and come home to where you were looking */
 function flying() {
   const s = me.alive && me.steer && match.phase === 'live' ? match.strikes.list.find((q) => q.id === me.steer) ?? null : null, id = s?.id ?? 0;
@@ -347,14 +349,16 @@ function flying() {
 }
 /** a friend's copy of the match only knows where a machine is, so the rest is worked out here */
 function dress(s: Strike) {
-  if (s.kind === 'care' || s.kind === 'overclock') { if (net) s.wait = s.y > match.space.floor(s.x, s.y + 0.2, s.z, 0.3) + 0.08 ? 1 : 0; if (s.kind === 'overclock') s.left = s.wait > 0 ? 0 : Math.min(1, s.age / 8); } else if (s.kind === 'gridlock') { if (net) s.wait = 0.7 - s.age; } else if (s.kind === 'reaper') { if (net) s.wait = 1.2 - s.age; } else if (s.kind === 'singularity') s.left = Math.min(1, s.age / SX.singularity.time);
+  if (s.kind === 'care' || s.kind === 'overclock') { if (net) s.wait = s.y > match.space.floor(s.x, s.y + 0.2, s.z, 0.3) + 0.08 ? 1 : 0; if (s.kind === 'overclock') s.left = s.wait > 0 ? 0 : Math.min(1, s.age / 8); } else if (s.kind === 'gridlock') { if (net) s.wait = 0.7 - s.age; } else if (s.kind === 'reaper') { if (net) s.wait = 1.2 - s.age; } else if (s.kind === 'singularity') s.left = Math.min(1, s.age / SX.singularity.time); else if (s.kind === 'killswitch') s.wait = SX.killswitch.first + (s.age < SX.killswitch.first ? 0 : SX.killswitch.gap) - s.age;
   return s.kind === 'turncoat' || s.kind === 'hotwire' || s.kind === 'stray' ? { ...s, left: clock - (fired.get(s.kind + s.who) ?? -9) < 0.16 ? 1 : 0 } : s;
 }
 const LOOPS: Partial<Record<Strike['kind'], [every: number, play: (at: Strike) => void]>> = { rats: [0.6, (s) => sound.skitter(s)], hound: [0.5, (s) => sound.gallop(s)], gridlock: [1, (s) => sound.hum(s)], overclock: [1, (s) => sound.sizzle(s)], reaper: [1, (s) => sound.laser(s)] };
 function drawStrikes(dt: number, f: number) {
-  const L = match.strikes.list, run = paused ? 0 : dt; let signal = false, whole = false, near = 0, box = 0, night = 0; const had = hole; hole = 0;
+  const L = match.strikes.list, run = paused ? 0 : dt; let signal = false, whole = false, near = 0, box = 0, night = 0, mind: Strike | null = null; const had = hole; hole = 0;
   for (const s0 of L) {
     const team = match.get(s0.who)?.team, ours = team === me.team, s = dress(s0); if (s.kind === 'signal') { if (ours) signal = true; continue; } if (s.kind === 'blackout') { night = Math.max(night, ours ? 0.22 : 0.62); continue; } if (s.kind === 'takeover') { whole = s.age < SX.takeover.time - 1.5; continue; }
+    if (s.kind === 'singularity') { if (!mind || s.left > mind.left) mind = s; hole = s.left; shake = Math.min(2.2, Math.max(shake, s.left * 0.5)); continue; }
+    if (s.kind === 'killswitch') { const n = Math.ceil(s.wait); if (n > 0 && n <= 3 && n !== warned.get(s.id)) { warned.set(s.id, n); hud.say(`${ours ? 'Kill Switch' : 'Enemy Kill Switch'}: blast in ${n}`, 0.9); if (!ours) sound.beep(me); } continue; }
     let g = flown.get(s.id); if (!g) { const o = strikeModel(s.kind); stage.add(o); flown.set(s.id, (g = { o, x: s.x, y: s.y, z: s.z, puff: 0, snd: 0, yaw: s.yaw })); if (s.kind === 'bomblet' && s.age < 0.1) sound.split(me.steer ? undefined : s); if (s.kind === 'spike') sound.spike(s); }
     const ease = net ? 1 : f, x = g.x + (s.x - g.x) * ease, y = g.y + (s.y - g.y) * ease, z = g.z + (s.z - g.z) * ease, o = g.o; o.position.set(x, y, z); o.visible = s.id !== me.steer;
     // it flies its circle side-on, leaning into the turn
@@ -367,10 +371,9 @@ function drawStrikes(dt: number, f: number) {
     if (s.kind === 'overclock' && s.wait <= 0) { if (g.puff <= 0) { g.puff = 0.07; const a = Math.random() * 6.283, r = 1 + Math.random() * 6.5; fx.spray({ x: s.x + Math.cos(a) * r, y: s.y + 0.1, z: s.z + Math.sin(a) * r }, 2, '#ff8a3a', 1.1, 1.3, { x: 0, y: 1.2, z: 0 }, -0.6); if (Math.random() < 0.3) fx.smoke({ x: s.x, y: s.y + 2.7, z: s.z }, 0.4, 1.8, 1.4, '#5a5048', 0.35, 1.3); } if (!ours && me.alive && far < SX.overclock.radius && flat < 5) near = 1; }
     if (s.kind === 'reaper' && s.wait <= 0 && g.puff <= 0) { g.puff = 0.06; fx.spray({ x, y: s.y + 0.1, z }, 5, '#ff6a3c', 3.4, 0.4, { x: 0, y: 1, z: 0 }); fx.smoke({ x, y: s.y + 0.1, z }, 0.3, 1.1, 0.6, '#5b4a42', 0.4, 0.9); if (far < 6) shake = Math.min(1.2, shake + 0.12); }
     if (s.kind === 'care' && s.wait <= 0 && me.alive && far < SX.care.reach && flat < 1.6) box = 1 / (ours ? SX.care.mine : SX.care.theirs);
-    if (s.kind === 'singularity') { hole = s.left; night = Math.max(night, s.left * 0.45); shake = Math.min(2.2, Math.max(shake, s.left * 1.6)); }
   }
   for (const [id, g] of flown) if (!L.some((s) => s.id === id)) { stage.remove(g.o); flown.delete(id); }
-  if (had > 0.9 && !hole) sound.collapse();
+  if (had > 0.9 && !hole) sound.collapse(); const caller = mind && match.get(mind.who); takeover.update(dt, mind ? mind.left : -1, mind ? SX.singularity.time * (1 - mind.left) : 0, !caller ? '' : caller === me ? 'SOURCE: YOU' : caller.team === me.team ? `SOURCE: ${caller.name.toUpperCase()}, YOUR SIDE` : `SOURCE: ${caller.name.toUpperCase()}`);
   const dark = me.alive && match.strikes.dark(me.team); if (dark !== wasDark) { wasDark = dark; if (!dark) sound.powerup(); } hud.dark(dark); gloom += (night - gloom) * Math.min(1, run * 4); cooked += ((near ? 1 : 0) - cooked) * Math.min(1, run * (near ? 0.35 : 1.5)); hud.heat(cooked > 0.02 ? cooked : 0); crateT = box ? Math.min(1, crateT + run * box) : 0; hud.crate(crateT);
   const to = whole ? 1 : 0; if (to !== swallowed) { swallowed = to > swallowed ? Math.min(1, swallowed + run / 2.2) : Math.max(0, swallowed - run / 1.4); world.swallow(swallowed * swallowed * (3 - 2 * swallowed)); }
   if (me.radio > 0 && me.alive) for (const q of match.players) if (q.alive && q.team !== me.team && !cold(q)) hud.ping(q, match.time, true);

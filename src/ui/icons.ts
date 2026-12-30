@@ -124,8 +124,10 @@ const ST: Record<StreakId, string> = {
   takeover: '<path d="M3 43h42"/><path d="M8 43L4 24l13 19M31 43l13-23-3 23"/><path d="M15 38L22 4l11 32" class="w"/><path d="M9 13v0M36 9v0" style="stroke-width:5"/>',
   // a satellite ruling beams straight down
   reaper: '<path d="M18 4h12v11H18zM3 6h9v7H3zM36 6h9v7h-9zM12 9.5h6M30 9.5h6"/><path d="M10 21v20M24 21v20M38 21v20" class="w"/><path d="M5 45h10M19 45h10M33 45h10"/>',
-  // a black sphere inside a bright tilted ring
-  singularity: '<circle cx="24" cy="24" r="11" style="fill:currentColor"/><path d="M14 29C5 35 1 40 4 43c5 4 20-6 29-15S47 9 44 5c-3-3-9 1-15 6" class="w"/>',
+  // a power switch, with sparks off it
+  killswitch: '<path d="M15 13a15 15 0 1 0 18 0"/><path d="M24 5v18" class="w"/><path d="M6 6l4 4M42 6l-4 4" style="stroke-width:3"/>',
+  // a machine eye, wide open
+  singularity: '<path d="M3 24c6-10 13-15 21-15s15 5 21 15c-6 10-13 15-21 15S9 34 3 24z"/><circle cx="24" cy="24" r="7" class="w"/><circle cx="24" cy="24" r="2.5" style="fill:currentColor"/>',
 };
 export const streakIcon = (id: StreakId) => svg(ST[id] ?? ST.signal);
 

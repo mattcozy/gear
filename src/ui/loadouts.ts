@@ -6,7 +6,7 @@ import * as career from './career';
 import { augIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { MOST, SHUTS, SLOTS, cleanParts, partOf, partsFor, withParts, type Part, type PartId, type Slot as Place } from '../sim/parts';
 import { gunSlot } from '../art/gunpic';
-import { AUGMENTS, EQUIPMENT, GEARS, PLACES, STREAKS, augOf, cleanAugs, equipOf, gearOf, streakOf, threeOf, type AugmentId, type Gear, type GearId, type Place as Site, type StreakId } from '../sim/kit';
+import { AUGMENTS, EQUIPMENT, GEARS, PICKABLE, PLACES, STREAKS, TOP, augOf, cleanAugs, equipOf, gearOf, streakOf, threeOf, type AugmentId, type Gear, type GearId, type Place as Site, type StreakId } from '../sim/kit';
 import { KINDS, PRIMARIES, SECONDARIES, WEAPONS, withCamo, type Category, type Weapon } from '../sim/weapons';
 import { gunKills, ownsPart, partAt } from '../sim/levels';
 import { progress } from '../client/progress';
@@ -72,7 +72,7 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
   const custom = profile.active < CUSTOM, L = active(), slot = at.slot, keep = () => { saveProfile(); changed(); };
   const pick = (i: number) => { profile.active = i; if (i < CUSTOM && slot === 'ready') at.slot = null; career.forgetAsk(); keep(); };
   const open = (k: Slot) => tap(() => { at.slot = k; fresh(); changed(); });
-  if (picks?.of !== L || slot !== 'streaks') picks = null; const chosen = picks?.ids ?? L.streaks, worn = SITES.map((s) => [s, fitted(L, s)] as const);
+  if (picks?.of !== L || slot !== 'streaks') picks = null; const chosen = picks?.ids ?? profile.streaks, worn = SITES.map((s) => [s, fitted(L, s)] as const);
 
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Loadout' }, ...profile.loadouts.map((l, i) => h('button', { class: profile.active === i ? 'on' : '', 'data-k': 'chip' + i, 'aria-pressed': String(profile.active === i), 'aria-label': l.name, onclick: tap(() => pick(i)) }, String(i + 1))), h('button', { class: 'wide' + (custom ? '' : ' on') + (slot === 'ready' ? ' open' : ''), 'data-k': 'ready', onclick: open('ready') }, 'Ready-made'));
   const name = h('div', { class: 'using' }, custom ? h('input', { type: 'text', class: 'rename', maxLength: 16, value: L.name, 'aria-label': 'Loadout name. Type to change it', title: 'Rename', 'data-k': 'rename', spellcheck: false, onchange: (e: Event) => { L.name = cleanName((e.target as HTMLInputElement).value, `Loadout ${profile.active + 1}`, 16); keep(); } }) : h('b', { class: 'rename' }, L.name), h('span', {}, 'In use'));
@@ -82,13 +82,13 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
   const list = h('div', { class: 'build' }, h('div', { class: 'which' }, chips, name), h('div', { class: 'kitlist' },
     tile('primary', 'Primary', armed('primary'), thumb('primary'), 'gunny'), tile('secondary', 'Secondary', armed('secondary'), thumb('secondary'), 'gunny'),
     tile('gear', 'GEAR', gearOf(L.gear).name, svg(gearIcon(L.gear))), tile('equipment', 'Equipment', equipOf(L.equipment).name, svg(equipIcon(L.equipment))),
-    tile('augments', 'Augments', h('div', { class: 'worn' }, ...worn.map(([p, a]) => h('span', { class: a ? '' : 'nil' }, a ? svg(augIcon(a.id)) : h('i', { class: 'none' }), h('b', {}, a?.name ?? 'Add ' + p.toLowerCase())))), null, 'long augs'), tile('streaks', 'Killstreaks', order.map((s) => s.name).join(', ') + (order.length < 3 ? ', pick more' : ''), h('div', { class: 'trio' }, ...order.map((s) => svg(streakIcon(s.id)))), 'long')));
+    tile('augments', 'Augments', h('div', { class: 'worn' }, ...worn.map(([p, a]) => h('span', { class: a ? '' : 'nil' }, a ? svg(augIcon(a.id)) : h('i', { class: 'none' }), h('b', {}, a?.name ?? 'Add ' + p.toLowerCase())))), null, 'long augs'), tile('streaks', 'Killstreaks, every loadout', order.map((s) => s.name).join(', ') + (order.length < 3 ? ', pick more' : ''), h('div', { class: 'trio' }, ...order.map((s) => svg(streakIcon(s.id)))), 'long')));
   if (!slot) return { list, pane: null };
 
   const opt = (key: string, label: string, on: boolean, f: () => void, art: HTMLElement | null = null, note = '') => h('button', { class: 'opt' + (on ? ' on' : ''), disabled: !custom && !on, 'data-first': on, 'data-k': key, 'aria-pressed': String(on), onclick: tap(() => { if (custom) f(); }) }, art, h('span', {}, label), note ? h('small', {}, note) : null);
   /** top: what is chosen, and what it does. Under it: the choices */
   const pane = (title: string, top: (HTMLElement | null)[], ...choices: (HTMLElement | null)[]) => h('div', { class: 'pane of-' + slot },
-    h('div', { class: 'pane-top' }, h('div', { class: 'pane-head' }, h('button', { class: 'back', 'data-k': 'shut', onclick: tap(() => { stepOut(); changed(); }) }, narrow() ? 'Back' : 'Close'), h('h2', {}, title)), ...top, custom || slot === 'ready' ? null : h('p', { class: 'help' }, 'Ready-made loadouts can’t be changed. Pick 1 to 5 to build your own.')),
+    h('div', { class: 'pane-top' }, h('div', { class: 'pane-head' }, h('button', { class: 'back', 'data-k': 'shut', onclick: tap(() => { stepOut(); changed(); }) }, narrow() ? 'Back' : 'Close'), h('h2', {}, title)), ...top, custom || slot === 'ready' || slot === 'streaks' ? null : h('p', { class: 'help' }, 'Ready-made loadouts can’t be changed. Pick 1 to 5 to build your own.')),
     h('div', { class: 'pane-pick' }, ...choices), h('div', { class: 'pane-foot' }, h('button', { class: 'go', 'data-k': 'pane done', onclick: tap(() => { stepOut(); changed(); }) }, 'Done')));
   const says = (b: string, text: string) => h('p', { class: 'say' }, h('b', {}, b), ' ', text);
 
@@ -137,9 +137,11 @@ export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElem
     return { list, pane: p };
   }
   if (slot === 'streaks') {
-    // pressing one you have takes it out. A fourth pushes out the one you picked longest ago
-    const short = chosen.length < 3, flip = (id: StreakId) => { const ids = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen.slice(-2 - +short), id]; picks = { of: L, ids, last: id }; if (ids.length === 3) L.streaks = threeOf(ids); keep(); }, last = streakOf(picks?.last ?? chosen[0]);
-    return { list, pane: pane(short ? `Killstreaks: pick ${3 - chosen.length} more` : 'Killstreaks', [says(`${last.name}, ${last.kills} kills.`, last.about)], h('div', { class: 'opts streaks' }, ...STREAKS.map((s) => { const b = opt(s.id, s.name, chosen.includes(s.id), () => flip(s.id), svg(streakIcon(s.id)), String(s.kills)); b.setAttribute('aria-label', `${s.name}, ${s.kills} kills`); if (!custom) { b.disabled = false; b.onclick = tap(() => { picks = { of: L, ids: [...L.streaks], last: s.id }; changed(); }); } return b; })), h('p', { class: 'help' }, 'The number is how many kills in one life it takes. Pick three.')) };
+    // the same three for every loadout. Pressing one you have takes it out. One at a kill count you already have swaps with it; otherwise a fourth pushes out the one picked longest ago
+    const short = chosen.length < 3, kills = (id: StreakId) => streakOf(id).kills, last = streakOf(picks?.last ?? chosen[0]);
+    const flip = (id: StreakId) => { const rest = chosen.filter((x) => x !== id && kills(x) !== kills(id)), ids = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...rest.slice(-2), id]; picks = { of: L, ids, last: id }; if (ids.length === 3) profile.streaks = threeOf(ids); keep(); };
+    return { list, pane: pane(short ? `Killstreaks: pick ${3 - chosen.length} more` : 'Killstreaks', [says(`${last.name}, ${last.kills} kills.`, last.about)], h('div', { class: 'opts streaks' }, ...PICKABLE.map((s) => { const clash = chosen.find((x) => x !== s.id && kills(x) === s.kills), b = opt(s.id, s.name, chosen.includes(s.id), () => flip(s.id), svg(streakIcon(s.id)), String(s.kills)); b.disabled = false; b.onclick = tap(() => flip(s.id)); b.setAttribute('aria-label', `${s.name}, ${s.kills} kills${clash ? `. Swaps out ${streakOf(clash).name}` : ''}`); return b; })),
+      h('p', { class: 'help' }, `The number is how many kills in one life it takes. Pick three, each at a different number. They go with every loadout. ${TOP.name} is everyone's at ${TOP.kills} kills.`)) };
   }
   return { list, pane: pane('Ready-made', [says('Pick one and play.', 'Your own five stay as they are.')], h('div', { class: 'opts pair' }, ...READY.map((l, i) => { const b = opt('made' + i, l.name, profile.active === CUSTOM + i, () => {}, gunSlot(gunOf(l, 'primary').id, gunOf(l, 'primary').camo, l.parts1), `${gunOf(l, 'primary').name}, ${gearOf(l.gear).name}`); b.disabled = false; b.onclick = tap(() => pick(CUSTOM + i)); return b; }))) };
 }

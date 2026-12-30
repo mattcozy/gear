@@ -4,7 +4,7 @@ import type { Match } from './match';
 import type { Command, Player } from './player';
 import { eyeOf, forwardOf } from './player';
 import { cold, soaked } from './augments';
-import { STREAKS, streakOf, type StreakId } from './kit';
+import { STREAKS, TOP, streakOf, type StreakId } from './kit';
 import { navOf } from './nav';
 import { Space, clamp, wrap, type Vec3 } from './solid';
 import { TICK } from './tuning';
@@ -30,7 +30,8 @@ export const SX = {
   takeover: { time: 20, near: 0.95, wait: 0.5, damage: 70, rest: 1 },
   spike: { time: 1.1 },
   reaper: { count: 6, time: 14, speed: 3, radius: 0.95, every: 0.15, damage: 26 },
-  singularity: { time: 7 },
+  /** seconds to the first blast and between the two, how near either one the map rumbles, seconds between booms, and how soon the dead come back */ killswitch: { first: 2, gap: 10, rumble: 0.3, every: 0.07, back: 0.3 },
+  singularity: { time: 15 },
 } as const;
 /** something a streak has put in the world. Friends playing online only hear about its place, `yaw` and `pitch` */
 export interface Strike { id: number; kind: StreakId | 'bomblet' | 'spike'; who: number; x: number; y: number; z: number; yaw: number; pitch: number; age: number; health: number; wait: number; left: number; foe: number; vy?: number; to?: Vec3; path?: Vec3[]; think?: number; ctl?: Command; felt?: Map<number, number> }
@@ -60,7 +61,11 @@ export class Strikes {
   dark(team: number) { return this.list.some((s) => s.kind === 'blackout' && (this.m.get(s.who)?.team ?? team) !== team); }
 
   /** a kill. Those made by a streak don't count towards the next */
-  scored(by: Player, weapon: string) { if (NAMES.has(weapon)) return; by.streak++; by.kit.streaks.forEach((id, i) => { if (by.streak === streakOf(id).kills) { by.earned[i] = Math.min(2, by.earned[i] + 1); this.say(by.id, id, 'ready'); } }); }
+  scored(by: Player, weapon: string) {
+    if (NAMES.has(weapon)) return; by.streak++; by.kit.streaks.forEach((id, i) => { if (by.streak === streakOf(id).kills) { by.earned[i] = Math.min(2, by.earned[i] + 1); this.say(by.id, id, 'ready'); } });
+    // everyone's last one needs no button: it goes off as it is earned
+    if (by.streak === TOP.kills && this.m.phase === 'live') { this.say(by.id, TOP.id, 'call'); this.call(by, TOP.id, { x: 0, y: 0, z: 0 }); }
+  }
   /** which one a button calls: your three, then the one from a crate */
   held(p: Player, i: number): StreakId | null { return i === 3 ? STREAKS[p.bonus - 1]?.id ?? null : p.earned[i] > 0 ? p.kit.streaks[i] ?? null : null; }
 
@@ -93,7 +98,7 @@ export class Strikes {
   private call(p: Player, id: StreakId, at: Vec3) {
     const M = this.m.map, ride = (s: Strike) => { if (!p.bot) p.steer = s.id; };
     switch (id) {
-      case 'signal': case 'blackout': case 'takeover': case 'singularity': {
+      case 'signal': case 'blackout': case 'takeover': case 'killswitch': case 'singularity': {
         this.list = this.list.filter((q) => q.kind !== id || q.who !== p.id); this.add(p, id, { x: 0, y: id === 'singularity' ? 17 : 25, z: 0 });
         if (id === 'blackout') for (const s of [...this.list]) if (this.m.get(s.who)?.team !== p.team && (HULL[s.kind] || s.kind === 'signal' || s.kind === 'reaper')) { this.drop(s); if (HULL[s.kind]) this.m.events.push({ type: 'boom', at: { x: s.x, y: s.y + 0.4, z: s.z } }); } break;
       }
@@ -223,7 +228,7 @@ export class Strikes {
         }
         case 'care': {
           const K = SX.care; if (!this.falls(s, by, K.fall, 0.85)) break; const near = m.players.filter((q) => q.alive && Math.hypot(q.x - s.x, q.z - s.z) < (q.bot && q === by ? 7 : K.reach) && Math.abs(q.y - s.y) < 1.6).sort((a, b) => +(b.team === by.team) - +(a.team === by.team))[0]; if (!near) { s.left = Math.max(0, s.left - TICK * 2); break; } if (s.foe !== near.id) { s.foe = near.id; s.left = 0; }
-          if ((s.left += TICK) < (near.team === by.team ? K.mine : K.theirs)) break; this.drop(s); const all = STREAKS.filter((q) => q.id !== 'care' && q.id !== 'singularity'); let pick = this.random() * all.reduce((n, q) => n + 1 / q.kills, 0), got = all[0]; for (const q of all) if ((pick -= 1 / q.kills) <= 0) { got = q; break; } near.bonus = STREAKS.indexOf(got) + 1; this.say(near.id, got.id, 'ready'); break;
+          if ((s.left += TICK) < (near.team === by.team ? K.mine : K.theirs)) break; this.drop(s); const all = STREAKS.filter((q) => q.id !== 'care' && !q.free); let pick = this.random() * all.reduce((n, q) => n + 1 / q.kills, 0), got = all[0]; for (const q of all) if ((pick -= 1 / q.kills) <= 0) { got = q; break; } near.bonus = STREAKS.indexOf(got) + 1; this.say(near.id, got.id, 'ready'); break;
         }
         case 'overclock': {
           const O = SX.overclock; if (!this.falls(s, by, O.fall, 1.5)) break; s.left = Math.min(1, s.age / 8); const beat = Math.floor(s.age / 0.5) !== Math.floor((s.age - TICK) / 0.5);
@@ -235,9 +240,16 @@ export class Strikes {
           const R = SX.reaper, foes = this.foes(by), prey = this.hunted(by), q = prey.length ? prey[s.foe % prey.length] : null; if (s.wait > 0) { s.wait -= TICK; s.left = 0; break; } if (q) { const dx = q.x - s.x, dz = q.z - s.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l, R.speed * TICK); s.x += (dx / l) * v; s.z += (dz / l) * v; } s.y = this.m.space.ground(s.x, s.z);
           if ((s.left -= TICK) > 0) break; s.left = R.every; for (const f of foes) if (Math.hypot(f.x - s.x, f.z - s.z) < R.radius && this.sky.clear({ x: f.x, y: 40, z: f.z }, { x: f.x, y: f.y + f.height, z: f.z })) m.damage(f, by, R.damage, false, { x: 0, y: 0.6, z: 0 }, { x: f.x, y: f.y + 1, z: f.z }, 0, 'Reaper Grid'); break;
         }
+        case 'killswitch': {
+          const K = SX.killswitch, at = K.first + Math.min(s.left, 1) * K.gap; s.wait = at - s.age;
+          if ([K.first, K.first + K.gap].some((t) => Math.abs(s.age - t) < K.rumble) && Math.floor(s.age / K.every) !== Math.floor((s.age - TICK) / K.every)) this.rumble();
+          if (s.left < 2 && s.age >= at) { s.left++; this.cut(by); } if (s.age > K.first + K.gap + K.rumble + 0.2) this.drop(s); break;
+        }
         case 'singularity': {
-          s.left = Math.min(1, s.age / SX.singularity.time); if (s.age < SX.singularity.time) break; this.drop(s); m.events.push({ type: 'boom', at: { x: 0, y: 3, z: 0 } });
-          for (const q of m.players) if (q.alive && q.team !== by.team) { q.protection = 0; m.damage(q, by, 9999, false, { x: -q.x * 0.1, y: 1.6, z: -q.z * 0.1 }, { x: q.x, y: q.y + 1, z: q.z }, 0, 'Singularity'); } if (Number.isFinite(m.rules.limit)) m.scores[by.team] = Math.max(m.scores[by.team], m.rules.limit, ...m.scores.map((n, i) => (i === by.team ? 0 : n + 1))); break;
+          // nothing stops it. When the countdown ends, the caller's side has won
+          s.left = Math.min(1, s.age / SX.singularity.time); if (s.age < SX.singularity.time) break; this.drop(s);
+          if (Number.isFinite(m.rules.limit)) m.scores[by.team] = Math.max(m.scores[by.team], m.rules.limit, ...m.scores.map((n, i) => (i === by.team ? 0 : n + 1)));
+          else for (const q of m.players) if (q.alive && q.team !== by.team) { q.protection = 0; m.damage(q, by, 9999, false, { x: 0, y: 1.6, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, 'Singularity', true); } break;
         }
         case 'hellfall': case 'bomblet': {
           const big = s.kind === 'hellfall', H = SX.hellfall, B = SX.bomblet, v = big ? H.speed + H.gain * s.age : B.speed, d = forwardOf(s.yaw, s.pitch), far = v * TICK, h = m.space.ray(s, d, far + 0.3), low = m.space.ground(s.x, s.z);
@@ -247,6 +259,10 @@ export class Strikes {
       }
     }
   }
+  /** Kill Switch: one blast somewhere on the map, for show */
+  private rumble() { const M = this.m.map, x = (this.random() * 2 - 1) * M.halfX * 0.85, z = (this.random() * 2 - 1) * M.halfZ * 0.85; this.m.events.push({ type: 'boom', at: { x, y: this.m.space.floor(x, 40, z, 0.3) + 0.3, z } }); }
+  /** Kill Switch: every enemy, wherever they are, straight back in the fight */
+  private cut(by: Player) { const m = this.m; for (const q of m.players) if (q.alive && q.team !== by.team) { q.protection = 0; m.damage(q, by, 9999, false, { x: 0, y: 1.4, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, 'Kill Switch', true); if (!q.alive) q.respawn = Math.min(q.respawn, SX.killswitch.back); } }
   private burst(s: Strike, by: Player) { const R = SX.rats; this.drop(s); this.m.explode({ x: s.x, y: s.y + 0.35, z: s.z }, by, { damage: R.damage, radius: R.radius, self: R.self, name: 'Rat Pack' }); }
   /** Takeover: anyone who lingers by a wall gets run through, and the walls bristle everywhere else for show */
   private spikes(s: Strike, by: Player) {

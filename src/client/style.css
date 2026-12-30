@@ -264,3 +264,15 @@ body:has(#hud[data-seat=gunner]) > canvas { filter: grayscale(1) contrast(1.35) 
 .nc-prism { background: linear-gradient(90deg, #f5ad3e, #ffe08a 25%, #5fd2ff 55%, #f5ad3e 85%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; animation: prism 4s linear infinite; }
 @keyframes prism { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .nc-prism { animation: none; } }
+/* Singularity: the machine takes over the screen */
+#hud .takeover { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 30; --glow: 0; }
+#hud .takeover.on { display: block; }
+#hud .takeover .code { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#hud .takeover::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, #ff1e1400 25%, #ff1e1466 70%, #ff1e14cc 100%); box-shadow: inset 0 0 14vmin #ff2a1ee6; opacity: var(--glow); }
+#hud .takeover .mind { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: .35em; padding: calc(1rem + var(--t, 0px)) 1rem calc(1rem + var(--b, 0px)); color: #ff5a48; text-shadow: 0 0 10px #ff2a1e; font: 700 clamp(13px, 2.6vmin, 22px)/1.2 'Saira Condensed', monospace; letter-spacing: .14em; text-align: center; opacity: 0; transition: opacity .6s; }
+#hud .takeover .mind.up { opacity: 1; }
+#hud .takeover .mind svg { width: min(34vmin, 280px); fill: none; stroke: #ff3a2a; stroke-width: 1.4; animation: mindturn 7s linear infinite; }
+#hud .takeover .mind svg .thin { stroke-dasharray: 3 4; animation: none; }
+#hud .takeover .mind b { font-size: 1.9em; color: #ffd8d0; letter-spacing: .1em; }
+#hud .takeover .mind ul { list-style: none; margin: .5em 0 0; padding: 0; font-size: .8em; } #hud .takeover .mind li { opacity: 0; } #hud .takeover .mind li.on { opacity: 1; }
+@keyframes mindturn { to { transform: rotate(360deg); } }

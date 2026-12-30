@@ -124,33 +124,44 @@ export const BOT_PARTS: Record<'easy' | 'normal', { knows: PartId[]; chance: num
 /** Augments bots carry: one of each kind, from those that do something for the way they play. Nobody who can't sit still gets Hibernate, and footprints and outlines are for eyes */
 export const BOT_AUGS: Record<'easy' | 'normal', AugmentId[]> = { easy: ['carbon', 'tendons', 'mesh', 'bearings', 'harness', 'salvage', 'echo', 'blackbox'], normal: ['carbon', 'evasion', 'tendons', 'adrenal', 'mesh', 'bearings', 'harness', 'draw', 'reflex', 'salvage', 'trace', 'echo', 'nape', 'blackbox'] };
 
-/* Killstreaks: pick three. What each one does is in streaks.ts. */
-export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'singularity';
-export interface Streak { id: StreakId; name: string; kills: number; about: string; /** you choose the spot first */ place?: boolean; /** you fly, drive or aim it yourself */ pilot?: boolean }
+/* Killstreaks: pick three, no two at the same number of kills. They go with every loadout. What each one does is in streaks.ts. */
+export type StreakId = 'signal' | 'stray' | 'care' | 'rats' | 'turncoat' | 'hotwire' | 'gridlock' | 'hellfall' | 'nest' | 'overclock' | 'overwatch' | 'gunner' | 'hound' | 'blackout' | 'takeover' | 'reaper' | 'killswitch' | 'singularity';
+export interface Streak { id: StreakId; name: string; kills: number; about: string; /** you choose the spot first */ place?: boolean; /** you fly, drive or aim it yourself */ pilot?: boolean; /** nobody picks it: everyone earns it, and it goes off the moment it is earned */ free?: boolean }
 /** cheapest first */
 export const STREAKS: Streak[] = [
   { id: 'signal', name: 'Dead Signal', kills: 3, about: 'A hijacked satellite shows every enemy on your side\'s radar for 20 seconds.' },
   { id: 'stray', name: 'Stray', kills: 4, about: 'A stray drone follows you for 30 seconds and shoots whoever it sees. They can shoot it down.' },
   { id: 'care', name: 'Care Drop', kills: 4, place: true, about: 'Marks a spot for a crate with a random killstreak inside. Stand by it to open it. Enemies can steal it.' },
-  { id: 'rats', name: 'Rat Pack', kills: 4, about: 'Three wheeled robots hunt down the nearest enemies and blow up.' },
   { id: 'turncoat', name: 'Turncoat', kills: 5, place: true, about: 'An enemy turret that changed sides. Put it down and it guards the spot for 45 seconds.' },
   { id: 'hotwire', name: 'Hotwire', kills: 5, pilot: true, about: 'Drive a stolen delivery robot with a cannon on top for 25 seconds. It blows up at the end.' },
   { id: 'gridlock', name: 'Gridlock', kills: 5, place: true, about: 'A pylon electrifies the ground around it for 16 seconds. Enemies inside are slowed and shocked.' },
   { id: 'hellfall', name: 'Hellfall', kills: 5, pilot: true, about: 'Steer a missile down from the sky. Fire to split it into a cluster.' },
   { id: 'nest', name: 'Crow\'s Nest', kills: 6, pilot: true, about: 'Look through a sniper rifle hung high over the map for 20 seconds. One hit kills.' },
   { id: 'overclock', name: 'Overclock', kills: 6, place: true, about: 'Drops a giant reactor barrel that slowly cooks every enemy near it, even through walls, for 25 seconds.' },
-  { id: 'overwatch', name: 'Overwatch', kills: 7, about: 'A pilotless gunship circles the map and fires on enemies. They can shoot it down.' },
+  { id: 'rats', name: 'Rat Pack', kills: 7, about: 'Three wheeled robots hunt down the nearest enemies and blow up.' },
+  { id: 'overwatch', name: 'Overwatch', kills: 8, about: 'A pilotless gunship circles the map and fires on enemies. They can shoot it down.' },
   { id: 'gunner', name: 'Door Gunner', kills: 8, pilot: true, about: 'Take over the cannon of a circling gunship for 22 seconds. Its rounds explode.' },
   { id: 'hound', name: 'Hound', kills: 8, about: 'A four-legged robot runs enemies down for 28 seconds. It takes a lot of bullets to stop.' },
   { id: 'blackout', name: 'Blackout', kills: 9, about: 'Kills the enemy\'s displays, radar and machines, and leaves them in the dark for 15 seconds.' },
   { id: 'takeover', name: 'Takeover', kills: 10, about: 'Nano-tech swallows the map for 20 seconds. Spikes burst out of any wall an enemy gets close to.' },
   { id: 'reaper', name: 'Reaper Grid', kills: 12, about: 'Six lasers from orbit chase enemies across the map for 14 seconds. Only a solid floor above stops them.' },
-  { id: 'singularity', name: 'Singularity', kills: 20, about: 'The machine opens a black hole over the map. Your side wins.' },
+  { id: 'killswitch', name: 'Kill Switch', kills: 20, about: 'Rogue code seizes the power grid under the map. Two blasts, 10 seconds apart, kill every enemy wherever they are. The match goes on.' },
+  { id: 'singularity', name: 'Singularity', kills: 30, free: true, about: 'Everyone earns it at 30 kills in one life, on top of their three. Killstreak kills don\'t count. The machine takes over every screen for 15 seconds, then you win.' },
 ];
 export const streakOf = (id: string) => STREAKS.find((s) => s.id === id) ?? STREAKS[0];
+/** the ones you can pick */
+export const PICKABLE = STREAKS.filter((s) => !s.free);
+/** the one everyone earns */
+export const TOP = STREAKS.find((s) => s.free)!;
 export const USUAL: StreakId[] = ['signal', 'hellfall', 'overwatch'];
-/** three different ones, cheapest first, whatever came in */
-export const threeOf = (v: unknown): StreakId[] => { const got = (Array.isArray(v) ? v : []).filter((x, i, a) => STREAKS.some((s) => s.id === x) && a.indexOf(x) === i).slice(0, 3) as StreakId[]; for (const s of [...USUAL, ...STREAKS.map((q) => q.id)]) if (got.length < 3 && !got.includes(s)) got.push(s); return got.sort((a, b) => STREAKS.findIndex((s) => s.id === a) - STREAKS.findIndex((s) => s.id === b)); };
+/** three different ones at three different kill counts, cheapest first, whatever came in. A later one at a count already taken is left out */
+export const threeOf = (v: unknown): StreakId[] => {
+  const got: StreakId[] = [], fits = (x: unknown) => { const s = PICKABLE.find((q) => q.id === x); return !!s && got.length < 3 && !got.some((g) => streakOf(g).kills === s.kills); };
+  for (const x of Array.isArray(v) ? v : []) if (fits(x)) got.push(x as StreakId); for (const s of [...USUAL, ...PICKABLE.map((q) => q.id)]) if (fits(s)) got.push(s);
+  return got.sort((a, b) => streakOf(a).kills - streakOf(b).kills);
+};
+/** a bot's three: one cheap, one in the middle and one big, Kill Switch included */
+export const botStreaks = (r: () => number): StreakId[] => { const one = (a: number, b: number) => { const all = PICKABLE.filter((s) => s.kills >= a && s.kills <= b); return all[Math.floor(r() * all.length)].id; }; return threeOf([one(3, 5), one(6, 9), one(10, 20)]); };
 
 /** a full loadout, as the match sees it */
 export interface Kit { guns: Weapon[]; equipment: EquipId; augments: AugmentId[]; gear: GearId; streaks: StreakId[] }
