@@ -3,13 +3,13 @@
 import * as T from 'three';
 import { Q, paint, std, uvBox } from './materials.js';
 import { at, container, cyl } from './pieces.js';
-import { K, bevel, car, drum, floodMast, krail, ladder, lathe, pane, pipe, rubble, sandbags, scorch, shade, stain, streetLamp, wire, type P3 } from './kit_out';
+import { K, bevel, car, drum, floodMast, krail, ladder, lathe, pane, pipe, rubble, sandbags, scorch, shade, stain, streetLamp, wire } from './kit_out';
 import { bush, grass } from './kit_in';
 import { level, side } from './lastcall_bits';
-import { ADMIN, BOOM, BUNKERS, GATE, HX, PAD, PLINTH, ROAD, SHORE, TANK, TOWER, TUNNEL } from '../sim/map_op55';
+import { ADMIN, BOOM, BUNKERS, GATE, HX, PAD, PLINTH, ROAD, SHORE, TANK, TUNNEL } from '../sim/map_op55';
 import { DANGER, FAB, HP, M, NOENTRY, OP, PI, all, block, dice, fine, own, razor, spray, type B, type Mat } from './op55_bits';
 
-export const YARDED = ['bunker', 'vault', 'hatch', 'retain', 'barrier', 'krail', 'pillar', 'gate', 'pwall', 'kiosk', 'island', 'boom', 'admin', 'lanewall', 'jeep', 'hut', 'sandbag', 'kiosk2', 'gen', 'rubble', 'tleg', 'tcab', 'truckbox', 'truckcab', 'van', 'plinth', 'lowwall', 'planter', 'drum2', 'tank', 'pad', 'xfmr', 'box', 'seawall', 'rail', 'mast', 'pole'];
+export const YARDED = ['bunker', 'vault', 'hatch', 'retain', 'barrier', 'krail', 'pillar', 'gate', 'pwall', 'kiosk', 'island', 'boom', 'admin', 'lanewall', 'jeep', 'hut', 'sandbag', 'kiosk2', 'gen', 'rubble', 'van', 'plinth', 'lowwall', 'planter', 'drum2', 'tank', 'pad', 'xfmr', 'box', 'seawall', 'rail', 'mast', 'pole'];
 /** the sea's level, below the shore wall */
 export const SEA = -1.7;
 /** the ground: where the land is, the rest is sea */
@@ -90,7 +90,6 @@ function walls(b: B, r: () => number) {
 function things(b: B, r: () => number) {
   for (const q of all('jeep')) car(b, q.x, 0, q.z, q.r ?? 0, 'pickup', { paint: M.olive(), stripped: r() < 0.5, flat: true });
   for (const q of all('van')) car(b, q.x, 0, q.z, (q.r ?? 0) + HP, 'van', { col: '#7a7d78', flat: true });
-  car(b, 0.15, 0, -5.6, HP, 'truck', { col: '#5f6a5c', words: '' }, 7.3); spray(at(b, -1, 0, -6.85 - 0.02, PI), OP(), 0, 1.9, 0, 1.6, 0.6);
   for (const q of all('hut')) { block(b, q, M.block(), 0.4); b.add(M.roof(), bevel(q.w + 0.4, 0.14, q.d + 0.5, 0.02), q.x, q.h + 0.07, q.z); b.add(K.steel(), uvBox(2.4, 2.2, 0.06), q.x - 1.5, 1.1, q.z + q.d / 2 + 0.03); spray(at(b, q.x + 1.8, 0, q.z + q.d / 2 + 0.02), DANGER(), 0, 1.6, 0, 1.1, 0.8); }
   for (const q of all('kiosk2')) { block(b, q, M.shell(), 0.5); b.add(K.dark(), pane(q.w * 0.8, q.h * 0.7), q.x + q.w / 2 + 0.01, q.h * 0.5, q.z, 0, HP); }
   for (const q of all('gen')) { block(b, q, metalGreen(), 0.5); b.add(K.dark(), cyl(0.06, 0.06, 0.6, 6), q.x + 0.6, q.h + 0.3, q.z); for (const s of [-1, 1]) b.add(K.rubber(), new T.TorusGeometry(0.28, 0.1, 5, 10), q.x + s * 0.5, 0.3, q.z + q.d / 2 + 0.05); }
@@ -103,9 +102,6 @@ function things(b: B, r: () => number) {
   for (const q of all('planter')) { block(b, q, M.conc(), 0.5); level(b, M.sand(), q.x - q.w / 2 + 0.15, q.x + q.w / 2 - 0.15, q.z - q.d / 2 + 0.15, q.z + q.d / 2 - 0.15, q.h + 0.005, 0.3); for (let i = 0; i < (fine() ? 12 : 6); i++) bush(b, q.x + (r() - 0.5) * (q.w - 0.6), q.h, q.z + (r() - 0.5) * (q.d - 0.6), 0.5 + r() * 0.6, 0.6 + r() * 0.8, r); }
   // the tank on its saddles, a ladder up its end, a pipe to nowhere
   { const p = at(b, TANK.x, 0, TANK.z, HP), R = TANK.r; p.add(M.tank(), new T.CylinderGeometry(R, R, TANK.l - 0.4, fine() ? 24 : 14), 0, R + 0.3, 0, HP); for (const e of [-1, 1]) p.add(M.tank(), new T.SphereGeometry(R, fine() ? 18 : 10, 8, 0, PI * 2, 0, HP).scale(1, 0.4, 1), 0, R + 0.3, e * (TANK.l / 2 - 0.2), e * HP); for (const z of [-2.2, 2.2]) p.add(M.conc(), uvBox(R * 1.8, 0.8, 0.5, 0.5), 0, 0.4, z); p.add(K.steel(), pipe([[0, R * 2 + 0.2, 1.2], [0, R * 2 + 0.7, 1.2], [1.6, R * 2 + 0.7, 1.2]], 0.08)); stain(b, TANK.x, 0, TANK.z, 0, TANK.l, 3.4); spray(p, DANGER(), R + 0.02, R + 0.3, 0, 1.3, 1, HP); }
-  // the watchtower: four legs, cross braces, a cabin with its glass gone, and a ladder
-  { const s = TOWER.s, y = TOWER.cab; for (const q of all('tleg')) b.add(K.steel(), uvBox(0.18, q.h, 0.18), q.x, q.h / 2, q.z); for (let k = 0; k < 3; k++) for (const [x0, z0, x1, z1] of [[-s, -s, s, -s], [s, -s, s, s], [s, s, -s, s], [-s, s, -s, -s]]) { const a: P3 = [TOWER.x + x0, k * 2.1, TOWER.z + z0], c: P3 = [TOWER.x + x1, (k + 1) * 2.1, TOWER.z + z1]; b.add(K.steel(), pipe([a, c], 0.035, 4, false)); }
-    b.add(M.shell(), bevel(3.4, 0.2, 3.4, 0.03), TOWER.x, y + 0.1, TOWER.z).add(M.shell(), bevel(3.4, 1, 3.4, 0.03), TOWER.x, y + 0.7, TOWER.z).add(K.black(), uvBox(3.2, 1, 3.2), TOWER.x, y + 1.7, TOWER.z).add(M.shell(), bevel(3.8, 0.24, 3.8, 0.05), TOWER.x, y + 2.4, TOWER.z); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.add(K.dark(), uvBox(0.1, 1, 0.1), TOWER.x + x * 1.6, y + 1.7, TOWER.z + z * 1.6); ladder(b, TOWER.x + s + 0.1, 0, TOWER.z + 0.4, HP, y, true); b.add(K.dark(), cyl(0.02, 0.02, 2, 4), TOWER.x + 1, y + 3.4, TOWER.z).add(M.red(), new T.SphereGeometry(0.08, 6, 4), TOWER.x + 1, y + 4.4, TOWER.z); }
   // the lights the raiders left running off the generator, and the plant's own dead street lamps
   floodMast(b, 21.6, 0, -11.6, PI + 0.4, 7); floodMast(b, -28.4, 0, -9.4, PI - 0.7, 7); for (const [x, z, t] of [[-15, -2.2, 0], [5, -8.8, PI], [24, -8.8, PI], [-22, -8.8, PI]] as const) streetLamp(b, x, 0, z, t, 6.5, false); wire(b, [23.6, 1.6, -10.6], [21.6, 6.4, -11.6], 0.5, 0.02); shade(b, 21.6, 0, -11.6, 0, 0.5, 0.5);
 }

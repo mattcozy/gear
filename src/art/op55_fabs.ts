@@ -9,7 +9,7 @@ import { FAB1, FAB1B, FLOOR, HEAD, MEZZ, ROOF1, ROOF2, ROOF3, STORE } from '../s
 import type { Solid } from '../sim/solid';
 import { CROSS, FAB, HP, M, OP, PI, all, along, block, dice, fine, olive, own, spray, type B, type Mat } from './op55_bits';
 
-export const FABBED = ['wall', 'sill', 'head', 'lintel', 'iwall', 'upper', 'column', 'clean', 'tool', 'bench', 'stocker', 'cabinet', 'crate', 'mezz', 'leg', 'stair', 'rack', 'forklift', 'dock'];
+export const FABBED = ['wall', 'sill', 'head', 'lintel', 'iwall', 'upper', 'column', 'clean', 'tool', 'bench', 'stocker', 'cabinet', 'crate', 'mezz', 'leg', 'rack', 'forklift', 'dock'];
 const RECTS = [FAB1, FAB1B, STORE, FLOOR], inside = (x: number, z: number) => RECTS.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 const roofOver = (x: number, z: number) => (inside(x, z) ? (x > STORE[0] && x < STORE[1] && z > STORE[2] && z < STORE[3] ? ROOF2 : x > FLOOR[0] && z > FLOOR[2] ? ROOF3 : ROOF1) : 0);
 
@@ -79,7 +79,6 @@ function insides(b: B, r: () => number) {
   // the mezzanine: grating on steel, its stairs and its rail
   for (const q of all('mezz')) { b.add(K.galv(), uvBox(q.w, 0.06, q.d, 1), q.x, q.h - 0.03, q.z).add(K.dark(), bevel(q.w, 0.14, q.d, 0.01), q.x, q.h - 0.13, q.z); railing(b, MEZZ.x1 - 0.03, MEZZ.y, (MEZZ.z0 + MEZZ.z1) / 2, HP, MEZZ.z1 - MEZZ.z0); railing(b, (MEZZ.x0 + MEZZ.stair[0]) / 2, MEZZ.y, MEZZ.z1 - 0.03, 0, MEZZ.stair[0] - MEZZ.x0); railing(b, (MEZZ.stair[1] + MEZZ.x1) / 2, MEZZ.y, MEZZ.z1 - 0.03, 0, MEZZ.x1 - MEZZ.stair[1]); }
   for (const q of all('leg')) b.add(K.dark(), bevel(q.w, q.h, q.d, 0.01), q.x, q.h / 2, q.z);
-  for (const q of all('stair')) { if (q.x < -15) { block(b, q, M.conc(), 0.5); continue; } b.add(K.galv(), uvBox(q.w, 0.05, q.d, 1), q.x, q.h - 0.025, q.z); for (const e of [-1, 1]) b.add(K.dark(), uvBox(0.06, 0.32, q.d, 1), q.x + e * (q.w / 2 - 0.03), q.h - 0.16, q.z); }
   // stores: pallets, wafer boxes spilled out of a broken crate, a tripod lamp the raiders worked by
   for (let i = 0; i < 5; i++) pallet(b, -10 + r() * 6, 0, 8 + r() * 3.4, r() * 3); for (let i = 0; i < (fine() ? 30 : 12); i++) b.add(M.white(), bevel(0.32, 0.14, 0.32, 0.02), -6.4 + (r() - 0.5) * 2.6, 0.07 + (i % 3) * 0.002, 9.6 + (r() - 0.5) * 2.2, 0, r() * 3);
   for (const [x, z] of [[-6.6, -18.6], [-9.4, 7.6]]) { const p = at(b, x, 0, z, r() * 3); for (let k = 0; k < 3; k++) p.add(K.dark(), cyl(0.02, 0.02, 1.9, 4), Math.cos(k * 2.1) * 0.4, 0.92, Math.sin(k * 2.1) * 0.4, Math.sin(k * 2.1) * 0.22, 0, -Math.cos(k * 2.1) * 0.22); p.add(K.dark(), bevel(0.5, 0.36, 0.2, 0.04), 0, 1.95, 0.05, 0.4).add(M.lamp(), pane(0.42, 0.28), 0, 1.92, 0.17, 0.4); }

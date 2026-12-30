@@ -104,6 +104,22 @@ const gate: Solid[] = [
   S(...ADMIN, 6.8, 'admin'), lid(...ADMIN, 6.8),
   on(-30.4, -5.4, 0.7, 3, 1.0, 'barrier', { r: 0.1 }), on(-30.4, -8.0, 1.2, 1.2, 1.2, 'crate'),
 ];
+/* ---------- the watchtower: up its ladder to a cabin with a waist-high wall and a roof ---------- */
+const TW = TOWER, cy = TW.cab, ty = (a: number, c: number, d: number, e: number, h: number, kind: string, b: number = cy) => S(TW.x + a, TW.x + c, TW.z + d, TW.z + e, h, kind, { b });
+const tower: Solid[] = [
+  ...[-1, 1].flatMap((i) => [-1, 1].map((j) => on(TW.x + i * TW.s, TW.z + j * TW.s, 0.3, 0.3, cy - 0.2, 'tleg'))), ty(-1.7, 1.7, -1.7, 1.7, cy, 'tdeck', cy - 0.2),
+  ty(-1.7, 1.7, -1.7, -1.56, cy + 1.05, 'twall'), ty(-1.7, -1.56, -1.56, 1.7, cy + 1.05, 'twall'), ty(1.56, 1.7, -1.56, 1.7, cy + 1.05, 'twall'), ty(-1.56, -0.45, 1.56, 1.7, cy + 1.05, 'twall'), ty(0.45, 1.56, 1.56, 1.7, cy + 1.05, 'twall'),
+  ...[-1, 1].flatMap((i) => [-1, 1].map((j) => on(TW.x + i * 1.63, TW.z + j * 1.63, 0.14, 0.14, cy + 2.5, 'tpost', { b: cy }))), ty(-1.85, 1.85, -1.85, 1.85, cy + 2.7, 'troof', cy + 2.5), lid(TW.x - 1.9, TW.x + 1.9, TW.z - 1.9, TW.z + 1.9, cy + 2.7),
+  // its face to the pad: you climb from the south and step in over the gap in the wall
+  on(TW.x, TW.z + 1.75, 0.56, 0.1, cy, 'ladder', { soft: true, climb: true }),
+];
+/* ---------- the solar unit on the road: a battery container they emptied, its panels folded out on both sides, steps up one end ---------- */
+export const SOLAR = { x0: -3.5, x1: 3.7, z0: -6.85, z1: -4.35, top: 2.5, wing: 1.1 } as const;
+const U = SOLAR;
+const solar: Solid[] = [
+  S(U.x0, U.x1, U.z0, U.z1, U.top, 'bess'), S(U.x0, U.x1, U.z0 - U.wing, U.z0, U.top + 0.12, 'solar', { b: U.top }), S(U.x0, U.x1, U.z1, U.z1 + U.wing, U.top + 0.12, 'solar', { b: U.top }),
+  ...steps(6.9, (U.z0 + U.z1) / 2, -0.45, 0, 8, U.top / 8, 1.3), on(1.6, -5.6, 1.2, 0.8, U.top + 1.1, 'inverter', { b: U.top }), on(-4.3, -5.7, 1.2, 1.2, 1.2, 'crate', { r: 0.1 }),
+];
 /* ---------- outdoors ---------- */
 const K = TANK;
 const yard: Solid[] = [
@@ -112,11 +128,11 @@ const yard: Solid[] = [
   // the pad: a hut at its back, sandbags, the generator for the lights, the watchtower in the corner
   S(12, 19, -29, -26.2, 3, 'hut'), lid(12, 19, -29, -26.2, 3), on(14.6, -23.6, 2.4, 0.7, 1.0, 'sandbag'), on(24.4, -16.2, 0.7, 2.4, 1.0, 'sandbag'), on(13.6, -12.4, 1, 2.2, 2.2, 'kiosk2'),
   on(23.6, -10.6, 2, 1.6, 2, 'gen'), on(18.6, -10.8, 1.4, 1, 0.7, 'rubble'), on(26, -20.6, 1.2, 1.2, 1.1, 'crate', { r: 0.4 }),
-  ...[-1, 1].flatMap((i) => [-1, 1].map((j) => on(TOWER.x + i * TOWER.s, TOWER.z + j * TOWER.s, 0.3, 0.3, TOWER.cab, 'tleg'))), S(TOWER.x - 1.7, TOWER.x + 1.7, TOWER.z - 1.7, TOWER.z + 1.7, TOWER.cab + 2.6, 'tcab', { b: TOWER.cab }), lid(TOWER.x - 1.8, TOWER.x + 1.8, TOWER.z - 1.8, TOWER.z + 1.8, TOWER.cab + 2.6),
+  ...tower,
   // the floodlights the raiders left running, and the plant's dead street lamps
   on(21.6, -11.6, 0.4, 0.4, 7, 'mast'), on(-28.4, -9.4, 0.4, 0.4, 7, 'mast'), ...[[-15, -2.2], [5, -8.8], [24, -8.8], [-22, -8.8]].map(([x, z]) => on(x, z, 0.26, 0.26, 6.5, 'pole')),
-  // the road: the truck they loaded and left, a van pushed aside, concrete blocks
-  S(-3.5, 1.7, -6.85, -4.35, 3.2, 'truckbox'), S(1.7, 3.8, -6.7, -4.5, 2.6, 'truckcab'), on(14.3, -4.6, 5, 2, 2.2, 'van', { r: 0.35 }),
+  // the road: the solar power unit they stripped of its batteries, a van pushed aside, concrete blocks
+  ...solar, on(14.3, -4.6, 5, 2, 2.2, 'van', { r: 0.35 }),
   on(-17.6, -3.4, 3, 0.6, 0.9, 'krail', { r: 0.1 }), on(8.6, -7.6, 3, 0.6, 0.9, 'krail', { r: -0.06 }), on(22.4, -3.2, 3, 0.6, 0.9, 'krail', { r: 0.2 }), on(-9.4, -7.5, 1.2, 1.2, 1.2, 'crate', { r: 0.5 }),
   // the courtyard: the plant's name stone on its plinth, and the low wall on its east side
   on(PLINTH.x, PLINTH.z, 1.8, 1.8, 1.0, 'plinth'), S(6.6, 7, -2.6, 1.4, 2.4, 'lanewall'),
@@ -150,5 +166,5 @@ export const OP55_RAW = {
     at(-18.2, -26, SOUTH), at(-27.6, 6.6, EAST), at(-13.2, 18.4, EAST), at(-21.8, -17.9, NORTH), at(-10.6, 4, EAST),
     at(9.6, -26, SOUTH), at(22.2, 9, WEST), at(26.6, -4.2, WEST), at(8.8, 4.8, WEST), at(-1.2, -14.6, SOUTH),
   ] as Spawn[],
-  targets: [[-11, -22, EAST], [-2, -14, SOUTH], [1.2, -20.5, WEST], [-7, 6, EAST], [4, 8.2, NORTH], [-24.1, -23, SOUTH, TUNNEL.top], [-10.4, 0.6, EAST, M.y], [-20, -5.5, EAST], [6, -5, WEST], [19.4, -17, SOUTH], [9, -20, NORTH], [16, 7, NORTH], [-22.6, 1.6, EAST], [-9, 18.8, NORTH], [28.4, -1, WEST], [1.6, 2.6, NORTH]].map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw })) as TargetSpot[],
+  targets: [[-11, -22, EAST], [-2, -14, SOUTH], [1.2, -20.5, WEST], [-7, 6, EAST], [4, 8.2, NORTH], [-24.1, -23, SOUTH, TUNNEL.top], [-10.4, 0.6, EAST, M.y], [-20, -5.5, EAST], [6, -3.4, WEST], [-1.6, -5.6, EAST, SOLAR.top], [TOWER.x, TOWER.z - 0.4, SOUTH, TOWER.cab], [19.4, -17, SOUTH], [9, -20, NORTH], [16, 7, NORTH], [-22.6, 1.6, EAST], [-9, 18.8, NORTH], [28.4, -1, WEST], [1.6, 2.6, NORTH]].map(([x, z, yaw, y = 0]) => ({ x, y, z, yaw })) as TargetSpot[],
 };

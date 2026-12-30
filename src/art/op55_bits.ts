@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { Batch, Q, glow, metal, rng, skin, std, uvBox } from './materials.js';
 import { at, cyl } from './pieces.js';
-import { K, blockwork, pane, render, sheet, slabs, stencil, tarmac } from './kit_out';
+import { K, bevel, blockwork, pane, render, sheet, slabs, stencil, tarmac } from './kit_out';
 import { paintwork } from './kit_in';
 import { OP55 } from '../sim/maps';
 import type { Solid } from '../sim/solid';
@@ -12,7 +12,7 @@ export const PI = Math.PI, HP = PI / 2, fine = () => Q.level > 0;
 export const all = (...k: string[]) => OP55.solids.filter((q) => k.includes(q.kind));
 export const own = (b: B, q: Solid) => at(b, q.x, q.b ?? 0, q.z, q.r ?? 0);
 /** a plain block the size of a solid, its picture `s` repeats a metre */
-export const block = (b: B, q: Solid, m: Mat, s = 0.5, grow = 0) => b.add(m, uvBox(q.w + grow, q.h - (q.b ?? 0), q.d + grow, s), q.x, ((q.b ?? 0) + q.h) / 2, q.z, 0, q.r ?? 0);
+export const block = (b: B, q: Solid, m: Mat, s = 0.5, grow = 0) => b.add(m, Math.min(q.w, q.d, q.h - (q.b ?? 0)) > 0.25 ? bevel(q.w + grow, q.h - (q.b ?? 0), q.d + grow, 0.025, s) : uvBox(q.w + grow, q.h - (q.b ?? 0), q.d + grow, s), q.x, ((q.b ?? 0) + q.h) / 2, q.z, 0, q.r ?? 0);
 /** which way a thin solid runs: along x or along z */
 export const along = (q: Solid) => (q.w > q.d ? 0 : HP);
 
