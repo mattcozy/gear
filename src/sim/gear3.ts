@@ -40,8 +40,8 @@ export class Gear3 {
   /** the swipe sends it along the floor ahead of you until a wall or a drop stops it */
   private lay(p: Player) {
     const S = this.m.space, yaw = turned(p.yaw), f = forwardOf(yaw, 0), X = this.m.map.halfX - 0.5, Z = this.m.map.halfZ - 0.5; let y = S.floor(p.x, p.y + 0.3, p.z), at = { x: p.x, y, z: p.z };
-    for (let d = 0.25; d <= GX.plate.out + 1e-6; d += 0.25) {
-      const x = p.x + f.x * d, z = p.z + f.z * d; if (Math.abs(x) > X || Math.abs(z) > Z) break; const fl = S.floor(x, y + 0.6, z); if (Math.abs(fl - y) > 0.65 || S.blocked(x, fl, z, MOVE.crouchHeight)) break; y = fl; at = { x, y, z };
+    const n = Math.ceil(GX.plate.out / 0.25); for (let i = 1; i <= n; i++) {
+      const d = (GX.plate.out * i) / n, x = p.x + f.x * d, z = p.z + f.z * d; if (Math.abs(x) > X || Math.abs(z) > Z) break; const fl = S.floor(x, y + 0.6, z); if (Math.abs(fl - y) > 0.65 || S.blocked(x, fl, z, MOVE.crouchHeight)) break; y = fl; at = { x, y, z };
     }
     const P: Plate = { id: this.id(), who: p.id, team: p.team, x: Math.round(at.x * 50) / 50, y: Math.round(at.y * 50) / 50, z: Math.round(at.z * 50) / 50, yaw, age: 0 };
     this.m.plates.push(P); this.caught.set(P.id, new Set()); p.protection = 0; this.m.events.push({ type: 'plate', who: p.id, what: 'down', at: { x: P.x, y: P.y, z: P.z } });

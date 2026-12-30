@@ -59,7 +59,7 @@ describe('every mode in public', () => {
     // out for more than a minute and a half: still here
     for (let i = 0; i < 100; i++) { p.alive = false; if (L.stage === 'play') L.clock = 60; await w.run(1000); } expect(lou.room.status).not.toBe('off'); expect(lou.room.idle).toBe(0);
     // up and doing nothing for as long: gone
-    for (let i = 0; i < 110 && lou.room.status !== 'off'; i++) { p.alive = true; p.health = 100; L.stage = 'play'; L.clock = 60; L.key.who = -1; await w.run(1000); } expect(lou.room.status).toBe('off');
+    for (let i = 0; i < 110 && lou.room.status !== 'off'; i++) { /* the round has to go on: nobody is out of it */ for (const q of E.match.players) { q.alive = true; q.health = 100; } L.stage = 'play'; L.clock = 60; L.key.who = -1; await w.run(1000); } expect(lou.room.status).toBe('off');
   }, 120000);
 });
 it('points a stranger’s device reports are believed up to what each mode can pay', () => {

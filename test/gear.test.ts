@@ -64,7 +64,7 @@ describe('GEAR', () => {
     go(s, 1, { right: -1 }); expect(Math.hypot(s.a.x, s.a.z)).toBeGreaterThan(3); go(s, 1.3, { gear: true }); expect(Math.hypot(s.a.x, s.a.z)).toBeLessThan(0.5); expect(s.log.filter((e) => e === '0:snapped').length).toBe(2); go(s, 14); expect(s.a.active).toBe(0); expect(s.a.anchor).toBeNull();
     const n = make('snapback'); wear(n); go(n, 20.2, { forward: 0.3 }); expect(n.a.anchor).toBeNull(); expect(Math.hypot(n.a.x, n.a.z)).toBeGreaterThan(5);
   });
-  it('every one is described', () => { expect(GEARS.length).toBe(14); for (const g of GEARS) expect(g.about.length).toBeGreaterThan(30); expect(GX.boots.height).toBe(3); });
+  it('every one is described', () => { expect(GEARS.length).toBe(16); for (const g of GEARS) expect(g.about.length).toBeGreaterThan(30); expect(GX.boots.height).toBe(3); });
 });
 
 describe('GEAR on every map', () => {
