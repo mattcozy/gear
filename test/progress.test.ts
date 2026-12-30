@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import samples from './saves.json';
 import { CLIMB, PAY, TOP, blank, canPick, clean, makeCode, merge, need, owns, pack, pickable, picksLeft, prestigeCamo, rankOf, readCode, rewardAt, showCode, total, unpack, upgrade, worth, type Save } from '../src/sim/levels';
 import { CAMOS, PATTERNS, PRIMARIES, SECONDARIES } from '../src/sim/weapons';
+import { tokens } from '../src/sim/cases';
 
 const at = (p: number, more: Partial<Save> = {}): Save => ({ ...blank(), by: { dev00001: { p, g: {} } }, ...more });
 const upTo = (level: number) => { let p = 0; for (let l = 1; l < level; l++) p += need(l); return p; };
@@ -73,5 +74,5 @@ describe('keeping progress on this device', () => {
   });
   it('plays on when nothing can be stored', async () => { full = true; vi.stubGlobal('indexedDB', undefined); const p = await page(); expect(play(p, 900).to.level).toBe(2); expect(p.unsaved()).toBe(true); });
   it('banks a match as it goes, without paying twice, and the win only at the end', async () => { const p = await page(); p.matchBegin(); const s = { points: 400, minutesWithAHit: 1, won: true, gunKills: { amx27: 4 } }; p.matchBank(s, false); p.matchBank(s, false); expect(total(p.progress())).toBe(600); const g = p.matchBank({ ...s, points: 500, gunKills: { amx27: 5 } }, true); expect(g.points).toBe(1000); expect(Object.values(p.progress().by)[0]).toEqual({ p: 1000, g: { amx27: 5 } }); });
-  it('prestige keeps everything, and points earned while waiting carry over', async () => { const p = await page(); play(p, CLIMB + 1000); expect(p.pick('amx27', 'red')).toBe(true); expect(p.pick('amx27', 'red')).toBe(false); expect(p.prestige()).toBe(true); expect(p.rank()).toMatchObject({ prestige: 1, level: 2, into: 200 }); expect(owns(p.progress(), 'amx27', 'red')).toBe(true); expect(p.prestige()).toBe(false); });
+  it('prestige keeps everything and starts the climb again at level 1, however far past level 30 you were', async () => { const p = await page(); play(p, CLIMB + 1000); expect(p.pick('amx27', 'red')).toBe(true); expect(p.pick('amx27', 'red')).toBe(false); const before = tokens(p.progress()); expect(p.prestige()).toBe(true); expect(p.rank()).toMatchObject({ prestige: 1, level: 1, into: 0 }); play(p, 900); expect(p.rank()).toMatchObject({ level: 2, into: 100 }); expect(tokens(p.progress()) - before).toBe(1000 + 90); expect(owns(p.progress(), 'amx27', 'red')).toBe(true); expect(p.prestige()).toBe(false); });
 });

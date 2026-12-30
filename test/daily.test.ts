@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import samples from './saves.json';
 import { DAILY, challenges, checkIn, claimed, dailyTokens, loginPay, play, progressOn, streak, untilTomorrow, type Played } from '../src/sim/daily';
-import { blank, clean, merge, pack, unpack, type Save } from '../src/sim/levels';
+import { blank, clean, merge, pack, rankOf, total, unpack, CLIMB, type Save } from '../src/sim/levels';
 import { prestigeGift, tokens } from '../src/sim/cases';
 
 const D = 20816, match = (o: Partial<Played> = {}): Played => ({ kills: 0, headshots: 0, won: false, points: 0, guns: {}, ...o });
@@ -41,6 +41,15 @@ describe('daily challenges and the login streak', () => {
   it('gives two free cases for every prestige, once each, kept through the backup', () => {
     const keys = Array.from({ length: 10 }, (_, i) => prestigeGift(i + 1)); expect(new Set(keys.map(([k]) => k)).size).toBe(10); for (const [k, n] of keys) { expect(k).toMatch(/^[a-f0-9]{8,16}$/); expect(n).toBe(1000); }
     const s = { ...blank(), gifts: Object.fromEntries([prestigeGift(1), prestigeGift(2)]) }; expect(tokens(s)).toBe(4500); expect(tokens(merge(s, s))).toBe(4500); expect(clean(JSON.parse(JSON.stringify(s))).gifts).toEqual(s.gifts);
+  });
+  it('starts the climb again at level 1 after a prestige, however far past level 30 you were', () => {
+    const before: Save = { ...blank(), by: { phone001: { p: 3 * CLIMB + 5000, g: {} } } }; expect(rankOf(before)).toMatchObject({ level: 30, canPrestige: true });
+    const after: Save = { ...before, prestige: 1, restart: total(before) }; expect(rankOf(after)).toMatchObject({ prestige: 1, level: 1, into: 0, canPrestige: false });
+    const later = { ...after, by: { phone001: { p: total(before) + 900, g: {} } } }; expect(rankOf(later)).toMatchObject({ level: 2, into: 100 });
+    for (const m of [merge(later, before), merge(before, later), clean(JSON.parse(JSON.stringify(later))), unpack(pack(later))!.save]) expect(rankOf(m)).toEqual(rankOf(later));
+    // a save from before this fix keeps the level it had
+    for (const v of ['6', '7']) { const s = unpack(samples[v as '6'])!.save; expect(s.restart).toBe(0); expect(rankOf(s)).toEqual(rankOf(unpack(samples['5'])!.save)); }
+    expect(clean({ ...after, v: 7, restart: 1e12 }).restart).toBe(total(after)); expect(clean({ ...after, v: 7, prestige: 0 }).restart).toBe(0);
   });
   it('says how long until tomorrow', () => { expect(untilTomorrow(0)).toBe('24h 0m'); expect(untilTomorrow(1439)).toBe('1m'); expect(untilTomorrow(600)).toBe('14h 0m'); });
 });
