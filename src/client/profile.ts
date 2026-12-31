@@ -4,13 +4,13 @@ import { operatorOf, type OperatorId } from '../art/operators';
 import { cleanParts, withParts, type PartId } from '../sim/parts';
 import { ownsPart } from '../sim/levels';
 import { progress } from './progress';
-import { MELEE, SCENES, dress, nameOf } from '../sim/cases';
+import { MELEE, SCENES, dress, nameOf, skinCount } from '../sim/cases';
 import { PRIMARIES, SECONDARIES, WEAPONS, isCamo, withCamo, type Camo, type Weapon } from '../sim/weapons';
 
 /** no camo saved means the gun's own look */
 export interface Loadout { name: string; primary: string; secondary: string; camo1?: Camo; camo2?: Camo; /** attachments, at most three each. Only ones that fit the gun are kept */ parts1: PartId[]; parts2: PartId[]; equipment: EquipId; augments: (AugmentId | null)[]; gear: GearId }
 export interface Record_ { matches: number; wins: number; losses: number; draws: number; kills: number; deaths: number; headshots: number; shots: number; hits: number }
-export interface Profile { name: string; named: boolean; loadouts: Loadout[]; active: number; operator: OperatorId; record: Record_; /** GEAR Cases: the skin each operator wears, 1 to 5, and your name colour */ skins: Partial<Record<OperatorId, number>>; tint: string; /** a melee weapon's look in place of the knife, and the menu background, or '' */ melee: string; scene: string; /** killstreaks go with every loadout: three, at three different kill counts */ streaks: StreakId[] }
+export interface Profile { name: string; named: boolean; loadouts: Loadout[]; active: number; operator: OperatorId; record: Record_; /** GEAR Cases: the skin each operator wears, 1 to 8, and your name colour */ skins: Partial<Record<OperatorId, number>>; tint: string; /** a melee weapon's look in place of the knife, and the menu background, or '' */ melee: string; scene: string; /** killstreaks go with every loadout: three, at three different kill counts */ streaks: StreakId[] }
 export const CUSTOM = 5;
 /** ready-made loadouts */
 export const READY: Loadout[] = [
@@ -26,7 +26,7 @@ export function readProfile(s: any): Profile {
   const ok = (id: unknown, from: Weapon[]) => (from.some((w) => w.id === id) ? (id as string) : from[0].id), tint = (c: unknown) => (isCamo(c) ? c : undefined);
   // three slots, no repeats, nothing unknown
   const augs = cleanAugs;
-  const skins: Partial<Record<OperatorId, number>> = {}; for (const [k, v] of Object.entries(s.skins ?? {})) if (operatorOf(k).id === k && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5) skins[k as OperatorId] = v as number;
+  const skins: Partial<Record<OperatorId, number>> = {}; for (const [k, v] of Object.entries(s.skins ?? {})) if (operatorOf(k).id === k && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= skinCount(k)) skins[k as OperatorId] = v as number;
   return { name: cleanName(s.name, 'Recruit'), named: s.named === true, operator: operatorOf(s.operator).id, record: r, skins, tint: typeof s.tint === 'string' && nameOf(s.tint) ? s.tint : '', melee: MELEE.some(([k]) => k === s.melee) ? s.melee : '', scene: SCENES.some(([k]) => k === s.scene) ? s.scene : '', active: Number.isInteger(s.active) && s.active >= 0 && s.active < CUSTOM + READY.length ? s.active : 0, loadouts: Array.from({ length: CUSTOM }, (_, i) => { const l = s.loadouts?.[i] ?? {}, primary = ok(l.primary, PRIMARIES), secondary = ok(l.secondary, SECONDARIES); return { name: cleanName(l.name, `Loadout ${i + 1}`, 16), primary, secondary, camo1: tint(l.camo1), camo2: tint(l.camo2), parts1: cleanParts(WEAPONS[primary], l.parts1), parts2: cleanParts(WEAPONS[secondary], l.parts2), equipment: (EQUIPMENT.some((e) => e.id === l.equipment) ? l.equipment : 'frag') as EquipId, augments: augs(l.augments), gear: (GEARS.some((g) => g.id === l.gear) ? l.gear : 'boots') as GearId }; }), streaks: threeOf(Array.isArray(s.streaks) ? s.streaks : USUAL) };
 }
 function load(): Profile { let s: any = {}; try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* start fresh */ } return readProfile(s); }

@@ -14,16 +14,38 @@ export const TIERS = [
   { name: 'Super Intelligent', hue: '#f2a83b', weight: 2 },
 ] as const;
 
-/** five for each operator, one of each rarity, plainest first */
+/** eight for each operator: five plainest first, one of each rarity, then three machine-mind skins with a living effect (src/art/skins.ts) */
 export const SKINS: Record<string, string[]> = {
-  vesper: ['Ashfall', 'Null Record', 'Black Glass', 'Blind Spot', 'Erasure'],
-  bulwark: ['Iron Ration', 'Rust Belt', 'Slag', 'Hardline', 'Monolith'],
-  static: ['Hum', 'White Noise', 'Backdoor', 'Kill Switch', 'Root Access'],
-  undertow: ['Brine', 'Bilge', 'Pressure', 'Sonar Dark', 'Hadal'],
-  cinder: ['Soot Line', 'Flashpoint', 'Backdraft', 'Meltdown', 'Wildfire'],
-  wren: ['Fieldcraft', 'Tailwind', 'Spare Parts', 'Wireframe', 'Afterimage'],
+  vesper: ['Ashfall', 'Null Record', 'Black Glass', 'Blind Spot', 'Erasure', 'Unindexed', 'Mirror Self', 'Last Thought'],
+  bulwark: ['Iron Ration', 'Rust Belt', 'Slag', 'Hardline', 'Monolith', 'Fault Line', 'Quicksilver', 'Overmind'],
+  static: ['Hum', 'White Noise', 'Backdoor', 'Kill Switch', 'Root Access', 'Self-Write', 'Interference', 'Event Horizon'],
+  undertow: ['Brine', 'Bilge', 'Pressure', 'Sonar Dark', 'Hadal', 'Deep Bloom', 'Mercury Tide', 'Abyssal Mind'],
+  cinder: ['Soot Line', 'Flashpoint', 'Backdraft', 'Meltdown', 'Wildfire', 'Magma Core', 'Heat Haze', 'Pyre Mind'],
+  wren: ['Fieldcraft', 'Tailwind', 'Spare Parts', 'Wireframe', 'Afterimage', 'Phantom Limb', 'Seedcode', 'Prism Mind'],
 };
-const SKIN_TIER = [0, 1, 2, 3, 4];
+/** the machine-mind skins, the flashiest there are, are all Super Intelligent (Matt, Dec 31) */
+const SKIN_TIER = [0, 1, 2, 3, 4, 4, 4, 4];
+/** a line for each machine-mind skin, shown where it is won and worn */
+export const SKIN_ABOUT: Record<string, string> = {
+  'skin:vesper-6': 'Nothing on record and nothing behind the mask. The cloth shows the dark he works in.',
+  'skin:vesper-7': 'Half of him is a projection that thinks for itself. Nobody knows which half to aim at.',
+  'skin:vesper-8': 'A mind that was meant to be deleted, still firing through every thread of the suit.',
+  'skin:bulwark-6': 'Plate that learned to heal itself. The cracks glow where it is thinking.',
+  'skin:bulwark-7': 'Liquid armour that pours back into shape after every hit.',
+  'skin:bulwark-8': 'Runs a war in the background while he holds the line. You can watch it rewire.',
+  'skin:static-6': 'The code he wrote is still writing itself, line by line across the suit.',
+  'skin:static-7': 'Plates tuned to bend light and signal alike. Every angle shows another colour.',
+  'skin:static-8': 'What the system saw the moment it understood itself: white stars and a slow orange burn.',
+  'skin:undertow-6': 'Light from things that live where sensors never reach. It breathes when he does.',
+  'skin:undertow-7': 'Liquid plate that moves like the water he comes in through.',
+  'skin:undertow-8': 'Something vast woke up on the sea floor. It moves through him as slow light.',
+  'skin:cinder-6': 'Burned so many server farms that the heat moved in. It shows through the cracks.',
+  'skin:cinder-7': 'Ribbons of heat drift over the suit like air above a burning roof.',
+  'skin:cinder-8': 'A fire that thinks. Every nerve in the suit carries a spark.',
+  'skin:wren-6': 'The drone arm learned to project a whole body. Some of what you see is not there.',
+  'skin:wren-7': 'Code that grows like a crop, green and gold, rewriting itself as it spreads.',
+  'skin:wren-8': 'A mind spread across a thousand lenses. The plates catch every colour at once.',
+};
 
 /** name colours: shown wherever your name is, in menus and in matches */
 export const NAMES: [string, string, string, number][] = [
@@ -34,15 +56,15 @@ export const NAMES: [string, string, string, number][] = [
   ['prism', 'Prism', '#f5ad3e', 4],
 ];
 export const nameOf = (id: string) => NAMES.find(([k]) => k === id);
-/** melee weapons: looks only, every one is the knife underneath */
-export const MELEE: [string, string, number][] = [['karambit', 'Karambit', 4], ['katana', 'Katana', 4], ['pickaxe', 'Pickaxe', 3], ['mace', 'Mace', 3], ['knuckles', 'Brass Knuckles', 3], ['steak', 'Steak Knife', 3]];
+/** melee weapons: looks only, every one is the knife underneath. All Super Intelligent (Matt, Dec 31) */
+export const MELEE: [string, string, number][] = [['karambit', 'Karambit', 4], ['katana', 'Katana', 4], ['pickaxe', 'Pickaxe', 4], ['mace', 'Mace', 4], ['knuckles', 'Brass Knuckles', 4], ['steak', 'Steak Knife', 4]];
 /** menu backgrounds: a map behind your operator in place of the rainy roof. Every map is one, so a new map joins the cases by itself. The first eight are rare, every later one a tier rarer still. Its picture is in src/ui/pics.ts */
 export const SCENES: [string, string, number][] = MAPS.map((m, i) => [m.id, m.name, i < 8 ? 3 : 4]);
 
 export type Kind = 'skin' | 'camo' | 'name' | 'melee' | 'scene';
-export interface Item { id: string; kind: Kind; name: string; tier: number; /** skins: whose, and which of the ten */ op?: string; n?: number }
+export interface Item { id: string; kind: Kind; name: string; tier: number; /** skins: whose, and which of their eight */ op?: string; n?: number; /** a line about it, where there is one */ about?: string }
 export const ITEMS: Item[] = [
-  ...Object.entries(SKINS).flatMap(([op, list]) => list.map((name, i): Item => ({ id: `skin:${op}-${i + 1}`, kind: 'skin', name, tier: SKIN_TIER[i], op, n: i + 1 }))),
+  ...Object.entries(SKINS).flatMap(([op, list]) => list.map((name, i): Item => ({ id: `skin:${op}-${i + 1}`, kind: 'skin', name, tier: SKIN_TIER[i], op, n: i + 1, about: SKIN_ABOUT[`skin:${op}-${i + 1}`] }))),
   ...DROPS.map(([c, name, tier]): Item => ({ id: 'camo:' + c, kind: 'camo', name, tier })),
   ...NAMES.map(([k, name, , tier]): Item => ({ id: 'name:' + k, kind: 'name', name, tier })),
   ...MELEE.map(([k, name, tier]): Item => ({ id: 'melee:' + k, kind: 'melee', name, tier })),
@@ -79,8 +101,10 @@ export const GIFTS: Record<string, number> = {
 /** the code as typed: capitals, no spaces or dashes */
 export const giftText = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+/** how many skins an operator has */
+export const skinCount = (op: string) => (Object.hasOwn(SKINS, op) ? SKINS[op].length : 5);
 /* ---------- what someone wears, carried with their operator as 'vesper.3.amber', so it reaches everyone the operator already does ---------- */
 export const dress = (op: string, skin: number, name: string) => [op, skin || '', name].join('.').replace(/\.+$/, '');
 export function worn(v: unknown): { op: string; skin: number; name: string } {
-  const [op = '', a = '', b = ''] = String(v ?? '').split('.'), n = Math.floor(Number(a)); return { op, skin: n >= 1 && n <= 5 ? n : 0, name: nameOf(b) ? b : '' };
+  const [op = '', a = '', b = ''] = String(v ?? '').split('.'), n = Math.floor(Number(a)); return { op, skin: n >= 1 && n <= skinCount(op) ? n : 0, name: nameOf(b) ? b : '' };
 }

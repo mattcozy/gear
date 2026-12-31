@@ -7,6 +7,8 @@ import { holdOf } from './armory';
 import type { Space, Vec3 } from '../sim/solid';
 import { GX, gearOf } from '../sim/kit';
 import { rolled } from '../sim/gear';
+import { moteCount, skinColours, skinFx } from './skins';
+import { Motes } from './motes';
 
 const V = T.Vector3;
 export const J = { head: 0, neck: 1, pelvis: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hipL: 9, hipR: 10, knL: 11, knR: 12, ftL: 13, ftR: 14 } as const;
@@ -134,7 +136,9 @@ export class Crowd {
   constructor(private scene: T.Object3D, private fine: boolean) {}
   /** build one before it is needed, so nothing stalls mid-match */
   ready(id: OperatorId) { let s = this.squads.get(id); if (!s) { s = new Squad(id, MAX, this.fine); this.squads.set(id, s); this.scene.add(s.mesh); } return s; }
-  begin() { for (const s of this.squads.values()) s.begin(); }
+  /** drifting light around machine-mind skins, built only where the graphics setting draws it */
+  private motes: Motes | null = null; private wearers = 0;
+  begin() { for (const s of this.squads.values()) s.begin(); const want = moteCount(); if (this.motes && this.motes.each !== want) { this.motes.dispose(); this.motes = null; } if (!this.motes && want) { this.motes = new Motes(want); this.scene.add(this.motes.points); } this.motes?.begin(); this.wearers = 0; }
   private set(b: number, at: T.Vector3, up: T.Vector3, front: T.Vector3) { const y = dup(up).normalize(), z = dup(front).negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01); z.normalize(); this.M[b].makeBasis(dup(y).cross(z), y, z).setPosition(at); }
   /** `move` is how fast they are going, for the cloak; `t` keeps it breathing when they stand still; `skin` is one of their five from GEAR Cases, or 0 */
   draw(j: Joints, accent: number, op: OperatorId, headFront?: T.Vector3, move?: { x: number; y: number; z: number }, t = 0, hide = 0, skin = 0) {
@@ -150,7 +154,7 @@ export class Crowd {
     // the cloak hangs from the collar and streams out behind
     const right = across.normalize(), ahead = move ? move.x * facing.x + move.z * facing.z : 0, side = move ? move.x * right.x + move.z * right.z : 0, lift = move ? Math.max(-0.3, Math.min(0.9, -move.y * 0.09)) : 0, back = Math.max(-0.12, Math.min(0.75, ahead * 0.085 + lift)) + Math.sin(t * 1.3) * 0.02 + Math.sin(t * 9) * Math.min(0.05, Math.abs(ahead) * 0.009), roll = Math.max(-0.3, Math.min(0.3, side * 0.05)) + Math.sin(t * 0.9 + 1) * 0.015;
     this.hang.makeTranslation(0, 0.42, 0).multiply(this.q.makeRotationFromEuler(EUL.set(-back, 0, -roll, 'XYZ'))).multiply(this.q.makeTranslation(0, -0.42, 0)); this.M[BONE.cape].copy(this.M[BONE.chest]).multiply(this.hang);
-    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent), hide, S.id === op ? skin : 0);
+    this.last = this.M; this.M.forEach((m, b) => S.bone(b, m)); S.next(this.c.setHex(accent), hide, S.id === op ? skin : 0); if (this.motes && skin && S.id === op && hide < 0.5 && skinFx(op, skin)) this.motes.add(dup(j[J.ftL]).lerp(j[J.ftR], 0.5), j[J.head], skinColours(op, skin)!.light2, ++this.wearers);
   }
-  end() { for (const s of this.squads.values()) s.end(); }
+  end() { for (const s of this.squads.values()) s.end(); this.motes?.end(); }
 }

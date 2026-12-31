@@ -28,7 +28,22 @@ function bust(op: string, k: number) {
     : p === 2 ? `<path d="M14 92 30 72h6L20 96zM64 70h7L86 92l-4 6z" fill="${b}"/>` : p === 3 ? `<ellipse cx="24" cy="86" rx="8" ry="5" fill="${b}"/><ellipse cx="76" cy="82" rx="9" ry="5" fill="${b}"/>`
     : p === 4 ? `<path d="M16 96 26 76l8 6-6 14zM70 72l12 6-4 16-10-8z" fill="${b}"/>` : p === 5 ? `<path d="M20 80l5-3 5 3v6l-5 3-5-3zM70 80l5-3 5 3v6l-5 3-5-3z" fill="none" stroke="${l}" stroke-width="1.6"/>`
     : p === 6 ? `<path d="M18 92v-8h8l4-6M82 92v-8h-8l-4-6M40 80h20" fill="none" stroke="${l}" stroke-width="1.6"/>` : p === 7 ? `<path d="M22 98 30 70M78 98 70 70M50 98V74" stroke="${l}" stroke-width="2" opacity=".85"/>` : '';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 100c2-20 10-30 28-34h28c18 4 26 14 28 34z" fill="${c.cloth}"/>${marks}<path d="M35 70h30l-4 30H39z" fill="${c.plate}"/><path d="M33 46c0-14 7-24 17-24s17 10 17 24c0 9-6 18-17 18s-17-9-17-18z" fill="${c.cloth}"/><path d="M36 44c0-6 6-8 14-8s14 2 14 8v4H36z" fill="${c.plate}"/><rect x="37" y="45" width="26" height="6" rx="2.5" fill="${l}" style="filter:drop-shadow(0 0 3px ${l})"/><path d="M42 58h16" stroke="${b}" stroke-width="3"/></svg>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${c.fx === 7 ? `<defs><linearGradient id="tf${op}${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7ad9"/><stop offset=".5" stop-color="#7ff7ff"/><stop offset="1" stop-color="#ffe066"/></linearGradient></defs>` : ''}<path d="M8 100c2-20 10-30 28-34h28c18 4 26 14 28 34z" fill="${c.cloth}"/>${marks}${fxMarks(c.fx, l, c.light2 || l, `tf${op}${k}`)}<path d="M35 70h30l-4 30H39z" fill="${c.fx === 7 ? `url(#tf${op}${k})` : c.plate}"/><path d="M33 46c0-14 7-24 17-24s17 10 17 24c0 9-6 18-17 18s-17-9-17-18z" fill="${c.cloth}"/><path d="M36 44c0-6 6-8 14-8s14 2 14 8v4H36z" fill="${c.plate}"/><rect x="37" y="45" width="26" height="6" rx="2.5" fill="${l}" style="filter:drop-shadow(0 0 3px ${l})"/><path d="M42 58h16" stroke="${b}" stroke-width="3"/></svg>`;
+}
+/** the living effect of a machine-mind skin, as a few glowing marks on the bust */
+function fxMarks(fx: number, a: string, b: string, grad: string) {
+  if (!fx) return ''; const g = (d: string, c: string, w = 1.6) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" style="filter:drop-shadow(0 0 2.5px ${c})"/>`, dots = (pts: number[][], c: string, r = 2.2) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" style="filter:drop-shadow(0 0 3px ${c})"/>`).join('');
+  const m = fx === 1 ? g('M14 96c6-8 8-14 18-18M22 86l-6-6M86 96c-6-8-8-14-18-18M78 86l6-6M50 99v-8l-6-6M50 91l6-6', a) + dots([[32, 78], [68, 78], [44, 85]], b, 1.8)
+    : fx === 2 ? [74, 80, 86, 92].map((y) => g(`M12 ${y}h20M68 ${y}h20`, a, 0.9)).join('') + g('M8 100c2-20 10-30 28-34h28c18 4 26 14 28 34', b, 1.2)
+    : fx === 3 ? `<path d="M38 72h24l-2 8H40z" fill="#fff" opacity=".55"/>` + g('M16 88c8-4 14 2 20-2M64 86c8 4 14-2 20 2', a, 1.2)
+    : fx === 4 ? g('M14 98l8-12 6 4 6-14M86 98l-8-12-6 4-4-12M44 99l4-9 6 3', a) + g('M22 86l-6-4M78 86l6-6', b, 1)
+    : fx === 5 ? dots([[20, 84], [28, 94], [74, 82], [82, 92], [58, 96], [18, 96]], a, 2.6) + dots([[26, 80], [78, 96]], b, 1.6)
+    : fx === 6 ? dots([[18, 88], [24, 80], [30, 94], [72, 84], [80, 92], [76, 78], [86, 96], [22, 97]], a, 0.9) + `<ellipse cx="78" cy="88" rx="9" ry="5" fill="${b}" opacity=".35"/>`
+    : fx === 7 ? g('M8 100c2-20 10-30 28-34h28c18 4 26 14 28 34', `url(#${grad})`, 1.4)
+    : fx === 8 ? [16, 22, 28, 72, 78, 84].map((x, i) => g(`M${x} ${76 + (i % 3) * 4}v3M${x} ${86 + (i % 2) * 3}v2M${x} ${93 - (i % 3) * 2}v2`, i % 2 ? b : a, 1.4)).join('')
+    : fx === 9 ? g('M10 92c10-8 18 4 28-4M62 84c10 6 18-6 28 2', a, 2) + g('M12 98c10-6 18 2 26-4M62 92c10 4 18-4 26 2', b, 1.4)
+    : g('M14 96v-8h8v-6M86 96v-8h-8v-6M40 82h8v6h4', a) + dots([[22, 82], [78, 82]], b, 1.6);
+  return `<g class="fx">${m}</g>`;
 }
 /** a melee weapon's outline, drawn flat */
 const BLADES: Record<string, string> = {
@@ -116,7 +131,7 @@ export function openSequence(draw: () => void) {
     if (over) return; over = true; sound.caseWon(it.tier); box.className = `modal case-open won t${it.tier}`; box.style.setProperty('--tier', TIERS[it.tier].hue);
     const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' || it.kind === 'scene' || it.kind === 'melee' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = canOpen(progress());
     const put = () => { if (it.kind === 'skin') { profile.operator = it.op as OperatorId; profile.skins[it.op as OperatorId] = it.n; } else if (it.kind === 'name') profile.tint = it.id.slice(5); else if (it.kind === 'melee') profile.melee = it.id.slice(6); else if (it.kind === 'scene') profile.scene = it.id.slice(6); else if (isDrop(it.id.slice(5))) profile.loadouts[profile.active].camo1 = it.id.slice(5) as Camo; saveProfile(); onWear(); };
-    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A colour for your name, in menus and in matches'));
+    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, it.about ? h('p', { class: 'about' }, it.about) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A colour for your name, in menus and in matches'));
     const foot = h('div', { class: 'case-foot' }, wear && !dup ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: dup ? 'go' : 'plain', 'data-first': dup, 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw); }) }, 'Open another') : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !(wear && !dup) && !again, onclick: tap(close) }, 'Done'));
     reel.after(shown); box.querySelector('.case-foot')!.replaceWith(foot); title.textContent = title.dataset.t = dup ? 'Duplicate' : 'New'; (foot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
@@ -141,6 +156,7 @@ export function dressing(op: OperatorId, draw: () => void): HTMLElement[] {
   const art = (i: Item) => { const a = h('i', { class: 'art' }); a.innerHTML = bust(op, i.n!); return a; };
   return [h('div', { class: 'panel dress' },
     h('h3', {}, 'Skin', h('small', {}, `${skins.filter((i) => owns(i.id)).length} of ${skins.length} from GEAR Cases`)),
+    (() => { const w = skins.find((i) => i.n === on); return w?.about ? h('p', { class: 'help about' }, h('b', {}, w.name + ': '), w.about) : null; })(),
     h('div', { class: 'looks' }, pick('skin 0', !on, true, 'As issued', [h('i', { class: 'art issue' }, 'Issue'), h('span', {}, 'Issue')], () => { profile.skins[op] = 0; }, draw), ...skins.map((i) => pick('skin ' + i.n, on === i.n, owns(i.id), i.name, [art(i), h('span', {}, i.name)], () => { profile.skins[op] = i.n; }, draw, i.tier))),
     h('button', { class: 'melee-row', 'data-k': 'melee', onclick: tap(() => meleeSheet(draw)) }, M ? blade(M[0]) : h('i', { class: 'art issue' }, 'Knife'), h('div', {}, h('small', {}, 'Melee'), h('b', {}, M ? M[1] : 'Knife')), h('em', {}, 'Change')),
     h('h3', {}, 'Background', h('small', {}, 'Behind you in the menus')),

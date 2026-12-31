@@ -6,7 +6,7 @@ import * as T from 'three';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 
 import { VEIL } from './veil';
-import { skinData } from './skins';
+import { fxLevel, skinData } from './skins';
 
 export type OperatorId = 'vesper' | 'bulwark' | 'static' | 'undertow' | 'cinder' | 'wren';
 export interface Operator { id: OperatorId; name: string; role: string; about: string }
@@ -22,7 +22,7 @@ export const OPERATORS: Operator[] = [
 export const operatorOf = (id: unknown) => OPERATORS.find((o) => o.id === String(id ?? '').split('.')[0]) ?? OPERATORS[0];
 
 export const BONE = { head: 0, chest: 1, pelvis: 2, uaL: 3, uaR: 4, faL: 5, faR: 6, thL: 7, thR: 8, shL: 9, shR: 10, ftL: 11, ftR: 12, cape: 13, haL: 14, haR: 15 } as const;
-/** each person: four texels a bone, one for team colour and see-through, then four for their skin */
+/** each person: four texels a bone, one for team colour and see-through, then five for their skin */
 export const BONES = 16, ROW = (BONES + 2) * 4;
 
 /* ---------- loading a baked soldier ---------- */
@@ -62,6 +62,54 @@ float skinGlow(float id,vec3 p,float t){
   if(id>5.5&&id<6.5){vec2 c=vec2(p.x+p.z,p.y)*14.;vec2 f=abs(fract(c)-.5);return (1.-smoothstep(.02,.05,min(f.x,f.y)))*step(.55,oh(vec3(floor(c),3.)));}
   if(id>6.5)return pow(.5+.5*sin(p.y*36.-t*3.+on(p*6.)*6.),14.)*1.4;
   return 0.;}`;
+/** the machine-mind skins' living effects (skins.ts FX), drawn over the pattern. SKINFX is the device's level: 0 still and dim, 1 moving, 2 finer detail and more light */
+const SKINFX = `
+vec3 gFx;float gFxM,gFxR;
+float crack(vec2 q,out float id){vec2 i=floor(q),f=fract(q);float a=8.,b=8.;id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(float(x),float(y)),c=i+o,r=o+vec2(oh(vec3(c,1.)),oh(vec3(c,2.)))-f;float d=dot(r,r);if(d<a){b=a;a=d;id=oh(vec3(c,3.));}else if(d<b)b=d;}return sqrt(b)-sqrt(a);}
+void skinFx(float id,vec3 p,float t,float kind,float ndv,vec3 l1,vec3 l2,inout vec3 base){
+  float cl=(kind==2.||kind==3.)?1.:0.,pl=kind==1.?1.:0.,fr=pow(1.-ndv,3.);vec3 e=vec3(0.);
+  if(id<1.5){float r=1.-abs(on(p*6.)*2.-1.),v=smoothstep(.955,.992,r);
+    #if SKINFX>1
+    v=max(v,smoothstep(.965,.995,1.-abs(on(p*17.+3.)*2.-1.))*.55);
+    #endif
+    float pu=pow(fract(on(p*1.7)*3.-t*.32+p.y*.8),7.);base=mix(base,base*.55,v*(cl+pl*.5));e=mix(l1,l2,pu)*v*(.25+1.9*pu)*(cl+pl*.4);
+  }else if(id<2.5){float w=fract(p.y*55.-t*.7),s=smoothstep(.35,.5,w)*(1.-smoothstep(.5,.65,w)),band=smoothstep(.93,1.,sin(p.y*3.2-t*1.6)*.5+.5);
+    base*=mix(1.,.62,min(1.,pl+cl*.6));e=l2*fr*.75*(pl+cl*.5)+l1*(band*.4+s*.22)*(pl+cl*.5);
+    #if SKINFX>1
+    e+=l1*hexEdge(p*.6)*.25*pl*(.6+.4*sin(t*2.+p.y*9.));
+    #endif
+  }else if(id<3.5){float w=on(p*vec3(3.,2.,3.)+vec3(0.,t*.12,t*.05));
+    #if SKINFX>1
+    w=w*.7+on(p*9.+vec3(t*.2,0.,0.))*.3;
+    #endif
+    float seam=1.-smoothstep(0.,.05,abs(fract(w*4.)-.5));if(pl>.5){base=mix(base,vec3(.6),.3)*(.22+.85*w*w);gFxM=1.;gFxR=.04+.12*(1.-w);}else base*=.8+.4*w;e=l1*seam*(pl*.5+cl*.9)*(.5+.5*sin(t*1.3+w*6.));
+  }else if(id<4.5){float cid,c=crack(vec2(p.x+p.z,p.y)*9.,cid),k=1.-smoothstep(.015,.07,c),near=1.-smoothstep(0.,.25,c),br=.55+.45*sin(t*1.5+cid*6.28);
+    #if SKINFX>1
+    k+=(1.-smoothstep(.01,.03,crack(vec2(p.x+p.z,p.y)*27.+5.,cid)))*.35*near;
+    #endif
+    base=mix(base,base*.4,min(1.,k));e=mix(l1,l2,cid)*(k*1.6+near*.18)*br*(cl+pl);
+  }else if(id<5.5){vec2 q=vec2(p.x+p.z,p.y)*12.,i=floor(q),f=fract(q)-.5;float h=oh(vec3(i,7.)),r=.12+.22*h,d=length(f+vec2(h-.5,oh(vec3(i,8.))-.5)*.3),spot=1.-smoothstep(r*.35,r,d),pu=pow(.5+.5*sin(t*(.7+h*1.3)+h*30.),3.);
+    #if SKINFX>1
+    spot+=(1.-smoothstep(0.,.04,abs(d-r*1.25)))*.4*pu;
+    #endif
+    spot*=step(.35,oh(vec3(i,9.)));base=mix(base,base*.6,spot*.5);e=mix(l2,l1,h)*spot*(.18+1.4*pu)*(cl+pl*.6);
+  }else if(id<6.5){vec3 q=p*110.+vec3(0.,t*.2,0.);float st=step(.985,oh(floor(q)))*(.5+.5*sin(t*3.+oh(floor(q)+3.)*40.)),neb=smoothstep(.5,.95,on(p*2.2+vec3(t*.03))*on(p*4.6-vec3(0.,t*.05,0.))*1.8);
+    #if SKINFX>1
+    st+=step(.992,oh(floor(q*2.1+9.)))*.7;neb*=.75+.5*on(p*14.);
+    #endif
+    if(cl>.5){base=base*.08;e=l1*st*1.8+l2*neb*.14;}else e=l2*fr*.8*pl+l1*st*.6*pl;
+  }else if(id<7.5){float a=ndv*3.+on(p*3.)*1.6+t*.06;vec3 film=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+a));
+    if(pl>.5){base=mix(base,film*.75,.7);gFxM=.9;gFxR=.14;e=film*fr*.5;}else{base=mix(base,film*.2,.12*cl);e=l1*fr*.25*cl;}
+  }else if(id<8.5){vec2 c=vec2(p.x+p.z,p.y)*vec2(70.,120.),ci=floor(c),fc=fract(c);float sp=.6+oh(vec3(ci.x,1.,1.))*1.4,lead=fract(oh(vec3(ci.x,2.,2.))-t*sp*.12+ci.y*.025),gl=step(.5,oh(vec3(ci,floor(t*4.*sp))))*step(.25,fc.x)*step(.2,fc.y),zone=smoothstep(.5,.6,on(p*2.5));
+    e=l1*gl*(.04+pow(lead,8.)*1.7)*zone*(cl+pl*.5)+l2*gl*pow(lead,40.)*zone*1.5;base=mix(base,base*.75,zone*.3);
+  }else if(id<9.5){float w=on(p*1.3+vec3(0.,t*.06,t*.03)),r=sin((p.y+w*.5)*16.+(p.x+p.z)*3.-t*.4),rb=smoothstep(.93,1.,r)*smoothstep(.35,.7,on(p*vec3(3.,.7,3.)+vec3(t*.1,0.,0.)));
+    #if SKINFX>1
+    rb+=smoothstep(.97,1.,sin((p.y+w*.4)*31.+(p.x+p.z)*5.+t*.3))*.5*smoothstep(.4,.7,on(p*2.+5.));
+    #endif
+    base=mix(base,base*.7,rb);e=mix(l1,l2,w)*rb*(.9+.4*sin(t*1.1+p.y*4.))*(cl+pl*.7);
+  }else{vec2 c=vec2(p.x+p.z,p.y)*18.,ci=floor(c),f=fract(c)-.5;float h=oh(vec3(ci,4.)),line=h<.5?1.-smoothstep(.03,.07,abs(f.y)):1.-smoothstep(.03,.07,abs(f.x)),node=1.-smoothstep(.1,.16,length(f)),lit=step(.45,oh(vec3(ci,floor(t*.5+oh(vec3(ci,5.))*4.)))),run=pow(fract((c.x+c.y)*.05-t*.4),8.);line=max(line*step(.25,oh(vec3(ci,6.))),node*step(.7,h));
+    base=mix(base,base*.75,line);e=mix(l1,l2,run)*line*lit*(.5+1.5*run)*(cl+pl);}
+  gFx+=e;}`;
 const RIG = `attribute vec4 limb,pull;uniform highp sampler2D bones;
 mat4 boneAt(float f){int b=int(f+.5)*4,r=gl_InstanceID;return mat4(texelFetch(bones,ivec2(b,r),0),texelFetch(bones,ivec2(b+1,r),0),texelFetch(bones,ivec2(b+2,r),0),texelFetch(bones,ivec2(b+3,r),0));}
 mat4 rigAt(){mat4 m=boneAt(limb.x)*pull.x;if(pull.y>.001)m+=boneAt(limb.y)*pull.y;if(pull.z>.001)m+=boneAt(limb.z)*pull.z;if(pull.w>.001)m+=boneAt(limb.w)*pull.w;return m;}`;
@@ -72,11 +120,11 @@ export class Squad {
   readonly mesh: T.InstancedMesh; readonly data: Float32Array; private tex: T.DataTexture; private rest: T.Matrix4[] | null = null; private m = new T.Matrix4(); n = 0;
   constructor(readonly id: OperatorId, max: number, fine: boolean) {
     this.data = new Float32Array(ROW * 4 * max); this.tex = new T.DataTexture(this.data, ROW, max, T.RGBAFormat, T.FloatType); const bones = { value: this.tex };
-    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, envMapIntensity: 1.25 }); m.customProgramCacheKey = () => 'operator4'; const clock = { value: 0 }; m.onBeforeRender = () => { clock.value = (performance.now() / 1000) % 1000; };
+    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, envMapIntensity: 1.25 }); let fx = fxLevel(); m.customProgramCacheKey = () => 'operator5-fx' + fx; m.defines = { SKINFX: fx }; const clock = { value: 0 }; m.onBeforeRender = () => { clock.value = (performance.now() / 1000) % 1000; /* the graphics setting changed: a lighter or richer shader, only ever between matches */ const f = fxLevel(); if (f !== fx) { fx = f; m.defines = { SKINFX: f }; m.needsUpdate = true; } };
     m.onBeforeCompile = (s) => {
       s.uniforms.bones = bones; s.uniforms.sClock = clock;
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}\nattribute vec4 tone,surf;varying vec4 vTone,vSurf;varying vec3 vAt;varying vec4 vTeam,vS1,vS2,vS3,vS4;`).replace('#include <beginnormal_vertex>', 'mat4 rig=rigAt();vec3 objectNormal=normalize(mat3(rig)*normal);').replace('#include <begin_vertex>', `vec3 transformed=(rig*vec4(${SCALE},1.)).xyz;\nvTone=vec4(pow(tone.rgb,vec3(2.2)),tone.a);vSurf=vec4(surf.xy/255.,surf.zw);vAt=${SCALE};vTeam=texelFetch(bones,ivec2(${BONES * 4},gl_InstanceID),0);vS1=texelFetch(bones,ivec2(${BONES * 4 + 1},gl_InstanceID),0);vS2=texelFetch(bones,ivec2(${BONES * 4 + 2},gl_InstanceID),0);vS3=texelFetch(bones,ivec2(${BONES * 4 + 3},gl_InstanceID),0);vS4=texelFetch(bones,ivec2(${BONES * 4 + 4},gl_InstanceID),0);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float sClock;varying vec4 vTone,vSurf;varying vec3 vAt;varying vec4 vTeam,vS1,vS2,vS3,vS4;float gRain,gNear,gGlow;${NOISE}${VEIL}${SKIN}`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}\nattribute vec4 tone,surf;varying vec4 vTone,vSurf;varying vec3 vAt;varying vec4 vTeam,vS1,vS2,vS3,vS4,vS5;`).replace('#include <beginnormal_vertex>', 'mat4 rig=rigAt();vec3 objectNormal=normalize(mat3(rig)*normal);').replace('#include <begin_vertex>', `vec3 transformed=(rig*vec4(${SCALE},1.)).xyz;\nvTone=vec4(pow(tone.rgb,vec3(2.2)),tone.a);vSurf=vec4(surf.xy/255.,surf.zw);vAt=${SCALE};vTeam=texelFetch(bones,ivec2(${BONES * 4},gl_InstanceID),0);vS1=texelFetch(bones,ivec2(${BONES * 4 + 1},gl_InstanceID),0);vS2=texelFetch(bones,ivec2(${BONES * 4 + 2},gl_InstanceID),0);vS3=texelFetch(bones,ivec2(${BONES * 4 + 3},gl_InstanceID),0);vS4=texelFetch(bones,ivec2(${BONES * 4 + 4},gl_InstanceID),0);vS5=texelFetch(bones,ivec2(${BONES * 4 + 5},gl_InstanceID),0);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float sClock;varying vec4 vTone,vSurf;varying vec3 vAt;varying vec4 vTeam,vS1,vS2,vS3,vS4,vS5;float gRain,gNear,gGlow;${NOISE}${VEIL}${SKIN}${SKINFX}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           if(vTeam.w>.01){float rim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),see=1.-vTeam.w;if(veilAt(vAt*95.)>see+rim*rim*rim*.3*vTeam.w)discard;}
           float kind=floor(vSurf.z+.5);gNear=1.-smoothstep(.0006,.0030,length(fwidth(vAt)));float big=on(vAt*9.),fine=on(vAt*75.);vec3 base=vTone.rgb*(1.02+big*.44+fine*.2);gRain=on(vAt*vec3(30.,7.,30.));
@@ -87,14 +135,21 @@ export class Squad {
           gGlow=0.;if(vS2.w>.5){float l=dot(vTone.rgb,vec3(.2126,.7152,.0722)),lr=clamp(sqrt(l/.035),.35,1.9),pid=floor(vS1.w+.5),pt=skinPat(pid,vAt);vec3 cloth=mix(vS1.rgb,vS2.rgb,pt);
             if(kind==2.||kind==3.)base=cloth*lr*(kind==3.?.7:1.)*(1.+big*.3+fine*.15);else if(kind==1.)base=mix(vS3.rgb,cloth,.25*pt)*lr*(1.+big*.25);else if(vSurf.y<.5)base=mix(base,vS3.rgb*lr,.6);
             if(vS4.w>.5&&vSurf.w<.5&&(kind==1.||kind==2.))gGlow=skinGlow(pid,vAt,sClock);}
+          gFx=vec3(0.);gFxM=-1.;gFxR=-1.;if(vS5.w>.5&&vS2.w>.5&&vSurf.w<.5){
+            #if SKINFX>0
+            float fxT=sClock;
+            #else
+            float fxT=0.;
+            #endif
+            skinFx(floor(vS5.w+.5),vAt,fxT,kind,abs(dot(normalize(vNormal),normalize(vViewPosition))),vS4.rgb,vS5.rgb,base);}
           float ao=vTone.a;diffuseColor.rgb=base*mix(.34,1.,ao);`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vSurf.x*(kind==2.?1.:mix(.78,1.14,smoothstep(.3,.7,gRain))),.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;if(vS2.w>.5&&kind==1.){roughnessFactor=mix(roughnessFactor,.1,vS3.w);metalnessFactor=max(metalnessFactor,vS3.w*.35);}')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vSurf.x*(kind==2.?1.:mix(.78,1.14,smoothstep(.3,.7,gRain))),.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;if(vS2.w>.5&&kind==1.){roughnessFactor=mix(roughnessFactor,.1,vS3.w);metalnessFactor=max(metalnessFactor,vS3.w*.35);}if(gFxM>=0.)metalnessFactor=gFxM;if(gFxR>=0.)roughnessFactor=gFxR;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           if(vSurf.w<.5&&vSurf.x>.2&&gNear>.01){float h=kind==2.?on(vAt*46.)*.0011+on(vAt*140.)*.0005:kind==4.?on(vec3(vAt.x*420.,vAt.y*9.,vAt.z*420.))*.0011:kind==3.?on(vAt*210.)*.0004+on(vAt*60.)*.0005:on(vAt*150.)*.00012;h*=gNear;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float d=dot(dx,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(d)*normal-g);}`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           reflectedLight.indirectDiffuse*=mix(.45,1.,ao);reflectedLight.indirectSpecular*=ao*ao*(kind==2.?.35:1.);if(kind==2.)reflectedLight.directSpecular*=.45;if(kind==4.){reflectedLight.directSpecular*=.55;reflectedLight.indirectSpecular*=.25;}`)
         .replace('#include <opaque_fragment>', 'if(vSurf.w<.5)outgoingLight=clamp(outgoingLight,vec3(0.),vec3(1.3));\n#include <opaque_fragment>')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vSurf.w>1.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=(vS4.w>.5?vS4.rgb:vTone.rgb)*4.5;}else if(gGlow>0.){totalEmissiveRadiance+=vS4.rgb*gGlow*2.;}else if(vSurf.w>.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vTeam.rgb*2.*(1.-vTeam.w);}');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if SKINFX>0\nconst float fxGain=SKINFX>1?1.25:1.;\n#else\nconst float fxGain=.35;\n#endif\ntotalEmissiveRadiance+=gFx*fxGain;if(vSurf.w>1.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=(vS4.w>.5?vS4.rgb:vTone.rgb)*4.5;}else if(gGlow>0.){totalEmissiveRadiance+=vS4.rgb*gGlow*2.;}else if(vSurf.w>.5){diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vTeam.rgb*2.*(1.-vTeam.w);}');
     };
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); depth.customProgramCacheKey = () => 'operator2-depth'; depth.onBeforeCompile = (s) => { s.uniforms.bones = bones; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}`).replace('#include <begin_vertex>', `vec3 transformed=(rigAt()*vec4(${SCALE},1.)).xyz;`); };
     const empty = new T.BufferGeometry(); empty.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0], 3)); empty.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0], 3));
@@ -106,7 +161,7 @@ export class Squad {
   begin() { this.n = 0; }
   bone(b: number, m: T.Matrix4) { if (this.rest) this.m.multiplyMatrices(m, this.rest[b]).toArray(this.data, (this.n * ROW + b * 4) * 4); }
   /** `hide` is a Chameleon Hood at work: how much of the cloth is showing what is behind */
-  /** `skin` is which of the operator's five skins, 0 for the suit as it was made */
-  next(team: T.Color, hide = 0, skin = 0) { const i = (this.n * ROW + BONES * 4) * 4, d = this.data; d[i] = team.r; d[i + 1] = team.g; d[i + 2] = team.b; d[i + 3] = hide; const k = skinData(this.id, skin); if (k) d.set(k, i + 4); else d.fill(0, i + 4, i + 20); this.n++; }
+  /** `skin` is which of the operator's skins, 0 for the suit as it was made */
+  next(team: T.Color, hide = 0, skin = 0) { const i = (this.n * ROW + BONES * 4) * 4, d = this.data; d[i] = team.r; d[i + 1] = team.g; d[i + 2] = team.b; d[i + 3] = hide; const k = skinData(this.id, skin); if (k) d.set(k, i + 4); else d.fill(0, i + 4, i + 24); this.n++; }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0 && !!this.rest; if (this.n) this.tex.needsUpdate = true; }
 }

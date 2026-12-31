@@ -109,3 +109,6 @@
 #ui .daily-chip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 .7rem; padding: .5rem 1rem .6rem; text-align: left; background: var(--panel); border: 1.5px solid #57c8ff66; } .daily-chip .coin { grid-row: 1 / 3; } .daily-chip b { font-size: 1.125rem; } #ui .daily-chip small { grid-column: 2; color: var(--soft); }
 .daily-in { justify-content: center; } .daily-in b { color: var(--hazard); }
 #ui .daily-done { display: grid; gap: .25rem; border-left: 3px solid #57c8ff; } .daily-done p { display: flex; justify-content: space-between; gap: .8rem; margin: 0; } .daily-done b { color: var(--hazard); }
+/* machine-mind skins: their marks breathe, unless motion is turned down */
+.case-card .art svg .fx, .look .art svg .fx { animation: fxbreathe 2.6s ease-in-out infinite; } @keyframes fxbreathe { 50% { opacity: .55; } } @media (prefers-reduced-motion: reduce) { .case-card .art svg .fx, .look .art svg .fx { animation: none; } }
+.reveal p.about { max-width: 26rem; text-align: center; font-style: italic; } .dress p.about { margin: -.2rem 0 .5rem; } .dress p.about b { color: var(--ink, #e9e6dc); font-weight: 600; }

@@ -10,8 +10,8 @@ import { PAINTS } from '../src/net/wire';
 const at = (p: number, more: Partial<Save> = {}): Save => ({ ...blank(), by: { dev00001: { p, g: {} } }, ...more });
 
 describe('GEAR Cases', () => {
-  it('holds 30 operator skins, 30 camos and 12 name colours, every one with a rarity', () => {
-    expect(ITEMS.filter((i) => i.kind === 'skin')).toHaveLength(30); expect(Object.values(SKINS).every((l) => l.length === 5)).toBe(true);
+  it('holds 48 operator skins, 30 camos and 12 name colours, every one with a rarity', () => {
+    expect(ITEMS.filter((i) => i.kind === 'skin')).toHaveLength(48); expect(Object.values(SKINS).every((l) => l.length === 8)).toBe(true); expect(ITEMS.filter((i) => i.kind === 'skin' && i.n! > 5).every((i) => i.tier === 4 && !!i.about)).toBe(true); expect(ITEMS.filter((i) => i.kind === 'melee').every((i) => i.tier === 4)).toBe(true);
     expect(DROPS).toHaveLength(30); expect(NAMES).toHaveLength(12); expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
     for (const i of ITEMS) expect(TIERS[i.tier]).toBeDefined(); for (const t of TIERS.keys()) expect(ITEMS.some((i) => i.kind === 'camo' && i.tier === t) && ITEMS.some((i) => i.kind === 'name' && i.tier === t) && ITEMS.some((i) => i.kind === 'skin' && i.tier === t)).toBe(true);
     for (const [c] of DROPS) { expect(isCamo(c)).toBe(true); expect(PAINTS).toContain(c); expect(camoName(c)).not.toBe(c); expect(c).not.toContain('-'); }
@@ -51,7 +51,7 @@ describe('GEAR Cases', () => {
   });
   it('sends what you wear with your operator, and ignores anything odd', () => {
     expect(dress('vesper', 3, 'amber')).toBe('vesper.3.amber'); expect(dress('wren', 0, '')).toBe('wren'); expect(dress('static', 0, 'prism')).toBe('static..prism');
-    expect(worn('vesper.3.amber')).toEqual({ op: 'vesper', skin: 3, name: 'amber' }); expect(worn('cinder')).toEqual({ op: 'cinder', skin: 0, name: '' }); expect(worn('bulwark.99.<b>')).toEqual({ op: 'bulwark', skin: 0, name: '' }); expect(worn(undefined).skin).toBe(0);
+    expect(worn('vesper.3.amber')).toEqual({ op: 'vesper', skin: 3, name: 'amber' }); expect(worn('cinder')).toEqual({ op: 'cinder', skin: 0, name: '' }); expect(worn('bulwark.99.<b>')).toEqual({ op: 'bulwark', skin: 0, name: '' }); expect(worn('wren.8')).toEqual({ op: 'wren', skin: 8, name: '' }); expect(worn('wren.9').skin).toBe(0); expect(worn(undefined).skin).toBe(0);
     expect('undertow.5.crimson'.length).toBeLessThanOrEqual(20);
   });
 });
