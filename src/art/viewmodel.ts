@@ -22,6 +22,18 @@ const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 /** a bump that rises from a to b, holds, and falls from c to d */
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 
+/** looking your weapon over: offsets for the gun at each moment of the inspect, 0 to 1, as [x, y, z, pitch, yaw, roll]. One per way of holding, so a new weapon can bring its own */
+type Turn = (t: number) => [number, number, number, number, number, number];
+const INSPECT_TIME = 2.9;
+export const INSPECTS: Record<string, Turn> = {
+  /** long guns: turn it to show the left side, then roll it over to see the top and the right */
+  mag: (t) => { const a = hump(0, 0.16, 0.42, 0.56, t), b = hump(0.44, 0.6, 0.86, 1, t); return [-0.07 * a - 0.04 * b, 0.05 * a + 0.03 * b, 0.06 * a + 0.015 * b, 0.12 * a + 0.16 * b, 0.9 * a - 0.22 * b, 0.5 * a - 0.55 * b]; },
+  /** pistols: brought up close and tipped right over, then back */
+  pistol: (t) => { const a = hump(0, 0.18, 0.46, 0.6, t), b = hump(0.46, 0.62, 0.86, 1, t); return [-0.05 * (a + b), 0.04 * a + 0.05 * b, 0.1 * (a + b), 0.2 * a - 0.15 * b, 0.7 * a - 0.9 * b, 0.9 * a - 0.2 * b]; },
+  /** the knife: a slow look along the blade, then a flip in the fingers */
+  knife: (t) => { const a = hump(0, 0.18, 0.4, 0.52, t), f = ramp(0.5, 0.78, t), b = hump(0.48, 0.58, 0.88, 1, t); return [-0.08 * a - 0.04 * b, 0.06 * a + 0.05 * b, 0.05 * a, 0.3 * a, 0.8 * a, -0.4 * a + f * Math.PI * 2]; },
+};
+const turnOf = (style: string | undefined, bare: boolean): Turn => (bare ? INSPECTS.knife : INSPECTS[style ?? ''] ?? INSPECTS.mag);
 /** the knife you hold on its own: its flat faces you, so the ground edge, the clipped point, the guard and the ribbed grip all read */
 function fightingKnife(steel: T.Material, dark: T.Material): T.Group {
   const g = new T.Group(), add = (geo: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, plate = (pts: [number, number][], d: number) => { const s = new T.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); };
@@ -42,6 +54,10 @@ export class ViewModel {
   private side = 1; private kick2 = 0; private kickV2 = 0; private twist2 = 0; private since = [9, 9]; private lone = false; private stow = 0; private act = { ammo: 1, reload: 0, reloadAll: 1, sinceShot: 9, shotsFired: 1 };
   /** both hands, for a ladder */
   private rungs: T.Group[] = [];
+  /** looking the weapon over: seconds in, and how far the hands have gone into it. Any real action takes it back at once */
+  private looked = -1; private lookW = 0; private lookT = 0;
+  /** look your weapon over, the knife included. Nothing in the match waits for it */
+  inspect() { if (this.looked < 0) { this.looked = 0; this.lookT = 0; } }
   constructor(private cam: T.PerspectiveCamera) {
     this.flash = new T.Sprite(new T.SpriteMaterial({ map: puff('flash'), color: new T.Color('#ffc46b').multiplyScalar(5), blending: T.AdditiveBlending, transparent: true, depthWrite: false })); this.flash.visible = false;
     this.light.position.set(0, 0.05, -0.7); cam.add(this.light, this.gear.lamp); cam.add(this.root, this.laser.group); this.laser.hide(); this.root.add(this.gear.root, this.gear.worn.root, this.call.root); this.buildKnife(); this.toss.add(arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.toss.visible = false; this.root.add(this.toss);
@@ -97,14 +113,17 @@ export class ViewModel {
   }
   /** below 1 for people who asked for less movement */ calm = 1; private oneHand = false;
   fire() {
-    const H = this.now.hold, W = this.now.twin; this.fired = true; const twist = (Math.random() - 0.5) * 1.4 * H.twist;
+    this.looked = -1; const H = this.now.hold, W = this.now.twin; this.fired = true; const twist = (Math.random() - 0.5) * 1.4 * H.twist;
     // two guns take turns: the flash, the casing and the tracer all belong to whichever one it was
     if (W) { this.side = this.lone ? 0 : 1 - this.side; this.since[this.side] = 0; const g = this.side ? W.gun : this.now.gun; if (this.flash.parent !== g) g.add(this.flash); this.muzzle.set(this.now.mz[0], this.now.mz[1], this.now.mz[2]).applyMatrix4(g.matrixWorld); }
     if (W && this.side) { this.kickV2 += H.kick; this.twist2 = twist; } else { this.kickV += H.kick; this.twist = twist; } this.drumTo += Math.PI / 3; this.flashT = 0.04; this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar((0.2 + Math.random() * 0.14) * (H.flash ?? (H.kick > 1.5 ? 1.7 : H.kick < 0.7 ? 0.35 : 1)) * (this.key.includes('brake') ? 1.7 : 1)); }
   draw() { this.raise = 1; this.now?.rig?.draw(); this.now?.twin?.rig.draw(); this.since.fill(9); this.side = 1; }
   land(hard: boolean) { this.dip = hard ? 1 : 0.5; }
   update(p: Player, dt: number, look: { x: number; y: number }, wallGap: number) {
-    this.hold(p.weapon.id, p.weapon.camo, p.weapon.parts ?? []); const N = this.now, H = N.hold; this.t += dt; const k = (r: number) => 1 - Math.exp(-r * dt), W = N.twin, up = p.aim * p.aim * (3 - 2 * p.aim), /* two guns never come up to your eye */ a = W ? 0 : up, speed = p.grounded ? Math.hypot(p.vx, p.vz) : 0, mv = Math.min(1, speed / 4.5);
+    if (p.blade) this.hold('blade', p.weapon.camo); else this.hold(p.weapon.id, p.weapon.camo, p.weapon.parts ?? []); const N = this.now, H = N.hold;
+    // an inspect gives way to anything real: aiming, reloading, sprinting, swapping, a swing, equipment
+    if (this.looked >= 0) { this.looked += dt; if (this.looked >= INSPECT_TIME || p.aim > 0.05 || p.reload > 0 || p.swap > 0 || p.knife > 0 || p.sprinting || p.ready >= 0 || p.climb > 0 || p.slide > 0 || !p.alive) this.looked = -1; else this.lookT = this.looked / INSPECT_TIME; }
+    this.lookW += ((this.looked >= 0 ? 1 : 0) - this.lookW) * (1 - Math.exp(-dt * (this.looked >= 0 ? 6 : 22))); this.t += dt; const k = (r: number) => 1 - Math.exp(-r * dt), W = N.twin, up = p.aim * p.aim * (3 - 2 * p.aim), /* two guns never come up to your eye */ a = W ? 0 : up, speed = p.grounded ? Math.hypot(p.vx, p.vz) : 0, mv = Math.min(1, speed / 4.5);
     this.run += ((p.sprinting ? 1 : 0) - this.run) * k(11); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(13); this.climb += ((p.mantle || p.climb ? 1 : 0) - this.climb) * k(16); this.raise *= Math.exp(-dt * 8); this.dip *= Math.exp(-dt * 9); this.wall += (Math.min(1, Math.max(0, (0.85 - wallGap) / 0.5)) - this.wall) * k(12);
     // recoil is a spring: a sharp shove back, then a quick settle
     if (this.kickV) { this.kick = Math.min(3, this.kick + this.kickV); this.kickV = 0; } this.kick *= Math.exp(-dt * H.settle); this.twist *= Math.exp(-dt * 15); if (this.kickV2) { this.kick2 = Math.min(3, this.kick2 + this.kickV2); this.kickV2 = 0; } this.kick2 *= Math.exp(-dt * H.settle); this.twist2 *= Math.exp(-dt * 15); this.since[0] += dt; this.since[1] += dt; this.lone = p.guard > 0;
@@ -157,6 +176,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
       if (G) { g.position.x += q * G[0]; g.position.y += G[1]; g.position.z += G[2]; g.rotation.x += G[3]; g.rotation.y += q * G[4]; g.rotation.z += q * G[5]; }
     };
     stand(g, 1, this.kick, this.twist, G, 0, W ? up : 0); if (W) stand(W.gun, -1, this.kick2, this.twist2, W.rig.gun, this.stow, up);
+    if (this.lookW > 0.002) { const o = turnOf(H.reload, this.bare)(this.lookT), q = this.lookW, T = this.bare ? this.held : g; T.position.x += o[0] * q; T.position.y += o[1] * q; T.position.z += o[2] * q; T.rotation.x += o[3] * q; T.rotation.y += o[4] * q; T.rotation.z += o[5] * q; }
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);

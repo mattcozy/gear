@@ -36,6 +36,8 @@ export const HOLDS: Record<string, Hold> = {
   '769': { hip: [0.115, -0.145, -0.3], tilt: POINT, aimZ: -0.24, rh: [0, -0.066, 0.182], lh: [0, -0.03, -0.25], muzzle: [0, 0.036, -0.64], ahead: 0.24, reload: 'break', kick: 2.6, settle: 7, twist: 2 },
   snpr67: { hip: [0.13, -0.2, -0.42], tilt: POINT, aimZ: -0.3, rh: [0, -0.076, 0.206], lh: [0, -0.026, -0.27], muzzle: [0, 0.042, -0.665], ahead: 0.24, reload: 'bolt', kick: 2.4, settle: 6, twist: 1 },
   bucker: { hip: [0.125, -0.2, -0.38], tilt: POINT, aimZ: -0.4, rh: [0, -0.092, 0.222], lh: [0, -0.066, -0.226], muzzle: [0, 0.048, -0.51], ahead: 0.2, reload: 'drum', kick: 1.9, settle: 8, twist: 0.8 },
+  /** the knife alone, held low in the right hand with the left one free */
+  blade: { hip: [0.12, -0.2, -0.36], aimZ: -0.4, rh: [0, -0.045, 0.02], lh: [-0.16, -0.2, 0.2], muzzle: [0, 0.18, -0.06], ahead: 0.44, reload: 'pistol', kick: 0, settle: 12, twist: 0 },
   pistol: { hip: [0.092, -0.135, -0.4], aimZ: -0.42, rh: [0.004, -0.055, 0.034], lh: [-0.016, -0.06, 0.028], muzzle: [0, 0.032, -0.17], ahead: 0.46, reload: 'pistol', kick: 1.25, settle: 12, twist: 1.2 },
   ...FORGED_HOLDS,
 };

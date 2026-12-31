@@ -4,6 +4,7 @@ import * as T from 'three';
 import { BONE, BONES, Squad, type OperatorId } from './operators';
 import type { Player } from '../sim/player';
 import { holdOf } from './armory';
+import { BLADE } from '../sim/weapons';
 import type { Space, Vec3 } from '../sim/solid';
 import { GX, gearOf } from '../sim/kit';
 import { rolled } from '../sim/gear';
@@ -64,7 +65,7 @@ export class Figure {
     }
 
     // the rifle: shouldered, or carried across the chest while sprinting
-    const rn = Math.max(this.run, this.ready), two = !!p.weapon.parts?.includes('dual'), hold = holdOf(p.weapon.id), rl = p.weapon.shells ? this.fed : p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * (two ? 0.2 : 0.75);
+    const W = p.blade ? BLADE : p.weapon, rn = Math.max(this.run, this.ready), two = !!W.parts?.includes('dual'), hold = holdOf(W.id), rl = W.shells ? this.fed : p.reload > 0 ? Math.sin(Math.min(1, p.reload / p.reloadAll) * Math.PI) : 0, gp = (pitch * (1 - rn)) - rn * 0.35 - rl * 0.3, gy = yaw + rn * (two ? 0.2 : 0.75);
     this.gunQuat.setFromEuler(EUL.set(gp, gy, rn * 0.25 - rl * 0.35, 'YXZ'));
     const ahead = hold.ahead - rn * (hold.ahead - 0.23), gX = two ? 0.19 : 0.1 - rn * 0.02, gY = shY + 0.0 - rn * 0.13 - rl * 0.06 + Math.sin(pitch) * 0.2, gZ = shZ - ahead; this.gunPos.set(x + gX * cos + gZ * sin, y + gY, z - gX * sin + gZ * cos);
     const grip = (h: number[]) => vec(h[0], h[1], h[2]).applyQuaternion(this.gunQuat).add(this.gunPos), down = vec(0, -1, 0);

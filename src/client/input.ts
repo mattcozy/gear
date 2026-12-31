@@ -3,10 +3,12 @@ import { settings } from './settings';
 import { FEEL, Rest, round, runs, StickLook } from './look';
 import { actionIcon } from '../ui/icons';
 
+/** seconds Y is held to take the knife out: shorter than that, it swaps guns */
+export const HOLD_Y = 0.32;
 export const TOUCH = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
 export type Device = 'touch' | 'mouse' | 'pad';
 export interface Wish { lookX: number; lookY: number; forward: number; right: number; jump: boolean; sprint: boolean; aim: boolean; fire: boolean; equip: boolean; /** Lockout: hands on a server */ use: boolean }
-export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee' | 's1' | 's2' | 's3' | 's4' | 's5' | 'cheap' | 'best' | /** while you watch a teammate */ 'next' | 'eyes';
+export type Press = 'crouch' | 'reload' | 'gear' | 'pause' | 'swap' | 'melee' | /** take the knife out or put it away */ 'knife' | /** look your weapon over */ 'inspect' | 's1' | 's2' | 's3' | 's4' | 's5' | 'cheap' | 'best' | /** while you watch a teammate */ 'next' | 'eyes';
 
 const el = (cls: string, label = '', parent: HTMLElement | null = null) => { const e = document.createElement('button'); e.type = 'button'; e.tabIndex = -1; e.className = cls; e.innerHTML = label; parent?.append(e); return e; };
 
@@ -23,11 +25,11 @@ export class Input {
   private padBoard = false; tapBoard = false;
   private keys = new Set<string>(); private pressed = new Set<Press>(); private mx = 0; private my = 0; private mouseFire = false; /** pressed since the last frame. A quick tap can begin and end between two frames of a slow device, and still counts */ private quickFire = false; private quickJump = false; private mouseAim = false; private fresh = false;
   private stick = { on: false, x: 0, y: 0, sx: 0, sy: 0 }; private buttons: Btn[] = []; private touchFire = false; private touchJump = false; private touchEquip = false; private touchAim = false; private touchAct = false; private touchUse = false; private aimBtn!: HTMLElement; private nub!: HTMLElement; private base!: HTMLElement;
-  private padSprint = false; private padWas: boolean[] = []; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
+  private padSprint = false; private padWas: boolean[] = []; /** Y held: a tap swaps guns when it lets go, holding it takes the knife out */ private yAt = -1; private blockAim = false; private lockTries = 0; private everLocked = false; private cx = 0.5; private cy = 0.5;
   onLockLost: () => void = () => {};
 
   constructor(private surface: HTMLElement) {
-    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { if (e.code === 'Space') this.quickJump = true; const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', Digit7: 's5', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee', Space: 'eyes', ArrowRight: 'next' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
+    addEventListener('keydown', (e) => { if (e.repeat || (e.target as HTMLElement).matches?.('input,select,textarea')) return; this.keys.add(e.code); if (this.active) { if (e.code === 'Space') this.quickJump = true; const p = ({ KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyQ: 'gear', KeyP: 'pause', Escape: 'pause', Digit1: 'swap', Digit2: 'swap', Digit3: 's1', Digit4: 's2', Digit5: 's3', Digit6: 's4', Digit7: 's5', KeyX: 'swap', KeyV: 'melee', KeyF: 'melee', KeyB: 'knife', KeyI: 'inspect', Space: 'eyes', ArrowRight: 'next' } as Record<string, Press>)[e.code]; if (p) this.pressed.add(p); if (/^(Space|Tab|Arrow|Control|Key[SDRP])/.test(e.code)) e.preventDefault(); this.device = 'mouse'; } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.release()); /* a controller that ran flat or was unplugged pauses, like a console does */ addEventListener('gamepaddisconnected', () => { if (this.active && this.device === 'pad') this.onLockLost(); });
     // a controller that drops out mid-match lets go of everything and pauses, so nothing it held stays held
     addEventListener('gamepaddisconnected', () => { if (this.device !== 'pad') return; this.release(true); this.padWas = []; if (this.active) this.onLockLost(); });
@@ -82,9 +84,9 @@ export class Input {
     if (!menu) {
       if (lx || ly) { w.forward = -ly; w.right = lx; } if (hit(10)) this.padSprint = true; if (-ly < 0.4) this.padSprint = false; w.sprint ||= this.padSprint;
       w.lookX += rx * settings.sens * scale; w.lookY += ry * settings.sens * scale * (settings.invert ? -1 : 1);
-      w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (b(2)) w.use = true; if (hit(7)) this.pressed.add('next'); if (hit(0)) this.pressed.add('eyes'); if (hit(3)) this.pressed.add('swap'); this.padBoard = b(8) || b(12); if (hit(14)) this.pressed.add('cheap'); if (hit(15)) this.pressed.add('best'); if (hit(4)) this.pressed.add('gear'); if (b(5)) w.equip = true;
+      w.fire ||= b(7); w.jump ||= b(0); if (hit(11)) this.pressed.add('crouch'); if (hit(1)) this.pressed.add('melee'); if (hit(2)) this.pressed.add('reload'); if (b(2)) w.use = true; if (hit(7)) this.pressed.add('next'); if (hit(0)) this.pressed.add('eyes'); if (hit(3)) this.yAt = 0; else if (b(3) && this.yAt >= 0) { this.yAt += dt; if (this.yAt >= HOLD_Y) { this.pressed.add('knife'); this.yAt = -1; } } else if (!b(3) && this.yAt >= 0) { this.pressed.add('swap'); this.yAt = -1; } if (hit(13)) this.pressed.add('inspect'); this.padBoard = b(8) || b(12); if (hit(14)) this.pressed.add('cheap'); if (hit(15)) this.pressed.add('best'); if (hit(4)) this.pressed.add('gear'); if (b(5)) w.equip = true;
     }
-    if ((hit(9) || hit(13)) && !menu) this.pressed.add('pause'); const aim = b(6); this.padWas = g.buttons.map((_, i) => b(i)); return !menu && aim;
+    if (hit(9) && !menu) this.pressed.add('pause'); if (menu) this.yAt = -1; const aim = b(6); this.padWas = g.buttons.map((_, i) => b(i)); return !menu && aim;
   }
 
   /* ---------- thumbs ----------
@@ -153,7 +155,8 @@ export class Input {
     const act = button('act', 'Action', '', () => { this.touchAct = true; }, () => { this.touchAct = false; }), use = button('use', 'Use the server', '', () => { this.touchUse = true; }, () => { this.touchUse = false; });
     // one plate, two buttons: the gun's name swaps, its rounds reload
     const plate = document.createElement('div'); plate.className = 'plate'; P.append(plate);
-    const swap = button('swap', 'Swap guns', '', tap('swap'), undefined, plate), reload = button('reload', 'Reload', '<b></b><i></i>', tap('reload'), undefined, plate);
+    let swapAt = 0, swapHold: ReturnType<typeof setTimeout> | undefined; /* tap the gun's name to swap, hold it to take the knife out */
+    const swap = button('swap', 'Swap guns, hold for the knife', '', () => { swapAt = performance.now(); clearTimeout(swapHold); swapHold = setTimeout(() => { swapAt = 0; this.pressed.add('knife'); }, HOLD_Y * 1000); }, () => { clearTimeout(swapHold); if (swapAt) this.pressed.add('swap'); swapAt = 0; }, plate), reload = button('reload', 'Reload', '<b></b><i></i>', tap('reload'), undefined, plate);
     button('pause', 'Pause', '<span></span><span></span>', tap('pause')); this.btn = { act, use, jump, gear, equip, knife, swap, reload };
   }
 }
