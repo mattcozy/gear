@@ -276,3 +276,8 @@ body:has(#hud[data-seat=gunner]) > canvas { filter: grayscale(1) contrast(1.35) 
 #hud .takeover .mind b { font-size: 1.9em; color: #ffd8d0; letter-spacing: .1em; }
 #hud .takeover .mind ul { list-style: none; margin: .5em 0 0; padding: 0; font-size: .8em; } #hud .takeover .mind li { opacity: 0; } #hud .takeover .mind li.on { opacity: 1; }
 @keyframes mindturn { to { transform: rotate(360deg); } }
+
+/* GEAR switching on: the slot gives a short cold pulse */
+@keyframes geared-pop { 0% { box-shadow: 0 0 0 0 #9fe6ffcc, 0 0 16px #38b8f0a6; transform: scale(1.12); } 60% { box-shadow: 0 0 0 14px #9fe6ff00, 0 0 16px #38b8f0a6; transform: scale(.98); } 100% { transform: scale(1); } }
+.slot.gear.on, .tb.gear.on { animation: geared-pop .55s cubic-bezier(.2, .8, .3, 1) 1; }
+@media (prefers-reduced-motion: reduce) { .slot.gear.on, .tb.gear.on { animation: none; } }

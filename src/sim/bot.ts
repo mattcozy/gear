@@ -163,7 +163,7 @@ export class Bot {
 
   /** they just ducked out of sight: put something where they went */
   private tryLob(at: Vec3) {
-    const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite', 'smoke'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
+    const p = this.me, e = equipOf(p.kit.equipment), d = Math.hypot(at.x - p.x, at.z - p.z); if (this.lobWait > 0 || p.gear <= 0 || d < 7 || d > 19 || !['frag', 'flash', 'thermite', 'smoke', 'digi'].includes(e.id) || Math.abs(at.y - p.y) > 2) return;
     this.lobWait = 9; let best = 0, miss = Infinity; for (let a = -0.1; a < 0.9; a += 0.05) { const vx = Math.cos(a) * e.throw, vy = Math.sin(a) * e.throw + e.lift, t = (vy + Math.sqrt(vy * vy + 2 * e.gravity * 1.6)) / e.gravity, m = Math.abs(vx * t - d * (e.id === 'smoke' ? 0.45 : 0.85)); if (m < miss) { miss = m; best = a; } }
     this.lob = { yaw: Math.atan2(-(at.x - p.x), -(at.z - p.z)), pitch: best, t: 0, hold: e.id === 'frag' ? 0.9 : 0.3 };
   }

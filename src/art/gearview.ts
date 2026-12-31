@@ -26,7 +26,7 @@ function leg(): T.Group {
 function pad(): T.Group { const M = mats(), g = new T.Group(); g.add(mesh(box(0.15, 0.055, 0.17, 0.027), M.shell), mesh(box(0.105, 0.03, 0.12, 0.014), M.steel, 0, 0.026, -0.005), mesh(cyl(0.085, 0.1, 0.5), M.cloth, 0, -0.045, 0.25, Math.PI / 2 - 0.12), mesh(box(0.165, 0.02, 0.03, 0.006), M.dark, 0, 0.005, 0.07)); return g; }
 
 export class GearView {
-  readonly root = new T.Group(); private left = new T.Group(); private right = new T.Group(); private sets = new Map<GearId, { g: T.Group; tick: (u: number, inn: number, p: Player, t: number) => void }>(); private t = 0; private was = -1; private after = 0; private fist = 0; private punch = 0;
+  readonly root = new T.Group(); private left = new T.Group(); private right = new T.Group(); private sets = new Map<GearId, { g: T.Group; tick: (u: number, inn: number, p: Player, t: number) => void }>(); private t = 0; private was = -1; private after = 0; private fist = 0; private punch = 0; /** the moment it switches on: a cold flash off the suit that fades in half a second */ private flare = 0; private rigging = false;
   private halo: T.Sprite; /** hung on the camera, not on the hands: a light that comes and goes makes every surface in the map rebuild its shader */ readonly lamp = new T.PointLight(COLD, 0, 3, 1.6);
   constructor() {
     const hand = (s: number) => arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', s) as T.Group; const l = hand(-1); this.left.add(l); this.left.userData.along = l.userData.fore; this.right.add(hand(1)); this.root.add(this.left, this.right); this.root.visible = false;
@@ -97,11 +97,12 @@ export class GearView {
 
   /** returns how far the gun should be out of the way, 0 to 1 */
   update(p: Player, dt: number, narrow: boolean): number {
+    if (this.rigging && p.rig < 0 && p.active > 0) this.flare = 1; this.rigging = p.rig >= 0; this.flare = Math.max(0, this.flare - dt * 2.2);
     this.t += dt; const id = p.kit.gear, G = gearOf(id), charged = id === 'magnet' && p.active > 0; this.punch = Math.max(0, this.punch - dt * 3.6); if (p.rig >= 0) { this.was = p.rig / G.rig; this.after = 1; } else if (this.after > 0) { this.after = Math.max(0, this.after - dt * 7); this.was = Math.min(1, this.was + dt * 3); }
     const live = p.rig >= 0 || charged || this.punch > 0; this.fist += ((live ? 1 : 0) - this.fist) * (1 - Math.exp(-dt * (live ? 11 : 9)));
-    const show = p.rig >= 0 || charged || this.punch > 0 || (id === 'magnet' && this.fist > 0.04); this.root.visible = show; if (!show) { this.lamp.intensity = 0; return id === 'magnet' ? this.fist : 0; }
+    const show = p.rig >= 0 || charged || this.punch > 0 || (id === 'magnet' && this.fist > 0.04); this.root.visible = show; if (!show) { this.lamp.position.set(0, -0.12, -0.42); this.lamp.intensity = this.flare * this.flare * 2.4; return id === 'magnet' ? this.fist : 0; }
     const u = charged || this.punch > 0 || id === 'magnet' && p.rig < 0 ? 1 : this.was, S = this.build(id); for (const [k, v] of this.sets) v.g.visible = k === id; this.left.visible = this.right.visible = false; const inn = ramp(0, 0.2, u) * (1 - ramp(0.84, 1, u)); S.tick(u, inn, p, this.t);
-    this.root.position.set(narrow ? (id === 'magnet' ? 0.09 : 0.02) : 0, narrow ? 0.03 : 0, narrow ? -0.42 : 0); const mag = id === 'magnet' ? this.fist * (charged ? 1 : ramp(0.45, 0.95, u)) + Math.sin(this.punch * Math.PI) : 0; this.halo.visible = mag > 0.02; this.halo.position.copy(this.left.position); this.halo.scale.setScalar(0.3 + mag * 0.16 + Math.sin(this.t * 13) * 0.02); this.halo.material.opacity = Math.min(1, mag) * 0.55; this.halo.material.rotation = this.t * 1.5; this.lamp.position.copy(this.left.position).add(this.root.position); this.lamp.intensity = mag * 1.4;
+    this.root.position.set(narrow ? (id === 'magnet' ? 0.09 : 0.02) : 0, narrow ? 0.03 : 0, narrow ? -0.42 : 0); const mag = id === 'magnet' ? this.fist * (charged ? 1 : ramp(0.45, 0.95, u)) + Math.sin(this.punch * Math.PI) : 0; this.halo.visible = mag > 0.02; this.halo.position.copy(this.left.position); this.halo.scale.setScalar(0.3 + mag * 0.16 + Math.sin(this.t * 13) * 0.02); this.halo.material.opacity = Math.min(1, mag) * 0.55; this.halo.material.rotation = this.t * 1.5; this.lamp.position.copy(this.left.position).add(this.root.position); this.lamp.intensity = mag * 1.4 + this.flare * this.flare * 2.4;
     return id === 'magnet' ? this.fist : ramp(0, 0.16, u) * (1 - ramp(0.86, 1, u) * 0.6);
   }
 }

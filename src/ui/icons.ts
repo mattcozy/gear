@@ -53,6 +53,8 @@ const E: Record<EquipId, string> = {
   glass: '<path d="M22 4l8 17-10 8-6-9z"/><path d="M36 20l7 14-12 1-3-7z"/><path d="M12 30l9 5-5 9-11-3z"/><path d="M31 41l7 3M4 22l4 2" class="w"/>',
   // a can on its side of a cloud taller than it is
   smoke: '<path d="M7 26h11v18H7zM9 26v-5h7v5"/><path d="M7 32h11" class="t"/><path d="M24 44h13c6 0 9-7 5-11 4-5 1-12-5-11 0-7-9-10-13-5-3-4-9-3-10 1"/><path d="M25 36c0-4 5-6 8-3M27 26c1-3 4-4 7-2" class="w"/>',
+  // a round charge with a lit band, and lightning off it
+  digi: '<circle cx="18" cy="30" r="12"/><path d="M6 30h24" class="t"/><path d="M14 18v-5h8v5"/><path d="M36 4l-6 10h6l-5 10M44 16l-5 6h4l-4 6" class="w"/>',
 };
 export const equipIcon = (id: EquipId) => svg(E[id]);
 
@@ -190,6 +192,8 @@ const I: Record<AugmentId, string> = {
   reflex: '<path d="M8 44V34c-3-4-5-8-5-12 0-3 4-3 5 0l2 4V9c0-3.5 5-3.5 5 0V6c0-3.5 5-3.5 5 0v3c0-3.5 5-3.5 5 0v18c0 5-2 7-4 9v8"/><path d="M15 9v12M20 9v12" class="t"/><circle cx="38" cy="34" r="6" style="fill:currentColor"/><path d="M38 23V6M31 13l7-7 7 7" class="w"/>',
   // a grenade coming back round
   salvage: '<path d="M12 27a13 13 0 0 1 22-11M36 23a13 13 0 0 1-22 11"/><path d="M35 9v8h-8M13 41v-8h8"/><path d="M24 20.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM22 20.5v-3h4" class="w"/>',
+  // an open hand with no machine on it, and a grenade dropping into it
+  purist: '<path d="M10 44V26c0-3 4-3 4 0v-8c0-3 4-3 4 0v-3c0-3 4-3 4 0v3c0-3 4-3 4 0v12l3-3c2-2 5 0 4 2l-6 9c-2 4-5 6-9 6z"/><path d="M33 4h6l-1 4M31 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0" class="w"/>',
   // two boot prints
   tracking: '<path d="M9 25c-3-8-2-15 4-15s7 7 5 15zM10 30h7c1 9-7 9-7 0z"/><path d="M30 18c-3-8-2-15 4-15s7 7 5 15zM31 23h7c1 9-7 9-7 0z" class="w"/>',
   // the line of a shot, back to where it began

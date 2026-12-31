@@ -9,7 +9,7 @@ import { spreadOf } from '../sim/player';
 import type { GameMap } from '../sim/dockyard';
 import type { Device, TouchButtons } from './input';
 import { sound } from './audio';
-import { EQUIPMENT, GEARS, equipOf, gearOf } from '../sim/kit';
+import { EQUIPMENT, GEARS, carried, equipOf, gearOf } from '../sim/kit';
 import { KILL_POINTS, MEDALS, medalOf, type MedalId } from '../sim/medals';
 import { STREAKS, streakOf, type StreakId } from '../sim/streaks';
 import { TOP as BIG } from '../sim/kit';
@@ -47,6 +47,8 @@ export class Hud {
   private tenBox = add('lastten'); private ten = 99;
   /** the GEAR slot: ready, going on, running down, or used */
   private gearSlot(me: Player, device: Device) {
+    // Purist: the slot holds the piece of equipment that stands in for GEAR, and how many are left
+    if (me.alt) { const e = EQUIPMENT[me.alt - 1], n = me.altLeft, slot = this.slots.children[1] as HTMLElement, all = this.btn ? [slot, this.btn.gear] : [slot], key = 'alt' + e.id + n + device; if (key === this.gearText) return; this.gearText = key; const many = n > 1 && n < 99 ? String(n) : ''; slot.children[0].innerHTML = equipIcon(e.id); slot.children[1].textContent = many; if (this.btn) this.btn.gear.innerHTML = equipIcon(e.id) + (many && `<em>${many}</em>`); for (const x of all) { x.style.setProperty('--k', '0'); x.setAttribute('aria-label', e.name); x.classList.remove('rigging', 'on', 'have', 'spent', 'again'); x.classList.add(n > 0 ? 'have' : 'spent'); } return; }
     const G = gearOf(me.kit.gear), on = me.active > 0, state = me.rig >= 0 ? 'rigging' : on ? 'on' : me.power > 0 ? 'have' : 'spent', left = on ? Math.ceil(me.active) : 0, slot = this.slots.children[1] as HTMLElement, hooks = G.id === 'winch' ? me.hooks : -1, key = state + left + G.id + device + hooks, k = on ? me.active / G.time : me.rig >= 0 ? me.rig / G.rig : 0, all = this.btn ? [slot, this.btn.gear] : [slot];
     for (const e of all) e.style.setProperty('--k', k.toFixed(3)); if (key === this.gearText) return; this.gearText = key; /* the winch counts the hooks you have left. The ring shows its time */ const time = !on ? '' : hooks < 0 ? String(left) : '\u00d7' + hooks;
     slot.children[0].innerHTML = gearIcon(G.id); slot.children[1].textContent = time; if (this.btn) this.btn.gear.innerHTML = gearIcon(G.id) + (on ? `<em>${time}</em>` : '');
@@ -90,7 +92,7 @@ export class Hud {
   /** your throwing knives, wherever they landed, while you have room for one */
   private spots: HTMLElement[] = [];
   knives(m: Match, me: Player, cam: T.PerspectiveCamera, w: number, h: number) {
-    let i = 0; const v = this.v; if (me.alive && m.phase === 'live' && me.kit.equipment === 'tknife' && me.gear < (me.kit.augments.includes('harness') ? 2 : 1)) for (const t of m.things) { if (t.kind !== 'tknife' || t.stuck < 0 || i >= this.spots.length) continue; const d = Math.hypot(t.x - me.x, t.z - me.z); if (d > 40) continue; v.set(t.x, t.y + 0.35, t.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue; const e = this.spots[i++], s = Math.round(d) + ' m'; if (e.children[1].textContent !== s) e.children[1].textContent = s; e.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; e.style.opacity = me.aim > 0.5 ? '.35' : '1'; }
+    let i = 0; const v = this.v; if (me.alive && m.phase === 'live' && me.kit.equipment === 'tknife' && me.gear < carried(me.kit)) for (const t of m.things) { if (t.kind !== 'tknife' || t.stuck < 0 || i >= this.spots.length) continue; const d = Math.hypot(t.x - me.x, t.z - me.z); if (d > 40) continue; v.set(t.x, t.y + 0.35, t.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue; const e = this.spots[i++], s = Math.round(d) + ' m'; if (e.children[1].textContent !== s) e.children[1].textContent = s; e.style.transform = `translate(${((v.x + 1) / 2) * w}px,${((1 - v.y) / 2) * h}px) translate(-50%,-100%)`; e.style.opacity = me.aim > 0.5 ? '.35' : '1'; }
     for (; i < this.spots.length; i++) this.spots[i].style.opacity = '0';
   }
   private seat = add('seat', '<svg class="reticle" viewBox="-100 -100 200 200"></svg><div class="read"><b></b><div><small></small><i></i></div></div><p></p>'); private seatText = '';

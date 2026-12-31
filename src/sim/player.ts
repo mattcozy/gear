@@ -1,7 +1,7 @@
 // One player, one tick at a time. The same function runs for you, for bots, and later on the server.
 import { MOVE, HEALTH, TICK } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
-import { AUG, GX, PX, equipOf, type AugmentId, type Kit } from './kit';
+import { AUG, EQUIPMENT, GX, PX, carried, equipOf, type AugmentId, type EquipId, type Kit } from './kit';
 import { rushing, stepBody } from './augments';
 import { gearHands, letGo, startRoll, stepGear, stepReel, stepRoll, wearing } from './gear';
 import { markOf, stepMark, type Cover } from './cover';
@@ -78,6 +78,8 @@ export interface Player {
   gear: number; ready: number; tossed: number; equipHeld: boolean;
   /** GEAR: uses left this life; seconds into putting it on (-1 = not); seconds it stays on */
   power: number; rig: number; active: number;
+  /** Purist: the piece of equipment in place of GEAR (its place in EQUIPMENT plus one, 0 for none), how many are left, whether it is the one in your hand, and the GEAR button last tick */
+  alt: number; altLeft: number; altReady: boolean; altHeld: boolean;
   /** Teflon Knees: seconds left in a roll, how long it is in all, how many metres, how fast it set off, and how far it bows out to the side */
   roll: number; rollAll: number; rollFar: number; rollPush: number; rollBend: number;
   /** just out of a roll: seconds the stick you were still holding is left alone, so you stay put, and where it was */
@@ -139,7 +141,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
   return {
     id, name, team, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, airTime: 0, jumpWait: 0, jumpHeld: false,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0, slideRest: 0, slidePace: 0, slideAsked: false, hop: false, fireHeld: false, fireTap: 0, tapAssisted: false, early: { swap: 0, reload: 0, melee: 0, equip: 0, gear: 0 },
-    mantle: null, climb: 0, climbYaw: 0, climbWait: 0, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: kit.augments.includes('harness') ? 2 : 1, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollFar: 0, rollPush: 0, rollBend: 0, stay: 0, stayX: 0, stayZ: 0, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, mark: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, drag: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, blade: false, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
+    mantle: null, climb: 0, climbYaw: 0, climbWait: 0, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: carried(kit), alt: 0, altLeft: 0, altReady: false, altHeld: false, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollFar: 0, rollPush: 0, rollBend: 0, stay: 0, stayX: 0, stayZ: 0, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, mark: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, drag: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, blade: false, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, pull: 0, owed: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
     health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99, streak: 0, earned: [0, 0, 0], steer: 0, bonus: 0, top: 0, using: 0, useAt: -1,
   };
@@ -485,7 +487,9 @@ function feed(p: Player, dt: number) {
 export const shootsSliding = (p: Player) => MOVE.slideFire === 'free' || has(p, 'evasion');
 /** Holding equipment lowers the gun. So does a slide, unless you have Evasion. */
 export const handsFree = (p: Player) => p.ready < 0 && p.tossed <= 0 && !gearHands(p) && (p.slide <= 0 || shootsSliding(p));
-export const throwOf = (p: Player) => equipOf(p.kit.equipment);
+/** the equipment in your hand: your own, or with Purist the piece that stands in for GEAR */
+export const inHand = (p: Player): EquipId => (p.altReady && p.alt ? EQUIPMENT[p.alt - 1].id : p.kit.equipment);
+export const throwOf = (p: Player) => equipOf(inHand(p));
 
 /** Dual wield: a gun in each hand. With a shield on the left arm only the right one fires, at its own pace */
 export const paired = (p: Player) => fitted(p.weapon, 'dual') && p.guard <= 0;

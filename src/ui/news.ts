@@ -2,6 +2,12 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 31', title: 'Digi-Charge and Purist', lines: [
+    'Digi-Charge: a glowing cobalt charge that bursts into lightning the moment it touches anything. Purist, a new Hands Augment: no GEAR, and a random piece of equipment every life in its place.',
+  ] },
+  { date: 'December 31', title: 'Deadlier equipment', lines: [
+    'Landmines and broken glass hit much harder. Flashbangs and smoke come two at a time. Third Arm lasts 20 seconds, and Pulse Glasses send two quick pulses in 5 seconds.',
+  ] },
   { date: 'December 31', title: '18 machine-mind skins', lines: [
     'Three new skins for every operator, all Super Intelligent: living light, liquid chrome, cracks that glow, stars in the cloth and code that writes itself. Every knife look is Super Intelligent now too.',
   ] },

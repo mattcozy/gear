@@ -35,7 +35,7 @@ describe('Smoke', () => {
   it('goes off a second after it lands, stands for eleven, thins out and is gone', () => {
     const s = make('smoke', 'boots'); s.a.pitch = -0.2; go(s, 0.1); go(s, 0.3, { equip: true }); go(s, 0.02); expect(s.m.things).toHaveLength(1); let landed = -1, popped = -1, thin = -1; const t0 = s.m.time;
     go(s, 18, {}, () => { const t = s.m.things[0]; if (!t) return; if (landed < 0 && t.tick > 0) landed = s.m.time; if (popped < 0 && t.stuck >= 0) popped = s.m.time; if (t.stuck >= 0) thin = s.m.time; });
-    expect(landed - t0).toBeGreaterThan(0.3); expect(popped - landed).toBeCloseTo(FX.smoke.fuse, 1); expect(thin - popped).toBeCloseTo(12.5, 1); expect(s.m.things).toHaveLength(0); expect(s.log.filter((e) => e.type === 'smoke')).toHaveLength(1); expect(EQUIPMENT[EQUIPMENT.length - 1].id).toBe('smoke');
+    expect(landed - t0).toBeGreaterThan(0.3); expect(popped - landed).toBeCloseTo(FX.smoke.fuse, 1); expect(thin - popped).toBeCloseTo(12.5, 1); expect(s.m.things).toHaveLength(0); expect(s.log.filter((e) => e.type === 'smoke')).toHaveLength(1); expect(EQUIPMENT[EQUIPMENT.length - 1].id).toBe('digi');
   });
   it('nobody sees through it from any side, and everybody sees past it, over it and up close', () => {
     const s = make('smoke', 'boots'); cloud(s, 0, 0); const see = (a: [number, number, number], b: [number, number, number]) => s.m.sees({ x: a[0], y: a[1], z: a[2] }, { x: b[0], y: b[1], z: b[2] }); expect(see([-9, 1.6, 0], [9, 1.2, 0])).toBe(true); go(s, 2);

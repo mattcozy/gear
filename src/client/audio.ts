@@ -150,6 +150,8 @@ export const sound = {
   earned() { hit(near(undefined, 1, 0.1), 'earned', 0.7, { wander: 0 }); }, called(mine: boolean, kind: string) { hit(near(undefined, 1, 0.15), !mine ? 'alarm' : kind === 'signal' ? 'sweep' : 'earned', mine ? 0.75 : 0.55, { wander: 0 }); }, sweep() { hit(near(undefined, 1, 0.1), 'sweep', 0.22, { wander: 0 }); },
   boom(at: Vec3) { const o = near(at, 140, 0.5); hit(o, 'boom', 1.25, { rate: 1 - (o?.far ?? 0) * 0.2 }); },
   bang(at: Vec3) { hit(near(at, 100, 0.5), 'bang', 1.1); },
+  /** a Digi-Charge: a hard crack with the hum of a magnet pulse under it */
+  digi(at: Vec3) { const o = near(at, 110, 0.5); hit(o, 'bang', 0.75, { rate: 1.35 }); hit(o, 'pulse', 1.3, { rate: 1.2 }); hit(near(at, 60, 0.3), 'zap', 1.1); },
   /* Augments: small sounds made here, close to your own body */
   beat(quick: number) { const o = near(undefined, 1, 0); thump(o, 62, 34, 0.13, 0.75 * quick); thump(o, 54, 30, 0.12, 0.5 * quick, 0.17); }, pump() { const o = near(undefined, 1, 0.02); hush_(o, 1900, 3, 0.16, 0.16); },
   breath() { const o = near(undefined, 1, 0.04); hush_(o, 620, 1.1, 1.1, 0.07, 0.35); hush_(o, 420, 1, 1.3, 0.05, 0.3, 1.3); },

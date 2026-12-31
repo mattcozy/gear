@@ -94,7 +94,7 @@ export let onPause: () => void = () => {}; export const whenPaused = (f: () => v
 /** bots each bring a random gun in a random camo, and something to throw. They leave the launcher alone: it needs arcs and corners. */
 const any = <X>(a: readonly X[]) => a[Math.floor(Math.random() * a.length)];
 const botGun = (w: Weapon) => (w.camo === 'issue' && Math.random() < 0.45 ? w : withCamo(w, any(CAMOS)[0]));
-const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke'] as EquipId[]), [], any(BOT_GEAR), botStreaks(Math.random));
+const botKit = (): Kit => kitOf([botGun(any(PRIMARIES.filter((w) => !w.blast))), PISTOL], any(['frag', 'frag', 'flash', 'thermite', 'smoke', 'digi'] as EquipId[]), [], any(BOT_GEAR), botStreaks(Math.random));
 
 /** swap the world. Slow (a second or so), so show a loading screen first. */
 export function loadMap(id: string) {
@@ -165,7 +165,7 @@ function handle(e: GameEvent) {
   if (e.type === 'move') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, at = mine ? undefined : p;
     if (e.what === 'rig') sound.rig(p.kit.gear, at);
-    else if (e.what === 'geared') { sound.geared(p.kit.gear, at); if (p.kit.gear === 'stick') dropJacket(p); }
+    else if (e.what === 'geared') { sound.geared(p.kit.gear, at); /* it switching on is something everyone sees: a cold flash of sparks off the suit */ if (p.id !== me.id) { fx.spray({ x: p.x, y: p.y + 1.15, z: p.z }, 22, '#9fe0ff', 2.4, 0.45, { x: 0, y: 0.45, z: 0 }, 1.5); fx.smoke({ x: p.x, y: p.y + 1.1, z: p.z }, 0.2, 1.1, 0.3, '#7fd0ff', 0.5, 0.3); } if (p.kit.gear === 'stick') dropJacket(p); }
     else if (e.what === 'gearoff') { if (mine && me.alive) sound.gearoff(); }
     else if (e.what === 'softland') { if (mine) hands.land(false); } else if (e.what === 'pump') { if (mine) { sound.pump(); beatT = 0; } }
     else if (e.what === 'boost') sound.boost(at); else if (e.what === 'roll') { sound.roll(at); fx.ring(p, '#9a9488', 0.7); } else if (e.what === 'leap') { sound.spring(at); sound.unstick(at); fx.ring(p, '#8d9a8a', 0.9); if (mine) shake = Math.min(1.2, shake + 0.3); }
@@ -190,6 +190,7 @@ function handle(e: GameEvent) {
   } else if (e.type === 'round') {
     const p = match.get(e.who); if (!p) return; const mine = p === me, tube = !!p.weapon.blast?.rocket; sound.shoot(tube ? p.weapon.id : 'bucker', mine ? undefined : p); if (tube) fx.backblast(e.from, mine ? yaw : p.yaw, mine ? pitch : p.pitch); if (mine) { hands.fire(); shake = Math.min(1.4, shake + 0.5); } else if (p.team !== me.team) heardAt(p, match.time);
   } else if (e.type === 'bounce') sound.bounce(e.at, e.speed);
+  else if (e.type === 'zap') { fx.zap(e.at); sound.digi(e.at); const d = Math.hypot(e.at.x - me.x, e.at.y - me.y - 1, e.at.z - me.z); shake = Math.min(1.6, shake + Math.max(0, 1.6 - d * 0.2)); }
   else if (e.type === 'boom') { fx.boom(e.at); sound.boom(e.at); const d = Math.hypot(e.at.x - me.x, e.at.y - me.y - 1, e.at.z - me.z); shake = Math.min(2.4, shake + Math.max(0, 2.4 - d * 0.2)); }
   else if (e.type === 'pickup') { if (e.who === me.id) { if (e.what === 'radio') { sound.radio(); hud.say('Listening to their radio', 1.4); } else { sound.ammo(); hud.say(e.what === 'knife' ? 'Knife back' : e.what === 'kit' ? `Resupply: ${EQUIPMENT.find((q) => q.id === me.kit.equipment)!.name.toLowerCase()}` : 'Ammo', 0.9); } } }
   else if (e.type === 'nape') { if (e.who === me.id) { senses.pulse(e.side); sound.nape(e.side === 0 ? -1 : e.side === 1 ? 1 : 0); if (input.device === 'touch') navigator.vibrate?.(e.side === 2 ? [28, 50, 28] : 32); } }
@@ -411,6 +412,7 @@ function drawThings(dt: number) {
     if (t.kind === 'glass' && t.stuck >= 0 && !o.userData.down) { stage.remove(o); o = shards(); o.userData.down = true; stage.add(o); litter.set(t.id, o); }
     o.position.set(t.x, t.y - (t.stuck >= 0 ? (t.kind === 'mine' ? 0.03 : t.kind === 'glass' ? 0.05 : 0) : 0), t.z);
     if (t.stuck < 0) { if (t.kind === 'tknife') { o.rotation.set(t.pitch - t.age * 26, t.yaw, 0, 'YXZ'); } else o.rotation.set(t.age * 9, t.yaw, t.age * 5, 'YXZ'); } else if (t.kind === 'tknife') o.rotation.set(t.pitch, t.yaw, 0, 'YXZ'); else o.rotation.set(t.kind === 'thermite' ? Math.PI / 2 : 0, t.yaw, 0, 'YXZ');
+    if (t.kind === 'digi' && !paused) fx.crackle(t, dt);
     if (t.kind === 'thermite' && t.stuck >= 0 && !paused) { fx.fire(t, dt); if ((hissT -= dt) <= 0) { hissT = 0.24; sound.burning(t); } }
     if (t.kind === 'mine' && t.stuck > 1.2 && !paused && Math.floor(t.stuck * 1.2) !== Math.floor((t.stuck - dt) * 1.2)) fx.spray({ x: t.x, y: t.y + 0.05, z: t.z }, 2, '#ff3a1e', 0.2, 0.3, { x: 0, y: 1, z: 0 }, 0);
   }

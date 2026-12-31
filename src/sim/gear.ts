@@ -3,7 +3,7 @@ import { MOVE } from './tuning';
 import { clamp, type Space, type Vec3 } from './solid';
 import { GX, gearOf } from './kit';
 import { under, wayTo as rollTo, type Cover } from './cover';
-import { aimOf, eyeOf, forwardOf, slotTo, tryMantle, type Command, type MoveEvent, type Player } from './player';
+import { aimOf, eyeOf, forwardOf, has, slotTo, tryMantle, type Command, type MoveEvent, type Player } from './player';
 
 /** is it switched on right now? */
 export const wearing = (p: Player, id: string) => p.active > 0 && p.kit.gear === id;
@@ -12,6 +12,8 @@ export const gearHands = (p: Player) => p.rig >= 0 || wearing(p, 'magnet') || p.
 
 /** the button, the putting-on and the clock. Runs every tick you are alive. */
 export function stepGear(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void, space: Space) {
+  // Purist: the GEAR button pulls out the piece of equipment that stands in for it. Let go to throw, as with your own
+  if (has(p, 'purist')) { const press = c.gear && !p.altHeld; p.altHeld = c.gear; if (press && p.altLeft > 0 && p.ready < 0 && p.guard <= 0 && p.knife <= 0 && p.tossed <= 0 && !p.mantle && !p.climb && p.shove <= 0) { p.altReady = true; p.ready = 0; p.reload = 0; p.aim = 0; p.sprinting = false; on('ready'); } return; }
   const g = gearOf(p.kit.gear); stepHood(p, dt); p.early.gear = c.gear ? MOVE.pressBuffer : p.early.gear - dt;
   if (p.active > 0) {
     p.active -= dt; if (g.id === 'snapback' && !p.reel) leaveTrail(p);

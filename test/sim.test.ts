@@ -169,6 +169,14 @@ describe('equipment', () => {
   it('landmine waits, then goes off under an enemy but not a friend', () => { const s = foeAt(20, -20)('mine'), f = s.m.add('f', 0, false); go(s, 2.4, 0.2, -0.5); const mine = s.m.things[0]; Object.assign(f, { x: mine.x, z: mine.z, y: 0 }); expect(go(s, 0.3, 0)).not.toContain('boom'); Object.assign(f, { x: 20, z: 20 }); Object.assign(s.b, { x: mine.x + 0.5, z: mine.z, y: 0, protection: 0 }); expect(go(s, 0.3, 0)).toContain('kill:Landmine'); });
   it('broken glass slows and cuts enemies only', () => { const s = foeAt(-0.4)('glass'); go(s, 2.5, 0.2, -0.55); expect(s.b.slowed).toBeGreaterThan(0); expect(s.b.health).toBeLessThan(100); expect(s.a.health).toBe(100); });
   it('you cannot shoot while holding equipment', () => { const s = foeAt(20, -20)('frag'); s.a.ammo = 30; go(s, 0.8, 0.8, 0, { fire: true }); expect(s.a.ammo).toBe(30); });
+  it('flashbangs and smoke come two at a time, three with Tactical Harness', () => { expect(foeAt(20)('flash').a.gear).toBe(2); expect(foeAt(20)('smoke').a.gear).toBe(2); expect(foeAt(20)('smoke', ['harness']).a.gear).toBe(3); expect(foeAt(20)('frag').a.gear).toBe(1); });
+  it('Digi-Charge: goes off the moment it touches someone, and kills', () => { const s = foeAt(3)('digi'); const log = go(s, 1.5, 0.2, -0.02); expect(log).toContain('zap'); expect(log).toContain('kill:Digi-Charge'); expect(log).not.toContain('boom'); expect(s.m.things.length).toBe(0); });
+  it('Digi-Charge: off a wall or the floor it goes off at once, not later', () => { const s = foeAt(20, -20)('digi'); const log = go(s, 0.9, 0.2, -0.6); expect(log).toContain('zap'); expect(s.m.things.length).toBe(0); });
+  it('Purist: no GEAR, a random piece of equipment in its place, thrown with the GEAR button', () => {
+    const s = foeAt(20, -20)('frag', ['purist']); s.m.respawn(s.a); Object.assign(s.a, { x: -4, y: 0, z: 7, protection: 0 }); expect(s.a.power).toBe(0); expect(s.a.alt).toBeGreaterThan(0); const left = s.a.altLeft; expect(left).toBeGreaterThan(0);
+    const log: string[] = []; for (let i = 0; i < 60; i++) { s.m.step(new Map([[s.a.id, { ...idle(-Math.PI / 2, -0.3), gear: i < 12 }]])); for (const e of s.m.events) log.push(e.type === 'toss' ? 'toss:' + e.kind : e.type); s.m.events = []; }
+    expect(log).toContain('toss:' + EQUIPMENT[s.a.alt - 1].id); expect(s.a.altLeft).toBe(left - 1); expect(s.a.gear).toBe(1); expect(s.a.rig).toBe(-1);
+  });
   it('every kind is described', () => { for (const e of EQUIPMENT) expect(e.about.length).toBeGreaterThan(10); expect(FX.frag.fuse).toBe(2.6); });
 });
 

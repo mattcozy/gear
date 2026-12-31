@@ -2,29 +2,33 @@
 import type { PartId } from './parts';
 import { AMX27, PISTOL, type Weapon } from './weapons';
 
-export type EquipId = 'frag' | 'tknife' | 'thermite' | 'flash' | 'mine' | 'glass' | 'smoke';
+export type EquipId = 'frag' | 'tknife' | 'thermite' | 'flash' | 'mine' | 'glass' | 'smoke' | 'digi';
 export interface Equipment { id: EquipId; name: string; short: string; about: string; /** metres per second, and extra lift */ throw: number; lift: number; gravity: number }
 export const EQUIPMENT: Equipment[] = [
   { id: 'frag', name: 'Frag', short: 'FRAG', about: 'Hold to cook it. Goes off 2.6 seconds after you pull the pin, in your hand if you wait.', throw: 17, lift: 3, gravity: 13 },
   { id: 'tknife', name: 'Throwing knife', short: 'KNIFE', about: 'One hit kills. Your knives are marked where they land: walk over one to get it back.', throw: 31, lift: 0.9, gravity: 6 },
   { id: 'thermite', name: 'Thermite', short: 'THERM', about: 'Sticks where it lands and burns for 4.5 seconds.', throw: 17, lift: 2.4, gravity: 13 },
-  { id: 'flash', name: 'Flashbang', short: 'FLASH', about: 'Blinds anyone looking its way, you included.', throw: 18, lift: 3, gravity: 13 },
-  { id: 'mine', name: 'Landmine', short: 'MINE', about: 'Arms after a second, then waits for a foot.', throw: 7, lift: 1, gravity: 13 },
-  { id: 'glass', name: 'Broken glass', short: 'GLASS', about: 'A noisy patch that slows and cuts for 14 seconds.', throw: 12, lift: 2, gravity: 13 },
-  { id: 'smoke', name: 'Smoke', short: 'SMOKE', about: 'Fills a room with thick grey smoke for 11 seconds. Nobody sees through it, and nor do machines. Bullets still get through.', throw: 18, lift: 3, gravity: 13 },
+  { id: 'flash', name: 'Flashbang', short: 'FLASH', about: 'Blinds anyone looking its way, you included. You carry two.', throw: 18, lift: 3, gravity: 13 },
+  { id: 'mine', name: 'Landmine', short: 'MINE', about: 'Arms after a second, then waits for a foot. Kills anyone close when it goes off.', throw: 7, lift: 1, gravity: 13 },
+  { id: 'glass', name: 'Broken glass', short: 'GLASS', about: 'A noisy patch that slows and cuts deep for 14 seconds. Standing in it kills in a few seconds.', throw: 12, lift: 2, gravity: 13 },
+  { id: 'smoke', name: 'Smoke', short: 'SMOKE', about: 'Fills a room with thick grey smoke for 11 seconds. Nobody sees through it, and nor do machines. Bullets still get through. You carry two.', throw: 18, lift: 3, gravity: 13 },
+  { id: 'digi', name: 'Digi-Charge', short: 'DIGI', about: 'A glowing cobalt charge that bursts into lightning the moment it touches anything. Kills whoever is close.', throw: 19, lift: 2.6, gravity: 13 },
 ];
 export const equipOf = (id: string) => EQUIPMENT.find((e) => e.id === id) ?? EQUIPMENT[0];
+/** how many of your equipment you carry each life: flashbangs and smoke come two at a time, and Tactical Harness adds one */
+export const carried = (k: { equipment: string; augments: readonly (string | null)[] }) => (k.equipment === 'flash' || k.equipment === 'smoke' ? 2 : 1) + (k.augments.includes('harness') ? 1 : 0);
 
 export const FX = {
   frag: { fuse: 2.6, damage: 150, radius: 5.2 }, flash: { fuse: 1.5, radius: 18 }, thermite: { time: 4.5, radius: 2.3, perSecond: 36 },
-  mine: { arm: 1.2, trigger: 1.4, damage: 130, radius: 4, life: 90 }, glass: { time: 14, radius: 2, cut: 4, every: 0.5, slow: 0.55 }, tknife: { life: 60, /** seconds stuck before it can be taken, and before one out of reach drops */ rest: 0.15, loose: 0.7, near: 1.5, reach: 2 },
+  /** goes off on the first thing it touches, or after `fuse` seconds in the air */ digi: { damage: 175, radius: 3.6, self: 0.5, fuse: 2.4 },
+  mine: { arm: 1.2, trigger: 1.6, damage: 220, radius: 5.2, life: 90 }, glass: { time: 14, radius: 2.2, cut: 11, every: 0.5, slow: 0.55 }, tknife: { life: 60, /** seconds stuck before it can be taken, and before one out of reach drops */ rest: 0.15, loose: 0.7, near: 1.5, reach: 2 },
   smoke: { /** seconds after it first touches a floor */ fuse: 1.1, time: 11, fade: 1.5, grow: 0.9, radius: 3.8, /** clouds in a match at once: past this the oldest starts to thin out */ clouds: 4, /** how far a puff stays off a wall */ off: 0.3, /** nearer to your eyes than this a puff is part of the grey around you. That grey, for each metre you look through, and the most of it */ near: 0.6, fog: 0.6, most: 1.3 },
 } as const;
 
 /* Augments: one implant in the body, one in the hands, one in the head. They work all match and never need a button. Each is strong in one situation and does nothing in the rest: that is the balance. Numbers are here, what each does is where it happens (look for `has(p,`). */
 export type Place = 'Body' | 'Hands' | 'Head';
 export const PLACES: [Place, string][] = [['Body', 'How you move and stay alive'], ['Hands', 'How you fight'], ['Head', 'What you know']];
-export type AugmentId = 'carbon' | 'evasion' | 'tendons' | 'adrenal' | 'mesh' | 'hibernate' | 'bearings' | 'harness' | 'draw' | 'loads' | 'reflex' | 'salvage' | 'tracking' | 'trace' | 'echo' | 'nape' | 'blackbox' | 'machine';
+export type AugmentId = 'carbon' | 'evasion' | 'tendons' | 'adrenal' | 'mesh' | 'hibernate' | 'bearings' | 'harness' | 'draw' | 'loads' | 'reflex' | 'salvage' | 'purist' | 'tracking' | 'trace' | 'echo' | 'nape' | 'blackbox' | 'machine';
 export interface Augment { id: AugmentId; name: string; group: Place; about: string }
 export const AUGMENTS: Augment[] = [
   { id: 'carbon', name: 'Carbon Fiber', group: 'Body', about: 'Sprint never runs out.' },
@@ -34,11 +38,12 @@ export const AUGMENTS: Augment[] = [
   { id: 'mesh', name: 'Blast Padding', group: 'Body', about: 'Blasts and fire hurt you much less. Flashes, shocks and glass wear off in half the time.' },
   { id: 'hibernate', name: 'Cold Suit', group: 'Body', about: 'Crouch and hold still for a second and a half and your suit cools you down. Enemy machines lose you, radar can’t find you, and you heal twice as fast.' },
   { id: 'bearings', name: 'Quick Reload', group: 'Hands', about: 'Reload and swap guns faster.' },
-  { id: 'harness', name: 'Tactical Harness', group: 'Hands', about: 'Carry a second piece of equipment.' },
+  { id: 'harness', name: 'Tactical Harness', group: 'Hands', about: 'Carry one more piece of equipment.' },
   { id: 'draw', name: 'Quick Draw', group: 'Hands', about: 'Your gun is up at once after a sprint, a climb or a throw.' },
   { id: 'loads', name: 'Piercing Rounds', group: 'Hands', about: 'Bullets go through thin walls, doors and crates at half strength.' },
   { id: 'reflex', name: 'Grenade Deflector', group: 'Hands', about: 'A powered sleeve sees grenades coming and slaps them back the way they came. Needs 10 seconds before it can do it again.' },
   { id: 'salvage', name: 'Resupply', group: 'Hands', about: 'Every second kill gives you back a piece of equipment.' },
+  { id: 'purist', name: 'Purist', group: 'Hands', about: 'No GEAR. In its place you get a random piece of equipment every life, thrown with your GEAR button.' },
   { id: 'tracking', name: 'Tracking', group: 'Head', about: 'See enemy footprints for 2 seconds. Crouch-walking leaves none.' },
   { id: 'trace', name: 'Shot Tracer', group: 'Head', about: 'Microphones in your helmet work out where shots came from. One that hits or just misses you leaves a line in the air back to the gun.' },
   { id: 'echo', name: 'Radar Decoy', group: 'Head', about: 'Your radio lies for you. When you fire, enemy radar shows you somewhere you aren’t.' },
@@ -72,10 +77,10 @@ export const GEARS: Gear[] = [
   { id: 'hood', name: 'Chameleon Hood', short: 'HOOD', about: 'Pull it up and tiny cameras print what is behind you on the cloth, for 14 seconds. Nearly gone when still, a shimmer when you move. Firing shows you for a moment.', rig: 0.8, time: 14 },
   { id: 'ear', name: 'Ground Ear', short: 'EAR', about: 'Slam your palm down. For 10 seconds a sensor in the glove reads the floor, and every enemy step nearby ripples through floors and walls. Crouch-walking makes none.', rig: 0.75, time: 10 },
   { id: 'foam', name: 'Hard Foam', short: 'FOAM', about: 'Throw a canister that grows into a wall in half a second. It stops bullets and people for 20 seconds, or until it breaks.', rig: 0.55, time: 20 },
-  { id: 'arm', name: 'Third Arm', short: 'ARM', about: 'A machine arm unfolds over your shoulder for 12 seconds and fires your sidearm at whoever is in front of you, while you use your own gun.', rig: 0.9, time: 12 },
+  { id: 'arm', name: 'Third Arm', short: 'ARM', about: 'A machine arm unfolds over your shoulder for 20 seconds and fires your sidearm at whoever is in front of you, while you use your own gun.', rig: 0.9, time: 20 },
   { id: 'winch', name: 'Winch Glove', short: 'WINCH', about: 'A motor on your forearm fires a steel hook and hauls you to whatever it bites, up to 28 meters away. Three hauls in 15 seconds. Jump to let go early.', rig: 0.7, time: 15 },
   { id: 'plate', name: 'Mag Plate', short: 'PLATE', about: 'Crack your knuckles and swipe forward. A square of magnetic floor lights up ahead of you for 20 seconds, and any enemy who steps on it can barely walk: no sprint, no slide, hardly a jump.', rig: 0.9, time: 20 },
-  { id: 'specs', name: 'Pulse Glasses', short: 'PULSE', about: 'Put the glasses on. For 7 seconds they send out four pulses, and every enemy within 40 meters shows through the walls for a moment after each one.', rig: 0.6, time: 7 },
+  { id: 'specs', name: 'Pulse Glasses', short: 'PULSE', about: 'Put the glasses on. For 5 seconds they send out two quick pulses, and every enemy within 40 meters flashes through the walls with each one.', rig: 0.6, time: 5 },
 ];
 export const gearOf = (id: string) => GEARS.find((g) => g.id === id) ?? GEARS[0];
 export const GX = {
@@ -101,7 +106,7 @@ export const GX = {
   /** Mag Plate: how far ahead it lands, half its width, how high off it still counts, and what it leaves you: walking pace, jump, and seconds it hangs on after you step off */
   plate: { out: 3.6, half: 2, over: 0.4, walk: 0.3, hop: 0.45, linger: 0.5, life: 20 },
   /** Pulse Glasses: how far they see, seconds between pulses, how many, and how long a body stays shown */
-  specs: { range: 40, every: 1.75, pulses: 4, shown: 1.3 },
+  specs: { range: 40, every: 2.5, pulses: 2, shown: 0.55 },
   winch: { range: 28, speed: 16, hauls: 3, /** what is left of the speed at each end, and the metres it takes to get to and from full */ ease: 0.3, away: 1.5, close: 2.2, /** shooting with one hand */ spread: 0.03, /** letting go: how much speed you keep, the hop on top, the most of it that goes up and how long it carries you */ keep: 0.75, hop: 3, up: 7, glide: 0.6, /** how far under the bite you hang, how high you can end up, and the shortest haul worth firing for */ hang: 1.35, top: 7.5, least: 1, /** how much higher than usual it can help you over a ledge */ boost: 0.9, /** it won't leave you hanging over a drop deeper than this */ drop: 12, /** metres hauled before the button fires again */ again: 1 },
 } as const;
 

@@ -29,7 +29,7 @@ function memberSheet(id: number, redraw: () => void) {
 let shown: (() => void) | null = null;
 export function inviteSheet(redraw: () => void) {
   room.found = []; room.partyNote = ''; const box = h('div', { class: 'found' }), say = h('p', { class: 'help', role: 'status' }, 'Type the start of their name, then search.');
-  const i = h('input', { type: 'text', maxLength: 16, placeholder: 'Their name', autocomplete: 'off', spellcheck: false, 'aria-label': 'Their name', enterKeyHint: 'search', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') go(); } }) as HTMLInputElement;
+  const i = h('input', { type: 'text', maxLength: 16, placeholder: 'Their name', autocomplete: 'off', spellcheck: false, 'aria-label': 'Their name', enterKeyHint: 'search', 'data-first': true, onkeydown: (e: KeyboardEvent) => { if (!/^(Escape|ArrowUp|ArrowDown)$/.test(e.key)) e.stopPropagation(); if (e.key === 'Enter') go(); }, onkeyup: (e: Event) => e.stopPropagation(), onkeypress: (e: Event) => e.stopPropagation(), onpointerdown: (e: Event) => { e.stopPropagation(); setTimeout(() => i.focus(), 0); } }) as HTMLInputElement;
   const go = () => { const q = i.value.trim(); if (!q) return; say.textContent = 'Searching\u2026'; room.lookFor(q); };
   const paint = () => {
     const P = room.party, list = room.found.filter((f) => !P?.members.some((m) => m.id === f.id)); if (room.partyNote) say.textContent = room.partyNote; else if (say.textContent === 'Searching\u2026') say.textContent = list.length ? 'Pick who to invite.' : 'Nobody online by that name right now.';

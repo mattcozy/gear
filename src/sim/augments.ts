@@ -2,12 +2,12 @@
 // Online: all of this runs on the host. A guest's device works out only its own body (stepBody) and what it can see for itself (traceOf, machines, cold).
 import { TICK, HEALTH, MOVE } from './tuning';
 import { wrap, type Solid, type Space, type RayHit, type Vec3 } from './solid';
-import { AUG, FX, equipOf } from './kit';
+import { AUG, FX, carried, equipOf } from './kit';
 import { eyeOf, forwardOf, has, type MoveEvent, type Player } from './player';
 import type { Impact, Match, Thing } from './match';
 
 /** how many pieces of equipment you can hold at once */
-export const gearMost = (p: Player) => (has(p, 'harness') ? 2 : 1);
+export const gearMost = (p: Player) => carried(p.kit);
 
 /* ---------- Body ---------- */
 /** lying still enough for Cold Suit */

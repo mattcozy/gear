@@ -5,11 +5,11 @@ import { arm } from './guns.js';
 import { heldOf, holdOf, LaserLine, wholeGun, type Hold, type Whole } from './armory';
 import { Rig, type Casing } from './guns/rig';
 import { MOVES, PAIR_MOVES } from './guns/moves';
-import { has, type Player } from '../sim/player';
+import { has, inHand, type Player } from '../sim/player';
 import { itemModel } from './items';
 import { GearView } from './gearview';
 import { CallIn } from './callin';
-import { GX, type EquipId } from '../sim/kit';
+import { GX } from '../sim/kit';
 
 const HAND_FOV = 58, LEVEL = [0, 0.02, 0];
 interface Held { gun: T.Group; mag: T.Group; bolt: T.Group; left: T.Group; right: T.Group; whole: Whole; mz: number[]; hold: Hold; pistol: boolean; rig?: Rig; /** Dual wield: the one in your left hand */ twin?: { gun: T.Group; rig: Rig; whole: Whole } }
@@ -22,8 +22,8 @@ const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 /** a bump that rises from a to b, holds, and falls from c to d */
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 
-/** looking your weapon over: offsets for the gun at each moment of the inspect, 0 to 1, as [x, y, z, pitch, yaw, roll]. One per way of holding, so a new weapon can bring its own */
-type Turn = (t: number) => [number, number, number, number, number, number];
+/** looking your weapon over: offsets for the gun at each moment of the inspect, 0 to 1, as [x, y, z, pitch, yaw, roll], and for the knife a turn of the blade alone in the fingers. One per way of holding, so a new weapon can bring its own */
+type Turn = (t: number) => [number, number, number, number, number, number] | [number, number, number, number, number, number, number];
 const INSPECT_TIME = 2.9;
 export const INSPECTS: Record<string, Turn> = {
   /** long guns: turn it to show the left side, then roll it over to see the top and the right */
@@ -31,7 +31,7 @@ export const INSPECTS: Record<string, Turn> = {
   /** pistols: brought up close and tipped right over, then back */
   pistol: (t) => { const a = hump(0, 0.18, 0.46, 0.6, t), b = hump(0.46, 0.62, 0.86, 1, t); return [-0.05 * (a + b), 0.04 * a + 0.05 * b, 0.1 * (a + b), 0.2 * a - 0.15 * b, 0.7 * a - 0.9 * b, 0.9 * a - 0.2 * b]; },
   /** the knife: a slow look along the blade, then a flip in the fingers */
-  knife: (t) => { const a = hump(0, 0.18, 0.4, 0.52, t), f = ramp(0.5, 0.78, t), b = hump(0.48, 0.58, 0.88, 1, t); return [-0.08 * a - 0.04 * b, 0.06 * a + 0.05 * b, 0.05 * a, 0.3 * a, 0.8 * a, -0.4 * a + f * Math.PI * 2]; },
+  knife: (t) => { const a = hump(0, 0.18, 0.4, 0.52, t), f = ramp(0.5, 0.8, t), b = hump(0.48, 0.58, 0.88, 1, t); return [-0.07 * a - 0.03 * b, 0.05 * a + 0.04 * b, 0.04 * a, -0.25 * a - 0.1 * b, 0.55 * a + 0.2 * b, -0.35 * a + 0.15 * b, f * Math.PI * 2]; },
 };
 const turnOf = (style: string | undefined, bare: boolean): Turn => (bare ? INSPECTS.knife : INSPECTS[style ?? ''] ?? INSPECTS.mag);
 /** the knife you hold on its own: its flat faces you, so the ground edge, the clipped point, the guard and the ribbed grip all read */
@@ -96,7 +96,7 @@ export class ViewModel {
   /** the hand that just let go */
   threw() { this.away = 1; if (this.item) this.item.visible = false; }
   /** Gun Ladder's last step */ private bare = false;
-  private blade = new T.Group(); private held = new T.Group(); private drum = 0; private drumTo = 0;
+  private blade = new T.Group(); private held = new T.Group(); /** inside the fist: the knife tipped forward in the grip, and the turn it makes in the fingers when you look it over */ private tip = new T.Group(); private spin = new T.Group(); private drum = 0; private drumTo = 0;
   /** the knife as issued, swing and held, and whatever stands in for it now */
   private stock: T.Object3D[] = []; private worn: T.Object3D[] = []; private meleeId = '';
   /** a melee weapon from GEAR Cases in place of the knife, or '' for the knife. Built before a match starts, never during one */
@@ -109,7 +109,7 @@ export class ViewModel {
     const steel = flatMetal('#9aa1a6', 0.28, 0.75), dark = flatMetal('#1f2325', 0.8, 0), sh = new T.Shape(); sh.moveTo(-0.013, 0); sh.lineTo(0.014, 0); sh.lineTo(0.015, 0.1); sh.quadraticCurveTo(0.013, 0.15, -0.012, 0.178); sh.closePath();
     const edge = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1 }).translate(0, 0.055, -0.0015), steel), guard = new T.Mesh(new T.BoxGeometry(0.05, 0.009, 0.018).translate(0, 0.052, 0), dark), grip = new T.Mesh(new T.CylinderGeometry(0.0125, 0.0135, 0.11, 10), dark);
     edge.rotation.y = guard.rotation.y = Math.PI / 2; const knife = new T.Group(); knife.add(edge, guard, grip); knife.rotation.set(-0.45, 0, -0.35); this.stock = [knife]; this.blade.add(knife, arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', -1) as T.Group); this.blade.visible = false; this.root.add(this.blade);
-    const fist = arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', 1) as T.Group; fist.position.x -= 0.034; fist.position.y -= 0.02; const own = fightingKnife(steel, dark); this.stock.push(own); this.held.add(own, fist); this.held.scale.setScalar(0.86); this.held.visible = false; this.root.add(this.held);
+    const fist = arm({ lh: [0, 0, 0], rh: [0, 0, 0], lm: 'grip' }, '#4a5250', 1) as T.Group; fist.position.x -= 0.034; fist.position.y -= 0.02; const own = fightingKnife(steel, dark); this.stock.push(own); this.spin.add(own); this.tip.add(this.spin); this.tip.rotation.x = -0.9; this.held.add(this.tip, fist); this.held.scale.setScalar(0.86); this.held.visible = false; this.root.add(this.held);
   }
   /** below 1 for people who asked for less movement */ calm = 1; private oneHand = false;
   fire() {
@@ -156,15 +156,18 @@ export class ViewModel {
     if (style === 'drum') { this.drum += (this.drumTo - this.drum) * k(16); const cy = -0.002, q = this.drum; N.mag.rotation.z = q; N.mag.position.set(0 + cy * Math.sin(q), cy - cy * Math.cos(q), 0); }
 
     // equipment: the left hand brings it up, then whips it forward
-    if (p.kit.equipment !== this.itemKind) { this.itemKind = p.kit.equipment; if (this.item) this.toss.remove(this.item); this.item = itemModel(p.kit.equipment as EquipId); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
-    if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const fling = this.away > 0 ? Math.sin((1 - this.away) * Math.PI) : 0, busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
-    if (this.toss.visible) { const shakeIt = p.ready > 1.4 && p.kit.equipment === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0; this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + fling * 0.12 + shakeIt, -0.42 + busyHand * 0.3 + fling * 0.06, -0.42 - fling * 0.32 + this.up * 0.05); this.toss.rotation.set(0.12 - fling * 1.0, 0.2, 0.12, 'YXZ'); }
+    const kind = inHand(p); if (kind !== this.itemKind) { this.itemKind = kind; if (this.item) this.toss.remove(this.item); this.item = itemModel(kind); this.toss.add(this.item); if (this.itemKind === 'tknife') this.item.rotation.set(1.1, 0, 0); if (this.itemKind === 'mine') this.item.scale.setScalar(0.55); }
+    if (p.ready >= 0 && this.item) this.item.visible = true; this.up += ((p.ready >= 0 ? 1 : 0) - this.up) * k(p.ready >= 0 ? 15 : 22); this.away = Math.max(0, this.away - dt * 3.4); const busyHand = Math.max(this.up, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0); this.toss.visible = busyHand > 0.03;
+    // the throw in three beats: a short pull back, the whip forward, and the arm following through down and across. Anything with a pin gets it pulled first, with a flick of the wrist
+    if (this.toss.visible) { const shakeIt = p.ready > 1.4 && kind === 'frag' ? Math.sin(this.t * 60) * 0.002 * (p.ready - 1.2) : 0, a = this.away > 0 ? 1 - this.away : 0, back = this.away > 0 ? hump(0, 0.12, 0.2, 0.36, a) : 0, whip = this.away > 0 ? ramp(0.14, 0.52, a) : 0, after = this.away > 0 ? ramp(0.42, 1, a) : 0, pin = p.ready >= 0 && kind !== 'tknife' && kind !== 'glass' && kind !== 'mine' ? hump(0.06, 0.13, 0.2, 0.34, p.ready) : 0, sway = p.ready > 0.3 ? Math.sin(this.t * 2.1) * 0.004 : 0, lift = 1 - (1 - this.up) ** 2 + Math.sin(Math.min(1, this.up) * Math.PI) * 0.06;
+      this.toss.position.set((this.cam.aspect < 1 ? -0.05 : -0.17) + whip * 0.13 + after * 0.07 + shakeIt + sway, -0.42 + Math.max(lift, this.away > 0 ? 1 - (1 - this.away) ** 3 : 0) * 0.3 + back * 0.05 + whip * 0.05 - after * 0.2 + pin * 0.015, -0.42 + this.up * 0.05 + back * 0.09 - whip * 0.36 + after * 0.14);
+      this.toss.rotation.set(0.12 + back * 0.55 - whip * 1.15 - after * 0.35 + pin * 0.12, 0.2 - after * 0.25, 0.12 - whip * 0.3 + pin * 0.38, 'YXZ'); }
     this.slung += ((p.using > 0 || p.climb > 0 || p.roll > GX.knees.up || (p.reel && !p.reel.hook) || (p.slide > 0 && !has(p, 'evasion')) ? 1 : 0) - this.slung) * k(16); const low = Math.max(busyHand, this.slung, this.gear.update(p, dt, this.cam.aspect < 1) * 1.15, this.call.update(dt, this.cam.aspect < 1) * 1.25);
 
     // the knife comes across from the left while the gun drops away
     const kt = p.knife > 0 ? 1 - p.knife / KNIFE.time : 1, cut = hump(0, 0.16, 0.42, 0.85, kt), swipe = ramp(0.1, 0.4, kt); this.blade.visible = kt < 0.9 && !this.bare; this.held.visible = this.bare;
     // nothing but the knife: held up and across in the right hand, and a swing is a slash from there
-    if (this.bare) { const tall = this.cam.aspect < 1, s = hump(0, 0.2, 0.4, 0.95, kt), wind = hump(0, 0.08, 0.12, 0.22, kt), up = this.raise * 0.4; this.held.position.set((tall ? 0.1 : 0.2) + bx * 1.3 - this.sx * 0.4 - s * (tall ? 0.16 : 0.3) + wind * 0.05, (tall ? -0.185 : -0.17) + by * 1.3 + this.sy * 0.35 - up - this.run * 0.05 - this.dip * 0.03 + wind * 0.04 - s * 0.01, -0.43 - s * 0.12); this.held.rotation.set(-0.25 - this.run * 0.35 - this.sy * 0.7 - s * 0.55, 0.3 + this.sx + s * 0.35, 0.62 + this.sx * 1.2 + this.run * 0.2 + s * 0.75 - wind * 0.3, 'YXZ'); }
+    if (this.bare) { const tall = this.cam.aspect < 1, s = hump(0, 0.2, 0.4, 0.95, kt), wind = hump(0, 0.08, 0.12, 0.22, kt), up = this.raise * 0.4; this.held.position.set((tall ? 0.09 : 0.17) + bx * 1.3 - this.sx * 0.4 - s * (tall ? 0.16 : 0.3) + wind * 0.05, (tall ? -0.15 : -0.135) + by * 1.3 + this.sy * 0.35 - up - this.run * 0.05 - this.dip * 0.03 + wind * 0.04 - s * 0.01, -0.43 - s * 0.12); this.held.rotation.set(0.3 - this.run * 0.35 - this.sy * 0.7 - s * 0.55, 0.4 + this.sx + s * 0.35, 0.5 + this.sx * 1.2 + this.run * 0.2 + s * 0.75 - wind * 0.3, 'YXZ'); }
 if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + cut * 0.36 + Math.sin(swipe * Math.PI) * 0.04, -0.36 - Math.sin(swipe * Math.PI) * 0.2); this.blade.rotation.set(-0.62, 0.75 - swipe * 1.05, 0.3 - swipe * 0.55, 'YXZ'); }
 
     const tall = this.cam.aspect < 1 ? (H.tilt && !W ? 0.76 : 0.62) : 1, m = (x: number, y: number) => x + (y - x) * a, g = N.gun, rn = this.run * (1 - a), rin = W ? 0.42 : 1, tl = H.tilt ?? LEVEL, hip = (1 - a) * (1 - tip) * (1 - this.run * 0.6);
@@ -176,7 +179,7 @@ if (this.blade.visible) { this.blade.position.set(-0.34 + swipe * 0.44, -0.52 + 
       if (G) { g.position.x += q * G[0]; g.position.y += G[1]; g.position.z += G[2]; g.rotation.x += G[3]; g.rotation.y += q * G[4]; g.rotation.z += q * G[5]; }
     };
     stand(g, 1, this.kick, this.twist, G, 0, W ? up : 0); if (W) stand(W.gun, -1, this.kick2, this.twist2, W.rig.gun, this.stow, up);
-    if (this.lookW > 0.002) { const o = turnOf(H.reload, this.bare)(this.lookT), q = this.lookW, T = this.bare ? this.held : g; T.position.x += o[0] * q; T.position.y += o[1] * q; T.position.z += o[2] * q; T.rotation.x += o[3] * q; T.rotation.y += o[4] * q; T.rotation.z += o[5] * q; }
+    if (this.lookW > 0.002) { const o = turnOf(H.reload, this.bare)(this.lookT), q = this.lookW, T = this.bare ? this.held : g; T.position.x += o[0] * q; T.position.y += o[1] * q; T.position.z += o[2] * q; T.rotation.x += o[3] * q; T.rotation.y += o[4] * q; T.rotation.z += o[5] * q; this.spin.rotation.y = this.bare ? (o[6] ?? 0) : 0; } else this.spin.rotation.y = 0;
     // the gun is drawn as if through a normal lens, so a wide view doesn't stretch it
     // and a Liquid Lens brings the world closer without the gun growing
     if (!((p as { zoom?: number }).zoom! > 0)) this.wideFov = this.cam.fov; const s = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((HAND_FOV * (1 - a) + this.wideFov * a) * Math.PI) / 360); this.root.scale.set(s, s, 1);

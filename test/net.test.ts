@@ -58,7 +58,7 @@ describe('online', () => {
   it('attachments travel with a kit, small, and a guest can only claim what fits', () => {
     const g = withParts(withCamo(WEAPONS.m4, 'gold'), ['lens', 'silencer', 'feed']), k = kitOf([g, withParts(PISTOL, ['laser'])]), sent = JSON.parse(JSON.stringify(plain(k))); expect(sent.guns[0]).toHaveLength(3); expect(readKit(sent).guns[0]).toBe(g); expect(readKit(sent).guns[1].parts).toEqual(['laser']);
     expect(readKit({ guns: [['ripper', 'red', sent.guns[0][2]]] }).guns[0].parts).toEqual(['feed']); for (const n of [undefined, 'dot', ['dot', 'mag'], -4, 1e12, NaN, 255]) { const w = readKit({ guns: [['m4', 'red', n]] }).guns[0]; expect((w.parts ?? []).length).toBeLessThanOrEqual(3); expect(w.magazine).toBeLessThan(45); }
-    expect(NET.version).toBe(35);
+    expect(NET.version).toBe(36);
   });
   it('whoever you shoot down falls in the same moment as the marker, and stays down', () => {
     const g = pair(6, 0, 4), [e, foe] = g.ends; for (let t = 0; t < 90; t++) g.step(() => ({})); const news: string[] = [], was = e.c.receive.bind(e.c); let at = -1, t = 0; e.c.receive = (a) => { const n = was(a); for (const v of n) if (v.type === 'hit' || v.type === 'kill') { news.push(v.type); at = t; } return n; };
@@ -106,7 +106,7 @@ describe('playing with friends', () => {
   });
   it('a correction carries everything that moves you, so a new movement field cannot be forgotten', () => {
     const { p } = pair(0, 0).ends[0], q = structuredClone(p) as unknown as Record<string, any>, o = p as unknown as Record<string, any>, skip = new Set(['id', 'team', 'bot', 'name', 'kills', 'deaths', 'headshots', 'shotsFired', 'shotsHit', 'pinged', /* only the host aims a Third Arm */ 'armFoe', /* sent with every picture instead */ 'streak', 'bonus', 'top', 'steer']); let n = 1;
-    for (const k of Object.keys(o)) if (!skip.has(k)) { if (typeof o[k] === 'number' && !['slot', 'gear', 'power', 'ammo', 'shots', 'home', 'pull', 'owed', 'hooks', 'climb'].includes(k)) o[k] = n++ / 4; else if (typeof o[k] === 'boolean') o[k] = n++ % 2 > 0; } p.early.melee = 0.25;
+    for (const k of Object.keys(o)) if (!skip.has(k)) { if (typeof o[k] === 'number' && !['slot', 'gear', 'power', 'ammo', 'shots', 'home', 'pull', 'owed', 'hooks', 'climb', 'alt', 'altLeft'].includes(k)) o[k] = n++ / 4; else if (typeof o[k] === 'boolean') o[k] = n++ % 2 > 0; } p.early.melee = 0.25;
     getSnap(putSnap({ tick: 1, seq: 1, health: 1, blind: 0, slowed: 0, drag: 0, streak: 0, earned: 0, bonus: 0, clock: 1, phase: 1, scores: [0], poses: [], out: { mine: false, own: [0, 0], doubles: [], foams: [] }, moving: [], still: null, events: [] }, { id: 1, kit: 1, p }))!.fix!.put(q as never);
     for (const k of Object.keys(o)) if (!skip.has(k) && ['number', 'boolean'].includes(typeof o[k])) expect([k, q[k]]).toEqual([k, o[k]]); expect(q.early).toEqual(p.early);
   });
