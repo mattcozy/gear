@@ -277,3 +277,10 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 #padhint { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(.8rem, env(safe-area-inset-bottom)); z-index: 60; display: none; gap: 1rem; align-items: center; font: 600 1rem/1 'Saira Condensed', sans-serif; color: #e9e6dc; background: #0f1315d9; border: 1px solid #e9e6dc3d; border-radius: 4px; padding: .45rem .7rem; pointer-events: none; }
 #padhint.on { display: flex; } #padhint span { display: flex; gap: .4rem; align-items: center; } #padhint b { display: grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: .85rem; background: #2a3034; padding: 0 .3rem; }
 #padhint .kA { background: #3f9a4a; } #padhint .kB { background: #b8433a; } #padhint .kLB, #padhint .kRB { border-radius: 6px; }
+/* parties: the panel on the Play tab and finding a friend */
+.partybox { display: grid; gap: .5rem; } .partybox .members { display: grid; gap: .3rem; }
+#ui .member { display: grid; grid-template-columns: 1.4rem 1fr; grid-template-rows: auto auto; column-gap: .4rem; text-align: left; padding: .45rem .6rem; background: var(--lift); border: 1px solid transparent; border-radius: 4px; color: inherit; }
+#ui .member:disabled { opacity: 1; cursor: default; } #ui .member .crown { grid-row: span 2; align-self: center; color: #d9a22a; font-style: normal; } #ui .member b { font-weight: 600; } #ui .member small { grid-column: 2; color: var(--soft); } #ui .member.away { opacity: .6; }
+#ui .partybox .pals { display: flex; gap: .5rem; flex-wrap: wrap; }
+#ui .search-row { display: flex; gap: .5rem; } #ui .search-row input { flex: 1; min-width: 0; }
+#ui .found { display: grid; gap: .3rem; margin-top: .4rem; } #ui .found-one { display: flex; justify-content: space-between; align-items: center; gap: .6rem; text-align: left; } #ui .found-one small { color: var(--soft); }

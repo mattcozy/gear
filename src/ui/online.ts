@@ -1,5 +1,6 @@
 // Playing with friends: the code and link, the join sheet, and who is here. All of it talks to `room` in src/net/room.ts.
 import { h } from './dom';
+import { invitations, partyChanged } from './friends';
 import type { SheetLook } from './parts';
 import * as game from '../client/game';
 import { CODE, PEOPLE, Room, room, type Want } from '../net/room';
@@ -105,5 +106,12 @@ export function setup(a: App) {
   };
   room.onStart = (b) => { app.stopLeaving(); game.end(); app.loading(b.map, () => { if (room.client !== b.client) return; app.begun(b.ticket); game.beginOnline(b); room.ready(); }); };
   room.onOver = () => game.finish();
+  // parties: the panel stays current, invites are asked when nothing else is in the way, and the leader is followed
+  room.onParty = () => { partyChanged(() => app.redraw()); invitations(() => (app.screen() === 'menu' || app.screen() === 'lobby') && !document.querySelector('.modal')); };
+  room.onFollow = (code, pub) => {
+    if (!code) { if (room.status !== 'off' && room.status !== 'playing') { room.leave(); if (app.screen() === 'lobby') app.menu('Your party leader went back to the menu.'); } return; }
+    if (room.code === code && room.status !== 'off') return; if (app.screen() === 'match' || app.screen() === 'loading') return;
+    if (pub) { app.go('lobby'); room.find('any', card(), 0, code); } else room.join(code, card());
+  };
   room.onEnd = (gone) => { app.stopLeaving(); app.bank(); game.end(); if (gone && room.status === 'off') { mine = false; app.menu(room.note); } else app.home(); };
 }

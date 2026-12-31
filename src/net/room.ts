@@ -16,7 +16,11 @@ import { about, oops } from './oops';
 import { arrange, plain, readKit, readName, sane, sideFor, type Facts, type Guest, type Seat } from './people';
 
 export type Status = 'off' | 'opening' | 'joining' | 'lobby' | 'starting' | 'playing';
-export interface Me { name: string; op: string; kit: Kit; /** prestige × 100 + level */ rank?: number }
+export interface Me { name: string; op: string; kit: Kit; /** prestige × 100 + level */ rank?: number; /** their party, so a host puts friends on one team */ pal?: string }
+/** a party as the desk tells it: who leads, who you are, and everyone in it */
+export interface PartyNow { id: string; lead: number; me: number; members: { id: number; name: string; on: number; playing: boolean; room: boolean; away: boolean }[] }
+export interface PartyInvite { from: number; name: string; size: number; until: number }
+export interface Found { id: number; name: string; on: number; playing: boolean; party: boolean }
 export interface Began { map: string; rules: Rules; seats: Seat[]; client: NetClient; /** names this match and your place in it */ ticket: string }
 /** a line to one other device. `fast` may lose things, `sure` may not */
 interface Pipe { kind: 'direct' | 'desk'; fast(a: Uint8Array): void; sure(m: object): void; close(): void; /** when something last came in on it */ heard: number }
@@ -72,14 +76,40 @@ export class Room {
   /** say hello to the desk, so the live count works. Safe to call again */
   connect(asked = false) {
     if (this.ws || (!asked && this.tries >= 99) || !/^https?:$/.test(location.protocol)) return; let ws: WebSocket, opened = false; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/online?on=' + deviceHere()); } catch { return; } this.ws = ws; ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { opened = this.met = true; if (this.pub && this.status !== 'off' && !this.finding) { if (this.hosting) this.tell({ t: 'host', key: this.key, code: this.code, pub: this.news() }); else this.tell({ t: 'back', code: this.code, ...this.who() }); } else if (this.hosting && !this.pub) this.tell({ t: 'host', key: this.key, code: this.code }); if (this.playing) this.tell({ t: 'play', on: true }); for (const q of this.queue.splice(0)) ws.send(q); };
+    ws.onopen = () => { opened = this.met = true; if (this.named) this.tell(this.hi()); if (this.pub && this.status !== 'off' && !this.finding) { if (this.hosting) this.tell({ t: 'host', key: this.key, code: this.code, pub: this.news() }); else this.tell({ t: 'back', code: this.code, ...this.who() }); } else if (this.hosting && !this.pub) this.tell({ t: 'host', key: this.key, code: this.code }); if (this.playing) this.tell({ t: 'play', on: true }); for (const q of this.queue.splice(0)) ws.send(q); };
     ws.onmessage = (e) => { this.tries = 0; if (typeof e.data === 'string') this.desk(JSON.parse(e.data)); else this.parcel(new Uint8Array(e.data)); };
     ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4503 || (!opened && !this.met)) this.tries = 99; this.ws = null; this.count = null; this.queue.length = 0; if (this.pub && e.code === 4503) this.ending = true; if (this.pub && this.finding) return this.fail(e.code === 4503 ? 'closed' : 'off'); if (this.trying && e.code !== 4503) { setTimeout(() => { if (this.ws) return; if (!this.trying) { if (this.returning && this.status === 'joining') this.fail('left'); return; } this.connect(true); this.tell({ t: 'join', code: this.code }); }, 3000); return this.onChange(); } if (this.status === 'opening' || (this.status === 'joining' && !this.peers.get(0)?.pipe)) this.fail('off'); else for (const p of [...this.peers.values()]) { p.desk = null; if (!this.hosting && !p.direct) this.lost(); } this.onChange();
       // never call back a desk that is off or full for today. Otherwise come back slowly, and give up after a few tries: every knock costs a little of the free allowance. Someone with a lobby open keeps knocking once a minute, or their code would be dead while it is still on their screen
       if (this.tries++ < 6 || (this.status !== 'off' && this.tries < 90)) setTimeout(() => { if (!document.hidden || this.hosting) this.connect(); }, Math.min(60000, 750 * 2 ** this.tries)); };
   }
+  /* ---------- parties: the desk keeps them, this side shows them and follows the leader ---------- */
+  party: PartyNow | null = null; invites: PartyInvite[] = []; found: Found[] = []; /** what happened last, in words: 'Kim declined', 'That invite ran out' */ partyNote = ''; private named = ''; private goto = '';
+  /** told when anything about the party changes */ onParty: () => void = () => {};
+  /** the leader went somewhere: follow them. An empty code means back to the menu */ onFollow: (code: string, pub: boolean) => void = () => {};
+  private hi() { let id = ''; try { id = sessionStorage.getItem('gear.party') ?? ''; } catch { /* private window */ } return { t: 'me', name: this.named, key: this.key, party: id }; }
+  /** the name you play under, so friends can find you. Safe to call again */
+  hello(name: string) { const n = name.trim().slice(0, 16); if (n === this.named && this.ws) return; this.named = n; this.connect(); if (n) this.tell(this.hi()); }
+  lookFor(q: string) { this.tell({ t: 'look', q: q.slice(0, 16) }); }
+  invite(id: number) { this.tell({ t: 'invite', to: id }); }
+  answer(from: number, yes: boolean) { this.invites = this.invites.filter((i) => i.from !== from); this.tell({ t: 'answer', from, yes }); this.onParty(); }
+  leaveParty() { this.tell({ t: 'pleave' }); }
+  removeFromParty(id: number) { this.tell({ t: 'pkick', to: id }); }
+  makeLeader(id: number) { this.tell({ t: 'plead', to: id }); }
+  /** in a party, and not the one who leads it: matches are started for you */
+  get following() { return !!this.party && this.party.lead !== this.party.me && this.party.members.filter((m) => !m.away).length > 1; }
+  private partyHear(m: any): boolean {
+    const say = (t: string) => { this.partyNote = t; this.onParty(); };
+    if (m.t === 'party') { this.party = m.party ?? null; try { if (this.party) sessionStorage.setItem('gear.party', this.party.id); else sessionStorage.removeItem('gear.party'); } catch { /* private window */ } if (m.why === 'removed') this.partyNote = 'You were removed from the party.'; this.onParty(); }
+    else if (m.t === 'found') { this.found = Array.isArray(m.list) ? m.list.slice(0, 8) : []; this.onParty(); }
+    else if (m.t === 'invite') { const until = Date.now() + (Number(m.life) || 45000); this.invites = [...this.invites.filter((i) => i.from !== m.from), { from: Number(m.from), name: readName(m.name), size: Number(m.size) || 1, until }]; setTimeout(() => { const n = this.invites.length; this.invites = this.invites.filter((i) => i.until > Date.now()); if (this.invites.length !== n) this.onParty(); }, until - Date.now() + 100); this.onParty(); }
+    else if (m.t === 'invited') say(`Invite sent to ${readName(m.name)}.`);
+    else if (m.t === 'pno') say(({ declined: `${readName(m.name)} said no.`, playing: `${readName(m.name)} is in a match right now.`, full: 'That party is full.', expired: 'That invite ran out.', gone: 'They aren\u2019t online any more.', lead: 'Only the party leader can do that.', already: 'They\u2019re already in your party.', often: 'Too many invites at once. Wait a moment.', name: 'Pick a name first.' } as Record<string, string>)[String(m.why)] ?? 'That didn\u2019t work.');
+    else if (m.t === 'follow') this.onFollow(String(m.code ?? ''), !!m.pub);
+    else return false; return true;
+  }
   private tell(m: object) { const s = JSON.stringify(m); if (this.ws?.readyState === 1) this.ws.send(s); else this.queue.push(s); }
   private desk(m: any) {
+    if (this.partyHear(m)) return;
     if (m.t === 'count') { this.count = { online: m.online, playing: m.playing, pub: m.pub }; this.onChange(); }
     else if (m.t === 'room') { this.code = m.code; if (this.status === 'opening') this.status = 'lobby'; this.refresh(); }
     else if (m.t === 'open') { this.code = m.code; this.finding = false; this.hosting = true; this.hostTeam = 0; this.nextSeat = 1; { const mode = this.want === 'any' ? (MODES.includes(m.mode) ? m.mode : 'tdm') : this.want; this.setup = this.rules_(this.pick(1, mode)[0], mode); } this.status = 'lobby'; if (Room.first > 0) { this.between(true); this.refresh(); } else this.go(); }
@@ -132,7 +162,7 @@ export class Room {
     const n = m.n_; if (typeof n !== 'number') return [m]; if (!p.owe) { p.owe = true; setTimeout(() => { p.owe = false; p.pipe?.sure({ t: 'ack', n: p.got }); }, 150); } if (n <= p.got) return []; if (['hello', 'bye', 'leave', 'no', 'hand'].includes(m.t)) { p.got = n; for (const k of p.early.keys()) if (k <= n) p.early.delete(k); return [m]; }
     if (p.early.size < 200) p.early.set(n, m); const out: any[] = []; for (let e; (e = p.early.get(p.got + 1)); ) { p.early.delete(++p.got); out.push(e); } return out;
   }
-  private card() { const m = this.me!; return { name: m.name, op: m.op, kit: plain(m.kit), rank: m.rank }; }
+  private card() { const m = this.me!; return { name: m.name, op: m.op, kit: plain(m.kit), rank: m.rank, pal: this.party?.id }; }
 
   /* ---------- what they say to each other ---------- */
   private packet(p: Peer, a: Uint8Array) { p.heard = performance.now(); if (this.hosting) { if (p.body >= 0) this.engine?.receive(p.body, a); } else this.take(a); }
@@ -158,13 +188,13 @@ export class Room {
       // the same person on a new line: the old one is dead
       for (const q of [...this.peers.values()]) if (q !== p && q.key === p.key && q.key) { p.team = q.team; p.seat = q.seat; this.drop(q, true); }
       if (this.pub && !this.suits(p, readWant(m.want), p.seat >= 0 || !!m.ticket || this.held.has(mark(p.key)))) { this.post(p, { t: 'no', why: 'full' }); return void setTimeout(() => this.drop(p), 500); }
-      if (p.seat < 0) { if ([...this.peers.values()].filter((q) => q.seat >= 0).length >= PEOPLE - 1) { this.post(p, { t: 'no', why: 'full' }); return void setTimeout(() => this.drop(p), 500); } p.seat = this.nextSeat++; p.team = sideFor([this.hostTeam, ...[...this.peers.values()].filter((q) => q !== p && q.seat >= 0).map((q) => q.team)]); }
+      if (p.seat < 0) { if ([...this.peers.values()].filter((q) => q.seat >= 0).length >= PEOPLE - 1) { this.post(p, { t: 'no', why: 'full' }); return void setTimeout(() => this.drop(p), 500); } p.seat = this.nextSeat++; const others = [...this.peers.values()].filter((q) => q !== p && q.seat >= 0), teams = [this.hostTeam, ...others.map((q) => q.team)], mate = p.me.pal ? (this.party?.id === p.me.pal ? this.hostTeam : others.find((q) => q.me.pal === p.me.pal)?.team) : undefined; /* with their party, while that side has room */ p.team = mate !== undefined && teams.filter((t) => t === mate).length < PEOPLE / 2 ? mate : sideFor(teams); }
       if (this.pub && m.ticket && this.held.has(mark(p.key))) this.tickets.set(p.key, String(m.ticket).slice(0, 40));
       this.refresh(); if (this.engine && !this.engine.over) this.dropIn(p); else if (this.pub && m.ticket) this.post(p, { t: 'lobby' }); if (this.pub) this.tally();
     } else if (p.seat < 0) return; else if (m.t === 'me') { this.card_(p, m); if (p.body >= 0) this.engine?.kitNext(p.body, p.me.kit); this.refresh(); }
     else if (m.t === 'side') { p.team = m.team === 1 ? 1 : 0; this.refresh(); } else if (m.t === 'ready' && (p.body < 0 || !this.engine)) this.post(p, { t: 'lobby' }); else if (m.t === 'ready') { p.ready = true; this.mapReady.add(p.id); this.engine?.plug(p.body, (a) => p.pipe?.fast(a), () => (p.pipe?.kind === 'desk' ? NET.slow : NET.every)); this.refresh(); } else if (m.t === 'leave') { this.held.delete(mark(p.key)); /* they hung up themselves. Hanging up on them too would cut off the line they may already be coming back on */ p.desk = null; this.drop(p); } else if (m.t === 'skip') { if (this.vote && m.map === this.vote.map) { this.skips.add('p' + p.id); this.tally(); } }
   }
-  private card_(p: Peer, m: any) { p.me = { name: this.only(this.pub ? decent(readName(m.name)) : readName(m.name), p), op: String(m.op ?? '').slice(0, 20), kit: readKit(m.kit), rank: readRank(m.rank) }; if (this.pub) this.claim(p.me.name); }
+  private card_(p: Peer, m: any) { p.me = { name: this.only(this.pub ? decent(readName(m.name)) : readName(m.name), p), op: String(m.op ?? '').slice(0, 20), kit: readKit(m.kit), rank: readRank(m.rank), pal: typeof m.pal === 'string' ? m.pal.slice(0, 12) : undefined }; if (this.pub) this.claim(p.me.name); }
   private all(m: { t: string } & Record<string, unknown>) { for (const p of this.peers.values()) if (p.seat >= 0) this.post(p, m); }
 
   /* ---------- hosting ---------- */
@@ -177,7 +207,7 @@ export class Room {
   }
   /** the host starts the match for everyone in the lobby */
   go() {
-    if (!this.hosting || !this.setup || !this.me) return; this.stopEngine(); if (this.pub) this.deal(); const S = this.setup; this.last = S.map; this.shown = 99; clearTimeout(this.filling); const rules = rulesFor(S), here = [...this.peers.values()].filter((p) => p.seat >= 0 && p.pipe).sort((a, b) => a.seat - b.seat), people = [{ me: this.me, team: this.hostTeam }, ...here]; this.held.clear(); this.tickets.clear(); this.mapReady.clear();
+    if (!this.hosting || !this.setup || !this.me) return; this.stopEngine(); if (this.pub) this.deal(); const S = this.setup; this.last = S.map; this.shown = 99; clearTimeout(this.filling); const rules = rulesFor(S), here = [...this.peers.values()].filter((p) => p.seat >= 0 && p.pipe).sort((a, b) => a.seat - b.seat), people = [{ me: { ...this.me, pal: this.party?.id }, team: this.hostTeam }, ...here]; this.held.clear(); this.tickets.clear(); this.mapReady.clear();
     const E = (this.engine = new Engine(S.map, rules, this.pub ? this.line_(people) : arrange(people.map((p) => ({ name: p.me.name, team: p.team })), S).map((a, i) => ({ ...a, op: people[i]?.me.op ?? '', kit: people[i]?.me.kit ?? null })), S.skill));
     this.wire(E);
     here.forEach((p, i) => { p.body = i + 1; p.ready = false; this.held.set(mark(p.key), i + 1); this.ticket(p.key, true); }); const seats = E.seats(); for (const p of here) this.post(p, { t: 'start', map: S.map, rules: wireRules(rules), seats, body: p.body, ticket: this.ticket(p.key) }); this.start(S.map, rules, seats, 0, this.ticket(this.key, true)); if (this.pub) this.tell({ t: 'state', ...this.news() });
@@ -191,7 +221,7 @@ export class Room {
   /** everybody in it, with computer players shared out so the sides are about as good as each other */
   private line_(people: { me: Me; team: number }[]): Place[] {
     this.recruit(false); const ffa = solo(this.setup!.mode), n = [0, 1].map((t) => people.filter((p) => p.team === t).length) as [number, number], open = n.map((v) => Math.max(0, PEOPLE / 2 - v)) as [number, number], sides = ffa ? [] : split(this.crew, open, n); let k = people.length;
-    return [...people.map((p, i) => ({ name: p.me.name, team: ffa ? i : p.team, bot: false, op: p.me.op, kit: p.me.kit })), ...(ffa ? shuffled(this.crew).map((mind) => ({ mind, team: k++ })) : sides.flatMap((l, team) => l.map((mind) => ({ mind, team })))).map(({ mind, team }) => ({ name: mind.name, team, bot: true, op: looksOf(mind), kit: mind.kit, mind }))];
+    return [...people.map((p, i) => ({ name: p.me.name, team: ffa ? i : p.team, bot: false, op: p.me.op, kit: p.me.kit, pal: p.me.pal })), ...(ffa ? shuffled(this.crew).map((mind) => ({ mind, team: k++ })) : sides.flatMap((l, team) => l.map((mind) => ({ mind, team })))).map(({ mind, team }) => ({ name: mind.name, team, bot: true, op: looksOf(mind), kit: mind.kit, mind }))];
   }
   /** somebody real has this name now */
   private claim(name: string) { const k = name.toLowerCase(); this.called.add(k); const i = this.crew.findIndex((m) => m.name.toLowerCase() === k); const next = () => { const n = callsign(this.called); this.called.add(n.toLowerCase()); return n; }; if (i >= 0) this.crew[i] = { ...this.crew[i], name: next() }; this.engine?.rename(name, next); }
@@ -202,7 +232,7 @@ export class Room {
   }
   /** someone arrives while a match is running */
   private dropIn(p: Peer) {
-    const E = this.engine!, was = this.held.get(mark(p.key)), taken = [...this.peers.values()].some((q) => q !== p && q.body === was); if (was !== undefined && !taken && E.match.get(was)?.bot) { p.body = was; E.back(was, p.me.kit, this.pub ? p.me : undefined); } else { this.ticket(p.key, true); p.body = E.seat({ name: p.me.name, team: p.team, bot: false, op: p.me.op, kit: p.me.kit }, [...this.held.values()]); }
+    const E = this.engine!, was = this.held.get(mark(p.key)), taken = [...this.peers.values()].some((q) => q !== p && q.body === was); if (was !== undefined && !taken && E.match.get(was)?.bot) { p.body = was; E.back(was, p.me.kit, this.pub ? p.me : undefined); } else { this.ticket(p.key, true); p.body = E.seat({ name: p.me.name, team: p.team, bot: false, op: p.me.op, kit: p.me.kit, pal: p.me.pal }, [...this.held.values()]); }
     if (p.body < 0) return; for (const [k, b] of this.held) if (b === p.body && k !== mark(p.key)) this.held.delete(k); this.held.set(mark(p.key), p.body); p.ready = false; if (this.pub && !solo(E.rules.mode)) p.team = E.match.get(p.body)!.team; E.onSeats(); this.post(p, { t: 'start', map: E.map, rules: wireRules(E.rules), seats: E.seats(), body: p.body, ticket: this.ticket(p.key) }); this.post(p, { t: 'facts', all: E.facts(), sheet: E.sheet(p.body) });
   }
   private ticket(key: string, fresh = false) { if (fresh || !this.tickets.has(key)) this.tickets.set(key, crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)); return this.tickets.get(key)!; }
@@ -254,8 +284,9 @@ export class Room {
   /** A public match: straight into one that is running, or one of your own that others drop into */
   /** `wait`: milliseconds the search takes before it is sent. The place is not taken until then */
   private queueing: ReturnType<typeof setTimeout> | undefined;
-  find(want: Want, me: Me, wait = 0) { this.leave(); this.pub = true; this.want = want; this.setup = null; this.crew = []; this.others = []; this.called = new Set([me.name.toLowerCase()]); this.me = { ...me, name: decent(me.name) }; this.tried = []; if (wait <= 0) return this.look(); this.finding = true; this.status = 'joining'; this.connect(true); if (!this.ws) return this.fail('off'); this.onChange(); this.queueing = setTimeout(() => { if (this.pub && this.finding) this.look(); }, wait); }
-  private look(failed = false) { this.finding = true; this.outside = false; this.status = 'joining'; this.hosting = false; this.note = ''; this.connect(true); if (!this.ws) return this.fail('off'); this.tell({ t: 'find', ...this.who(), not: this.tried, failed }); this.beat(); this.onChange(); }
+  /** `to`: the room your party leader found, and no other */
+  find(want: Want, me: Me, wait = 0, to = '') { this.leave(); this.goto = to; this.pub = true; this.want = want; this.setup = null; this.crew = []; this.others = []; this.called = new Set([me.name.toLowerCase()]); this.me = { ...me, name: decent(me.name) }; this.tried = []; if (wait <= 0) return this.look(); this.finding = true; this.status = 'joining'; this.connect(true); if (!this.ws) return this.fail('off'); this.onChange(); this.queueing = setTimeout(() => { if (this.pub && this.finding) this.look(); }, wait); }
+  private look(failed = false) { this.finding = true; this.outside = false; this.status = 'joining'; this.hosting = false; this.note = ''; this.connect(true); if (!this.ws) return this.fail('off'); this.tell({ t: 'find', ...this.who(), not: this.tried, failed, ...(this.goto && !failed ? { to: this.goto } : {}) }); this.beat(); this.onChange(); }
   private who() { return { v: NET.version, mode: this.want, key: this.key, fit: fit() }; }
   /** that room was no good: the next one, without the player doing anything */
   private onward() { const was = this.status, C = this.code; if (C) this.tried.push(C); this.close(); this.stopEngine(); this.stopClient(); this.moving = false; this.saved = null; this.code = ''; this.list = []; this.look(true); if (was === 'playing' || was === 'starting') this.onEnd(true); }

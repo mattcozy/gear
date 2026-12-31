@@ -39,6 +39,7 @@ import { dailyMatch, progress } from '../client/progress';
 import { dailyChip, greet } from './daily';
 import type { Challenge } from '../sim/daily';
 import { paintName } from '../client/tint';
+import { invitations, partyPanel } from './friends';
 
 type Tab = 'play' | 'loadouts' | 'streaks' | 'operator' | 'cases' | 'stats';
 type Screen = 'title' | 'menu' | 'lobby' | 'match' | 'paused' | 'loading' | 'rank' | 'results';
@@ -118,13 +119,16 @@ const extras = () => h('div', { class: 'extras' }, h('button', { class: unread()
 /** the same private match again */
 const playNow = () => { lobby = new Lobby(profile.name); lobby.arrange(S); last = null; startMatch(); };
 /** two ways to play, called the same thing everywhere */
-const openPublic = () => online.goPublic(), openPrivate = () => { last = null; openLobby(); };
+/** in a party someone else leads: they start the matches */
+const led = () => { const P = room.party, L = P?.members.find((m) => m.id === P.lead); ask('Your party leader starts matches', `${L?.name ?? 'The leader'} picks the match, and you go in together. Leave the party to play on your own.`, 'Leave party', 'OK', () => room.leaveParty()); };
+/** the leader opening a private match opens it to their party straight away */
+const openPublic = () => (room.following ? led() : online.goPublic()), openPrivate = () => { if (room.following) return led(); last = null; openLobby(); if (room.party && room.party.members.filter((m) => !m.away).length > 1 && room.status === 'off') online.host(S); };
 const playFoot = () => [h('button', { class: 'plain', 'data-k': 'private', onclick: tap(openPrivate) }, 'Private match'), main('Public match', openPublic)];
 const join = (code: string) => { last = null; room.join(code, online.card()); };
 function playTab() {
   back = () => go('title');
   const way = (k: string, label: string, note: string, f: () => void, first = false) => h('button', { class: 'way ' + k, 'data-k': k, 'data-first': first, onclick: tap(f) }, h('b', {}, label), h('span', {}, note));
-  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate))], right: [dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
+  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate))], right: [partyPanel(() => { if (screen === 'menu' && tab === 'play' && !topSheet()) draw(); }), dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
 }
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '0%'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
@@ -242,6 +246,7 @@ function titleScreen() {
 let drawn = '', side = '';
 const SCROLLS = '.left, .right, .pane, .pane-pick';
 function draw() {
+  room.hello(profile.name); if ((screen === 'menu' || screen === 'lobby') && !topSheet()) setTimeout(() => invitations(() => (screen === 'menu' || screen === 'lobby') && !topSheet()), 0);
   const now = screen + tab, part = screen === 'menu' && tab === 'loadouts' ? [at.slot, at.paint, at.kind, at.place].join() : '', fresh = now !== drawn, turned = !fresh && part !== side, places = fresh || turned ? [] : [...root.querySelectorAll('.frame :is(' + SCROLLS + ')')].map((e) => e.scrollTop); drawn = now; side = part;
   const was = landing(focused()); for (const n of [...root.children]) if (!n.classList.contains('modal')) n.remove(); listEl = null; root.className = 'on ' + screen + (root.classList.contains('lit') ? ' lit' : '') + (fresh ? ' fresh-in' : turned ? ' fresh-side' : '');
   const page = screen === 'title' ? titleScreen() : screen === 'rank' ? rankPage() : screen === 'results' ? resultsScreen() : screen === 'lobby' ? lobbyScreen() : screen === 'paused' ? pauseScreen() : screen === 'menu' ? { play: playTab, loadouts: loadoutTab, streaks: streakTab, operator: operatorTab, cases: casesPage, stats: statsTab }[tab]() : null;

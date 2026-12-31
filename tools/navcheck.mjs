@@ -19,7 +19,7 @@ for (const size of sizes) {
     if (t === 'operator' && (await click('melee'))) { await check('melee sheet'); await close(); } }
   const sheets = await p.evaluate(() => [...document.querySelectorAll('header button, nav ~ * button')].map((e) => e.getAttribute('data-k')).filter(Boolean));
   for (const k of ['cog', 'me', 'private', 'party']) { if (!sheets.includes(k) && !(await p.evaluate((k) => !!document.querySelector(`[data-k="${k}"]`), k))) continue; await click(k); await check('sheet ' + k);
-    if (k === 'settings') for (const pg of ['Sound', 'Graphics', 'Button list', 'Button guide', 'Controls']) { const ok = await p.evaluate((t) => { const e = [...document.querySelectorAll('.modal [role=tab], .modal .tabs button')].find((x) => x.textContent.trim() === t); e?.click(); return !!e; }, pg); if (ok) await check('settings ' + pg); }
+    if (k === 'cog') { await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((e) => /settings/i.test(e.textContent))?.click()); for (const pg of ['aim', 'sound', 'graphics', 'buttons']) if (await click('tab ' + pg)) await check('settings ' + pg); }
     await close(); await p.waitForTimeout(300); }
   await p.close();
 }

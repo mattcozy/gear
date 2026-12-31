@@ -4,6 +4,7 @@ import type { Mode } from '../sim/lobby';
 import { DEVICES, readDevice } from '../net/device';
 import { Log, owner } from './log';
 import { Public, readMode, readWhere, type Pub, type Where } from './public';
+import { Parties } from './party';
 export interface Socket { send(d: string | ArrayBuffer | Uint8Array): void; close(code?: number, why?: string): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }
 export interface State { acceptWebSocket(s: Socket): void; getWebSockets(): Socket[]; storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> }; blockConcurrencyWhile(f: () => Promise<void>): void }
 export interface DeskEnv { DESK?: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }; ONLINE?: string; /** a lower daily limit than DAILY.all. It can never raise it */ DAILY?: string;
@@ -15,13 +16,13 @@ export const DAILY = { /** requests a day, of the account's 100,000 */ all: 2000
 export const CLOSED = 4503;
 export const FRIENDS = 7, /** seconds a match may go on after the desk has closed for the day */ CREDIT = 660; const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', today = () => Math.floor(Date.now() / 864e5);
 export interface Who { id: number; /** room they are in, and whether it is theirs */ room: string; host: boolean; /** lets a host who dropped off claim the same room */ key: string; playing: boolean; /** their match goes through here */ relay: boolean;
-  /** in a public room, and the room itself if it is theirs */ /** a public host: when it was last asked if it is there, and when it last said so */ asked?: number; well?: number; open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: Mode; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number; /** the kind of device they are on */ on?: number }
+  /** in a public room, and the room itself if it is theirs */ /** a public host: when it was last asked if it is there, and when it last said so */ asked?: number; well?: number; open?: boolean; pub?: Pub; /** their address, scrambled, and roughly where that is */ from?: string; where?: Where; /** how good a host they would make, 0 to 9 */ fit?: number; v?: number; mode?: Mode; /** their host's key */ boss?: string; /** when they last could not hear their host */ lost?: number; /** when they were last sent to a host */ sat?: number; /** what the relay sent them is counted up to here */ since?: number; /** the kind of device they are on */ on?: number; /** the name they play under, for parties, and the key that gets their party place back after a refresh */ name?: string; pkey?: string }
 
 export class Desk {
-  readonly who = new Map<Socket, Who>(); private readonly pub: Public; private readonly log: Log; private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
+  readonly who = new Map<Socket, Who>(); private readonly pub: Public; readonly party: Parties; private readonly log: Log; private day = today(); private used = 0; private relayed = 0; private saved = 0; private told = 0; private soon = false; private pace = new Map<Socket, { t: number; n: number }>();
   private readonly most: number; private readonly mostRelay: number;
   constructor(readonly state: State, env: DeskEnv = {}) {
-    this.pub = new Public(this, env); this.log = new Log(state.storage); this.most = Math.min(DAILY.all, Math.max(1, Number(env.DAILY) || DAILY.all)); this.mostRelay = this.most * DAILY.relay / DAILY.all;
+    this.pub = new Public(this, env); this.party = new Parties(this); this.log = new Log(state.storage); this.most = Math.min(DAILY.all, Math.max(1, Number(env.DAILY) || DAILY.all)); this.mostRelay = this.most * DAILY.relay / DAILY.all;
     // after a nap the sockets are still here, and each remembers who it is
     for (const s of state.getWebSockets()) { const w = s.deserializeAttachment() as Who | null; if (w) this.who.set(s, w); }
     state.blockConcurrencyWhile(async () => { const u = await state.storage.get<{ day: number; used: number; relayed: number }>('use'); if (u?.day === this.day) { this.saved = u.used; this.used = u.used + 1; this.relayed = u.relayed; } this.pub.load(await state.storage.get('relayed')); });
@@ -56,6 +57,7 @@ export class Desk {
   webSocketMessage(s: Socket, raw: string | ArrayBuffer) {
     const w = this.who.get(s); if (!w) return; const now = Date.now(), p = this.pace.get(s); if (!p || now - p.t > 5000) this.pace.set(s, { t: now, n: 1 }); else if (++p.n > 150) { s.close(1008, 'too fast'); return this.webSocketClose(s); }
     this.spend(1 / DAILY.ratio, typeof raw !== 'string'); if (this.full) return; if (typeof raw !== 'string') return this.carry(s, w, new Uint8Array(raw)); if (raw.length > 16000) return; let m: any; try { m = JSON.parse(raw); } catch { return; }
+    if (this.party.hear(s, w, m)) return;
     if (m?.t === 'host') {
       const key = String(m.key ?? '').slice(0, 40), had = String(m.code ?? ''), owner = this.hostOf(had); if (key.length < 8) return; let code = '';
       // a public host who was replaced while away comes back as a guest. So does anyone who only claims to be the host
@@ -63,15 +65,15 @@ export class Desk {
       if (m.pub) { if (!/^[A-Z]{4}$/.test(had) || this.pub.state !== 1) return this.say(s, { t: 'shut', why: 'closed' }); if (owner && owner !== s) this.keep(owner, { ...mine!, room: '', host: false, open: false, pub: undefined }); const p = m.pub, v = Number(p.v) || 0, mode = readMode(p.mode); this.keep(s, { ...w, room: had, host: true, key, open: true, v, mode, fit: Math.max(0, Math.min(9, Number(p.fit) || 0)), since: mine?.since ?? Date.now(), pub: { v, mode, map: '', live: false, ends: 0, bad: 0 } }); this.pub.news(s, this.who.get(s)!, p); return this.say(s, { t: 'room', code: had }); }
       // the same host coming back gets the same code, so a link that was sent stays good
       if (/^[A-Z]{4}$/.test(had) && (!owner || this.who.get(owner)!.key === key)) { code = had; if (owner && owner !== s) { const o = this.who.get(owner)!; this.keep(owner, { ...o, room: '', host: false }); } } else code = this.fresh();
-      this.keep(s, { ...w, room: code, host: true, key }); this.say(s, { t: 'room', code });
+      this.keep(s, { ...w, room: code, host: true, key }); this.say(s, { t: 'room', code }); this.party.pull(s);
     } else if (m?.t === 'join') {
       const code = String(m.code ?? '').toUpperCase(), h = this.hostOf(code); /* asked to come back just as they were made the host */ if (w.pub) return; if (!h || h === s) return this.say(s, { t: 'no', why: 'gone' }); if (this.who.get(h)!.pub) return this.pub.state === 1 ? void this.pub.seat(s, { ...w, key: String(m.key ?? w.key).slice(0, 40), v: Number(m.v) || w.v, mode: this.who.get(h)!.pub!.mode, fit: Math.max(0, Math.min(9, Number(m.fit) || w.fit || 0)) }, h) : this.say(s, { t: 'no', why: 'closed' }); if (this.guests(code).filter(([g]) => g !== s).length >= FRIENDS) return this.say(s, { t: 'no', why: 'full' });
-      this.keep(s, { ...w, room: code, host: false, relay: false }); this.say(s, { t: 'door' }); this.say(h, { t: 'knock', from: w.id });
+      this.keep(s, { ...w, room: code, host: false, relay: false }); this.say(s, { t: 'door' }); this.say(h, { t: 'knock', from: w.id }); this.party.pull(s);
     } else if (m?.t === 'sig') { const to = w.host ? this.find(m.to) : this.hostOf(w.room), t = to && this.who.get(to); if (to && t && w.room && t.room === w.room) this.say(to, { t: 'sig', from: w.id, d: m.d });
     } else if (m?.t === 'relay') { if (w.host || !w.room || (w.open && !this.pub.viaDesk)) return; if (this.relayFull) return this.say(s, { t: 'no', why: 'relay' }); this.keep(s, { ...w, relay: true }); this.say(s, { t: 'relay' }); this.say(this.hostOf(w.room), { t: 'relay', from: w.id });
     } else if (m?.t === 'kick') { if (!w.host) return; const g = this.find(m.to), v = g && this.who.get(g); if (g && v?.room === w.room) this.leave(g, v, 'gone');
     } else if (m?.t === 'find') this.pub.find(s, w, m); else if (m?.t === 'state') this.pub.news(s, w, m); else if (m?.t === 'lost') this.pub.lost(s, w, m); else if (m?.t === 'well') this.pub.well(s, w); else if (m?.t === 'back') this.pub.back(s, w, m); else if (m?.t === 'bytes') this.pub.settle(s, Number(m.n) || 0);
-    else if (m?.t === 'leave') this.leave(s, w); else if (m?.t === 'play') { if (w.playing !== !!m.on) { this.keep(s, { ...w, playing: !!m.on }); this.count(); } }
+    else if (m?.t === 'leave') { const room = w.room; this.leave(s, w); this.party.home(s, room); } else if (m?.t === 'play') { if (w.playing !== !!m.on) { this.keep(s, { ...w, playing: !!m.on }); this.count(); this.party.changed(w.id); } }
   }
   leave(s: Socket, w: Who, why = '') { if (!w.room) return; if (w.open) { this.pub.settle(s); w = this.who.get(s)!; }
     // a public host who leaves hands the room on
@@ -85,7 +87,7 @@ export class Desk {
     for (let i = 0; i + 4 <= a.length; ) { const id = (a[i] << 8) | a[i + 1], n = (a[i + 2] << 8) | a[i + 3]; i += 4; if (i + n > a.length) return; const g = this.find(id), v = g && this.who.get(g); if (g && v?.relay && v.room === w.room) try { g.send(a.slice(i, i + n)); } catch { /* gone */ } i += n; }
   }
   webSocketClose(s: Socket) {
-    if (!this.who.has(s)) return; this.pub.settle(s); const w = this.who.get(s); if (!w) return; this.who.delete(s); this.pace.delete(s); this.pub.gone(s);
+    if (!this.who.has(s)) return; this.pub.settle(s); const w = this.who.get(s); if (!w) return; this.who.delete(s); this.pace.delete(s); this.pub.gone(s); this.party.gone(w);
     // players connected directly don't need the desk any more, so a host who drops off it keeps the match going
     if (w.room && w.host) for (const [g, v] of this.guests(w.room)) if (v.relay || v.open) this.say(g, { t: 'hostgone' }); if (w.room && !w.host) this.say(this.hostOf(w.room), { t: 'left', from: w.id }); try { s.close(1000); } catch { /* already */ } this.count();
   }
