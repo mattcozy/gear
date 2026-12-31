@@ -6,7 +6,8 @@ import * as T from 'three';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 
 import { VEIL } from './veil';
-import { fxLevel, skinData } from './skins';
+import { skinData } from './skins';
+import { fxLevel } from './skinfx';
 
 export type OperatorId = 'vesper' | 'bulwark' | 'static' | 'undertow' | 'cinder' | 'wren';
 export interface Operator { id: OperatorId; name: string; role: string; about: string }

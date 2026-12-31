@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { R, view, pace } from './renderer';
 import { trickle } from './trickle';
+import { useQuality } from './skinfx';
 /* ---------- quality ---------- */
 export const LEVELS = ['Low', 'Medium', 'High', 'Ultra'];
 // Ultra-Light ('lite' in code): for consoles and weak browsers. No offscreen effects at all, low resolution, simple light, the smallest pictures and models, skins still and dim, nothing drifting.
@@ -32,6 +33,7 @@ try {
 const A0 = lv == null || lv === 'auto',
   L0 = lv === 'lite' || !!window.__lent?.crashed || !!window.__lent?.bare || (A0 && (weak() || !!window.__lent?.small || !!window.__lent?.plain));
 export const Q = /** @type {any} */ ({ level: A0 || L0 ? (L0 ? 0 : guess()) : Math.max(0, Math.min(3, +lv || 0)), auto: A0, lite: L0, dyn: 1, trim: 0, rung: 0, fps: 0, moves: 0 });
+useQuality(Q);
 const PHONE = matchMedia('(pointer:coarse)').matches;
 export const MAXL = PHONE ? 1 : 3;
 const apply = () => {

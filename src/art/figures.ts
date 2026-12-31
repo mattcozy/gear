@@ -8,7 +8,8 @@ import { BLADE } from '../sim/weapons';
 import type { Space, Vec3 } from '../sim/solid';
 import { GX, gearOf } from '../sim/kit';
 import { rolled } from '../sim/gear';
-import { moteCount, skinColours, skinFx } from './skins';
+import { skinColours, skinFx } from './skins';
+import { moteCount } from './skinfx';
 import { Motes } from './motes';
 
 const V = T.Vector3;

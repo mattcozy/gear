@@ -1,16 +1,13 @@
 // What the operator skins from GEAR Cases look like: new colours for cloth, plates and lights, and a pattern on the cloth. Same model, same draw call.
 // Each line: cloth, second cloth colour (the pattern), plates, lights ('' keeps the suit's own), pattern, how glossy the plates are.
 // Patterns: 0 plain, 1 digital, 2 stripes, 3 blotches, 4 broken blocks, 5 hex mesh, 6 lit circuit traces, 7 light running up the suit.
-// Skins six to eight add a living effect and a second light colour (FX below). How much of it a device draws follows its graphics setting: see fxLevel.
+// Skins six to eight add a living effect and a second light colour (FX below). How much of it a device draws follows its graphics setting: see fxLevel in skinfx.ts.
 import * as T from 'three';
-import { Q } from './materials.js';
 import type { OperatorId } from './operators';
 
 type Line = [string, string, string, string, number, number] | [string, string, string, string, number, number, number, string];
 /** the living effects of the machine-mind skins, by number: what the shader in operators.ts draws over the suit */
 export const FX = ['', 'Synapse', 'Projection', 'Quicksilver', 'Fracture', 'Bloom', 'Void', 'Thin film', 'Self-writing code', 'Aurora', 'Rewiring'] as const;
-/** how much of a skin's effect this device draws: 0 still and dim (Ultra-Light and Low), 1 moving and lit (Medium), 2 everything: finer detail, reflections and drifting motes (High and Ultra) */
-export const fxLevel = (): 0 | 1 | 2 => (Q.lite || Q.level < 1 ? 0 : Q.level < 2 ? 1 : 2);
 export const LOOKS: Record<OperatorId, Line[]> = {
   vesper: [['#4a4c4e', '#2a2c2e', '#3a3c3e', '', 3, 0], ['#e4e6e8', '#b9bec2', '#d0d4d7', '', 4, 0.2], ['#0c0d0f', '#17191c', '#050506', '#4fa6ff', 0, 1], ['#0e1418', '#1d4c5a', '#0b0f12', '#3ee8ff', 5, 0.5], ['#0a0a0c', '#262a30', '#050507', '#f5ad3e', 7, 0.8], ['#050507', '#0a0b12', '#101118', '#c9d6ff', 0, 0.6, 6, '#6a4cff'], ['#0b1016', '#16222c', '#1a2a36', '#7ff0ff', 4, 0.9, 2, '#d9fbff'], ['#08080a', '#1c1420', '#121014', '#ff5ad7', 3, 0.7, 1, '#7a5cff']],
   bulwark: [['#4f523a', '#33361f', '#5b5d4a', '', 0, 0], ['#5a3a26', '#3a2418', '#8a4a2a', '', 2, 0.1], ['#2a2624', '#4a3a30', '#1e1a18', '#ff6a1a', 4, 0.2], ['#141618', '#b5121b', '#22262a', '#ff2d3c', 5, 0.5], ['#0b0b0c', '#1a1a1c', '#0a0a0a', '#f5ad3e', 6, 1], ['#16120f', '#2a1c14', '#24201c', '#ffb347', 3, 0.4, 4, '#ff4a1a'], ['#1a1d20', '#2b3036', '#b9c2c9', '#9fe8ff', 0, 1, 3, '#ffffff'], ['#0a0c0e', '#121820', '#181c22', '#ff3b30', 1, 0.8, 10, '#ffc24a']],
@@ -28,7 +25,5 @@ export function skinData(op: OperatorId, n: number): Float32Array | null {
 }
 /** the same colours for a flat picture in the menus */
 export const skinColours = (op: OperatorId, n: number) => { const l = LOOKS[op]?.[n - 1]; return l ? { cloth: l[0], second: l[1], plate: l[2], light: l[3], pattern: l[4], fx: l[6] ?? 0, light2: l[7] ?? '' } : null; };
-/** motes around each wearer of a machine-mind skin: none below High, more on Ultra */
-export const moteCount = () => (fxLevel() < 2 ? 0 : Q.level >= 3 ? 24 : 14);
 /** the effect a skin carries, 0 for none: drifting motes follow wearers of these on High and Ultra */
 export const skinFx = (op: OperatorId, n: number) => (n >= 1 ? LOOKS[op]?.[n - 1]?.[6] ?? 0 : 0);
