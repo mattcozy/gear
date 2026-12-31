@@ -273,3 +273,7 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 /* the Killstreaks tab: the three in use and everyone's Singularity on the left, every choice on the right */
 .streakset { display: grid; gap: .5rem; align-content: start; } .streakset h2 { margin: 0; } .streakset .kitlist { grid-auto-rows: minmax(2.75rem, 3.6rem); flex: none; } #ui .streakset .kitrow.nil span { color: var(--soft); } #ui .streakset .kitrow.top { border-color: #ff3a2a99; }
 .streakpick { display: grid; gap: .5rem; align-content: start; }
+/* controller hints in the menus: only while a controller is in use */
+#padhint { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(.8rem, env(safe-area-inset-bottom)); z-index: 60; display: none; gap: 1rem; align-items: center; font: 600 1rem/1 'Saira Condensed', sans-serif; color: #e9e6dc; background: #0f1315d9; border: 1px solid #e9e6dc3d; border-radius: 4px; padding: .45rem .7rem; pointer-events: none; }
+#padhint.on { display: flex; } #padhint span { display: flex; gap: .4rem; align-items: center; } #padhint b { display: grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: .85rem; background: #2a3034; padding: 0 .3rem; }
+#padhint .kA { background: #3f9a4a; } #padhint .kB { background: #b8433a; } #padhint .kLB, #padhint .kRB { border-radius: 6px; }

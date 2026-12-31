@@ -6,7 +6,8 @@ import { R, view, pace } from './renderer';
 import { trickle } from './trickle';
 /* ---------- quality ---------- */
 export const LEVELS = ['Low', 'Medium', 'High', 'Ultra'];
-// Lite: for consoles and weak browsers. No offscreen effects at all, low resolution, simple light. Picked automatically on consoles.
+// Ultra-Light ('lite' in code): for consoles and weak browsers. No offscreen effects at all, low resolution, simple light, the smallest pictures and models, skins still and dim, nothing drifting.
+// Picked automatically on consoles, and after a crash. Anyone may pick a higher setting by hand, a console too: it is then theirs to keep.
 const weak = () => {
   if (window.__lent?.plain) return true;
   try {
@@ -27,17 +28,18 @@ let lv;
 try {
   lv = localStorage.getItem('pn_gfx');
 } catch {}
+// a hand-picked level holds even on a console. Auto stays light there, and a start that died last time always begins at Ultra-Light
 const A0 = lv == null || lv === 'auto',
-  L0 = lv === 'lite' || !!window.__lent?.plain || (A0 && weak());
+  L0 = lv === 'lite' || !!window.__lent?.crashed || !!window.__lent?.bare || (A0 && (weak() || !!window.__lent?.small || !!window.__lent?.plain));
 export const Q = /** @type {any} */ ({ level: A0 || L0 ? (L0 ? 0 : guess()) : Math.max(0, Math.min(3, +lv || 0)), auto: A0, lite: L0, dyn: 1, trim: 0, rung: 0, fps: 0, moves: 0 });
 const PHONE = matchMedia('(pointer:coarse)').matches;
-export const MAXL = PHONE || window.__lent?.small ? 1 : 3;
+export const MAXL = PHONE ? 1 : 3;
 const apply = () => {
   if (Q.level > MAXL) Q.level = MAXL;
   const l = Q.level;
   Object.assign(Q, {
     tex: [256, 512, 512, 1024][l],
-    shadow: [0, 1024, 2048, 2048][l],
+    shadow: [0, 1024, 2048, 4096][l],
     mirror: [0, 0, 0.5, 0.8][l],
     bloom: l > 0,
     ao: l > 1,
@@ -56,9 +58,9 @@ const apply = () => {
 };
 
 export function setQuality(l) {
-  if (window.__lent?.small) l = 'lite'; // a console has one setting, whatever was picked before
   Q.auto = l === 'auto';
-  Q.lite = l === 'lite' || (Q.auto && weak());
+  // Auto on a console is Ultra-Light. A level picked by hand is honoured: the menu warns a console player first
+  Q.lite = l === 'lite' || (Q.auto && (weak() || !!window.__lent?.small));
   Q.level = Q.lite ? 0 : Q.auto ? guess() : l;
   fresh();
   apply();
@@ -248,7 +250,7 @@ function surface(f, bump, n = Q.tex) {
       t.magFilter = T.LinearFilter;
       t.minFilter = T.LinearMipmapLinearFilter;
       t.generateMipmaps = true;
-      t.anisotropy = Q.level > 1 ? 8 : 2;
+      t.anisotropy = Q.level > 2 ? 16 : Q.level > 1 ? 8 : 2;
       if (s) t.colorSpace = T.SRGBColorSpace;
       t.needsUpdate = true;
       return t;

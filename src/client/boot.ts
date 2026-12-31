@@ -48,6 +48,6 @@ function refused() {
 }
 void (async () => {
   // the last visit never got as far as the menu: whatever this device was asked to do was too much, so start with the plainest graphics
-  const fell = Number(get(KEY)) || 0, at = get(KEY + '.at') ?? 'graphics'; put(KEY + '.at', 'graphics'); await look(); lent.bare = falls() > (lent.small ? 0 : 1); lent.plain = fell > 0 || !!lent.small || falls() > 0; put(KEY, String(fell + 1)); if (fell) tell('The last visit stopped while starting', `${fell} in a row, at: ${at} | ${innerWidth}x${innerHeight} | ${navigator.userAgent}`);
+  const fell = Number(get(KEY)) || 0, at = get(KEY + '.at') ?? 'graphics'; put(KEY + '.at', 'graphics'); await look(); lent.bare = falls() > (lent.small ? 0 : 1); lent.plain = fell > 0 || !!lent.small || falls() > 0; lent.crashed = fell > 0; put(KEY, String(fell + 1)); if (fell) tell('The last visit stopped while starting', `${fell} in a row, at: ${at} | ${innerWidth}x${innerHeight} | ${navigator.userAgent}`);
   const gl = await ask(); lent.why = why; if (!gl) { put(KEY, null); return refused(); } void start(gl);
 })();

@@ -1,5 +1,5 @@
 // What the first script on the page found out about this device, for everything after it. Tiny on purpose: it loads before the game does.
-export type Lent = { gl?: WebGL2RenderingContext; why?: string; /** simple graphics only */ plain?: boolean; /** simpler still: it crashed even so */ bare?: boolean; /** a console, whatever it calls itself */ small?: boolean; /** can't unpack our usual sound files */ ogg?: boolean };
+export type Lent = { gl?: WebGL2RenderingContext; why?: string; /** simple graphics only */ plain?: boolean; /** simpler still: it crashed even so */ bare?: boolean; /** a console, whatever it calls itself */ small?: boolean; /** the last visit died before it reached the menu */ crashed?: boolean; /** can't unpack our usual sound files */ ogg?: boolean };
 export const lent = () => (window as unknown as { __lent?: Lent }).__lent ?? {};
 /** how often the graphics have crashed here in the last week. Choosing a quality by hand forgets it */
 export const FELL = 'gear.fell';

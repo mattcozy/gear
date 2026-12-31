@@ -15,6 +15,7 @@ import { WEAPONS } from '../sim/weapons';
 import { HOLDS } from '../art/armory';
 import { forceDesk, room } from '../net/room';
 import { oops } from '../net/oops';
+import { stranded } from '../ui/dom';
 addEventListener('error', (e) => oops('Error', e.error ?? e.message)); addEventListener('unhandledrejection', (e) => oops('Promise', e.reason));
 
 setVolume(settings.volume); setMusic(settings.music, settings.volume); app.open();
@@ -28,4 +29,4 @@ addEventListener('resize', refit); addEventListener('orientationchange', () => s
 document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
 
 // ?debug opens a door for the automated tests: stop the clock and step it by hand
-if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, watch, input: game.input, hud: game.hud, state: game.state, app: app.peek, step: app.step, begin: game.begin, kitNext: game.kitNext, soldiersHere: game.soldiersHere, hearing, taped, weapons: WEAPONS, holds: HOLDS, appMatch: app.asMatch, room, forceDesk, stop: () => { running = false; } }) });
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __gear: Object.assign(game.tools, { Q, watch, input: game.input, hud: game.hud, state: game.state, app: app.peek, step: app.step, begin: game.begin, kitNext: game.kitNext, soldiersHere: game.soldiersHere, hearing, taped, weapons: WEAPONS, holds: HOLDS, appMatch: app.asMatch, room, forceDesk, stranded, stop: () => { running = false; } }) });

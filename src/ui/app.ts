@@ -2,7 +2,7 @@
 // The look blends Matt's two sketches: operator in the middle and tabs on top, a plain list menu, and the player list with its countdown.
 import { solo } from '../sim/match';
 import { STEPS } from '../sim/ladder';
-import { forgive } from '../client/lent';
+import { falls, forgive, lent } from '../client/lent';
 import { h, move, PadNav } from './dom';
 import { ask, closeSheets, focused, item, main, modal, narrow, refocus, repaint, row, seg, svg, tabs, tap, topSheet } from './parts';
 import { at, editor, landing, mini, pins, shut, stepOut, streakPage } from './loadouts';
@@ -48,13 +48,29 @@ const root = document.getElementById('ui')!, studio = new Studio();
 let menuT = 0, called = false;
 let screen: Screen = 'title', tab: Tab = 'play', lobby: Lobby | null = null, invite = '', titleT = 0, back: () => void = () => {}, listEl: HTMLElement | null = null, listKey = '', leaving: ReturnType<typeof setTimeout> | undefined;
 
-const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; shut(); at.left = ''; draw(); if (s === 'menu' && !topSheet()) greet(() => { if (screen === 'menu') draw(); }); };
+const go = (s: Screen, t: Tab = tab) => { screen = s; tab = t; shut(); at.left = ''; draw(); if (s === 'menu' && !topSheet() && !safeMode()) greet(() => { if (screen === 'menu') draw(); }); };
 
 /* ---------- pieces ---------- */
 function range(label: string, k: 'fov' | 'sens' | 'volume' | 'music', min: number, max: number, step: number, note = '') {
   const o = h('output'), text = () => { o.textContent = k === 'volume' || k === 'music' ? Math.round(settings[k] * 100) + '%' : k === 'sens' ? settings.sens.toFixed(2) : String(settings[k]); }, i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label, oninput: () => { set(k, +i.value); text(); } }); i.value = String(settings[k]); text(); return row(label, h('div', { class: 'v' }, i, o), note);
 }
 function set<K extends keyof Settings>(k: K, v: Settings[K]) { settings[k] = v; save(); if (k === 'volume') setVolume(settings.volume); if (k === 'volume' || k === 'music') setMusic(settings.music, settings.volume); if (k === 'graphics') { const g = settings.graphics; if (g !== 'auto') forgive(); setQuality(g === 'auto' || g === 'lite' ? g : +g); } }
+/** the graphics settings, lightest first. Phones stop at Medium */
+const GFX = (): [Settings['graphics'], string][] => [['auto', 'Auto'], ['lite', 'Ultra-Light'], ['0', 'Low'], ['1', 'Medium'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])];
+const gfxName = (g: Settings['graphics']) => GFX().find(([k]) => k === g)?.[1] ?? 'Auto';
+/** a console player may pick any setting, after being told what it risks. Everyone else just gets it */
+function pickGraphics(v: Settings['graphics'], after: () => void) {
+  if (lent().small && v !== 'lite' && v !== 'auto' && v !== settings.graphics) return ask('Higher graphics on Xbox', `${gfxName(v)} asks a lot more of the console than Ultra-Light, the setting made for Xbox. The game may stutter or slow down, and Edge may close it. You can come back here and switch any time.`, `Use ${gfxName(v)} anyway`, 'Keep it as it is', () => { set('graphics', v); after(); });
+  set('graphics', v); after();
+}
+/** after a crash on a setting someone picked: offer the safe one, once. True when it asked */
+let offered = false;
+function safeMode() {
+  const g = settings.graphics, start = !!lent().crashed; if (offered || g === 'lite' || g === 'auto' || !(start || falls() > 0)) return false; offered = true; let keep = false;
+  const k = h('button', { class: 'plain', 'data-k': 'keep graphics', onclick: tap(() => { keep = true; forgive(); done(); }) }, start ? `Try ${gfxName(g)} next time` : `Keep ${gfxName(g)}`);
+  const done = modal('GEAR closed unexpectedly', [h('p', {}, `Last time ${start ? 'it stopped while starting up' : 'the graphics gave out'} on ${gfxName(g)}. Ultra-Light is the steadiest setting${lent().small ? ' on Xbox' : ''}${start ? ', and this visit is using it' : ''}.`)], () => { if (!keep) set('graphics', 'lite'); if (screen === 'menu') draw(); }, { done: 'Switch to Ultra-Light', also: k, cls: 'ask' });
+  return true;
+}
 /** the only place that says which button does what. The match itself shows pictures and nothing else */
 const TOUCHES: [string, string, string][] = [[actionIcon('fire'), 'Fire', 'Auto-fire also shoots when you hold your aim on someone'], [actionIcon('aim'), 'Aim', 'Tap on, tap off'], [actionIcon('jump'), 'Jump and climb', 'On a wall it lets you drop'], [actionIcon('slide'), 'Crouch', 'Slide, if you are sprinting'], [equipIcon('frag'), 'Equipment', 'Hold, then let go to throw'], [gearIcon('boots'), 'GEAR', 'Once per life'], [streakIcon('overwatch'), 'Killstreaks', 'Under the map. Tap one when it lights up. One from a crate sits beside them'], [actionIcon('knife'), 'Knife', 'Shows up when an enemy is close'], ['', 'Rounds left', 'Tap to reload'], ['', 'Gun name', 'Tap to swap guns. Hold for the knife in hand'], ['', 'Score', 'Tap for the scoreboard'], ['', 'Left thumb', 'Move. All the way up sprints'], ['', 'Right thumb', 'Look, also from any button']];
 /** the same guide for the one-button set */
@@ -66,7 +82,7 @@ function settingsSheet() {
   const box = h('div', { class: 'settings' }), onOff: [boolean, string][] = [[true, 'On'], [false, 'Off']], paint = () => repaint(box, tabs<Page>([['aim', 'Controls'], ['sound', 'Sound'], ['graphics', 'Graphics'], ['buttons', TOUCH ? 'Button guide' : 'Button list']], page, (v) => { page = v; paint(); }), h('div', { class: 'rows' }, ...(page === 'aim' ? [
     range('Look speed', 'sens', 0.2, 3, 0.05, 'Higher turns you faster.'), TOUCH ? seg('Thumb buttons', () => settings.thumbs, (v) => { set('thumbs', v); paint(); }, [['all', 'All'], ['one', 'One action button']], settings.thumbs === 'one' ? 'One button climbs, slides, knifes or jumps, and shows which. Hold fire to aim.' : 'Every action has its own button.') : null, TOUCH ? seg('Auto-fire', () => settings.autoFire, (v) => set('autoFire', v), onOff, 'Shoots by itself while your aim is on an enemy.') : null, seg('Invert look', () => settings.invert, (v) => set('invert', v), onOff, 'On: pulling down looks up.'), range('Field of view', 'fov', 60, 100, 1, 'Higher shows more to each side. Everything looks a little smaller.')]
     : page === 'sound' ? [range('Volume', 'volume', 0, 1, 0.05, 'Everything in the game.'), range('Music', 'music', 0, 1, 0.05, 'Menus, and the start and end of a match.')]
-    : page === 'graphics' ? [seg('Quality', () => settings.graphics, (v) => set('graphics', v), [['auto', 'Auto'], ['0', 'Low'], ['1', 'Medium'], ...(MAXL > 1 ? ([['2', 'High'], ['3', 'Ultra']] as [Settings['graphics'], string][]) : [])], 'Auto picks what runs smoothly here. If a match stutters, try Low.')] : [buttons()])), page === 'buttons' ? null : h('p', { class: 'help' }, 'Changes are saved straight away.'), h('div', { class: 'about' }, h('h3', {}, 'About'), h('p', { class: 'help' }, 'Public matches always start full. Computer players take any place nobody has claimed.')));
+    : page === 'graphics' ? [seg('Quality', () => settings.graphics, (v) => pickGraphics(v, paint), GFX(), lent().small ? 'Ultra-Light is made for Xbox, and Auto picks it. Anything higher may stutter or make Edge close the game.' : 'Auto picks what runs smoothly here. Ultra-Light is the lightest of all. If a match stutters, try a lower one.')] : [buttons()])), page === 'buttons' ? null : h('p', { class: 'help' }, 'Changes are saved straight away.'), h('div', { class: 'about' }, h('h3', {}, 'About'), h('p', { class: 'help' }, 'Public matches always start full. Computer players take any place nobody has claimed.')));
   paint(); modal('Settings', [box], () => {}, { cls: 'tall' });
 }
 function nameSheet(then: () => void = () => {}) {
@@ -255,7 +271,7 @@ addEventListener('keydown', (e) => {
   if (screen === 'title') { if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) { e.preventDefault(); root.querySelector<HTMLElement>('.title')?.click(); } return; }
   const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; if (d) { if (e.target instanceof HTMLInputElement && d[0]) return; e.preventDefault(); document.documentElement.classList.add('keys'); move(...d); } else if (/^[qe]$/i.test(e.key) && !e.repeat && (topSheet() ?? root).querySelector('.turns')) turn(topSheet() ?? root, /q/i.test(e.key) ? -1 : 1); else if (e.key === 'Escape' && !e.repeat) goBack();
 });
-addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'));
+addEventListener('pointerdown', () => document.documentElement.classList.remove('keys', 'pad')); addEventListener('keydown', (e) => { if (!e.key.startsWith('Arrow')) document.documentElement.classList.remove('pad'); });
 /** a soft light under the mouse in the menus */
 let lit = 0; addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || lit || !root.classList.contains('on')) return; lit = requestAnimationFrame(() => { lit = 0; root.style.setProperty('--mx', e.clientX + 'px'); root.style.setProperty('--my', e.clientY + 'px'); root.classList.add('lit'); }); });
 game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
