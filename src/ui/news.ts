@@ -2,6 +2,18 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 31', title: '18 machine-mind skins', lines: [
+    'Three new skins for every operator, all Super Intelligent: living light, liquid chrome, cracks that glow, stars in the cloth and code that writes itself. Every knife look is Super Intelligent now too.',
+  ] },
+  { date: 'December 31', title: 'Knife in hand, and inspect', lines: [
+    'Take your knife out and fight with it: B, or hold Y. Look over any weapon with I or D-pad down.',
+  ] },
+  { date: 'December 31', title: 'Parties', lines: [
+    'Invite friends by their name from the Play tab. Your party goes into matches together, on the same team.',
+  ] },
+  { date: 'December 31', title: 'Ultra-Light graphics', lines: [
+    'A new lightest setting, made for Xbox and picked there automatically. Xbox players can still choose any setting.',
+  ] },
   { date: 'December 30', title: 'New map: Operation 55', lines: [
     'Fab 55, a chip plant on the coast, at night. An army raided it five years ago and carried off its machines. Fight through the bunkers, both fabs, the pad and the tank yard.',
   ] },

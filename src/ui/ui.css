@@ -284,3 +284,4 @@ html { font-size: 16px; } @media (min-width: 1500px) and (min-height: 800px) { h
 #ui .partybox .pals { display: flex; gap: .5rem; flex-wrap: wrap; }
 #ui .search-row { display: flex; gap: .5rem; } #ui .search-row input { flex: 1; min-width: 0; }
 #ui .found { display: grid; gap: .3rem; margin-top: .4rem; } #ui .found-one { display: flex; justify-content: space-between; align-items: center; gap: .6rem; text-align: left; } #ui .found-one small { color: var(--soft); }
+#ui .partybox h3 { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; } #ui .partybox h3 small { font-weight: 500; color: var(--soft); font-size: .9rem; }

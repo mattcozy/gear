@@ -32,6 +32,9 @@ npm run build    # type check and build into dist/
 - Levels, prestige, unlocks and the save format: `src/sim/levels.ts`. Keeping it on the device: `src/client/progress.ts`. Backing it up: `src/client/backup.ts`. The screens: `src/ui/career.ts`. If the save format changes, add a step and a sample to `test/saves.json`; never edit an old one.
 - Operators: `src/art/operators.ts`. Looks only, one draw call each.
 - Online: `npx vite build`, then `tools/net/local.sh` for the whole game with its desk at localhost:8799. `tools/net/lab.sh rooms` puts eight people in one match without a browser, `tools/net/friends.mjs` with real ones.
+- Parties: the desk keeps them in `src/server/party.ts`; the client side is in `src/net/room.ts` (search for parties) and the panel in `src/ui/friends.ts`.
+- Graphics settings, from Ultra-Light to Ultra: `src/art/materials.js` (`Q`), skin effects by setting in `src/art/skins.ts` (`fxLevel`). What each one draws: `docs/update-2026-12-31.md`.
+- Controller menus: one system in `src/ui/dom.ts` (`move`, `stranded`). `tools/navcheck.mjs` lists anything a controller can't reach; `tools/stress.mjs` runs matches in a row and counts what stays on the graphics card.
 - Add `?debug` to the address to expose `window.__gear` for testing.
 
 GEAR grew out of the 1v1 Gunfight mini game in Paranoia. That repo and its worker are separate and must not be touched from here.
