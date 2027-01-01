@@ -97,6 +97,11 @@ export const prestigeGift = (n: number): [string, number] => ['ffffffff' + n.toS
 /* ---------- gift codes: only a hash of each is kept here, since anyone can read this file. Each works once per save ---------- */
 export const GIFTS: Record<string, number> = {
   /* Matt's test code, Dec 29, 2026 */ '1a9153a8b087b1c894f15722ae31cc8a28af6bf2133c274d6d29904c1f91eb8f': 5000,
+  /* 10 free cases, Dec 31, 2026 (1 of 5) */ '041a057f84e63b5a2717294ea982aaeea7d9d58a109a6700a6f6e22177d97c20': 10 * TOKENS.price,
+  /* 10 free cases, Dec 31, 2026 (2 of 5) */ '2dffaeccdd11c2e0b6c2802b4851844133eb986100b4bbbe295c9aca09234454': 10 * TOKENS.price,
+  /* 10 free cases, Dec 31, 2026 (3 of 5) */ '0162f3d381c2894d02f894b61aae2fadc7c1c961478c2129f1f07bfc482b23fa': 10 * TOKENS.price,
+  /* 10 free cases, Dec 31, 2026 (4 of 5) */ 'aa4bca3f1ec9a6493902d326f6204e621ab3f3c80d5a674942ea1993bede746e': 10 * TOKENS.price,
+  /* 10 free cases, Dec 31, 2026 (5 of 5) */ '976fae887233e1816ff8989ff3300499f7ea9137ed6852721efe36f0bc0833ac': 10 * TOKENS.price,
 };
 /** the code as typed: capitals, no spaces or dashes */
 export const giftText = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');

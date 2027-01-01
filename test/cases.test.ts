@@ -49,6 +49,11 @@ describe('GEAR Cases', () => {
     const g = unpack(samples['5'])!.save; expect(g.gifts).toEqual({ '0a1b2c3d4e5f': 5000 }); expect(tokens(g)).toBe(2500 + 250 - 500 + 5000); expect(merge(g, g).gifts).toEqual(g.gifts); expect(tokens(merge(g, blank()))).toBe(tokens(g));
     expect(clean({ ...g, v: 5, gifts: { 'nothex!': 99, '0a1b2c3d4e5f': 5000 } }).gifts).toEqual({ '0a1b2c3d4e5f': 5000 }); expect(giftText(' test-ab cd ')).toBe('TESTABCD'); for (const [k, n] of Object.entries(GIFTS)) { expect(k).toMatch(/^[a-f0-9]{64}$/); expect(n).toBeGreaterThan(0); }
   });
+  it('keeps every gift code apart in a save, and the test code and the five case codes are worth 10 cases each', () => {
+    const keys = Object.keys(GIFTS).map((k) => k.slice(0, 12)); expect(new Set(keys).size).toBe(keys.length); for (const k of keys) expect(k.startsWith('ffffffff')).toBe(false);
+    const ten = Object.values(GIFTS).filter((n) => n === 10 * TOKENS.price); expect(ten).toHaveLength(6); expect(10 * TOKENS.price).toBeLessThanOrEqual(1e6);
+    const s = { ...blank(), gifts: Object.fromEntries(Object.keys(GIFTS).filter((k) => GIFTS[k] === 10 * TOKENS.price).slice(0, 2).map((k) => [k.slice(0, 12), GIFTS[k]])) }; expect(tokens(s)).toBe(2500 + 20 * TOKENS.price); expect(clean(JSON.parse(JSON.stringify(s))).gifts).toEqual(s.gifts); expect(tokens(merge(s, s))).toBe(tokens(s));
+  });
   it('sends what you wear with your operator, and ignores anything odd', () => {
     expect(dress('vesper', 3, 'amber')).toBe('vesper.3.amber'); expect(dress('wren', 0, '')).toBe('wren'); expect(dress('static', 0, 'prism')).toBe('static..prism');
     expect(worn('vesper.3.amber')).toEqual({ op: 'vesper', skin: 3, name: 'amber' }); expect(worn('cinder')).toEqual({ op: 'cinder', skin: 0, name: '' }); expect(worn('bulwark.99.<b>')).toEqual({ op: 'bulwark', skin: 0, name: '' }); expect(worn('wren.8')).toEqual({ op: 'wren', skin: 8, name: '' }); expect(worn('wren.9').skin).toBe(0); expect(worn(undefined).skin).toBe(0);

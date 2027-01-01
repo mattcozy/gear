@@ -63,7 +63,7 @@ export function cardOf(it: Item, locked = false) {
 /** a gift code, typed in. Each works once */
 function redeemSheet(draw: () => void) {
   const i = h('input', { type: 'text', maxLength: 24, placeholder: 'Gift code', autocomplete: 'off', spellcheck: false, 'aria-label': 'Gift code' }), say = h('p', { class: 'help', role: 'status' }, 'Each code works once.');
-  const go = h('button', { class: 'go', 'data-k': 'redeem', onclick: tap(() => { void redeem(i.value).then((r) => { say.textContent = r === null ? 'That code doesn’t work.' : r === 'used' ? 'You’ve already used that code.' : `+${n(r)} Crypto Tokens added.`; if (typeof r === 'number') { void backUp(); draw(); } }); }) }, 'Redeem');
+  const go = h('button', { class: 'go', 'data-k': 'redeem', onclick: tap(() => { void redeem(i.value).then((r) => { say.textContent = r === null ? 'That code doesn’t work.' : r === 'used' ? 'You’ve already used that code.' : `+${n(r)} Crypto Tokens added${r >= 2 * TOKENS.price && r % TOKENS.price === 0 ? `, enough for ${r / TOKENS.price} cases` : ''}.`; if (typeof r === 'number') { void backUp(); draw(); } }); }) }, 'Redeem');
   modal('Redeem a code', [i, go, say], draw, { done: 'Close', plain: true }); setTimeout(() => i.focus(), 30);
 }
 
