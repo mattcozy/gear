@@ -2,7 +2,7 @@
 import { nameOf } from '../sim/cases';
 
 /** name colours of more than one colour: each has its own .nc- rule in style.css. The rest are the plain colour in NAMES */
-export const DRAWN = new Set(['patina', 'hemlock', 'burn', 'titanium', 'bullion', 'jade', 'prism', 'molten', 'signal', 'cold']);
+export const DRAWN = new Set(['patina', 'hemlock', 'burn', 'titanium', 'bullion', 'jade', 'prism', 'molten', 'deadair', 'cold']);
 
 /** `id` is a name colour, or '' to put the name back to how the screen colours it */
 export function paintName<E extends HTMLElement>(e: E, id: string): E {

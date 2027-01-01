@@ -49,11 +49,11 @@ export const SKIN_ABOUT: Record<string, string> = {
 
 /** name colours: shown wherever your name is, in menus and in matches. Those of more than one colour are drawn by .nc in src/client/style.css and listed in src/client/tint.ts; the colour here stands in for them. An id travels in 20 letters with the operator and skin, so 9 at most */
 export const NAMES: [string, string, string, number][] = [
-  ['slate', 'Slate', '#a8bac6', 0], ['sand', 'Sand', '#dcc79c', 0], ['moss', 'Moss', '#9cc274', 0], ['brick', 'Brick', '#e0805e', 0], ['denim', 'Denim', '#7c8fdc', 0], ['heather', 'Heather', '#b592b8', 0], ['olive', 'Olive', '#a49a3c', 0],
+  ['slate', 'Slate', '#a8bac6', 0], ['sand', 'Sand', '#dcc79c', 0], ['moss', 'Moss', '#9cc274', 0], ['brick', 'Brick', '#e0805e', 0], ['denim', 'Denim', '#7c8fdc', 0], ['heather', 'Heather', '#b592b8', 0], ['olive', 'Olive', '#aca345', 0],
   ['ice', 'Ice', '#9ee0ff', 1], ['amber', 'Amber', '#f5ad3e', 1], ['rose', 'Rose', '#f584a4', 1], ['mint', 'Mint', '#5ff2a4', 1], ['citrine', 'Citrine', '#fff06a', 1], ['orchid', 'Orchid', '#f07df2', 1],
   ['volt', 'Volt', '#cfff45', 2], ['arc', 'Arc', '#3ee8ff', 2], ['patina', 'Patina', '#46cfb6', 2], ['hemlock', 'Hemlock', '#b6f26b', 2], ['burn', 'Afterburn', '#ff4f9f', 2],
   ['violet', 'Ultraviolet', '#b685ff', 3], ['crimson', 'Crimson', '#ff4656', 3], ['titanium', 'Titanium', '#c9d6de', 3], ['bullion', 'Bullion', '#e9b341', 3], ['jade', 'Jade Glass', '#4fe3a3', 3],
-  ['prism', 'Prism', '#f5ad3e', 4], ['molten', 'Molten', '#ff7a24', 4], ['signal', 'Dead Signal', '#e6eeee', 4], ['cold', 'Cold Light', '#4a76ff', 4],
+  ['prism', 'Prism', '#f5ad3e', 4], ['molten', 'Molten', '#ff7a24', 4], ['deadair', 'Dead Air', '#e6eeee', 4], ['cold', 'Cold Light', '#4a76ff', 4],
 ];
 export const nameOf = (id: string) => NAMES.find(([k]) => k === id);
 /** melee weapons: looks only, every one is the knife underneath. All Super Intelligent (Matt, Dec 31) */
