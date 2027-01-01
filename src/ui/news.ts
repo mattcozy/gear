@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'January 1', title: '15 new name colors', lines: [
+    'Three more in every rarity, from GEAR Cases: clean tones, two-tones, metal and glass, and three that move: Molten, Dead Air and Cold Light.',
+  ] },
   { date: 'December 31', title: 'New mode: Upgrade', lines: [
     'Everyone for themselves, first to 50. Every 30 seconds everyone gets the same random gun, camo, attachments, GEAR, equipment and Augments, with a 3 second warning. Every kill gives your GEAR back.',
   ] },
@@ -44,7 +47,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
   ] },
   { date: 'December 29', title: 'GEAR Cases', lines: [
     'Everyone starts with 2,500 Crypto Tokens, and every match earns more. Spend them on the Cases tab to crack open a GEAR Case and watch the reel stop.',
-    '30 operator skins, 30 camos for every gun, 12 name colours, and rare finds: six melee weapons and a menu background for every map. From Scripted all the way up to Super Intelligent.',
+    '30 operator skins, 30 camos for every gun, 12 name colors, and rare finds: six melee weapons and a menu background for every map. From Scripted all the way up to Super Intelligent.',
   ] },
   { date: 'December 28', title: 'A new look in motion', lines: [
     'Screens slide in, guns swing into view, and what you choose lights up.',

@@ -16,7 +16,7 @@ import { dailyPanel } from './daily';
 
 const n = (v: number) => v.toLocaleString('en-US');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const KIND: Record<Kind, string> = { skin: 'Operator skin', camo: 'Camo, every gun', name: 'Name colour', melee: 'Melee weapon', scene: 'Menu background' };
+const KIND: Record<Kind, string> = { skin: 'Operator skin', camo: 'Camo, every gun', name: 'Name color', melee: 'Melee weapon', scene: 'Menu background' };
 const owns = (id: string) => progress().got.includes(id);
 
 /* ---------- pictures: drawn here, nothing to download ---------- */
@@ -131,7 +131,7 @@ export function openSequence(draw: () => void) {
     if (over) return; over = true; sound.caseWon(it.tier); box.className = `modal case-open won t${it.tier}`; box.style.setProperty('--tier', TIERS[it.tier].hue);
     const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' || it.kind === 'scene' || it.kind === 'melee' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = canOpen(progress());
     const put = () => { if (it.kind === 'skin') { profile.operator = it.op as OperatorId; profile.skins[it.op as OperatorId] = it.n; } else if (it.kind === 'name') profile.tint = it.id.slice(5); else if (it.kind === 'melee') profile.melee = it.id.slice(6); else if (it.kind === 'scene') profile.scene = it.id.slice(6); else if (isDrop(it.id.slice(5))) profile.loadouts[profile.active].camo1 = it.id.slice(5) as Camo; saveProfile(); onWear(); };
-    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, it.about ? h('p', { class: 'about' }, it.about) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A colour for your name, in menus and in matches'));
+    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, it.about ? h('p', { class: 'about' }, it.about) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A color for your name, in menus and in matches'));
     const foot = h('div', { class: 'case-foot' }, wear && !dup ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: dup ? 'go' : 'plain', 'data-first': dup, 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw); }) }, 'Open another') : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !(wear && !dup) && !again, onclick: tap(close) }, 'Done'));
     reel.after(shown); box.querySelector('.case-foot')!.replaceWith(foot); title.textContent = title.dataset.t = dup ? 'Duplicate' : 'New'; (foot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
