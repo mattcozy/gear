@@ -33,7 +33,7 @@ const PLACES: Record<string, Partial<Record<Stuff, string>>> = {
   op55: { concrete: 'wall sill head lintel', brick: 'iwall lowwall', sheet: 'twall' },
   junction: { brick: 'hwall', wood: 'gwall lintel', sheet: 'gate' },
   lastcall: { sheet: 'car box', brick: 'wall', timber: 'screen' },
-  stack: { concrete: 'gwall', heavy: 'gate' },
+  stack: { concrete: 'gwall', heavy: 'gate', sheet: 'bscreen' },
   store: { wood: 'mstand' },
 };
 const TABLE = new Map<string, Stuff>(), sort = (list: Partial<Record<Stuff, string>>, pre = '') => { for (const [s, names] of Object.entries(list)) for (const n of names!.split(' ')) TABLE.set(pre + n, s as Stuff); };

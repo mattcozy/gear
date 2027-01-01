@@ -120,8 +120,8 @@ export const HAMMER50: Weapon = {
 };
 /** Small hits, very fast, and nearly all of them where you point it. */
 export const SQUEAKER: Weapon = {
-  id: 'squeaker', name: 'Squeaker', category: 'SMG', auto: true, silenced: false, damage: 23, headMultiplier: 1.5, range: 16, falloff: 0.03, minDamage: 0.7,
-  magazine: 45, reserve: 135, interval: 0.055, reload: 2.05, reloadEmpty: 2.5, aimTime: 0.175, aimFov: 54, moveScale: 1.05, hipSpread: 0.0165, hipSpreadMoving: 0.006, hipSpreadMax: 0.038, aimSpread: 0.0013,
+  id: 'squeaker', name: 'Squeaker', category: 'SMG', auto: true, silenced: false, damage: 25.1, headMultiplier: 1.5, range: 16, falloff: 0.03, minDamage: 0.7,
+  magazine: 45, reserve: 135, interval: 0.057, reload: 2.05, reloadEmpty: 2.5, aimTime: 0.175, aimFov: 54, moveScale: 1.05, hipSpread: 0.0165, hipSpreadMoving: 0.006, hipSpreadMax: 0.038, aimSpread: 0.0013,
   recoil: [[0.0042, 0.0003], [0.004, -0.0005], [0.0037, -0.0008], [0.0034, -0.0002], [0.0032, 0.0007], [0.003, 0.001], [0.0029, 0.0003], [0.0029, -0.0007], [0.0029, -0.0011], [0.0029, -0.0003], [0.0029, 0.0008]], recoilLoop: 6, camo: 'issue',
 };
 /** Two shells, a breath, two more, for as long as you hold it. */
