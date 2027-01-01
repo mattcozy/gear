@@ -123,7 +123,7 @@ export function beginOnline(b: Began) {
 export function people(seats: Seat[]) {
   if (!net) return; const used = new Set(seats.map((s) => worn(s.op).op).filter(Boolean)), spare = OPERATORS.map((o) => o.id).filter((o) => !used.has(o)), from = spare.length ? spare : OPERATORS.map((o) => o.id);
   for (const [id, g] of ghosts) if (!seats.some((s) => s.id === id)) { dropGuns(g); ghosts.delete(id); }
-  for (const s of seats) { const p = match.get(s.id); if (!p || p === me) continue; const w = worn(s.op), op = OPERATORS.find((o) => o.id === w.op)?.id ?? from[s.id % from.length], g = ghosts.get(s.id); if (g) Object.assign(g, { op, skin: w.skin, tint: w.name }); else ghosts.set(s.id, ghostOf(p, op, w.skin, w.name)); if (playing) for (const w of readKit(s.kit).guns) worldGun(w.id, w.camo, w.parts); }
+  for (const s of seats) { const p = match.get(s.id); if (!p || p === me) continue; const w = worn(s.op), op = OPERATORS.find((o) => o.id === w.op)?.id ?? from[s.id % from.length], g = ghosts.get(s.id); if (g) Object.assign(g, { op, skin: w.skin, tint: w.name }); else ghosts.set(s.id, ghostOf(p, op, w.skin, w.name)); if (playing) for (const w of readKit(s.kit, true).guns) worldGun(w.id, w.camo, w.parts); }
 }
 room.onSeats = people;
 /** the host has called time */

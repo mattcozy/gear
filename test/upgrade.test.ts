@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Match, UPGRADE_RULES, solo, type GameEvent } from '../src/sim/match';
 import { TICK, UPGRADE } from '../src/sim/tuning';
 import { MAPS, mapOf } from '../src/sim/maps';
@@ -11,7 +11,7 @@ import { navOf } from '../src/sim/nav';
 import { Bot, NORMAL } from '../src/sim/bot';
 import { LIMITS, MODE_NAMES, SETUP, rulesFor } from '../src/sim/lobby';
 import { arrange, plain, readKit } from '../src/net/people';
-import { MODES } from '../src/net/room';
+import { shut, world } from './rooms_help';
 import { readMode } from '../src/server/public';
 import { Engine } from '../src/net/engine';
 import { NetHost } from '../src/net/host';
@@ -78,18 +78,26 @@ describe('the match', () => {
 describe('where it is offered', () => {
   it('in private matches, the public playlists and the vote between matches, with a seed picked when it starts', () => {
     const r = rulesFor({ ...SETUP, mode: 'upgrade', minutes: 10 }, 1234); expect(r).toMatchObject({ mode: 'upgrade', limit: 50, seconds: 600, seed: 1234 }); expect(LIMITS.upgrade).toEqual([50]); expect(MODE_NAMES.upgrade).toBe('Upgrade');
-    expect(MODES).toContain('upgrade'); expect(readMode('upgrade')).toBe('upgrade'); expect(new Set(arrange([{ name: 'Matt', team: 0 }], { ...SETUP, mode: 'upgrade' }).map((p) => p.team)).size).toBe(8);
+    expect(readMode('upgrade')).toBe('upgrade'); expect(new Set(arrange([{ name: 'Matt', team: 0 }], { ...SETUP, mode: 'upgrade' }).map((p) => p.team)).size).toBe(8);
   });
-  it('a loadout with one gun, or the knife, goes from one device to another whole', () => {
-    for (const r of rollsOf(21)) { const k = kitOf([r.gun], r.equipment, r.augments, r.gear, mine.streaks), back: Kit = readKit(JSON.parse(JSON.stringify(plain(k)))); expect(back.guns).toHaveLength(1); expect(back.guns[0].id).toBe(r.gun.id); expect(back.guns[0].camo).toBe(r.gun.camo); expect(back.guns[0].parts ?? []).toEqual(r.gun.parts ?? []); if (r.gun === BLADE) expect(back.guns[0]).toBe(BLADE); expect(back).toMatchObject({ gear: r.gear, equipment: r.equipment, augments: r.augments, streaks: mine.streaks }); }
-    const two = readKit(plain(kitOf())); expect(two.guns.map((w) => w.id)).toEqual([PRIMARIES[0].id, SECONDARIES[0].id]);
+  it('a loadout the host hands out, one gun or the knife, goes from one device to another whole', () => {
+    for (const r of rollsOf(21)) { const k = kitOf([r.gun], r.equipment, r.augments, r.gear, mine.streaks), back: Kit = readKit(JSON.parse(JSON.stringify(plain(k))), true); expect(back.guns).toHaveLength(1); expect(back.guns[0].id).toBe(r.gun.id); expect(back.guns[0].camo).toBe(r.gun.camo); expect(back.guns[0].parts ?? []).toEqual(r.gun.parts ?? []); if (r.gun === BLADE) expect(back.guns[0]).toBe(BLADE); expect(back).toMatchObject({ gear: r.gear, equipment: r.equipment, augments: r.augments, streaks: mine.streaks }); }
+    const two = readKit(plain(kitOf())); expect(two.guns.map((w) => w.id)).toEqual([PRIMARIES[0].id, SECONDARIES[0].id]); /* what a player says they bring is never one gun */ expect(readKit({ guns: [['blade', 'obsidian']] }).guns).toHaveLength(2);
   });
+});
+
+describe('in public', () => {
+  afterEach(shut);
+  it('has its own playlist: two people who pick it share a room, and both screens deal the same loadouts', async () => {
+    const w = await world({ public: true, seed: 5 }), P = ['Matt', 'Danny'].map((n) => w.person(n)); for (const p of P) { w.as(p, () => p.room.find('upgrade', w.me(p.name))); await w.run(5000); }
+    expect(P[0].room.code).toBe(P[1].room.code); const a = P[0].room.client!.match, b = P[1].room.client!.match; expect(a.rules.mode).toBe('upgrade'); expect(b.rules.seed).toBe(a.rules.seed); expect(b.upgrade!.rolls).toEqual(a.upgrade!.rolls);
+  }, 60000);
 });
 
 describe('online', () => {
   it('a guest hears the warning and the swap, and holds the new gun and GEAR within a few ticks', () => {
     const m = new Match(mapOf('dockyard'), rng(3), RULES), host = new NetHost(m); for (const id of [0, 1]) m.add('p' + id, id, false); const people: Person[] = m.players.map((p) => ({ id: p.id, name: p.name, team: p.team, bot: false, kit: p.kit, n: 1 }));
-    const down: Uint8Array[] = [], up: Uint8Array[] = [], guest = new NetClient(m.map, RULES, people, 1, (a) => up.push(a)), news: GameEvent[] = []; host.onKit = (p, n) => guest.kit(p.id, n, readKit(JSON.parse(JSON.stringify(plain(p.kit))))); host.join(m.get(1)!, (a) => down.push(a));
+    const down: Uint8Array[] = [], up: Uint8Array[] = [], guest = new NetClient(m.map, RULES, people, 1, (a) => up.push(a)), news: GameEvent[] = []; host.onKit = (p, n) => guest.kit(p.id, n, readKit(JSON.parse(JSON.stringify(plain(p.kit))), true)); host.join(m.get(1)!, (a) => down.push(a));
     const tick = () => { while (down.length) news.push(...guest.receive(down.shift()!)); news.push(...guest.frame()); news.push(...guest.press(idle(guest.me.yaw, guest.me.pitch))); while (up.length) host.receive(m.get(1)!, up.shift()!); host.step(new Map([[0, idle()]])); };
     for (let i = 0; i < secs(UPGRADE.every) + 20; i++) tick(); const r = m.upgrade!.roll(1); expect(news.some((e) => e.type === 'upgrade' && e.what === 'warn')).toBe(true); expect(news.some((e) => e.type === 'upgrade' && e.what === 'swap' && e.stage === 1)).toBe(true);
     expect(guest.me.weapon.id).toBe(r.gun.id); expect(guest.me.kit.gear).toBe(r.gear); expect(guest.match.get(0)!.weapon.id).toBe(r.gun.id); expect(guest.match.upgrade!.roll(1)).toEqual(r);

@@ -13,10 +13,10 @@ export interface Guest { seat: number; name: string; op: string; team: number; h
 export interface Seat { id: number; name: string; op: string; team: number; bot: boolean; kit: PlainKit; n: number }
 export interface PlainKit { guns: [id: string, camo: string, /** see packParts */ parts?: number][]; equipment: string; augments: string[]; gear: string; streaks: string[] }
 export const plain = (k: Kit): PlainKit => ({ guns: k.guns.map((w) => [w.id, w.camo, packParts(w.parts)]), equipment: k.equipment, augments: k.augments, gear: k.gear, streaks: k.streaks });
-export function readKit(v: any): Kit {
+/** `held`: a loadout the host says someone is wearing in the match, where Upgrade can hand out a single gun or the knife. What a player says they bring is always two guns */
+export function readKit(v: any, held = false): Kit {
   const gun = (g: any, from: Weapon[]) => { const w = from.find((x) => x.id === g?.[0]) ?? from[0]; return withParts(withCamo(w, isCamo(g?.[1]) ? g[1] : w.camo), unpackParts(g?.[2])); }, A = Array.isArray(v?.augments) ? v.augments : [];
-  // Upgrade hands everyone one gun, and it can be any of them, or the knife
-  const one = Array.isArray(v?.guns) && v.guns.length === 1, guns = one ? [v.guns[0]?.[0] === BLADE.id ? BLADE : gun(v.guns[0], [...PRIMARIES, ...SECONDARIES])] : [gun(v?.guns?.[0], PRIMARIES), gun(v?.guns?.[1], SECONDARIES)];
+  const one = held && Array.isArray(v?.guns) && v.guns.length === 1, guns = one ? [v.guns[0]?.[0] === BLADE.id ? BLADE : gun(v.guns[0], [...PRIMARIES, ...SECONDARIES])] : [gun(v?.guns?.[0], PRIMARIES), gun(v?.guns?.[1], SECONDARIES)];
   return kitOf(guns, (EQUIPMENT.some((e) => e.id === v?.equipment) ? v.equipment : 'frag') as EquipId, A as AugmentId[], (GEARS.some((g) => g.id === v?.gear) ? v.gear : 'boots') as GearId, v?.streaks);
 }
 export const readName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Recruit';
