@@ -281,3 +281,9 @@ body:has(#hud[data-seat=gunner]) > canvas { filter: grayscale(1) contrast(1.35) 
 @keyframes geared-pop { 0% { box-shadow: 0 0 0 0 #9fe6ffcc, 0 0 16px #38b8f0a6; transform: scale(1.12); } 60% { box-shadow: 0 0 0 14px #9fe6ff00, 0 0 16px #38b8f0a6; transform: scale(.98); } 100% { transform: scale(1); } }
 .slot.gear.on, .tb.gear.on { animation: geared-pop .55s cubic-bezier(.2, .8, .3, 1) 1; }
 @media (prefers-reduced-motion: reduce) { .slot.gear.on, .tb.gear.on { animation: none; } }
+
+/* Upgrade: how long until everyone gets the next loadout */
+.upn { display: none; left: 50%; top: calc(62px + var(--t)); transform: translateX(-50%); padding: 3px 12px 4px; background: #14181ab8; border-radius: 4px; font: 600 17px/1.2 'Saira Condensed'; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#hud.upgrade .upn:not(:empty) { display: block; } .upn.soon { color: var(--hazard); } #hud:has(.final.on) .upn, #hud:has(.table.on) .upn { visibility: hidden; }
+#hud.touching .upn { top: calc(58px + var(--t)); font-size: 15px; }
+@media (orientation: portrait) { #hud.touching .upn { left: calc(136px + var(--l)); transform: none; } }

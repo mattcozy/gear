@@ -166,7 +166,7 @@ function resultsScreen() {
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
-const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves', lockout: 'Lockout', ladder: 'Gun Ladder' };
+const MODES: Record<Mode, string> = { tdm: 'Teams', ffa: 'Everyone for themselves', lockout: 'Lockout', ladder: 'Gun Ladder', upgrade: 'Upgrade' };
 const S = settings.setup, keepSetup = () => { save(); if (room.hosting) { room.refresh(); return; } lobby?.arrange(S); };
 const rulesLine = (s: Setup) => s.mode === 'ladder' ? 'Gun Ladder, first to the top' : `${MODES[s.mode]}, first to ${s.limit[s.mode]}`;
 function openLobby() { lobby = new Lobby(profile.name); lobby.arrange(S); go('lobby'); sound.lobby(); }
@@ -202,8 +202,8 @@ const loadoutSheet = () => {
 function matchSheet() {
   let side: 'map' | 'rules' = 'map'; const box = h('div', { class: 'setup' }), num = <K extends 'mates' | 'foes' | 'rivals' | 'minutes'>(label: string, k: K, opts: [number, string][], note = '') => seg(label, () => S[k], (v) => { S[k] = v; keepSetup(); }, opts, note), plain = (...n: number[]): [number, string][] => n.map((x) => [x, String(x)]);
   const paint = () => { box.dataset.side = side; repaint(box, tabs<'map' | 'rules'>([['map', 'Map'], ['rules', 'Rules']], side, (v) => { side = v; paint(); }), ...mapPick(() => S.map, (id) => { S.map = id; keepSetup(); }), h('div', { class: 'rules' },
-    seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all'], ['lockout', 'Lockout'], ['ladder', 'Gun Ladder']], S.mode === 'ladder' ? 'Every kill gives you the next gun. The last one is a knife.' : S.mode === 'ffa' ? 'Everyone for themselves.' : S.mode === 'lockout' ? 'One life a round. Encrypt, or protect.' : 'Your side against theirs.'),
-    S.mode === 'ladder' ? null : seg(S.mode === 'lockout' ? 'Rounds to win' : 'Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
+    seg('Mode', () => S.mode, (v) => { S.mode = v; keepSetup(); paint(); }, [['tdm', 'Teams'], ['ffa', 'Free-for-all'], ['lockout', 'Lockout'], ['ladder', 'Gun Ladder'], ['upgrade', 'Upgrade']], S.mode === 'ladder' ? 'Every kill gives you the next gun. The last one is a knife.' : S.mode === 'upgrade' ? `Everyone for themselves. Every 30 seconds everyone gets the same random gun, GEAR, equipment and Augments. Every kill gives your GEAR back. First to ${LIMITS.upgrade[0]}.` : S.mode === 'ffa' ? 'Everyone for themselves.' : S.mode === 'lockout' ? 'One life a round. Encrypt, or protect.' : 'Your side against theirs.'),
+    S.mode === 'ladder' || S.mode === 'upgrade' ? null : seg(S.mode === 'lockout' ? 'Rounds to win' : 'Kills to win', () => S.limit[S.mode], (v) => { S.limit[S.mode] = v; keepSetup(); }, plain(...LIMITS[S.mode])),
     ...(room.hosting ? [seg('Fill with bots', () => (solo(S.mode) ? S.rivals : S.foes && Math.max(S.mates + 1, S.foes)), (v) => { if (solo(S.mode)) S.rivals = v; else { S.foes = v; S.mates = Math.max(0, v - 1); } keepSetup(); }, solo(S.mode) ? [[0, 'None'], [3, 'To 4'], [5, 'To 6'], [7, 'To 8']] : [[0, 'None'], [2, '2v2'], [3, '3v3'], [4, '4v4']], 'Bots take the places your friends don’t.')] : solo(S.mode) ? [num('Bots', 'rivals', plain(1, 3, 5, 7))] : [num('Bots with you', 'mates', plain(0, 1, 2, 3)), num('Bots against you', 'foes', plain(0, 1, 2, 3, 4))]),
     seg('Bot skill', () => S.skill, (v) => { S.skill = v; keepSetup(); }, [['easy', 'Easy'], ['normal', 'Normal']], 'Easy bots earn 75% of the points.'), ...(S.mode === 'lockout' || S.mode === 'ladder' ? [] : [num('Time limit', 'minutes', [[5, '5 min'], [10, '10 min'], [0, 'None']])]))); };
   paint(); modal('Match setup', [box], draw, { cls: 'wide setting-up' });
@@ -215,7 +215,7 @@ let loads = 0;
 const showLoading = (map: string) => { closeSheets(); root.replaceChildren(h('div', { class: 'loading', role: 'status' }, h('img', { src: PICS[map], alt: '' }), h('div', {}, h('h2', {}, mapOf(map).name), h('span', {}, rulesLine(room.setup && room.status !== 'off' ? room.setup : S)), h('em', {}, 'Loading')))); root.className = 'on loading-on'; back = () => {}; };
 function startMatch() {
   if (room.hosting) return room.go();
-  const L = lobby!, map = S.map, rules = rulesFor(S); L.arrange(S); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; });
+  const L = lobby!, map = S.map, rules = rulesFor(S, Math.floor(Math.random() * 2 ** 31)); L.arrange(S); L.members.forEach((m) => { m.score = m.kills = m.deaths = 0; });
   const begin = () => { screen = 'match'; root.replaceChildren(); root.className = ''; matchBegin(); game.hud.badge = career.myBadge(); game.begin({ map, rules, you: { name: profile.name, team: 0, kit: kit() }, others: L.members.slice(1), skill: S.skill, targets: false }); };
   // building a map takes a moment, so put its picture up first and let the screen draw it
   screen = 'loading'; showLoading(map);

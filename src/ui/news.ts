@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'December 31', title: 'New mode: Upgrade', lines: [
+    'Everyone for themselves, first to 50. Every 30 seconds everyone gets the same random gun, camo, attachments, GEAR, equipment and Augments, with a 3 second warning. Every kill gives your GEAR back.',
+  ] },
   { date: 'December 31', title: 'Digi-Charge and Purist', lines: [
     'Digi-Charge: a glowing cobalt charge that bursts into lightning the moment it touches anything. Purist, a new Hands Augment: no GEAR, and a random piece of equipment every life in its place.',
   ] },

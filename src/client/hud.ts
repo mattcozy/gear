@@ -207,7 +207,7 @@ export class Hud {
   private fill(m: Match, me: Player) {
     const side = (team: number, label: string, cls: string) => { const d = document.createElement('section'); d.className = cls; const h = document.createElement('header'); const L = m.ladder; for (const [t, c] of [[label, 'n'], [L ? 'Step' : 'Points', ''], ['Kills', ''], ['Deaths', '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; h.append(x); } d.append(h);
       for (const p of L ? L.order() : m.players.filter((q) => this.ffa || q.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) { const r = document.createElement('div'); if (p === me) r.className = 'self'; for (const [t, c] of [[p.name, 'n'], [String(L ? stepOf(m.scores[p.team]) : m.tally(p).points), ''], [String(p.kills), ''], [String(p.deaths), '']]) { const x = document.createElement('span'); x.textContent = t; x.className = c; r.append(x); } paintName(r.children[0] as HTMLElement, this.tint(p)); if (p === me && this.badge) r.children[0].insertAdjacentHTML('afterbegin', this.badge); d.append(r); } return d; };
-    this.table.classList.toggle('solo', this.ffa); if (this.ffa) { this.table.replaceChildren(side(me.team, m.ladder ? 'Gun Ladder' : 'Free-for-all', 'solo')); return; }
+    this.table.classList.toggle('solo', this.ffa); if (this.ffa) { this.table.replaceChildren(side(me.team, m.ladder ? 'Gun Ladder' : m.upgrade ? 'Upgrade' : 'Free-for-all', 'solo')); return; }
     this.table.replaceChildren(side(me.team, `Your team ${m.scores[me.team]}`, 'mate'), side(1 - me.team, `Enemy ${m.scores[1 - me.team]}`, 'foe'));
   }
   /** teammates' names float over their heads. Enemies get nothing. */

@@ -16,10 +16,11 @@ import { Implants, gearMost, passThrough, soaked } from './augments';
 import { puffsAt, smokeBetween, type Cloud, type Puff } from './smoke';
 import { Lockout, type LockEvent, type LockState } from './lockout';
 import { Ladder, STEPS, type LadderEvent } from './ladder';
+import { Upgrade, type UpgradeEvent } from './upgrade';
 import { withServers } from './sites';
 import type { GameMap, Spawn } from './dockyard';
 
-export type GameEvent = Gear2Event | Gear3Event | LockEvent | LadderEvent
+export type GameEvent = Gear2Event | Gear3Event | LockEvent | LadderEvent | UpgradeEvent
   | { type: 'medal'; who: number; /** earned without a kill: what it paid with it */ medal: MedalId; points: number }
   | { type: 'move'; who: number; what: MoveEvent; speed: number }
   | { type: 'shot'; who: number; from: Vec3; impacts: Impact[] }
@@ -59,7 +60,7 @@ export interface Drop { id: number; x: number; y: number; z: number; weapon: str
 export const DROP_LIFE = 20;
 
 export type Phase = 'warmup' | 'live' | 'over';
-export interface Rules { mode: 'tdm' | 'ffa' | 'practice' | 'lockout' | 'ladder'; limit: number; seconds: number; warmup: number }
+export interface Rules { mode: 'tdm' | 'ffa' | 'practice' | 'lockout' | 'ladder' | 'upgrade'; limit: number; seconds: number; warmup: number; /** Upgrade: where its loadouts come from, the same on every screen */ seed?: number }
 export const TDM: Rules = { mode: 'tdm', limit: 75, seconds: 600, warmup: 3 };
 /** everyone for themselves: each player is a team of one */
 export const FFA: Rules = { mode: 'ffa', limit: 45, seconds: 600, warmup: 3 };
@@ -67,8 +68,10 @@ export const FFA: Rules = { mode: 'ffa', limit: 45, seconds: 600, warmup: 3 };
 export const LOCKOUT: Rules = { mode: 'lockout', limit: LOCK.rounds, seconds: Infinity, warmup: 0 };
 /** a step up for every kill. First through the last one wins */
 export const GUN_LADDER: Rules = { mode: 'ladder', limit: STEPS.length, seconds: LADDER.seconds, warmup: 3 };
+/** everyone for themselves, and the same new loadout for everyone every 30 seconds */
+export const UPGRADE_RULES: Rules = { mode: 'upgrade', limit: 50, seconds: 600, warmup: 3, seed: 1 };
 /** is everyone a team of one? */
-export const solo = (mode: Rules['mode']) => mode === 'ffa' || mode === 'ladder';
+export const solo = (mode: Rules['mode']) => mode === 'ffa' || mode === 'ladder' || mode === 'upgrade';
 export const PRACTICE: Rules = { mode: 'practice', limit: Infinity, seconds: Infinity, warmup: 0 };
 
 /** one player's numbers, for the scoreboard and records */
@@ -89,6 +92,8 @@ export class Match {
   readonly lock: Lockout | null = null;
   /** Gun Ladder's steps, or null in every other mode */
   readonly ladder: Ladder | null = null;
+  /** Upgrade's loadouts, or null in every other mode */
+  readonly upgrade: Upgrade | null = null;
   readonly players: Player[] = [];
   readonly targets: Target[] = [];
   rounds: Round[] = [];
@@ -117,7 +122,7 @@ export class Match {
   resume(s: { time: number; clock: number; scores: number[]; lock?: LockState }) { this.time = Math.max(1, s.time); this.began = 0; this.phase = 'live'; this.clock = s.clock; this.scores = [...s.scores]; if (this.lock) { this.lock.round = s.scores[0] + s.scores[1] + 1; if (s.lock) { this.lock.round = s.lock.round; this.lock.first = s.lock.first; } this.clock = this.lock.clock; } }
   /** one player's match on paper, for levels and records */
   sheet(p: Player): MatchSheet { const t = this.tally(p), w = this.winner, seconds = (this.ended < 0 ? this.time : this.ended) - this.began, played = Math.max(1, Math.ceil(seconds / 60 - 1e-6)); return { seconds, points: t.points, kills: p.kills, medals: { ...t.medals }, minutes: Array.from({ length: played }, (_, i) => t.minutes.has(i)), won: this.phase === 'over' && w === p.team, draw: this.phase === 'over' && w < 0 }; }
-  constructor(map: GameMap, /** every bit of chance in a match comes from here */ readonly random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.map = map = rules.mode === 'lockout' ? withServers(map) : map; this.strikes = new Strikes(this, random); this.tech = new Gear2(this, random); this.tech3 = new Gear3(this); this.implants = new Implants(this, random); this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; if (rules.mode === 'ladder') this.ladder = new Ladder(this); if (rules.mode === 'lockout') { this.lock = new Lockout(this); this.lock.swapKit = (p) => { const { x, y, z, yaw, pitch, streak } = p; spawn(p, x, y, z, yaw); p.pitch = pitch; p.streak = streak; }; this.clock = this.lock.clock; } }
+  constructor(map: GameMap, /** every bit of chance in a match comes from here */ readonly random: () => number = Math.random, readonly rules: Rules = PRACTICE) { this.map = map = rules.mode === 'lockout' ? withServers(map) : map; this.strikes = new Strikes(this, random); this.tech = new Gear2(this, random); this.tech3 = new Gear3(this); this.implants = new Implants(this, random); this.space = new Space(map.solids, map.ground); this.phase = rules.warmup > 0 ? 'warmup' : 'live'; this.clock = rules.warmup || rules.seconds; if (rules.mode === 'ladder') this.ladder = new Ladder(this); if (rules.mode === 'upgrade') this.upgrade = new Upgrade(this, rules.seed ?? 1); if (rules.mode === 'lockout') { this.lock = new Lockout(this); this.lock.swapKit = (p) => { const { x, y, z, yaw, pitch, streak } = p; spawn(p, x, y, z, yaw); p.pitch = pitch; p.streak = streak; }; this.clock = this.lock.clock; } }
   /** team that won, or -1 for a draw */
   get winner(): number { if (this.ladder && this.phase === 'over') return this.ladder.won < 0 && this.echo ? this.ladder.best() : this.ladder.won; const top = Math.max(...this.scores), at = this.scores.indexOf(top); return this.scores.lastIndexOf(top) === at ? at : -1; }
 
@@ -144,7 +149,7 @@ export class Match {
   facing(s: Spawn) { const far = (yaw: number) => this.space.ray({ x: s.x, y: s.y + MOVE.eye, z: s.z }, { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, 6).t; if (far(s.yaw) >= 2) return s.yaw; let best = s.yaw, most = far(s.yaw); for (let n = 1; n <= 8; n++) for (const d of [n, -n]) { const yaw = s.yaw + (d * Math.PI) / 8, t = far(yaw); if (t >= 5) return yaw; if (t > most) { most = t; best = yaw; } } return best; }
   /** Purist: no GEAR, and a piece of equipment picked at random in its place, new every life */
   private purist(p: Player) { if (!has(p, 'purist')) return; const k = Math.min(EQUIPMENT.length - 1, Math.floor(this.random() * EQUIPMENT.length)), e = EQUIPMENT[k]; p.alt = k + 1; p.altLeft = p.power === Infinity ? Infinity : carried({ equipment: e.id, augments: [] }); p.power = 0; }
-  respawn(p: Player) { const s = this.pickSpawn(p); spawn(p, s.x, s.y, s.z, this.facing(s)); this.purist(p); this.ladder?.bare(p); this.events.push({ type: 'spawn', who: p.id }); }
+  respawn(p: Player) { if (this.upgrade) p.nextKit = this.upgrade.kitFor(p); const s = this.pickSpawn(p); spawn(p, s.x, s.y, s.z, this.facing(s)); this.purist(p); this.ladder?.bare(p); this.events.push({ type: 'spawn', who: p.id }); }
 
   /** who died where, and who came back where, in the last few seconds. Both make a bad place to put somebody */
   private graves: { x: number; y: number; z: number; team: number; who: number; t: number }[] = []; private came: { s: Spawn; team: number; t: number }[] = [];
@@ -194,6 +199,7 @@ export class Match {
   step(commands: Map<number, Command | Command[]>) {
     this.time += TICK; if (this.phase === 'over') return; this.clock -= TICK;
     if (this.phase === 'warmup' && this.clock <= 0) { this.phase = 'live'; this.began = this.time; this.clock = this.rules.seconds; this.events.push({ type: 'phase', phase: 'live' }); }
+    if (!this.echo) this.upgrade?.step();
     for (const p of this.players) {
       if (!p.alive) { if (this.lock) continue; p.respawn -= TICK; if (p.respawn <= 0) this.respawn(p); continue; }
       const c = commands.get(p.id); if (Array.isArray(c)) for (const one of c) this.drive(p, one); else this.drive(p, c ?? idle(p.yaw, p.pitch));
@@ -206,7 +212,7 @@ export class Match {
   /** one tick of one player */
   drive(p: Player, c: Command) {
     if (!p.alive) return; this.seen = c.seen ?? 0;
-    if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap, knife: c.knife }; p.protection = HEALTH.protection; } else if (this.lock) c = this.lock.drive(p, c); if (this.ladder) c = this.ladder.drive(p, c);
+    if (this.phase === 'warmup') { c = { ...idle(c.yaw, c.pitch), aim: c.aim, swap: c.swap, knife: c.knife }; p.protection = HEALTH.protection; } else if (this.lock) c = this.lock.drive(p, c); if (this.ladder) c = this.ladder.drive(p, c); if (this.upgrade) c = this.upgrade.drive(p, c);
     // the knife in your hand: the trigger swings it, the same swing as a quick melee. A phone's auto-fire doesn't
     if (p.blade) c = { ...c, melee: c.melee || (c.fire && !c.assisted), fire: false, aim: false, reload: false };
     // flying a missile, your body just stands there
@@ -428,6 +434,8 @@ export class Match {
     });
   }
 
+  /** seconds of live play so far */
+  get played() { return this.phase === 'warmup' ? 0 : (this.ended < 0 ? this.time : this.ended) - this.began; }
   /** this player did some harm this minute */
   private fought(p: Player) { this.tally(p).minutes.add(Math.floor((this.time - this.began) / 60)); }
   damage(q: Player, by: Player, amount: number, head: boolean, dir: Vec3, at: Vec3, distance: number, weapon: string, /** a Riot Sleeve has already had its share */ braced = false) {
@@ -438,9 +446,9 @@ export class Match {
     // read what medals ask about now: death clears it
     const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }, this.pay); if (!self) this.tally(q).killedBy = by.id;
     this.graves.push({ x: q.x, y: q.y, z: q.z, team: q.team, who: q.id, t: this.time }); this.implants.died(q, by); this.launched.delete(q.id); q.health = 0; q.alive = false; q.active = 0; q.guard = 0; q.armFoe = -1; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.climb = 0; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
-    if (!self) { by.kills++; if (this.rules.mode !== 'practice' && !this.ladder) this.strikes.scored(by, weapon); if (head) by.headshots++; }
+    if (!self) { by.kills++; if (this.rules.mode !== 'practice' && !this.ladder) this.strikes.scored(by, weapon); if (head) by.headshots++; this.upgrade?.killed(by); }
     // blowing yourself up gives the other side the point. On your own, it just costs you one
-    if (this.phase === 'live' && !this.lock && !this.ladder) { if (this.rules.mode !== 'ffa') this.scores[self ? 1 - by.team : by.team]++; else this.scores[by.team] = Math.max(0, this.scores[by.team] + (self ? -1 : 1)); }
+    if (this.phase === 'live' && !this.lock && !this.ladder) { if (!solo(this.rules.mode)) this.scores[self ? 1 - by.team : by.team]++; else this.scores[by.team] = Math.max(0, this.scores[by.team] + (self ? -1 : 1)); }
     if ((this.rules.mode !== 'practice' || q.bot) && q.weapon !== BLADE && q.y > (this.map.fall ?? -Infinity)) this.drops.push({ id: this.nextId++, x: q.x, y: this.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, weapon: q.weapon.id, camo: q.weapon.camo, parts: q.weapon.parts ?? [], age: 0 });
     this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at, distance: far, ...pay });
     if (this.phase === 'live' && this.ladder) this.ladder.killed(q, by, weapon);

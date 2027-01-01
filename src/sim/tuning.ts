@@ -102,6 +102,14 @@ export const LADDER = {
   pay: 1.2,
 } as const;
 
+/** Upgrade. Seconds */
+export const UPGRADE = {
+  /** everyone is handed the next loadout this often, warned this long before, and the new gun takes this long to come up */
+  every: 30, warn: 3, swap: 0.35,
+  /** how many different loadouts one match deals out before it shuffles them again. Every screen builds them all before it starts */
+  rolls: 24,
+} as const;
+
 /** Lockout. Seconds and metres */
 export const LOCK = {
   rounds: 6, swap: 3,

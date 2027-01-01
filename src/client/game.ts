@@ -44,6 +44,7 @@ import { forgetDoubles } from '../art/doubles';
 import { meleeOn, profile, tintOn } from './profile';
 import { worn } from '../sim/cases';
 import { LadderView } from './ladderview';
+import { UpgradeView } from './upgradeview';
 import { RUNGS, TOP } from '../sim/ladder';
 import { LockView } from './lockview';
 import { MODE_NAMES } from '../sim/lobby';
@@ -71,8 +72,8 @@ const lockup = new LockView(stage, fx, hud); hud.onRadar = (g, m, p, x, z, a) =>
 /** first round, and names over the door */
 /** steel walkways underfoot. Everywhere else upstairs is wood, tile or carpet */
 const decks = (y: number) => (y > 1 && gm.id === 'dockyard') || (y > 0.7 && gm.id === 'lastcall');
-const climb = new LadderView(hud);
-const opened = (r: Rules) => { lockup.begin(match); climb.begin(match); if (match.ladder) hands.ready(RUNGS.slice(0, TOP).flatMap((k) => k.guns)); if (match.lock) { if (!Q.lite) hands.ready(match.players.filter((p) => p !== me && p.team === me.team).flatMap((p) => p.kit.guns)); } hud.title(gm.name, r.mode === 'practice' ? 'Practice' : match.ladder ? `${MODE_NAMES.ladder}. A new gun for every kill` : `${MODE_NAMES[r.mode]}. First to ${r.limit}${r.mode === 'lockout' ? ' rounds' : ''}.`); };
+const climb = new LadderView(hud), ups = new UpgradeView(hud);
+const opened = (r: Rules) => { lockup.begin(match); climb.begin(match); ups.begin(match); if (match.ladder) hands.ready(RUNGS.slice(0, TOP).flatMap((k) => k.guns)); /* every loadout Upgrade will hand out is known before it starts: build them all now */ if (match.upgrade) { hands.ready(match.upgrade.rolls.map((u) => u.gun)); for (const g of new Set(match.upgrade.rolls.map((u) => u.gear))) hands.gear.ready(g, me); } if (match.lock) { if (!Q.lite) hands.ready(match.players.filter((p) => p !== me && p.team === me.team).flatMap((p) => p.kit.guns)); } hud.title(gm.name, r.mode === 'practice' ? 'Practice' : match.ladder ? `${MODE_NAMES.ladder}. A new gun for every kill` : match.upgrade ? `${MODE_NAMES.upgrade}. A new loadout every 30 seconds. First to ${r.limit}.` : `${MODE_NAMES[r.mode]}. First to ${r.limit}${r.mode === 'lockout' ? ' rounds' : ''}.`); };
 /** set while the match is online: `match` is then this device's copy of the host's */
 let net: NetClient | null = null;
 let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] = [];
@@ -127,7 +128,7 @@ export function people(seats: Seat[]) {
 room.onSeats = people;
 /** the host has called time */
 export function finish() { if (net && playing) handle({ type: 'phase', phase: 'over' }); }
-export function end() { lockup.end(); climb.end(); for (const b of beams) b.hide(); if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGuns(g); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); forgetGuns(); }
+export function end() { lockup.end(); climb.end(); ups.end(); for (const b of beams) b.hide(); if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGuns(g); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); forgetGuns(); }
 /** a loadout picked mid-match arrives with your next life */
 export function kitNext(k: Kit) { if (!net) me.nextKit = k; hands.ready(k.guns); hands.gear.ready(k.gear, { ...me, kit: k }); rehearse(); hands.hold(me.weapon.id, me.weapon.camo, me.weapon.parts ?? []); }
 /** the host's choices saved on this device */
@@ -157,7 +158,7 @@ const remember = () => { for (const s of match.strikes.list) { const g = flown.g
 /** the six newer GEAR, on everybody */
 const kitfx = new GearFx(stage, fx, crowd), seenBy = () => ({ match, me, body: (id: number) => ghosts.get(id), op: (id: number) => ghosts.get(id)?.op ?? (operatorOf(profile.operator).id as OperatorId), colour: (p: Player) => (p.team === me.team ? MATE : FOE), cam, hands, clock, calm, shake: (n: number) => { shake = Math.min(2.2, shake + n); } }); hands.calm = calm;
 function handle(e: GameEvent) {
-  kitfx.event(e, seenBy()); if (e.type === 'lock') return lockup.event(e, match, me); if (e.type === 'ladder') return climb.event(e, match, me); if (e.type === 'medal') { if (e.who === me.id) hud.paid([e.medal], e.points); return; }
+  kitfx.event(e, seenBy()); if (e.type === 'lock') return lockup.event(e, match, me); if (e.type === 'ladder') return climb.event(e, match, me); if (e.type === 'upgrade') return ups.event(e, match); if (e.type === 'medal') { if (e.who === me.id) hud.paid([e.medal], e.points); return; }
   if (e.type === 'smoke') sound.device('smoke_pop', e.at);
   if (e.type === 'arm') { const p = match.get(e.who); if (p && p.team !== me.team) heardAt(p); }
   else if (e.type === 'double' && e.what === 'shot') { const p = match.get(e.who); if (p && p.team !== me.team) hud.ping({ ...p, id: 1000 + p.id, x: e.from.x, z: e.from.z }, match.time); }
@@ -231,8 +232,9 @@ const sightFov = () => (fitted(me.weapon, 'dual') ? baseFov() * 0.9 : aimFovOf(m
 let openFov = 0;
 const baseFov = () => Math.min(104, settings.fov * (view.w < view.h ? 1.14 : 1));
 function tick(cmd: Command, behind = 0) {
-  if (net) return tickOnline(cmd, behind); remember(); const y0 = me.y, grounded = me.grounded, commands = new Map<number, Command>([[me.id, cmd]]); for (const b of bots) commands.set(b.me.id, b.command());
+  if (net) return tickOnline(cmd, behind); remember(); const y0 = me.y, grounded = me.grounded, gun = me.kit, commands = new Map<number, Command>([[me.id, cmd]]); for (const b of bots) commands.set(b.me.id, b.command());
   match.step(commands); if (grounded && me.grounded && !me.mantle && Math.abs(me.y - y0) > 0.04) eyes.stair(me.y - y0);
+  if (me.kit !== gun) { hands.ready(me.kit.guns); hands.gear.ready(me.kit.gear, me); }
   const evs = match.events; match.events = []; evs.forEach(handle); for (const c of corpses) c.body.step(match.space, TICK);
 }
 
@@ -276,7 +278,7 @@ export function advance(dt: number) {
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
   // the last half minute, or the last five kills
   if (!closing && playing && match.phase === 'live' && match.rules.mode !== 'practice' && !match.lock && (match.clock < 30 || (match.rules.limit >= 15 && match.rules.limit - Math.max(...match.scores) <= 5))) { closing = true; void cue('last', match.clock < 30 ? Math.max(0, 30 - match.clock) : 0); }
-  if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); climb.update(match, me, dt); draw(dt, wish.lookX, wish.lookY);
+  if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); climb.update(match, me, dt); ups.update(match, me, dt); draw(dt, wish.lookX, wish.lookY);
 }
 
 const splash = (p: Player) => { world.ripple?.(p.x, p.z, p.sprinting ? 1.2 : 0.7); fx.spray({ x: p.x, y: -0.12, z: p.z }, p.sprinting ? 9 : 5, '#b9d4d8', 1.8, 0.4, { x: 0, y: 1, z: 0 }); };
@@ -294,7 +296,7 @@ function rehearse() {
   note('ready ' + gm.id);
   match.strikes.ready(); senses.parade(true); lockup.parade(true);
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
-  const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), (mark ??= coverMark()), /* and the places it can go are found now, not at the first scan */ ...(match.covers() && []), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), worldGun(BLADE.id, BLADE.camo), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
+  const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : []), ...(match.upgrade?.rolls.map((u) => ({ guns: [u.gun] })) ?? [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), (mark ??= coverMark()), /* and the places it can go are found now, not at the first scan */ ...(match.covers() && []), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), worldGun(BLADE.id, BLADE.camo), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   smoke.parade(true, cam); hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); /* a console never draws all of it in one frame: its shaders are built a few at a time instead (warm) */ if (!small) cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });

@@ -22,7 +22,7 @@ export const nowhere: Where = { c: '', colo: '', lat: 0, lon: 0 };
 type Ice = { urls: string | string[]; username?: string; credential?: string }[];
 const DAY = 864e5, day = () => Math.floor(Date.now() / DAY), num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
-const MODES: Mode[] = ['tdm', 'ffa', 'lockout', 'ladder'];
+const MODES: Mode[] = ['tdm', 'ffa', 'lockout', 'ladder', 'upgrade'];
 export const readMode = (v: unknown): Mode => (MODES.includes(v as Mode) ? (v as Mode) : 'tdm');
 /** kilometres, near enough */
 export function apart(a: Where, b: Where) { if (a.colo && a.colo === b.colo) return 0; if (!a.c || !b.c) return 3000; const r = Math.PI / 180, x = (b.lon - a.lon) * r, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(x / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
