@@ -82,6 +82,10 @@ export class Effects {
     const c = Math.cos(pitch), b = { x: Math.sin(yaw) * c, y: -Math.sin(pitch), z: Math.cos(yaw) * c }, a = { x: at.x + b.x * 0.7, y: at.y + b.y * 0.7, z: at.z + b.z * 0.7 }; this.spray(a, 14, '#ffab52', 8, 0.3, b, 3);
     for (let i = 0; i < 6; i++) this.smoke({ x: a.x + b.x * i * 0.22, y: a.y + b.y * i * 0.22, z: a.z + b.z * i * 0.22 }, 0.2, 1 + i * 0.12, 0.9, i % 2 ? '#a5a096' : '#d2ccc0', 0.5, 0.25, { x: b.x * (3 + i) + Math.random() - 0.5, y: 0, z: b.z * (3 + i) + Math.random() - 0.5 });
   }
+  /** a big brake: fire and grey gas thrown out of both sides of the muzzle, and dust lifted off the floor under it */
+  sides(at: Vec3, yaw: number, floor: number) {
+    if (Q.lite || Q.level < 1) return; for (const q of [-1, 1]) { const d = { x: Math.cos(yaw) * q + Math.sin(yaw) * 0.45, y: 0.05, z: -Math.sin(yaw) * q + Math.cos(yaw) * 0.45 }; this.spray(at, 5, '#ffc680', 7, 0.13, d, 2); for (let i = 0; i < 2; i++) this.smoke({ x: at.x + d.x * (0.1 + i * 0.16), y: at.y, z: at.z + d.z * (0.1 + i * 0.16) }, 0.07, 0.42 + i * 0.16, 0.3 + i * 0.12, i ? '#a8a398' : '#e6d6b8', 0.4, 0.15, { x: d.x * (3.4 - i), y: 0, z: d.z * (3.4 - i) }); this.smoke({ x: at.x + d.x * 0.5, y: floor + 0.08, z: at.z + d.z * 0.5 }, 0.2, 1.1, 0.75, '#a39a89', 0.3, 0.12, { x: d.x * 1.8, y: 0, z: d.z * 1.8 }); }
+  }
   /** thermite: call every frame while it burns */
   fire(at: Vec3, dt: number) { this.burnT += dt; if (this.burnT < 0.03) return; this.burnT = 0; const R = () => Math.random() - 0.5; this.smoke({ x: at.x + R() * 1.6, y: at.y + 0.1, z: at.z + R() * 1.6 }, 0.35, 1, 0.45, Math.random() < 0.4 ? '#ffe2a0' : '#ff7d24', 0.9, 2.1); if (Math.random() < 0.35) this.smoke({ x: at.x + R(), y: at.y + 0.9, z: at.z + R() }, 0.5, 1.6, 1, '#4a4540', 0.35, 1.2); this.spray({ x: at.x, y: at.y + 0.1, z: at.z }, 2, '#ffd27a', 3.4, 0.5, { x: 0, y: 0.9, z: 0 }); }
   private burnT = 0;

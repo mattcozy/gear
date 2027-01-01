@@ -5,7 +5,7 @@ import * as T from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMO } from '../guns.js';
 import { COATS, stir } from '../camos';
-import { Batch, cloth, gunmetal, poly, rbox } from '../materials.js';
+import { Batch, Q, cloth, gunmetal, poly, rbox } from '../materials.js';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { isEarned, type Camo } from '../../sim/weapons';
 import type { PartId } from '../../sim/parts';
@@ -143,14 +143,14 @@ export class Bench {
   X(k: Ink, r: number, l: number, x: number, y: number, u: number, n = 12) { this.put(k, new T.CylinderGeometry(r, r, l, this.lite ? 6 : n), x, y, -u, 0, 0, Math.PI / 2); }
   /** letters and numbers cut into the metal: thin flat strokes, from `at`, running along `run` with their tops towards `up`. `h` is how tall */
   etch(k: Ink, text: string, h: number, at: V3, run: V3, up: V3) {
-    if (this.lite) return; const q = h / 4, t = h * 0.075, r = V(...run).normalize(), v = V(...up).normalize(), n = r.clone().cross(v), o = V(...at), pos: number[] = [];
+    if (this.lite || Q.lite) return; const q = h / 4, t = h * 0.075, r = V(...run).normalize(), v = V(...up).normalize(), n = r.clone().cross(v), o = V(...at), pos: number[] = [];
     [...text].forEach((c, i) => { for (const s of GLYPH[c] ?? '') { const [a, b, x, y] = STROKE[s], d = V(x - a, y - b, 0).normalize(), P = (e: number, f: number, w: number) => o.clone().addScaledVector(r, (i * 3.1 + e) * q - d.y * t * w).addScaledVector(v, f * q + d.x * t * w), A = P(a, b, 1), B = P(x, y, 1), C = P(x, y, -1), D = P(a, b, -1); for (const z of [A, D, C, A, C, B]) pos.push(z.x, z.y, z.z); } });
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => n.getComponent(i % 3)), 3)); this.put(k, g);
   }
   /** an oblong hole let into a face: `tip` is which way that face leans */
-  vent(k: Ink, rim: Ink, r: number, l: number, x: number, y: number, u: number, tip = 0) { if (this.lite) return; for (const [c, e, d] of [[rim, 1.28, 0.16], [k, 1, 0.24]] as const) this.put(c, new T.CapsuleGeometry(r * e, l, 1, 8).rotateX(Math.PI / 2).scale(1, d, 1), x, y, -u, 0, 0, tip); }
+  vent(k: Ink, rim: Ink, r: number, l: number, x: number, y: number, u: number, tip = 0) { if (this.lite) return; for (const [c, e, d] of (Q.lite ? [[k, 1, 0.24]] : [[rim, 1.28, 0.16], [k, 1, 0.24]]) as [Ink, number, number][]) this.put(c, new T.CapsuleGeometry(r * e, l, 1, 8).rotateX(Math.PI / 2).scale(1, d, 1), x, y, -u, 0, 0, tip); }
   /** a wheel across the gun with its rim cut to be turned by hand */
-  knurl(k: Ink, r: number, w: number, x: number, y: number, u: number, n = 22) { this.X(k, r * 0.95, w, x, y, u, 24); if (!this.lite) for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.B(k, w * 0.84, r * 0.13, r * 0.13, x, y + Math.sin(a) * r * 0.95, u + Math.cos(a) * r * 0.95, 0.0001, a); } }
+  knurl(k: Ink, r: number, w: number, x: number, y: number, u: number, n = 22) { this.X(k, r * 0.95, w, x, y, u, 24); if (!this.lite && !Q.lite) for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.B(k, w * 0.84, r * 0.13, r * 0.13, x, y + Math.sin(a) * r * 0.95, u + Math.cos(a) * r * 0.95, 0.0001, a); } }
   /** upright post */
   U(k: Ink, r: number, l: number, x: number, y: number, u: number, r0 = r, n = 12) { this.put(k, new T.CylinderGeometry(r, r0, l, this.lite ? 6 : n), x, y, -u); }
   /** a rounded bar between two points, in gun space */
