@@ -18,7 +18,7 @@ function swap(L: P3, m: P3, k: number, rack?: { at: P3; pull: number }): Clip {
 }
 /** a pull on the side handle as the gun comes up */
 const ready = (L: P3, h: P3, pull: number, secs = 0.75): Clip => ({ secs, parts: { gun: [[0, 0.02, -0.03, 0.02, 0.1, 0.12, -0.34], [0.55, 0.01, 0.015, 0.01, 0.12, 0.12, -0.36], [1, 0, 0, 0]], left: [go(0, h, -0.03, -0.02, 0, 0.05, -0.1, 0.4), go(0.18, h, 0, 0, 0, 0.05, -0.1, 0.4), go(0.4, h, 0, 0, pull, 0.05, -0.1, 0.4), go(0.5, h, -0.03, 0, pull, 0.05, -0.1, 0.4), [1, ...L]], ch: [[0, 0, 0, 0], [0.18, 0, 0, 0], [0.4, 0, 0, pull], [0.44, 0, 0, pull], [0.52, 0, 0, 0]] } });
-const kick = (secs: number, back: number, kind: 'brass' | 'long' = 'brass') => jolt(secs, { ch: [[0, 0, 0, back], [1, 0, 0, 0]] }, [[0, kind, 1]]);
+const kick = (secs: number, back: number, kind: 'brass' | 'long' | 'slug' = 'brass') => jolt(secs, { ch: [[0, 0, 0, back], [1, 0, 0, 0]] }, [[0, kind, 1]]);
 
 const WL: P3 = [0, -0.002, -0.255], WH: P3 = [-0.05, 0.02, -0.118], RL: P3 = [0, -0.001, -0.27], RH: P3 = [-0.054, 0.008, -0.124], FL: P3 = [0, 0.007, -0.19], FH: P3 = [-0.05, 0.022, -0.216];
 const KL: P3 = [0, 0.022, -0.26], KR: P3 = [0, -0.02, 0.222], K1: P3 = [0.04, -0.012, 0.13], K2: P3 = [0.034, 0.046, 0.125], BACK = 0.085, ML: P3 = [0, -0.007, -0.3], QL: P3 = [0, -0.005, -0.215];
@@ -52,10 +52,22 @@ const thumb = (a: number, b: number, from: Key[], more: Clip['parts'] = {}): Cli
 /** Eviction: `EG` is the front grip, `ER` the hand under the rocket once it is home */
 const EG: P3 = [0, -0.0565, -0.2175], ER: P3 = [0, 0.0145, -0.415];
 const BL: P3 = [0, -0.01, -0.3], BH: P3 = [-0.078, 0.062, -0.095];
+const ZL: P3 = [0, -0.0015, -0.2], ZH: P3 = [-0.066, 0.032, -0.259];
 const OL: P3 = [0, 0.024, -0.255], OR: P3 = [0, -0.04, 0.1], OH: P3 = [0.046, 0.052, -0.066];
 const VL: P3 = [-0.016, -0.056, 0.036], V1: P3 = [-0.052, -0.01, -0.005], V2: P3 = [-0.04, -0.03, -0.085], V3: P3 = [-0.045, -0.04, 0.075];
 const TL: P3 = [0, 0.002, -0.208], TIP: Key[] = [[0.76, -0.01, 0.03, 0, 0.14, 0.1, 0.2], [0.83, -0.01, 0.028, 0.02, 0.2, 0.1, 0.24], [0.88, -0.008, 0.026, -0.006, 0.12, 0.08, 0.18], [1, 0, 0, 0]];
+/** Hammer: `HB` is how far the barrel runs back into its shroud */
+const HL: P3 = [0, 0.018, -0.232], HQ: P3 = [0, -0.058, 0.196], HH: P3 = [0.05, 0.048, -0.076], HB = 0.052;
+const RM: P3 = [0, -0.008, -0.226], RC: P3 = [-0.012, 0.106, -0.21];
 export const MOVES: Record<string, Moves> = {
+  // the whole drum comes away in one hand, and the block on top is drawn back along the shroud
+  arma22: { shot: kick(0.08, 0.034, 'slug'), draw: ready(RM, RC, 0.1, 0.85), reload: reach(swap(RM, [0, -0.128, -0.03], 0.8), 0.01, 0, -0.1), empty: reach(swap(RM, [0, -0.128, -0.03], 0.8, { at: RC, pull: 0.105 }), 0.01, 0, -0.1) },
+  // everything moves: the barrel runs back, the bolt throws the case out and slams home, and the whole gun climbs off your shoulder
+  hammer50: {
+    shot: { secs: 0.4, eject: [[0.12, 'long', 1]], parts: { gun: [[0, 0, 0, 0], [0.1, 0, 0.006, 0.012, 0.03], [0.34, 0, 0.002, 0.004, 0.012, 0, 0.012], [0.44, 0, -0.003, -0.008, -0.012, 0, -0.01], [0.62, 0, 0.001, 0.002, 0.004], [1, 0, 0, 0]], bar: [[0, 0, 0, HB], [0.08, 0, 0, HB], [0.34, 0, 0, 0], [1, 0, 0, 0]], ch: [[0, 0, 0, 0.05], [0.14, 0, 0, 0.062], [0.28, 0, 0, 0.06], [0.42, 0, 0, 0], [1, 0, 0, 0]] } },
+    draw: { secs: 1, parts: { gun: [[0, 0.03, -0.08, 0.04, -0.1, 0.1, -0.2], [0.42, 0, 0.014, 0.012, 0.1, 0.05, 0.18], [0.6, 0, 0.012, 0.01, 0.1, 0.05, 0.16], [1, 0, 0, 0]], ...right(HQ, HH, 0.062, 0.24, 0.62) } },
+    reload: reach(swap(HL, [0, -0.085, -0.05], 0.6), 0.02, -0.02, -0.08), empty: lean(reach(swap(HL, [0, -0.085, -0.05], 0.6), 0.02, -0.02, -0.08), right(HQ, HH, 0.062, 0.76, 0.92), TIP),
+  },
   m4: {
     shot: jolt(0.09, { ch: [[0, 0, 0, 0.002], [1, 0, 0, 0]] }, [[0, 'brass', 1]]),
     // left hand reaches back and snaps the charging handle
@@ -168,6 +180,7 @@ export const MOVES: Record<string, Moves> = {
   },
   tally: { shot: kick(0.055, 0.026), draw: { secs: 0.68, parts: { gun: [[0, 0.02, -0.03, 0.02, 0.1, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.14, 0.06, 0.2], [1, 0, 0, 0]], ...right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.055, 0.2, 0.62) } }, reload: reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), empty: lean(reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.058, 0.76, 0.9), TIP) },
   slowburn: { shot: kick(0.07, 0.022), draw: ready(BL, BH, 0.07, 0.95), reload: reach(swap(BL, [0, -0.128, -0.102], 0.95), 0.03, 0.01, -0.19), empty: reach(swap(BL, [0, -0.128, -0.102], 0.95, { at: BH, pull: 0.085 }), 0.03, 0.01, -0.19) },
+  squeaker: { shot: kick(0.05, 0.016), draw: fist(ready(ZL, ZH, 0.06, 0.6), 0.52), reload: reach(swap(ZL, [0, -0.13, -0.064], 1.05), 0, 0.035, -0.12), empty: { ...fist(reach(swap(ZL, [0, -0.13, -0.064], 1.05, { at: ZH, pull: 0.066 }), 0, 0.035, -0.12), 1), grab: [[0.1, 0.69], [0.7, 0.9]] } },
   opinion: { shot: kick(0.085, 0.045, 'long'), draw: { secs: 0.72, parts: { gun: [[0, 0.02, -0.04, 0.02, 0.06, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.1, 0.06, 0.2], [1, 0, 0, 0]], ...right(OR, OH, 0.06, 0.2, 0.62) } }, reload: reach(swap(OL, [0, -0.062, -0.05], 0.85), 0.03, 0.01, -0.12), empty: lean(reach(swap(OL, [0, -0.062, -0.05], 0.85), 0.03, 0.01, -0.12), right(OR, OH, 0.062, 0.76, 0.9), TIP) },
   // five shots. The hammer falls and is drawn back, which turns the cylinder. To load: swing it out, strike the rod, five on a loader, and a flick of the wrist
   lastword: {

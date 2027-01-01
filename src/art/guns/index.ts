@@ -19,8 +19,11 @@ import { tally } from './tally';
 import { slowburn } from './slowburn';
 import { opinion } from './opinion';
 import { lastword } from './lastword';
+import { squeaker } from './squeaker';
+import { hammer50 } from './hammer50';
+import { arma22 } from './arma22';
 
-export const FORGED: Record<string, Maker> = { m4, warmonger, kar98, ruin, mp60, quad, fpsmc, famas, an94, intermission, strgr, tally, corkscrew, slowburn, landlord, opinion, eviction, lastword };
+export const FORGED: Record<string, Maker> = { m4, warmonger, kar98, ruin, mp60, quad, fpsmc, famas, an94, intermission, strgr, tally, corkscrew, slowburn, landlord, opinion, eviction, lastword, hammer50, arma22, squeaker };
 /** every gun points at the middle of the screen from the low right, near enough that its stock is behind your eye. Only the sights and the top of the gun show */
 export const POINT: [number, number, number] = [0.05, 0.05, 0];
 /** how hard it kicks, settles and twists, then the flash */
@@ -47,6 +50,9 @@ export const FORGED_HOLDS: Record<string, Hold> = {
   tally: hold([0.12, -0.155, -0.3], -0.26, [0, -0.062, 0.082], [0, 0.002, -0.208], [0, 0.02, -0.504], 0.27, [0.95, 16, 0.8, 1], [[0.17, 'tl_out', 1], [0.6, 'tl_in', 1]], [[0.17, 'tl_out', 1], [0.595, 'tl_in', 1], [0.8, 'tl_rack', 1]]),
   slowburn: hold([0.128, -0.175, -0.31], -0.3, [0, -0.072, 0.096], [0, -0.01, -0.3], [0, 0.02, -0.602], 0.22, [1.2, 12, 1, 1.3], [[0.16, 'sb_out', 1], [0.6, 'sb_in', 1]], [[0.16, 'sb_out', 1], [0.595, 'sb_in', 1], [0.79, 'sb_rack', 1]]),
   opinion: hold([0.128, -0.192, -0.35], -0.3, [0, -0.04, 0.1], [0, 0.024, -0.255], [0, 0.042, -0.698], 0.25, [1.7, 9, 1, 1.5], [[0.17, 'op_out', 1], [0.6, 'op_in', 1]], [[0.17, 'op_out', 1], [0.595, 'op_in', 1], [0.8, 'op_rack', 1]]),
+  hammer50: hold([0.118, -0.178, -0.4], -0.33, [0, -0.058, 0.196], [0, 0.018, -0.232], [0, 0.04, -0.895], 0.2, [4, 4.6, 1.2, 3], [[0.17, 'hm_out', 1], [0.6, 'hm_in', 1]], [[0.17, 'hm_out', 1], [0.595, 'hm_in', 1], [0.8, 'hm_rack', 1]]),
+  squeaker: hold([0.124, -0.168, -0.38], -0.28, [0, -0.0625, 0.09], [0, -0.0015, -0.2], [0, 0.02, -0.392], 0.32, [0.5, 21, 0.7, 0.7], [[0.17, 'sq_out', 1], [0.6, 'sq_in', 1]], [[0.17, 'sq_out', 1], [0.595, 'sq_in', 1], [0.79, 'sq_rack', 1]]),
+  arma22: hold([0.122, -0.192, -0.245], -0.2, [0, -0.07, 0.18], [0, -0.008, -0.226], [0, 0.03, -0.41], 0.24, [1.9, 10, 1.5, 1.7], [[0.17, 'ar_out', 1], [0.6, 'ar_in', 1]], [[0.17, 'ar_out', 1], [0.595, 'ar_in', 1], [0.79, 'ar_rack', 1]]),
   lastword: hold([0.095, -0.14, -0.4], -0.37, [0.004, -0.05, 0.044], [-0.016, -0.056, 0.036], [0, 0.043, -0.226], 0.44, [2.2, 9, 1.5, 1.5], [[0.12, 'lw_open', 1], [0.265, 'lw_eject', 1], [0.62, 'lw_load', 1], [0.78, 'lw_shut', 1]]),
 };
 /** Dual wield: both magazines drop, both guns go down to your belt and come back up loaded, one just behind the other */

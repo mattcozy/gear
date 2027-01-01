@@ -9,8 +9,8 @@ import type { Match } from './match';
 
 /** strong and easy first, then a new kind of gun every step or two, then the ones that ask the most of you */
 export const STEPS: [gun: string, part?: PartId][] = [
-  ['corkscrew'], ['amx27'], ['fpsmc'], ['m4', 'dot'], ['strgr'], ['warmonger'], ['ruin', 'grip'], ['an94', 'dot'], ['landlord'],
-  ['tally', 'dot'], ['slowburn'], ['quad'], ['opinion'], ['kar98'], ['bucker'], ['pistol'], ['lastword'], ['knife'],
+  ['corkscrew'], ['amx27'], ['squeaker'], ['m4', 'dot'], ['strgr'], ['warmonger'], ['ruin', 'grip'], ['an94', 'dot'], ['landlord'],
+  ['tally', 'dot'], ['slowburn'], ['arma22'], ['hammer50'], ['kar98'], ['bucker'], ['pistol'], ['lastword'], ['knife'],
 ];
 export const TOP = STEPS.length - 1;
 /** what you hold on each step. The same object every time, so a step is a loadout like any other */
