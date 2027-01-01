@@ -4,6 +4,7 @@ import { eyeOf, idle, type Player } from '../src/sim/player';
 import { FFA, GUN_LADDER, Match, TDM, type GameEvent, type Rules } from '../src/sim/match';
 import { AMX27, PISTOL, RIPPER, SNPR67, WEAPONS, type Weapon } from '../src/sim/weapons';
 import { HARD, PIERCE, fleshOf, keepOf, known, lookOf, passThrough, powerOf, stuffOf, type Stuff } from '../src/sim/pierce';
+import { NetClient } from '../src/net/client';
 import { getSnap, putSnap, type Snap } from '../src/net/wire';
 import { Space, type Solid } from '../src/sim/solid';
 import { MAPS } from '../src/sim/maps';
@@ -89,6 +90,11 @@ describe('what everyone else is sent', () => {
     const three = range(SNIPER, [-7, -9, -11], [wall(0.1, 'iwall', -2), wall(0.1, 'glass', -3), wall(0.1, 'hedge', -4)]); three.level(); const shot = three.fire().find((e) => e.type === 'shot') as Extract<GameEvent, { type: 'shot' }>; expect(shot.impacts.length).toBeLessThanOrEqual(1 + PIERCE.marks); expect(shot.impacts.filter((i) => i.out).length).toBe(3);
     const snap = { tick: 1, seq: 1, health: 100, blind: 0, slowed: 0, drag: 0, streak: 0, earned: 0, bonus: 0, clock: 1, phase: 1, scores: [0, 0], poses: [], out: { mine: false, own: [0, 0], doubles: [], foams: [] }, moving: [], still: null, events: [[1, 0, shot], [2, 0, { type: 'hit', by: 0, head: true, kill: true, target: false, distance: 8, how: 3 }], [3, 0, { type: 'kill', who: 1, by: 0, head: false, weapon: 'AMX 27', dir: { x: 0, y: 0, z: -1 }, at: { x: 0, y: 1, z: 0 }, distance: 8, points: 250, medals: ['collateral', 'through'] }]] } as unknown as Snap;
     const back = getSnap(putSnap(snap, null))!, e = back.events[0][2] as typeof shot; expect(e.impacts.map((i) => [i.hit, i.kind, !!i.out])).toEqual(shot.impacts.map((i) => [i.hit, i.kind, !!i.out])); expect(back.events[1][2]).toMatchObject({ how: 3 }); expect(back.events[2][2]).toMatchObject({ medals: ['collateral', 'through'] }); expect(rest.type).toBe('shot');
+  });
+  it('a guest who hits two in line is shown both, once each', () => {
+    const people = [0, 1, 2].map((id) => ({ id, name: 'p' + id, team: +(id > 0), bot: false, kit: kitOf([SNIPER, PISTOL]) })), c = new NetClient(flat(), { ...TDM, warmup: 0 }, people, 0, () => {}), at = (q: Player, z: number) => Object.assign(q, { x: 0, y: 0, z, alive: true, height: 1.78 }); at(c.me, 0); at(c.match.get(1)!, -9); at(c.match.get(2)!, -6);
+    const from = { x: 0, y: 1.1, z: 0 }, mark = (z: number) => ({ to: { x: 0, y: 1.1, z }, normal: { x: 0, y: 1, z: 0 }, hit: 'player' as const, kind: '' }), e = { type: 'shot' as const, who: 0, from, impacts: [mark(-5.7), mark(-8.7)] }; c.me.aim = 1; Object.assign(c.me, { vx: 0, vz: 0, bloom: 0 });
+    const inner = c as unknown as { honest(e: unknown): void; shown: Map<number, number> }; inner.honest(e); expect([...inner.shown]).toEqual([[2, 1], [1, 1]]);
   });
   it('the same match twice is the same to the last bit', () => { const go = () => { const s = range(SHOTGUN, [-6, -8], [wall(0.1, 'iwall', -3)], { seed: 11 }); for (let i = 0; i < 12; i++) s.fire(); return JSON.stringify([s.of('shot'), s.foes.map((q) => q.health)]); }; expect(go()).toBe(go()); });
 });
