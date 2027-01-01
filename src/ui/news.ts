@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'January 1', title: 'Three new guns', lines: [
+    'Hammer 50: a semi-auto .50 sniper that kicks like a truck. Squeaker: a very fast, very accurate SMG. 22 Arma: a full-auto shotgun that fires two shells at a time for as long as you hold on.',
+  ] },
   { date: 'January 1', title: 'Shoot through walls', lines: [
     'Bullets go through wood, glass, thin metal and some brick. Bigger guns reach deeper and lose less. Sniper rounds go through everyone in line: two kills with one bullet is a Collateral.',
   ] },
