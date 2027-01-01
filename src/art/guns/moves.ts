@@ -52,6 +52,7 @@ const thumb = (a: number, b: number, from: Key[], more: Clip['parts'] = {}): Cli
 /** Eviction: `EG` is the front grip, `ER` the hand under the rocket once it is home */
 const EG: P3 = [0, -0.0565, -0.2175], ER: P3 = [0, 0.0145, -0.415];
 const BL: P3 = [0, -0.01, -0.3], BH: P3 = [-0.078, 0.062, -0.095];
+const ZL: P3 = [0, -0.0015, -0.2], ZH: P3 = [-0.066, 0.032, -0.259];
 const OL: P3 = [0, 0.024, -0.255], OR: P3 = [0, -0.04, 0.1], OH: P3 = [0.046, 0.052, -0.066];
 const VL: P3 = [-0.016, -0.056, 0.036], V1: P3 = [-0.052, -0.01, -0.005], V2: P3 = [-0.04, -0.03, -0.085], V3: P3 = [-0.045, -0.04, 0.075];
 const TL: P3 = [0, 0.002, -0.208], TIP: Key[] = [[0.76, -0.01, 0.03, 0, 0.14, 0.1, 0.2], [0.83, -0.01, 0.028, 0.02, 0.2, 0.1, 0.24], [0.88, -0.008, 0.026, -0.006, 0.12, 0.08, 0.18], [1, 0, 0, 0]];
@@ -176,6 +177,7 @@ export const MOVES: Record<string, Moves> = {
   },
   tally: { shot: kick(0.055, 0.026), draw: { secs: 0.68, parts: { gun: [[0, 0.02, -0.03, 0.02, 0.1, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.14, 0.06, 0.2], [1, 0, 0, 0]], ...right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.055, 0.2, 0.62) } }, reload: reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), empty: lean(reach(swap(TL, [0, -0.13, -0.072], 0.95), 0.03, 0.01, -0.17), right([0, -0.062, 0.082], [0.046, 0.042, -0.052], 0.058, 0.76, 0.9), TIP) },
   slowburn: { shot: kick(0.07, 0.022), draw: ready(BL, BH, 0.07, 0.95), reload: reach(swap(BL, [0, -0.128, -0.102], 0.95), 0.03, 0.01, -0.19), empty: reach(swap(BL, [0, -0.128, -0.102], 0.95, { at: BH, pull: 0.085 }), 0.03, 0.01, -0.19) },
+  squeaker: { shot: kick(0.05, 0.016), draw: fist(ready(ZL, ZH, 0.06, 0.6), 0.52), reload: reach(swap(ZL, [0, -0.13, -0.064], 1.05), 0, 0.035, -0.12), empty: { ...fist(reach(swap(ZL, [0, -0.13, -0.064], 1.05, { at: ZH, pull: 0.066 }), 0, 0.035, -0.12), 1), grab: [[0.1, 0.69], [0.7, 0.9]] } },
   opinion: { shot: kick(0.085, 0.045, 'long'), draw: { secs: 0.72, parts: { gun: [[0, 0.02, -0.04, 0.02, 0.06, 0.1, -0.1], [0.5, 0, 0.012, 0.01, 0.1, 0.06, 0.2], [1, 0, 0, 0]], ...right(OR, OH, 0.06, 0.2, 0.62) } }, reload: reach(swap(OL, [0, -0.062, -0.05], 0.85), 0.03, 0.01, -0.12), empty: lean(reach(swap(OL, [0, -0.062, -0.05], 0.85), 0.03, 0.01, -0.12), right(OR, OH, 0.062, 0.76, 0.9), TIP) },
   // five shots. The hammer falls and is drawn back, which turns the cylinder. To load: swing it out, strike the rod, five on a loader, and a flick of the wrist
   lastword: {
