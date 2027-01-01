@@ -81,6 +81,9 @@ function trace<S extends T.Path>(pts: P2[], r: number, s: S): S {
 }
 export const ring = (cx: number, cy: number, r: number, n = 14): P2[] => Array.from({ length: n }, (_, i) => [cx + Math.cos((-i / n) * TAU) * r, cy + Math.sin((-i / n) * TAU) * r, r * 0.3] as P2);
 
+/** how letters are cut: seven strokes like a counter's, and a few leaning ones */
+const STROKE: Record<string, [number, number, number, number]> = { a: [0, 4, 2, 4], b: [2, 4, 2, 2], c: [2, 2, 2, 0], d: [0, 0, 2, 0], e: [0, 0, 0, 2], f: [0, 2, 0, 4], g: [0, 2, 2, 2], r: [0.6, 2, 2, 0], m: [0, 4, 1, 2.2], n: [1, 2.2, 2, 4], i: [1, 0, 1, 4], p: [0.8, 0, 1.2, 0], h: [1, 2, 2, 2], k: [0, 2, 2, 4], v: [1, 0, 1, 2.2], w: [0, 0, 1, 1.8], x: [1, 1.8, 2, 0] };
+const GLYPH: Record<string, string> = { '0': 'abcdef', '1': 'i', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgecd', '7': 'abc', '8': 'abcdefg', '9': 'abfgcd', A: 'abcefg', B: 'abcdefg', C: 'afed', D: 'abcdef', E: 'afged', F: 'afge', G: 'afedch', H: 'fegbc', K: 'fekr', L: 'fed', M: 'femnbc', N: 'efbcm', O: 'abcdef', P: 'abfge', Q: 'abcdefr', R: 'abfger', S: 'afgcd', T: 'ai', U: 'fedcb', W: 'fewxbc', Y: 'mnv', '-': 'g', '.': 'p' };
 const SOOT = () => matte('#0d0d0e', 1);
 interface Cut { /** lean the piece: how far back it runs for every metre up */ rake?: number; r?: number; b?: number; x?: number; holes?: P2[][]; hr?: number; seg?: number; /** steps in a rounded edge, for wood */ soft?: number }
 /** one body of the gun. Moving parts each get their own, with the point they turn about. */
@@ -125,7 +128,7 @@ export class Bench {
   F(k: Ink, pts: P2[], u0: number, u1: number, o: Cut = {}) { const s = trace(pts, o.r ?? 0.003, new T.Shape()); for (const h of o.holes ?? []) s.holes.push(trace(h, o.hr ?? 0.003, new T.Path())); const G = this.solid(s, Math.abs(u1 - u0), { b: 0.0018, ...o }); if (o.rake) { G.applyMatrix4(new T.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, o.rake, 1, 0, 0, 0, 0, 1)); G.computeVertexNormals(); } this.put(k, G, o.x ?? 0, 0, -(u0 + u1) / 2, 0, 0, 0, (n) => Math.abs(n.z) > 0.12 && Math.abs(n.z) < 0.94); }
   /** seen from above: [u, x] points, `h` thick */
   T(k: Ink, pts: P2[], h: number, y: number, o: Cut = {}) { const s = trace(pts.map(([u, x, r]) => [x, u, r] as P2), o.r ?? 0.003, new T.Shape()); for (const q of o.holes ?? []) s.holes.push(trace(q.map(([u, x, r]) => [x, u, r] as P2), o.hr ?? 0.003, new T.Path())); this.put(k, this.solid(s, h, { b: 0.0018, ...o }).rotateX(-Math.PI / 2), 0, y, 0, 0, 0, 0, (n) => Math.abs(n.y) > 0.12 && Math.abs(n.y) < 0.94); }
-  B(k: Ink, w: number, h: number, l: number, x: number, y: number, u: number, r = 0.002, rx = 0, rz = 0, ry = 0) { this.put(k, this.lite ? new T.BoxGeometry(w, h, l) : rbox(w, h, l, r, 1), x, y, -u, rx, ry, rz, (n) => Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)) < 0.96); }
+  B(k: Ink, w: number, h: number, l: number, x: number, y: number, u: number, r = 0.002, rx = 0, rz = 0, ry = 0) { this.put(k, this.lite || r <= 0.0001 ? new T.BoxGeometry(w, h, l) : rbox(w, h, l, r, 1), x, y, -u, rx, ry, rz, (n) => Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)) < 0.96); }
   /** a box on both sides */
   BB(k: Ink, w: number, h: number, l: number, x: number, y: number, u: number, r = 0.002, rx = 0, rz = 0) { this.B(k, w, h, l, x, y, u, r, rx, rz); this.B(k, w, h, l, -x, y, u, r, rx, -rz); }
   /** a turned piece: [u, radius] points along the barrel, with crisp shoulders */
@@ -138,6 +141,16 @@ export class Bench {
   R(k: Ink, r: number, u0: number, u1: number, y: number, x = 0, n = 20) { this.C(k, [[Math.min(u0, u1), 0], [Math.min(u0, u1), r], [Math.max(u0, u1), r], [Math.max(u0, u1), 0]], y, x, n); }
   /** pin across the gun */
   X(k: Ink, r: number, l: number, x: number, y: number, u: number, n = 12) { this.put(k, new T.CylinderGeometry(r, r, l, this.lite ? 6 : n), x, y, -u, 0, 0, Math.PI / 2); }
+  /** letters and numbers cut into the metal: thin flat strokes, from `at`, running along `run` with their tops towards `up`. `h` is how tall */
+  etch(k: Ink, text: string, h: number, at: V3, run: V3, up: V3) {
+    if (this.lite) return; const q = h / 4, t = h * 0.075, r = V(...run).normalize(), v = V(...up).normalize(), n = r.clone().cross(v), o = V(...at), pos: number[] = [];
+    [...text].forEach((c, i) => { for (const s of GLYPH[c] ?? '') { const [a, b, x, y] = STROKE[s], d = V(x - a, y - b, 0).normalize(), P = (e: number, f: number, w: number) => o.clone().addScaledVector(r, (i * 3.1 + e) * q - d.y * t * w).addScaledVector(v, f * q + d.x * t * w), A = P(a, b, 1), B = P(x, y, 1), C = P(x, y, -1), D = P(a, b, -1); for (const z of [A, D, C, A, C, B]) pos.push(z.x, z.y, z.z); } });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => n.getComponent(i % 3)), 3)); this.put(k, g);
+  }
+  /** an oblong hole let into a face: `tip` is which way that face leans */
+  vent(k: Ink, rim: Ink, r: number, l: number, x: number, y: number, u: number, tip = 0) { if (this.lite) return; for (const [c, e, d] of [[rim, 1.28, 0.16], [k, 1, 0.24]] as const) this.put(c, new T.CapsuleGeometry(r * e, l, 1, 8).rotateX(Math.PI / 2).scale(1, d, 1), x, y, -u, 0, 0, tip); }
+  /** a wheel across the gun with its rim cut to be turned by hand */
+  knurl(k: Ink, r: number, w: number, x: number, y: number, u: number, n = 22) { this.X(k, r * 0.95, w, x, y, u, 24); if (!this.lite) for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.B(k, w * 0.84, r * 0.13, r * 0.13, x, y + Math.sin(a) * r * 0.95, u + Math.cos(a) * r * 0.95, 0.0001, a); } }
   /** upright post */
   U(k: Ink, r: number, l: number, x: number, y: number, u: number, r0 = r, n = 12) { this.put(k, new T.CylinderGeometry(r, r0, l, this.lite ? 6 : n), x, y, -u); }
   /** a rounded bar between two points, in gun space */
