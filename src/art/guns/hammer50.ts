@@ -39,9 +39,11 @@ export const hammer50: Maker = (camo, lite, parts = []) => {
   // ladder sight behind it: a yard-marked frame leaning forward under the eyepiece, between two cheeks with a coin-slotted wheel each side
   const pu = -0.212, py = top + 0.016, tilt = 0.5, L = 0.058, along = (d: number, up = 0): [number, number] => [py + Math.sin(tilt) * d + Math.cos(tilt) * up, pu + Math.cos(tilt) * d - Math.sin(tilt) * up];
   g.P(black, [[pu + 0.034, top - 0.004], [pu + 0.03, top + 0.006], [pu - 0.03, top + 0.006], [pu - 0.034, top - 0.004]], 0.052, { r: 0.002, b: 0.002 }); g.PP(black, [[pu + 0.018, top + 0.002], [pu + 0.014, py + 0.005, 0.008], [pu - 0.002, py + 0.012, 0.008], [pu - 0.02, py + 0.006, 0.008], [pu - 0.024, top + 0.002]], 0.0052, 0.0242, { r: 0.002, b: 0.001 });
+  if (!bare) {
   for (const q of [-1, 1]) { g.knurl(pale, 0.0142, 0.0105, q * 0.0335, py - 0.0005, pu, 26); g.X(grey, 0.0094, 0.0114, q * 0.0335, py - 0.0005, pu, 20); if (!lite) g.B(hole, 0.0006, 0.0026, 0.0165, q * 0.0393, py - 0.0005, pu, 0.0001, 0.5); }
   const on = (k: typeof black, w: number, h: number, l: number, x: number, d: number, up = 0) => { const [v, u] = along(d, up); g.B(k, w, h, l, x, v, u, h < 0.001 ? 0.0001 : 0.0008, tilt); }; on(black, 0.041, 0.0052, 0.016, 0, 0.001); for (const q of [-1, 1]) on(black, 0.0108, 0.0044, L, q * 0.0151, L / 2); on(black, 0.041, 0.0048, 0.0115, 0, L - 0.003); on(grey, 0.0355, 0.0075, 0.0085, 0, 0.033, 0.001); { const [v, u] = along(0.033, 0.001); g.X(pale, 0.0042, 0.05, 0, v, u, 14); } on(pale, 0.012, 0.004, 0.009, 0, -0.011, -0.006);
   if (!lite) { const d: [number, number, number] = [0, Math.sin(tilt), -Math.cos(tilt)]; for (let i = 0; i < 9; i++) for (const q of [-1, 1]) on(white, i % 2 ? 0.0028 : 0.0046, 0.0003, 0.0005, q * (0.0104 + (i % 2 ? 0.0014 : 0.0023)), 0.0125 + i * 0.0047, 0.0023); ['5', '9', '13', '17'].forEach((t, i) => { const [v, u] = along(0.0112 + i * 0.0094, 0.0026); g.etch(white, t, 0.0036, [-0.0195, v, -u], [1, 0, 0], d); g.etch(white, String(i * 4 + 7), 0.0036, [0.0158, v, -u], [1, 0, 0], d); }); const [v, u] = along(L - 0.0055, 0.0026); g.etch(white, 'YARDS', 0.0046, [-0.0172, v, -u], [1, 0, 0], d); }
+  }
   const s = new Bench(lite), sc = brushed('#4b5054', 2);
   if (!bare) {
     // eyepiece with a deep open mouth, tube, and a bell to match
