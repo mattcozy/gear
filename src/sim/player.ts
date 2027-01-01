@@ -120,7 +120,7 @@ export interface Player {
   blade: boolean;
   weapon: Weapon; ammo: number; reload: number; fireWait: number; triggerHeld: boolean;
   shots: number; sinceShot: number; bloom: number;
-  /** rounds fired on this pull of the trigger, and rounds it still owes: the AN-94's opening pair */
+  /** rounds fired on this pull of the trigger, and rounds it still owes: the AN-94's opening pair, or the 22 Arma's next shell */
   pull: number; owed: number;
   /** recoil: where the view is being pushed, and where it is now */
   kickUp: number; kickRight: number; punchUp: number; punchRight: number;
@@ -500,10 +500,10 @@ export const gapOf = (p: Player) => pace(p.weapon, p.pull) * (fitted(p.weapon, '
 export function tryFire(p: Player, c: Command): boolean {
   const w = p.weapon, held = p.triggerHeld, fire = c.fire || p.fireTap > 0; if (!c.fire) p.triggerHeld = false;
   if (!p.alive || p.climb || (p.mantle && !(has(p, 'draw') && p.mantle.t > AUG.draw)) || p.swap > 0 || p.knife > 0 || p.reload > 0 || p.ammo <= 0 || p.sprinting || p.sprintOut > 0 || !handsFree(p)) { p.owed = 0; return false; }
-  if (p.fireWait > 0) return false; const O = w.opener;
+  if (p.fireWait > 0) return false; const O = w.opener, B = w.repeat;
   // the rest of an opening pair comes whether or not the trigger is still down. A fresh pull during it stays fresh
-  if (p.owed > 0) p.owed--; else { if (!fire || (held && !w.auto)) return false; if (!held) p.pull = 0; if (O && !p.pull) p.owed = Math.min(O.rounds, p.ammo) - 1; if (c.fire) p.tapAssisted = c.assisted; p.triggerHeld = true; p.fireTap = 0; }
-  p.pull = Math.min(200, p.pull + 1); p.ammo--; const wait = O && p.pull <= O.rounds ? (p.owed ? O.interval : O.rest) : gapOf(p); p.fireWait = Math.max(-TICK, p.fireWait) + wait; p.protection = 0; p.shotsFired++; p.calm = 0; p.rested[p.slot] = 0; return true;
+  if (p.owed > 0) p.owed--; else { if (!fire || (held && !w.auto)) return false; if (!held) p.pull = 0; if (B || (O && !p.pull)) p.owed = Math.min((B ?? O)!.rounds, p.ammo) - 1; if (c.fire) p.tapAssisted = c.assisted; p.triggerHeld = true; p.fireTap = 0; }
+  p.pull = Math.min(200, p.pull + 1); p.ammo--; const wait = B ? (p.owed ? B.interval : gapOf(p) * B.rounds - B.interval * (B.rounds - 1)) : O && p.pull <= O.rounds ? (p.owed ? O.interval : O.rest) : gapOf(p); p.fireWait = Math.max(-TICK, p.fireWait) + wait; p.protection = 0; p.shotsFired++; p.calm = 0; p.rested[p.slot] = 0; return true;
 }
 /** hip fire opens up with every shot: `by` is how many times wider than the first shot it gets, for each kind of gun. Aiming down sights has none. Two guns never get to aim: `pair` is how much of their width is left while they try */
 export const BLOOM = { shot: 0.14, settle: 3.2, pair: 0.76, by: { 'Assault rifle': 1.35, SMG: 1, LMG: 1.1, Pistol: 1.5 } as Partial<Record<Weapon['category'], number>> } as const;

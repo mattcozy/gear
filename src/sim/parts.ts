@@ -42,7 +42,7 @@ const SETS: Record<Category, PartId[]> = {
   Pistol: ['dot', 'silencer', 'barrel', 'mag', 'laser', 'brake', 'quick'],
 };
 /** and what single guns can't: guns loaded barrel by barrel have no magazine, and one gun is quiet already */
-const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer', /* nothing it fires shows on the radar */ 'brake'], /* loaded by clip, or by belt */ kar98: ['quick'], mp60: ['quick'], /* it already kills at any distance, so these would cost it nothing or give it nothing */ intermission: ['silencer', 'barrel'], /* so small that a dozen things won't fit, in the order it has always earned the rest */ strgr: ['gyro', 'feed', 'holo'],
+const NOT: Record<string, PartId[]> = { '769': ['mag', 'silencer', 'feed'], quad: ['mag', 'feed'], ripper: ['silencer', /* nothing it fires shows on the radar */ 'brake'], /* loaded by clip, or by belt */ kar98: ['quick'], mp60: ['quick'], /* it already kills at any distance, so these would cost it nothing or give it nothing */ intermission: ['silencer', 'barrel'], hammer50: ['silencer', 'barrel'], /* so small that a dozen things won't fit, in the order it has always earned the rest */ strgr: ['gyro', 'feed', 'holo'],
   /* the tube is the magazine, and it is where a grip would go */ corkscrew: ['mag', 'quick', 'feed', 'grip'], slowburn: ['quick'], /* fed by hand */ landlord: ['mag', 'feed'], eviction: ['mag', 'airburst'], /* a cylinder leaks at both ends */ lastword: ['silencer', 'mag', 'quick'] };
 /** guns light enough to carry two of */
 const PAIRS = ['strgr'];

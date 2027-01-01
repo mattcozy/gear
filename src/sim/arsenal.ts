@@ -111,4 +111,23 @@ export const LAST_WORD: Weapon = {
   magazine: 5, reserve: 20, interval: 0.36, reload: 2.5, aimTime: 0.17, aimFov: 56, moveScale: 1.03, hipSpread: 0.026, hipSpreadMoving: 0.012, hipSpreadMax: 0.06, aimSpread: 0.0016,
   recoil: [[0.046, 0.005], [0.046, -0.006]], recoilLoop: 2, camo: 'issue',
 };
-export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION, STRGR, TALLY, CORKSCREW, SLOWBURN, LANDLORD, SECOND_OPINION, EVICTION];
+/* ---------- a cannon, a chatterbox and a battering ram ---------- */
+/** A .50 that loads itself. One round puts anyone down at any distance, and throws your aim far enough off that the next has to be earned. */
+export const HAMMER50: Weapon = {
+  id: 'hammer50', name: 'Hammer 50', category: 'Sniper', auto: false, silenced: false, damage: 130, headMultiplier: 1.5, range: 200, falloff: 0, minDamage: 1, scope: true,
+  magazine: 10, reserve: 20, interval: 0.45, reload: 3.4, reloadEmpty: 4, aimTime: 0.42, aimFov: 20, moveScale: 0.86, hipSpread: 0.16, hipSpreadMoving: 0.05, hipSpreadMax: 0.22, aimSpread: 0,
+  recoil: [[0.085, 0.01], [0.088, -0.014], [0.084, 0.016], [0.09, -0.008]], recoilLoop: 4, camo: 'issue',
+};
+/** Small hits, very fast, and nearly all of them where you point it. */
+export const SQUEAKER: Weapon = {
+  id: 'squeaker', name: 'Squeaker', category: 'SMG', auto: true, silenced: false, damage: 23, headMultiplier: 1.5, range: 16, falloff: 0.03, minDamage: 0.7,
+  magazine: 45, reserve: 135, interval: 0.055, reload: 2.05, reloadEmpty: 2.5, aimTime: 0.175, aimFov: 54, moveScale: 1.05, hipSpread: 0.0165, hipSpreadMoving: 0.006, hipSpreadMax: 0.038, aimSpread: 0.0013,
+  recoil: [[0.0042, 0.0003], [0.004, -0.0005], [0.0037, -0.0008], [0.0034, -0.0002], [0.0032, 0.0007], [0.003, 0.001], [0.0029, 0.0003], [0.0029, -0.0007], [0.0029, -0.0011], [0.0029, -0.0003], [0.0029, 0.0008]], recoilLoop: 6, camo: 'issue',
+};
+/** Two shells, a breath, two more, for as long as you hold it. */
+export const ARMA22: Weapon = {
+  id: 'arma22', name: '22 Arma', category: 'Shotgun', auto: true, silenced: false, damage: 11, headMultiplier: 1.2, range: 6, falloff: 0.085, minDamage: 0.14, pellets: 8,
+  magazine: 16, reserve: 48, interval: 0.18, repeat: { rounds: 2, interval: 0.085 }, reload: 3, reloadEmpty: 3.5, aimTime: 0.25, aimFov: 58, moveScale: 0.95, hipSpread: 0.064, hipSpreadMoving: 0.005, hipSpreadMax: 0.082, aimSpread: 0.045,
+  recoil: [[0.03, 0.004], [0.036, 0.005], [0.03, -0.006], [0.036, -0.007], [0.028, 0.003], [0.034, 0.006]], recoilLoop: 4, camo: 'issue',
+};
+export const ARSENAL = [M4, WARMONGER, KAR98, RUIN, MP60, QUAD, FPSMC, FAMAS, AN94, INTERMISSION, STRGR, TALLY, CORKSCREW, SLOWBURN, LANDLORD, SECOND_OPINION, EVICTION, HAMMER50, SQUEAKER, ARMA22];

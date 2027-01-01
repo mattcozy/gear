@@ -24,6 +24,8 @@ export interface Weapon {
   interval: number;
   /** the first rounds of every pull leave this close together and kick only once they are all away, then it waits `rest` and settles to `interval` */
   opener?: { rounds: number; interval: number; rest: number };
+  /** every round of a long pull leaves in groups this size, this close together. `interval` is then the average, so the wait between groups is whatever is left. A tap still sends a whole group */
+  repeat?: { rounds: number; interval: number };
   /** starts this slow and works up to `interval` over this many rounds of one long pull */
   ramp?: { from: number; rounds: number };
   /** fed by hand, one at a time: `reload` is the time for each, and firing stops it with whatever is in */
