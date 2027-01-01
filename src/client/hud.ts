@@ -182,8 +182,8 @@ export class Hud {
   title(t: string, sub = '') { this.name.children[0].textContent = t; this.name.children[1].textContent = sub; this.name.classList.remove('on'); void this.name.offsetWidth; this.name.classList.add('on'); }
   say(t: string, seconds: number) { this.note.textContent = t; this.noteT = seconds; }
   /** `block`: a shield took it. A kill's mark stays up over whatever lands straight after it */
-  hit(kill: boolean, head = false, block = false) {
-    const t = performance.now(); if (kill) this.killT = t; else if (t - this.killT < 260) return; const m = this.mark, k = kill ? 3 : block ? 1 : 2; m.className = 'abs mark'; m.style.setProperty('--kx', `${((Math.random() * 2 - 1) * k).toFixed(1)}px`); m.style.setProperty('--ky', `${(-Math.random() * k).toFixed(1)}px`); m.style.setProperty('--kr', `${((Math.random() * 2 - 1) * k * 1.6).toFixed(1)}deg`); void m.offsetWidth; m.classList.add(kill ? 'kill' : block ? 'block' : 'hit'); m.classList.toggle('head', head);
+  hit(kill: boolean, head = false, block = false, /** it came through something solid */ past = false) {
+    const t = performance.now(); if (kill) this.killT = t; else if (t - this.killT < 260) return; const m = this.mark, k = kill ? 3 : block ? 1 : 2; m.className = 'abs mark'; m.style.setProperty('--kx', `${((Math.random() * 2 - 1) * k).toFixed(1)}px`); m.style.setProperty('--ky', `${(-Math.random() * k).toFixed(1)}px`); m.style.setProperty('--kr', `${((Math.random() * 2 - 1) * k * 1.6).toFixed(1)}deg`); void m.offsetWidth; m.classList.add(kill ? 'kill' : block ? 'block' : 'hit'); m.classList.toggle('head', head); m.classList.toggle('past', past && !block);
   } private killT = -999;
   kill(by: Player, who: Player, weapon: string, head: boolean, me: Player) {
     const side = (p: Player) => (p === me ? 'self' : p.team === me.team ? 'mate' : 'foe'), e = document.createElement('div'), n = (p: Player) => { const s = document.createElement('span'); s.className = side(p); s.textContent = p.name; return s; }, w = document.createElement('small'); w.textContent = weapon + (head ? ', headshot' : '');
