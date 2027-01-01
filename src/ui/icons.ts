@@ -86,6 +86,9 @@ const M: Record<MedalId, string> = {
   encrypt: '<path d="M6 5h24v38H6zM6 17h24M6 29h13"/><path d="M12 11h6M12 23h6"/><path d="M25 32v-4a6 6 0 0 1 12 0v4M22 32h18v12H22z" class="w"/>',
   ladder: '<path d="M14 5v38M34 5v38M14 13h20M14 22h20M14 31h20"/><path d="M24 2l6 9v17H18V11zM15 28h18M24 28v12" class="w"/>',
   decrypt: '<path d="M6 5h24v38H6zM6 17h24M6 29h13"/><path d="M12 11h6M12 23h6"/><path d="M25 32v-6a6 6 0 0 1 11-3M22 32h18v12H22z" class="w"/>',
+  // a slab with a hole broken through it, and two men behind one another on a single line
+  through: '<path d="M18 3v15l4 6-4 6v15M30 3v13l-4 8 4 8v13M18 3h12M18 45h12"/><path d="M2 24h12M33 24h13M40 18l6 6-6 6" class="w"/>',
+  collateral: '<circle cx="15" cy="13" r="5.5"/><path d="M6 44V30c0-5 3-8 9-8s9 3 9 8v14"/><circle cx="34" cy="13" r="5.5"/><path d="M27 23c2-1 4-1 7-1 6 0 9 3 9 8v14M29 44V31"/><path d="M1 33h45M40 27l6 6-6 6" class="w"/>',
   last: '<circle cx="24" cy="13" r="6" class="w"/><path d="M14 44V31c0-6 4-9 10-9s10 3 10 9v13" class="w"/><path d="M4 20l6 6M10 20l-6 6M38 20l6 6M44 20l-6 6"/>',
 };
 /** steel, amber or ember by what it is worth: lit side, shaded side */

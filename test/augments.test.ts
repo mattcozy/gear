@@ -5,7 +5,7 @@ import { cold, machines, traceOf } from '../src/sim/augments';
 import { eyeOf, idle, type Command, type Player } from '../src/sim/player';
 import { Match, TDM, type GameEvent } from '../src/sim/match';
 import { TICK } from '../src/sim/tuning';
-import { AMX27, PISTOL, WEAPONS } from '../src/sim/weapons';
+import { AMX27, PISTOL } from '../src/sim/weapons';
 import { rng, strike } from './aug_help';
 import { concerns, getSnap, putSnap, type Snap } from '../src/net/wire';
 import { outfit } from '../src/sim/bot';
@@ -52,14 +52,15 @@ describe('Hands', () => {
   });
   const wall = (d: number, more: Partial<Solid> = {}): Solid[] => [{ x: 0, z: -5, w: 6, d, h: 3, kind: 'crate', ...more }];
   const shoot = (a: AugmentId[], solids: Solid[], gun = AMX27) => { const d = duel(a, [], solids, { gun }); face(d.p, 0, 1, -10); d.p.aim = 1; d.go(0.05, { fire: true, aim: true }); return { lost: 100 - d.q.health, d }; };
-  it('Piercing Rounds: through something thin at half strength, with a mark on both sides', () => {
-    expect(shoot([], wall(0.3)).lost).toBe(0); const { lost, d } = shoot(['loads'], wall(0.3)); expect(lost).toBeGreaterThan(5); expect(lost).toBeCloseTo(shoot([], []).lost / 2, 0); const marks = d.of('shot')[0].impacts; expect(marks[0].hit).toBe('world'); expect(marks.some((i) => i.hit === 'world' && i.to.z < -5.1 && i.normal.z < -0.9)).toBe(true); expect(marks.some((i) => i.hit === 'player')).toBe(true);
+  it('Piercing Rounds: comes out stronger, with a mark on both sides', () => {
+    const plain = shoot([], wall(0.3)).lost, { lost, d } = shoot(['loads'], wall(0.3)), open = shoot([], []).lost; expect(plain).toBeGreaterThan(5); expect(lost).toBeGreaterThan(plain * 1.3); expect(lost).toBeLessThan(open * 0.9);
+    const marks = d.of('shot')[0].impacts; expect(marks[0].hit).toBe('world'); expect(marks.some((i) => i.hit === 'world' && i.out && i.to.z < -5.1 && i.normal.z < -0.9)).toBe(true); expect(marks.some((i) => i.hit === 'player')).toBe(true);
   });
-  it('Piercing Rounds: never through thick walls, two walls, the edge or a floor', () => {
-    expect(shoot(['loads'], wall(0.7)).lost).toBe(0); expect(shoot(['loads'], [...wall(0.2), { x: 0, z: -7, w: 6, d: 0.2, h: 3, kind: 'crate' }]).lost).toBe(0); expect(shoot(['loads'], [...wall(0.4), ...wall(0.4, { z: -5.3 })]).lost).toBe(0); expect(shoot(['loads'], wall(0.3, { w: 80 })).lost).toBe(0);
+  it('Piercing Rounds: through thicker and harder walls than a plain bullet', () => {
+    for (const thick of [0.75, 0.9]) { expect(shoot([], wall(thick)).lost).toBe(0); expect(shoot(['loads'], wall(thick)).lost).toBeGreaterThan(5); } expect(shoot([], wall(0.35, { kind: 'bwall' })).lost).toBe(0); expect(shoot(['loads'], wall(0.35, { kind: 'bwall' })).lost).toBeGreaterThan(5);
+    expect(shoot(['loads'], wall(1.2)).lost).toBe(0); expect(shoot(['loads'], wall(0.3, { w: 80 })).lost).toBe(0); expect(AUG.loads.deeper).toBeGreaterThan(1.3);
     const d = duel(['loads'], [], [{ x: 0, z: -6, w: 12, d: 8, b: 2.4, h: 2.7, kind: 'slab' }], { at: [0, 2.7, -4] }); face(d.p, 0, 3.6, -4); d.go(0.05, { fire: true }); expect(d.q.health).toBe(100);
   });
-  it('Piercing Rounds: only a few pellets of a shotgun, and no launcher', () => { const { d } = shoot(['loads'], wall(0.3), WEAPONS['769']); expect(d.of('shot')[0].impacts.length).toBeLessThanOrEqual(WEAPONS['769'].pellets! + 6); expect(d.of('shot')[0].impacts.length).toBeGreaterThan(WEAPONS['769'].pellets!); });
   it('Grenade Deflector: bats one grenade back, then needs ten seconds', () => {
     const throwAt = (d: ReturnType<typeof duel>, age = 0, kind: EquipId = 'frag') => d.m.things.push({ id: 90, kind, who: d.q.id, x: 0, y: 1.6, z: -5, vx: 0, vy: 1, vz: 14, age, stuck: -1, yaw: 0, pitch: 0, tick: 0 });
     const d = duel(['reflex']); throwAt(d, 2.2); d.go(0.3); expect(d.of('swat')).toHaveLength(1); const t = d.m.things[0]; expect(t.who).toBe(d.p.id); expect(t.vz).toBeLessThan(0); expect(2.6 - t.age).toBeGreaterThan(0.3); d.go(1.2); expect(d.q.health).toBeLessThan(100); expect(d.p.health).toBe(100);

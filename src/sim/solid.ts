@@ -141,6 +141,9 @@ export class Space {
     return low;
   }
 
+  /** something solid to bullets that this spot is inside of, other than `not` */
+  inside(p: Vec3, not: Entry | null = null): Entry | null { for (const s of this.near(p.x, p.z)) { if (s === not || s.soft || p.y <= s.bottom || p.y >= s.h) continue; const x = p.x - s.x, z = p.z - s.z; if (Math.abs(x * s.cos - z * s.sin) < s.w / 2 && Math.abs(x * s.sin + z * s.cos) < s.d / 2) return s; } return null; }
+
   /** first thing a bullet hits. `d` must be a unit vector. `among`: only these can be hit, for short looks when there are thousands to do */
   ray(o: Vec3, d: Vec3, max = 120, among: Entry[] = this.solids): RayHit {
     let best = max, hit: Entry | null = null, axis = 1, sign = 1;

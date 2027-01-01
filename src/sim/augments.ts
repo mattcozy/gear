@@ -1,7 +1,7 @@
 // The Augments that need more than a number: what each implant notices and does. Pure rules, like everything in here.
 // Online: all of this runs on the host. A guest's device works out only its own body (stepBody) and what it can see for itself (traceOf, machines, cold).
 import { TICK, HEALTH, MOVE } from './tuning';
-import { wrap, type Solid, type Space, type RayHit, type Vec3 } from './solid';
+import { wrap, type Vec3 } from './solid';
 import { AUG, FX, carried, equipOf } from './kit';
 import { eyeOf, forwardOf, has, type MoveEvent, type Player } from './player';
 import type { Impact, Match, Thing } from './match';
@@ -26,20 +26,6 @@ export function stepBody(p: Player, dt: number, on: (e: MoveEvent) => void) {
 }
 /** Blast Padding: what is left of a blast or a burn */
 export const soaked = (q: Player, what: 'blast' | 'fire') => (has(q, 'mesh') ? AUG.mesh[what] : 1);
-
-/* ---------- Hands ---------- */
-/** Piercing Rounds: where a bullet comes out of the thing it hit, or null if it stays in. Never through a floor, a roof or the edge of the map. */
-export function passThrough(space: Space, edge: { halfX: number; halfZ: number }, hit: RayHit, o: Vec3, d: Vec3): { t: number; at: Vec3; normal: Vec3 } | null {
-  const s = hit.solid; if (!s || hit.t === Infinity) return null; const b = s.b ?? -1, c = Math.cos(s.r ?? 0), n = Math.sin(s.r ?? 0);
-  if (s.h - b < 0.8 && Math.min(s.w, s.d) > 1.6) return null;
-  if (Math.abs(s.x) + (Math.abs(s.w * c) + Math.abs(s.d * n)) / 2 > edge.halfX - 0.05 || Math.abs(s.z) + (Math.abs(s.w * n) + Math.abs(s.d * c)) / 2 > edge.halfZ - 0.05) return null;
-  const dx = o.x - s.x, dz = o.z - s.z, P = [dx * c - dz * n, o.y, dx * n + dz * c], V = [d.x * c - d.z * n, d.y, d.x * n + d.z * c], lo = [-s.w / 2, b, -s.d / 2], hi = [s.w / 2, s.h, s.d / 2]; let t = Infinity, axis = 0;
-  for (let a = 0; a < 3; a++) { if (Math.abs(V[a]) < 1e-9) continue; const u = ((V[a] > 0 ? hi[a] : lo[a]) - P[a]) / V[a]; if (u < t) { t = u; axis = a; } }
-  if (t - hit.t > AUG.loads.thick || t <= hit.t) return null; const past = t + 0.02, at = { x: o.x + d.x * past, y: o.y + d.y * past, z: o.z + d.z * past };
-  if (at.y < space.ground(at.x, at.z) || space.solids.some((q) => q !== s && !q.soft && within(q, at))) return null;
-  const g = Math.sign(V[axis]), nu = axis === 0 ? g : 0, nv = axis === 2 ? g : 0; return { t: past, at, normal: axis === 1 ? { x: 0, y: g, z: 0 } : { x: nu * c + nv * n, y: 0, z: -nu * n + nv * c } };
-}
-function within(s: Solid, p: Vec3) { const c = Math.cos(s.r ?? 0), n = Math.sin(s.r ?? 0), x = p.x - s.x, z = p.z - s.z; return p.y > (s.b ?? -1) && p.y < s.h && Math.abs(x * c - z * n) < s.w / 2 && Math.abs(x * n + z * c) < s.d / 2; }
 
 /* ---------- Head: worked out on the wearer's own device, from what it already has ---------- */
 /** Trace: the way a shot came, if it hit or only just missed `p`. From the gun to where it went by. */

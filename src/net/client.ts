@@ -61,7 +61,11 @@ export class NetClient {
   /** start a tick: move everyone else to where they are drawn now. `behind` is how many ticks late this one is being run. Returns what you should see and hear. */
   frame(behind = 0): GameEvent[] { this.ticks++; this.look(this.now - behind); const out = this.queue.filter((q) => q.tick <= this.view + 0.5).map((q) => q.e); if (out.length) this.queue = this.queue.filter((q) => q.tick > this.view + 0.5); out.forEach((e) => { this.note(e); if (e.type === 'shot') this.aimed(e); }); return out; }
   /** where a shot came from and which way each surface faces are left out of the packet: your own copy of the map knows */
-  private aimed(e: Extract<GameEvent, { type: 'shot' }>) { const p = this.match.get(e.who), from = (e.from = p ? eyeOf(p) : { ...(e.impacts[0]?.to ?? { x: 0, y: 0, z: 0 }) }); e.impacts.forEach((i, n) => { if (i.hit !== 'world' || n > 3) return; const x = i.to.x - from.x, y = i.to.y - from.y, z = i.to.z - from.z, l = Math.hypot(x, y, z); if (l < 0.01) return; const r = this.match.space.ray(from, { x: x / l, y: y / l, z: z / l }, l + 0.5); if (r.t < l + 0.5) i.normal = r.normal; else i.normal = { x: -x / l, y: -y / l, z: -z / l }; }); }
+  private aimed(e: Extract<GameEvent, { type: 'shot' }>) { const p = this.match.get(e.who), from = (e.from = p ? eyeOf(p) : { ...(e.impacts[0]?.to ?? { x: 0, y: 0, z: 0 }) }); let n = 0; for (const i of e.impacts) {
+      if (i.hit !== 'world' || n++ > 7) continue; const x = i.to.x - from.x, y = i.to.y - from.y, z = i.to.z - from.z, l = Math.hypot(x, y, z); if (l < 0.01) continue; const d = { x: x / l, y: y / l, z: z / l }, k = i.out ? -1 : 1, back = i.out ? 0.05 : Math.min(l, 0.2);
+      // the far side of a hole is found by looking back at it, and anything past the first wall can't be seen from the gun
+      const r = this.match.space.ray({ x: i.to.x - d.x * k * back, y: i.to.y - d.y * k * back, z: i.to.z - d.z * k * back }, { x: d.x * k, y: d.y * k, z: d.z * k }, 0.5); i.normal = r.t < 0.5 ? r.normal : { x: -d.x * k, y: -d.y * k, z: -d.z * k };
+    } }
   /** press the buttons for one tick. Returns what you should hear and see at once. */
   press(raw: Command): GameEvent[] {
     const c = rounded(raw), m = this.match, me = this.me; this.seq++; if (this.ran !== this.ranWas) { this.ranWas = this.ran; this.ranAt = this.seq; } this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
