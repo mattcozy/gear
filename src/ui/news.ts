@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'January 1', title: 'Shoot through walls', lines: [
+    'Bullets go through wood, glass, thin metal and some brick. Bigger guns reach deeper and lose less. Sniper rounds go through everyone in line: two kills with one bullet is a Collateral.',
+  ] },
   { date: 'January 1', title: '15 new name colors', lines: [
     'Three more in every rarity, from GEAR Cases: clean tones, two-tones, metal and glass, and three that move: Molten, Dead Air and Cold Light.',
   ] },

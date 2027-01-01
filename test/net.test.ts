@@ -58,7 +58,7 @@ describe('online', () => {
   it('attachments travel with a kit, small, and a guest can only claim what fits', () => {
     const g = withParts(withCamo(WEAPONS.m4, 'gold'), ['lens', 'silencer', 'feed']), k = kitOf([g, withParts(PISTOL, ['laser'])]), sent = JSON.parse(JSON.stringify(plain(k))); expect(sent.guns[0]).toHaveLength(3); expect(readKit(sent).guns[0]).toBe(g); expect(readKit(sent).guns[1].parts).toEqual(['laser']);
     expect(readKit({ guns: [['ripper', 'red', sent.guns[0][2]]] }).guns[0].parts).toEqual(['feed']); for (const n of [undefined, 'dot', ['dot', 'mag'], -4, 1e12, NaN, 255]) { const w = readKit({ guns: [['m4', 'red', n]] }).guns[0]; expect((w.parts ?? []).length).toBeLessThanOrEqual(3); expect(w.magazine).toBeLessThan(45); }
-    expect(NET.version).toBe(37);
+    expect(NET.version).toBe(38);
   });
   it('whoever you shoot down falls in the same moment as the marker, and stays down', () => {
     const g = pair(6, 0, 4), [e, foe] = g.ends; for (let t = 0; t < 90; t++) g.step(() => ({})); const news: string[] = [], was = e.c.receive.bind(e.c); let at = -1, t = 0; e.c.receive = (a) => { const n = was(a); for (const v of n) if (v.type === 'hit' || v.type === 'kill') { news.push(v.type); at = t; } return n; };
