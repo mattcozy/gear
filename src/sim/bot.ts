@@ -113,6 +113,8 @@ export class Bot {
         else if (w.auto) { if (off < 0.12) { c.fire = true; if ((this.burst -= TICK / w.interval) <= 0) this.pause(); } }
         else if (off < (w.scope ? 0.05 : 0.1) && (!w.scope || p.aim > 0.97) && (!close || flat < 13) && (!v || flat < 32) && p.fireWait <= 0 && !p.triggerHeld && (this.wait -= TICK) <= 0) { c.fire = true; this.wait = 0.1 + this.random() * 0.14; this.pause(w.scope ? 0.2 : close ? 0.05 : 0.02); }
       } else if (w.scope) c.aim = true;
+      // bullets go through walls now, so the trigger comes up the moment they are out of sight, not at the next look
+      if (c.fire && !this.match.sees(eye, { x: f.x, y: f.y + f.height * 0.68, z: f.z }) && !this.match.sees(eye, { x: f.x, y: f.y + f.height - 0.15, z: f.z })) c.fire = false;
       if ((this.strafeT -= TICK) <= 0) { this.strafeT = this.stepT = 0.45 + this.random() * 0.8; this.strafe = this.random() < 0.2 ? 0 : -Math.sign(this.strafe || (this.random() < 0.5 ? 1 : -1)); }
       c.right = this.strafe * 0.85; c.forward = p.weapon.pellets ? (flat > 5 ? 1 : 0) : p.weapon.scope ? (flat < 14 ? -0.7 : 0) : p.weapon.range < 16 ? (flat > 9 ? 1 : 0) : flat > 16 ? 0.7 : flat < 5 ? -0.6 : 0; if (p.weapon.scope && this.seen < this.react + 0.8) c.right = 0;
       if (H) { this.holding = 0; if (!p.weapon.scope && flat > 6) c.forward = clamp(c.forward + H.push, -1, 1); if (this.strafeT === this.stepT) { if (this.random() < H.hop && p.grounded) c.jump = true; else if (this.random() < H.duck) this.low = 0.5 + this.random() * 0.8; } if ((this.low -= TICK) > 0) c.crouch = true; }
