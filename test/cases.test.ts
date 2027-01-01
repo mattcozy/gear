@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import samples from './saves.json';
 import { MAPS } from '../src/sim/maps';
 import { PICS } from '../src/ui/pics';
-import { GIFTS, ITEMS, MELEE, NAMES, SCENES, SKINS, giftText, TIERS, TOKENS, canOpen, dress, missing, odds, roll, tokens, worn } from '../src/sim/cases';
+import { GIFTS, ITEMS, MELEE, NAMES, SCENES, SKINS, giftText, TIERS, TOKENS, canOpen, dress, missing, nameOf, odds, roll, tokens, worn } from '../src/sim/cases';
 import { blank, clean, merge, owns, pack, unpack, type Save } from '../src/sim/levels';
 import { DROPS, isCamo, camoName } from '../src/sim/weapons';
+import { DRAWN } from '../src/client/tint';
 import { PAINTS } from '../src/net/wire';
 
 const at = (p: number, more: Partial<Save> = {}): Save => ({ ...blank(), by: { dev00001: { p, g: {} } }, ...more });
 
 describe('GEAR Cases', () => {
-  it('holds 48 operator skins, 30 camos and 12 name colours, every one with a rarity', () => {
+  it('holds 48 operator skins, 30 camos and 27 name colours, every one with a rarity', () => {
     expect(ITEMS.filter((i) => i.kind === 'skin')).toHaveLength(48); expect(Object.values(SKINS).every((l) => l.length === 8)).toBe(true); expect(ITEMS.filter((i) => i.kind === 'skin' && i.n! > 5).every((i) => i.tier === 4 && !!i.about)).toBe(true); expect(ITEMS.filter((i) => i.kind === 'melee').every((i) => i.tier === 4)).toBe(true);
-    expect(DROPS).toHaveLength(30); expect(NAMES).toHaveLength(12); expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
+    expect(DROPS).toHaveLength(30); expect(NAMES).toHaveLength(27); expect(TIERS.map((_, t) => NAMES.filter((n) => n[3] === t).length)).toEqual([7, 6, 5, 5, 4]); expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
     for (const i of ITEMS) expect(TIERS[i.tier]).toBeDefined(); for (const t of TIERS.keys()) expect(ITEMS.some((i) => i.kind === 'camo' && i.tier === t) && ITEMS.some((i) => i.kind === 'name' && i.tier === t) && ITEMS.some((i) => i.kind === 'skin' && i.tier === t)).toBe(true);
     for (const [c] of DROPS) { expect(isCamo(c)).toBe(true); expect(PAINTS).toContain(c); expect(camoName(c)).not.toBe(c); expect(c).not.toContain('-'); }
   });
@@ -57,6 +59,10 @@ describe('GEAR Cases', () => {
   it('sends what you wear with your operator, and ignores anything odd', () => {
     expect(dress('vesper', 3, 'amber')).toBe('vesper.3.amber'); expect(dress('wren', 0, '')).toBe('wren'); expect(dress('static', 0, 'prism')).toBe('static..prism');
     expect(worn('vesper.3.amber')).toEqual({ op: 'vesper', skin: 3, name: 'amber' }); expect(worn('cinder')).toEqual({ op: 'cinder', skin: 0, name: '' }); expect(worn('bulwark.99.<b>')).toEqual({ op: 'bulwark', skin: 0, name: '' }); expect(worn('wren.8')).toEqual({ op: 'wren', skin: 8, name: '' }); expect(worn('wren.9').skin).toBe(0); expect(worn(undefined).skin).toBe(0);
-    expect('undertow.5.crimson'.length).toBeLessThanOrEqual(20);
+    for (const [k] of NAMES) { expect(dress('undertow', 8, k).length, k).toBeLessThanOrEqual(20); expect(worn(dress('undertow', 8, k)).name).toBe(k); } expect(worn('wren.2.notyet').name).toBe('');
+  });
+  it('keeps every name colour there has ever been, and draws each one that is more than one colour', () => {
+    for (const k of ['slate', 'sand', 'moss', 'brick', 'ice', 'amber', 'rose', 'volt', 'arc', 'violet', 'crimson', 'prism']) expect(nameOf(k), k).toBeTruthy(); expect(new Set(NAMES.map((n) => n[2])).size).toBeGreaterThan(25);
+    const css = readFileSync('src/client/style.css', 'utf8'); for (const k of DRAWN) { expect(nameOf(k), k).toBeTruthy(); expect(css).toContain(`.nc-${k} {`); }
   });
 });
