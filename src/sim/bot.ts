@@ -140,6 +140,8 @@ export class Bot {
         // pushing against something for a while: hop, then give up on this route
         if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < 0.012) this.stuck += TICK; else this.stuck = Math.max(0, this.stuck - TICK * 2);
         if (this.stuck > 0.4) c.jump = true;
+        // still no good: edge round it, one way and then the other
+        if (this.stuck > 0.6) c.right = Math.floor(this.match.time / 2.5) % 2 ? 1 : -1;
         if (this.stuck > 1) { this.path = []; this.goal = null; this.stuck = 0; }
       }
     }
