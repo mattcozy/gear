@@ -44,6 +44,8 @@ export interface Weapon {
   recoilLoop: number;
   /** shotgun: pellets per shell */
   pellets?: number;
+  /** how much its bullets can get through, if not the usual for its kind: see pierce.ts */
+  pierce?: number;
   /** full scope: hides the gun when aimed */
   scope?: boolean;
   /** launcher: fires a bouncing round instead of a bullet */

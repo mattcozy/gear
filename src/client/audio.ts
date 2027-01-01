@@ -86,6 +86,8 @@ async function load(c: AudioContext, k: number) {
 function thump(o: Out | null, from: number, to: number, long: number, gain: number, when = 0) { if (!o || !ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = o.t + when; s.frequency.setValueAtTime(from, t); s.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(g).connect(o.node); s.start(t); s.stop(t + long + 0.02); }
 /** air through a gap: noise round one pitch, `swell` of the way to its loudest */
 function hush_(o: Out | null, pitch: number, q: number, long: number, gain: number, swell = 0.03, when = 0) { if (!o || !ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = o.t + when; s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + long * swell + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + long); s.connect(f).connect(g).connect(o.node); s.start(t, Math.random() * 0.6); s.stop(t + long + 0.02); }
+/** a pane let go: the crack of it, then pieces ringing as they land */
+function shatter(o: Out | null, much: number) { hush_(o, 5200, 0.9, 0.11, 0.8 * much, 0.02); hush_(o, 3100, 1.4, 0.24, 0.26 * much, 0.04, 0.02); for (let i = 0; i < 5; i++) { const f = 2700 + Math.random() * 2900; thump(o, f, f * 0.96, 0.05 + Math.random() * 0.06, 0.07 * much, 0.05 + i * 0.045 + Math.random() * 0.05); } }
 interface How { /** take the edge off: nothing above this many hertz */ soft?: number; when?: number; rate?: number; wander?: number; cut?: number }
 /** Last Call's mower two streets off, Bella's oven, the neon over the back bar, and the box beside the turntable */
 const TOWN = [{ name: 'tn_mower', at: { x: 24, y: 3, z: 38 }, reach: 85, gain: 0.2, every: 2.5 }, { name: 'tn_oven', at: { x: -17.8, y: 1.2, z: 6.8 }, reach: 11, gain: 0.4, every: 2.5 }, { name: 'tn_neon', at: { x: 17, y: 3, z: -6.5 }, reach: 8, gain: 0.16, every: 2.5 }, { name: 'tn_works', at: { x: -5.9, y: 1, z: -0.5 }, reach: 15, gain: 0.34, every: 3.5 }], townT = [0, 0.6, 1.1, 1.7]; let birdT = 1;
@@ -186,12 +188,24 @@ export const sound = {
   gun(name: string) { hit(near(undefined, 1, 0.03), name, 0.62, { wander: 0.02 }); },
   swap() { hit(near(undefined, 1, 0.02), 'swap', 0.75); }, dry() { hit(near(undefined, 1, 0), 'dry', 0.8); }, aim() { hit(near(undefined, 1, 0), 'aim', 0.6); }, ammo() { hit(near(undefined, 1, 0.02), 'ammo', 0.75); },
 
-  impact(at: Vec3, kind: string) { const o = near(at, 28, 0.12); hit(o, kind === 'ground' || kind === 'barrier' ? 'hitstone' : kind === 'crate' || kind === 'pallets' ? 'hitwood' : 'hitmetal', 0.62, { wander: 0.12 }); },
+  impact(at: Vec3, kind: string) {
+    const o = near(at, 28, 0.12); if (kind === 'glass') return shatter(o, 1); if (kind === 'cloth') { thump(o, 170, 62, 0.07, 0.7); return hush_(o, 760, 0.8, 0.07, 0.6); } if (kind === 'leaf') return hush_(o, 3400, 0.8, 0.1, 0.55); if (kind === 'plaster') { hit(o, 'hitwood', 0.5, { wander: 0.12, rate: 0.85, soft: 1900 }); return hush_(o, 1300, 0.7, 0.1, 0.4); }
+    hit(o, kind === 'ground' || kind === 'barrier' ? 'hitstone' : kind === 'crate' || kind === 'pallets' ? 'hitwood' : 'hitmetal', 0.62, { wander: 0.12 });
+  },
+  /** the far side giving way: lower and looser than the hit, then what it knocked out pattering down */
+  exit(at: Vec3, kind: string) {
+    const o = near(at, 30, 0.14); if (kind === 'glass') return shatter(o, 1.2); const soft = kind === 'cloth' || kind === 'leaf', name = kind === 'barrier' ? 'hitstone' : kind === 'metal' ? 'hitmetal' : 'hitwood'; thump(o, soft ? 130 : 210, soft ? 55 : 62, 0.11, soft ? 0.5 : 0.95); hush_(o, kind === 'metal' ? 2300 : kind === 'leaf' ? 2900 : 950, 0.7, 0.17, soft ? 0.45 : 0.6);
+    if (soft) return; hit(o, name, 0.5, { wander: 0.1, rate: 0.74, soft: kind === 'plaster' ? 1800 : 0 }); for (let i = 0; i < 4; i++) hush_(o, (kind === 'metal' ? 4200 : 2100) * (0.7 + Math.random() * 0.7), 6, 0.035, 0.4 - i * 0.07, 0.03, 0.16 + i * 0.075 + Math.random() * 0.05);
+  },
   /** the winch pulling for this many seconds: one turn of the loop after another, cut off when it stops */
   winch(at: Vec3 | undefined, long: number) { for (let t = 0; t < long; t += 1.04) hit(near(at, 40, 0.06), 'winch_haul', at ? 0.7 : 0.55, { when: 0.08 + t, wander: 0, cut: Math.min(1.06, long - t) }); },
   whiz() { hit(near(undefined, 1, 0.06), 'whiz', 0.9, { wander: 0.14 }); }, target(at: Vec3) { hit(near(at, 60, 0.3), 'target', 0.9); },
   /** your own hits, in your own ears: into a body, into the head, or stopped by a shield. And the one that puts them down */
-  hit(head: boolean, block = false) { hit(near(undefined, 1, 0), block ? 'ht_block' : head ? 'ht_head' : 'ht_body', block ? 0.5 : head ? 0.66 : 0.62, { wander: 0.05 }); }, kill(head = false) { hit(near(undefined, 1, 0.06), head ? 'ht_killhead' : 'ht_kill', 0.82, { wander: 0.02 }); },
+  /** `past`: it came through something first, so it lands duller, with the knock of the wall in front of it */
+  hit(head: boolean, block = false, past = false) { const o = near(undefined, 1, 0), name = block ? 'ht_block' : head ? 'ht_head' : 'ht_body', gain = block ? 0.5 : head ? 0.66 : 0.62; if (!past || block) return hit(o, name, gain, { wander: 0.05 }); thump(o, 380, 150, 0.035, 0.34); hit(o, name, gain * 1.15, { wander: 0.05, rate: 0.9, soft: head ? 3000 : 1900, when: 0.028 }); },
+  /** two down with one round: one deep thud, then a deeper one */
+  collateral() { const o = near(undefined, 1, 0.1); thump(o, 118, 44, 0.2, 1); hush_(o, 420, 0.8, 0.09, 0.5); thump(o, 92, 31, 0.46, 1.25, 0.15); hush_(o, 300, 0.8, 0.16, 0.6, 0.03, 0.15); hit(o, 'ht_kill', 0.6, { wander: 0, rate: 0.72, when: 0.15, soft: 1400 }); },
+  kill(head = false) { hit(near(undefined, 1, 0.06), head ? 'ht_killhead' : 'ht_kill', 0.82, { wander: 0.02 }); },
   hurt() { hit(near(undefined, 1, 0), 'hurt', 0.95, { wander: 0.08 }); }, died() { hit(near(undefined, 1, 0.2), 'died', 1); },
 
   /** putting GEAR on: the recordings are timed to the animations */

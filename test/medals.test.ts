@@ -55,5 +55,5 @@ describe('points and medals', () => {
     const s = duel(1.4); s.go(0.6, { melee: true }); s.go(70); s.b.respawn = 99; s.m.scores[0] = 999; s.go(0.1); const mine = s.m.sheet(s.a), theirs = s.m.sheet(s.b); expect(mine).toMatchObject({ points: 125, kills: 1, medals: { close: 1 }, minutes: [true, false], won: true, draw: false }); expect(theirs).toMatchObject({ points: 0, won: false, minutes: [false, false] }); s.go(120); expect(s.m.sheet(s.a).minutes.length).toBe(2);
   });
   it('knows when an enemy is close enough to offer the knife', () => { const c = duel(2.8); expect(c.m.knifeNear(c.a)).toBe(true); const s = duel(4.5); expect(s.m.knifeNear(s.a)).toBe(false); s.b.z = 2; expect(s.m.knifeNear(s.a)).toBe(false); });
-  it('every medal is described and worth 25, 50 or 100', () => { expect(MEDALS.length).toBe(14); for (const m of MEDALS) { expect(m.about.length).toBeGreaterThan(15); expect([25, 50, 100]).toContain(m.points); } });
+  it('every medal is described and worth 25, 50 or 100', () => { expect(MEDALS.length).toBe(16); for (const m of MEDALS) { expect(m.about.length).toBeGreaterThan(15); expect([25, 50, 100]).toContain(m.points); } });
 });

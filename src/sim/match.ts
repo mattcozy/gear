@@ -8,11 +8,12 @@ import { Strikes, type StreakId } from './streaks';
 import { flying, kickback, switchOff, wearing } from './gear';
 import { coversOf, markOf, type Cover } from './cover';
 import { has as fitted, type PartId } from './parts';
-import { AUG, EQUIPMENT, FX, GX, PX, carried, equipOf, gearOf, kitOf, type EquipId, type Kit } from './kit';
+import { EQUIPMENT, FX, GX, PX, carried, equipOf, gearOf, kitOf, type EquipId, type Kit } from './kit';
 import { KNIFE_OFFER, award, honour, newTally, type MatchSheet, type MedalId, type Tally } from './medals';
 import { Gear2, shieldHit, standFoams, type Can, type Double, type Foam, type Gear2Event } from './gear2';
 import { Gear3, type Gear3Event, type Plate } from './gear3';
-import { Implants, gearMost, passThrough, soaked } from './augments';
+import { Implants, gearMost, soaked } from './augments';
+import { PIERCE, fleshOf, keepOf, lookOf, passThrough, powerOf, wallsOf } from './pierce';
 import { puffsAt, smokeBetween, type Cloud, type Puff } from './smoke';
 import { Lockout, type LockEvent, type LockState } from './lockout';
 import { Ladder, STEPS, type LadderEvent } from './ladder';
@@ -41,7 +42,7 @@ export type GameEvent = Gear2Event | Gear3Event | LockEvent | LadderEvent | Upgr
   | { type: 'nape'; who: number; /** where from: 0 left, 1 right, 2 behind */ side: number }
   | { type: 'swat'; who: number; at: Vec3 }
   | { type: 'hurt'; who: number; by: number; amount: number; from: Vec3 }
-  | { type: 'hit'; by: number; head: boolean; kill: boolean; target: boolean; distance: number }
+  | { type: 'hit'; by: number; head: boolean; kill: boolean; target: boolean; distance: number; /** 1: through something solid. 2: the second kill with one bullet. 3: both */ how?: number }
   | { type: 'kill'; who: number; by: number; head: boolean; weapon: string; dir: Vec3; at: Vec3; /** between the two players */ distance: number; /** what it paid, medals included, and the medals, rarest first */ points: number; medals: MedalId[] }
   | { type: 'spawn'; who: number }
   | { type: 'target'; index: number; up: boolean }
@@ -50,7 +51,12 @@ export type GameEvent = Gear2Event | Gear3Event | LockEvent | LadderEvent | Upgr
   | { type: 'strafe'; who: number; kind: StreakId; from: Vec3; to: Vec3 };
 
 /** where one bullet or pellet ended up */
-export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky' | /** a Riot Sleeve, or a Body Double's screen */ 'shield' | 'double'; kind: string }
+export interface Impact { to: Vec3; normal: Vec3; hit: 'world' | 'player' | 'target' | 'sky' | /** a Riot Sleeve, or a Body Double's screen */ 'shield' | 'double'; kind: string; /** the far side of something it went through */ out?: boolean }
+/** what one shot did to one person. `past`: the share of it that came through something solid */
+interface Struck { amount: number; head: boolean; dir: Vec3; at: Vec3; t: number; past: number }
+type Stand = { x: number; y: number; z: number; height: number };
+/** how a bullet got to whoever it hit */
+export interface Flight { /** through something solid */ through: boolean; /** everyone this one bullet has killed so far */ round: { kills: number } | null }
 /** a launcher round in flight */
 export interface Round { id: number; who: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; bounces: number; /** seconds until it goes off by itself */ fuse: number; /** the launcher that sent it, if it flies straight and goes off on contact */ rocket?: string; /** Airburst Fuse: where it was fired from. It never bounces, and can't go off close to here */ air: Vec3 | null }
 /** a piece of equipment out in the world */
@@ -249,31 +255,40 @@ export class Match {
   }
 
   private shoot(p: Player, assisted: boolean) {
-    const hard = has(p, 'loads'), extra: Impact[] = [], w = p.weapon, a = aimOf(p), s = spreadOf(p), from = eyeOf(p), impacts: Impact[] = [], hurt = new Map<Player, { amount: number; head: boolean; dir: Vec3; at: Vec3; t: number }>(), plates = new Map<number, { amount: number; head: boolean; t: number }>();
+    const hard = has(p, 'loads'), w = p.weapon, a = aimOf(p), s = spreadOf(p), from = eyeOf(p), impacts: Impact[] = [], extra: Impact[] = [], hurt = new Map<Player, Struck>(), plates = new Map<number, { amount: number; head: boolean; t: number }>(), foes: { q: Player; at: Stand }[] = [];
+    for (const q of this.players) if (q !== p && q.alive && q.team !== p.team) { const at = this.pose(p, q); if (at) foes.push({ q, at }); }
+    const most = wallsOf(w), id = this.map.id, mark = (i: Impact, first: boolean) => { if (first) impacts.push(i); else if (extra.length < PIERCE.marks && !(w.pellets && i.hit === 'sky')) extra.push(i); };
     for (let n = w.pellets ?? 1; n > 0; n--) {
       const r = Math.sqrt(this.random()) * s, th = this.random() * Math.PI * 2, dir = forwardOf(a.yaw + (Math.cos(th) * r) / Math.max(0.2, Math.cos(a.pitch)), a.pitch + Math.sin(th) * r);
-// Piercing Rounds carry on once through something thin, at half strength
-      let o = from, gone = 0, keep = 1;
-      for (let leg = 0; leg < 2; leg++) {
-        const wall = this.space.ray(o, dir); let t = Math.min(wall.t, 150), victim: Player | null = null, target = -1, head = false, shield: Player | null = null;
-        for (const q of this.players) { if (q === p || !q.alive || q.team === p.team) continue; const at = this.pose(p, q), h = at && hitPlayer(o, dir, at); if (h && h.t < t) { t = h.t; victim = q; shield = null; head = h.head; } if (at && q.guard > 0) { const g = shieldHit(o, dir, { ...at, yaw: (at as Player).yaw }); if (g !== null && g < t) { t = g; shield = q; victim = null; head = false; } } }
-        const sheet = this.tech.sheet(p, o, dir, t); if (sheet) { t = sheet.t; victim = shield = null; head = false; }
-        this.targets.forEach((q, i) => { if (q.down > 0) return; const h = hitTarget(o, dir, q); if (h && h.t < t) { t = h.t; victim = shield = null; target = i; head = h.head; } });
-        if (assisted) head = false; const ship = this.strikes.shot(p, o, dir, t); if (ship) { t = ship.t; victim = shield = null; target = -1; if (!this.echo) this.strikes.hit(ship.s, p, w.damage * keep); }
-        const to = { x: o.x + dir.x * t, y: o.y + dir.y * t, z: o.z + dir.z * t }, amount = damageAt(w, gone + t, head) * keep, v = victim as Player | null, screen = sheet && t === sheet.t ? sheet.d : null, block = shield as Player | null;
-        // what shields, screens and foam take is counted at once: none of it is worth points
-        if (!this.echo) { if (block) this.tech.knock(block, amount, to); else if (screen) this.tech.tear(screen, p, amount, to); else if (!v && target < 0 && !ship && wall.solid?.kind === 'foam') this.tech.chip(wall.solid, amount, to); }
-        (leg ? extra : impacts).push({ to, normal: wall.normal, hit: v ? 'player' : block ? 'shield' : screen ? 'double' : target >= 0 ? 'target' : wall.t < 150 ? 'world' : 'sky', kind: block ? 'shield' : screen ? 'double' : wall.solid?.kind ?? 'ground' });
-        if (v) { const h = hurt.get(v); if (h) { h.amount += amount; h.head ||= head; } else hurt.set(v, { amount, head, dir, at: to, t: gone + t }); }
-        else if (target >= 0) { const h = plates.get(target); if (h) { h.amount += amount; h.head ||= head; } else plates.set(target, { amount, head, t: gone + t }); }
-        const out = !leg && hard && n > (w.pellets ?? 1) - AUG.loads.pellets && !v && !block && !screen && target < 0 && !ship ? passThrough(this.space, this.map, wall, o, dir) : null; if (!out) break;
-        extra.push({ to: out.at, normal: out.normal, hit: 'world', kind: wall.solid!.kind }); o = out.at; gone = out.t; keep = AUG.loads.keep;
+      // one bullet: a stretch of air, whoever stands in it, then whatever ends it. What it gets through starts the next stretch
+      let o = from, gone = 0, keep = 1, power = powerOf(w, hard), walls = 0, bodies = 0, fresh = true; const met = new Set<Player | number>();
+      for (;;) {
+        const wall = this.space.ray(o, dir), line: { t: number; q: Player | null; i: number; head: boolean }[] = []; let t = Math.min(wall.t, 150), shield: Player | null = null;
+        for (const { q, at } of foes) { if (q.guard > 0) { const g = shieldHit(o, dir, { ...at, yaw: (at as Player).yaw }); if (g !== null && g < t) { t = g; shield = q; } } if (met.has(q)) continue; const h = hitPlayer(o, dir, at); if (h && h.t < t) line.push({ t: h.t, q, i: -1, head: h.head }); }
+        const sheet = this.tech.sheet(p, o, dir, t); if (sheet) { t = sheet.t; shield = null; }
+        this.targets.forEach((q, i) => { if (q.down > 0 || met.has(i)) return; const h = hitTarget(o, dir, q); if (h && h.t < t) line.push({ t: h.t, q: null, i, head: h.head }); });
+        const ship = this.strikes.shot(p, o, dir, t); if (ship) { t = ship.t; shield = null; }
+        if (line.length > 1) line.sort((x, y) => x.t - y.t); let spent = false;
+        for (const h of line) {
+          if (h.t >= t) break; const head = h.head && !assisted, amount = damageAt(w, gone + h.t, head) * keep * fleshOf(w, bodies), at = along(o, dir, h.t); met.add(h.q ?? h.i);
+          mark({ to: at, normal: wall.normal, hit: h.q ? 'player' : 'target', kind: '' }, fresh); fresh = false;
+          if (h.q) { const was = hurt.get(h.q); if (was) { was.amount += amount; was.head ||= head; if (walls) was.past += amount; } else hurt.set(h.q, { amount, head, dir, at, t: gone + h.t, past: walls ? amount : 0 }); }
+          else { const was = plates.get(h.i); if (was) { was.amount += amount; was.head ||= head; } else plates.set(h.i, { amount, head, t: gone + h.t }); }
+          if (!fleshOf(w, ++bodies)) { spent = true; break; }
+        }
+        if (spent) break;
+        const to = along(o, dir, t), amount = damageAt(w, gone + t, false) * keep * fleshOf(w, bodies), screen = sheet && t === sheet.t ? sheet.d : null, block = shield as Player | null;
+        // what shields, screens, foam and machines take is counted at once: none of it is worth points
+        if (!this.echo) { if (ship) this.strikes.hit(ship.s, p, w.damage * keep * fleshOf(w, bodies)); else if (block) this.tech.knock(block, amount, to); else if (screen) this.tech.tear(screen, p, amount, to); else if (wall.solid?.kind === 'foam') this.tech.chip(wall.solid, amount, to); }
+        mark({ to, normal: wall.normal, hit: block ? 'shield' : screen ? 'double' : wall.t < 150 ? 'world' : 'sky', kind: block ? 'shield' : screen ? 'double' : lookOf(wall.solid, id) }, fresh); fresh = false;
+        if (ship || block || screen || walls >= most) break; const out = passThrough(this.space, this.map, wall, o, dir, power); if (!out) break; const left = keepOf(out.cost, power, hard); if (!left) break;
+        mark({ to: along(o, dir, out.t - 0.02), normal: out.normal, hit: 'world', kind: lookOf(out.out, id), out: true }, false); o = out.at; gone += out.t; keep *= left; power -= out.cost; walls++;
       }
     }
     impacts.push(...extra);
     kick(p); if (!this.echo) { this.implants.fired(p); this.implants.shot(p, from, impacts); } if (!w.silenced) p.pinged = this.time; if (hurt.size || plates.size) p.shotsHit++;
     this.events.push({ type: 'shot', who: p.id, from, impacts });
-    for (const [q, h] of hurt) this.damage(q, p, h.amount, h.head, h.dir, h.at, h.t, w.name);
+    const round = { kills: 0 }; for (const [q, h] of hurt) this.damage(q, p, h.amount, h.head, h.dir, h.at, h.t, w.name, false, { through: h.past * 2 >= h.amount, /* pellets are a bullet each, so a shell that kills two is no one-bullet kill */ round: w.pellets ? null : round });
     for (const [i, h] of plates) this.dent(i, p, h.amount, h.head, h.t);
   }
   /** how far along a line someone is, if it meets them at all */
@@ -438,13 +453,13 @@ export class Match {
   get played() { return this.phase === 'warmup' ? 0 : (this.ended < 0 ? this.time : this.ended) - this.began; }
   /** this player did some harm this minute */
   private fought(p: Player) { this.tally(p).minutes.add(Math.floor((this.time - this.began) / 60)); }
-  damage(q: Player, by: Player, amount: number, head: boolean, dir: Vec3, at: Vec3, distance: number, weapon: string, /** a Riot Sleeve has already had its share */ braced = false) {
+  damage(q: Player, by: Player, amount: number, head: boolean, dir: Vec3, at: Vec3, distance: number, weapon: string, /** a Riot Sleeve has already had its share */ braced = false, flight: Flight | null = null) {
     if (this.echo || ((q.protection > 0 || this.lock?.calm) && q !== by)) return; if (!braced && this.tech.soak(q, amount, dir, at, weapon)) return; q.shown = GX.hood.time;
-    q.health -= amount; q.sinceHurt = 0; jolt(q, amount); const kill = q.health <= 0.01, self = q === by;
-    this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance }); if (!self) this.fought(by);
+    q.health -= amount; q.sinceHurt = 0; jolt(q, amount); const kill = q.health <= 0.01, self = q === by, through = !!flight?.through, two = kill && !!flight?.round && ++flight.round.kills === 2;
+    this.events.push({ type: 'hurt', who: q.id, by: by.id, amount, from: self ? { x: at.x - dir.x, y: at.y, z: at.z - dir.z } : eyeOf(by) }); if (!self) this.events.push({ type: 'hit', by: by.id, head, kill, target: false, distance, how: +through + (two ? 2 : 0) }); if (!self) this.fought(by);
     if (!kill) return;
     // read what medals ask about now: death clears it
-    const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q) }, this.pay); if (!self) this.tally(q).killedBy = by.id;
+    const far = Math.hypot(by.x - q.x, by.y - q.y, by.z - q.z), using = (p: Player) => p.active > 0 || !!p.reel, pay = self ? { points: 0, medals: [] } : award(this.tally(by), { victim: q.id, time: this.time, head, weapon, distance: far, health: by.alive ? by.health : 0, geared: by.alive && using(by), victimGeared: using(q), through, two }, this.pay); if (!self) this.tally(q).killedBy = by.id;
     this.graves.push({ x: q.x, y: q.y, z: q.z, team: q.team, who: q.id, t: this.time }); this.implants.died(q, by); this.launched.delete(q.id); q.health = 0; q.alive = false; q.active = 0; q.guard = 0; q.armFoe = -1; q.rig = -1; q.anchor = null; q.reel = null; q.cling = null; q.climb = 0; q.shove = 0; q.roll = 0; q.respawn = HEALTH.respawn; q.deaths++; q.streak = 0; q.steer = 0;
     if (!self) { by.kills++; if (this.rules.mode !== 'practice' && !this.ladder) this.strikes.scored(by, weapon); if (head) by.headshots++; this.upgrade?.killed(by); }
     // blowing yourself up gives the other side the point. On your own, it just costs you one
@@ -460,6 +475,7 @@ export const FELL = { name: 'Fell', window: 4 };
 const clampOne = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** body is an upright cylinder, head is a ball on top */
+const along = (o: Vec3, d: Vec3, t: number): Vec3 => ({ x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t });
 export function hitPlayer(o: Vec3, d: Vec3, p: { x: number; y: number; z: number; height: number }): { t: number; head: boolean } | null {
   return hitFigure(o, d, p.x, p.y, p.z, p.height, 0.29);
 }

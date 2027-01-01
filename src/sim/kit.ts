@@ -40,7 +40,7 @@ export const AUGMENTS: Augment[] = [
   { id: 'bearings', name: 'Quick Reload', group: 'Hands', about: 'Reload and swap guns faster.' },
   { id: 'harness', name: 'Tactical Harness', group: 'Hands', about: 'Carry one more piece of equipment.' },
   { id: 'draw', name: 'Quick Draw', group: 'Hands', about: 'Your gun is up at once after a sprint, a climb or a throw.' },
-  { id: 'loads', name: 'Piercing Rounds', group: 'Hands', about: 'Bullets go through thin walls, doors and crates at half strength.' },
+  { id: 'loads', name: 'Piercing Rounds', group: 'Hands', about: 'Bullets go through thicker and harder walls, and come out with most of their strength.' },
   { id: 'reflex', name: 'Grenade Deflector', group: 'Hands', about: 'A powered sleeve sees grenades coming and slaps them back the way they came. Needs 10 seconds before it can do it again.' },
   { id: 'salvage', name: 'Resupply', group: 'Hands', about: 'Every second kill gives you back a piece of equipment.' },
   { id: 'purist', name: 'Purist', group: 'Hands', about: 'No GEAR. In its place you get a random piece of equipment every life, thrown with your GEAR button.' },
@@ -57,7 +57,7 @@ export const cleanAugs = (v: unknown): (AugmentId | null)[] => PLACES.map(([g]) 
 export const AUG = {
   reload: 0.8, swap: 0.69, slideTime: 0.8, slideSpeed: 11.7, print: 2,
   tendons: { climb: 0.5 }, adrenal: { below: 45, speed: 1.2, time: 4, heal: 0.5 }, mesh: { blast: 0.55, fire: 0.5, wears: 2 }, hibernate: { still: 1.5, heal: 2, wait: 0.5 },
-  draw: 0.4, loads: { thick: 0.4, keep: 0.5, /** a shotgun: only this many pellets get through */ pellets: 3 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { kills: 2 },
+  draw: 0.4, loads: { /** how much more it can get through, and the share of the usual loss it takes */ deeper: 1.6, loss: 0.4 }, reflex: { reach: 2.4, wait: 10, fuse: 0.6, /** half the angle in front it covers, and how fast it goes back */ front: 1.1, speed: 13 }, salvage: { kills: 2 },
   trace: { near: 1.1, time: 1.6 }, echo: { least: 9, most: 15, /** seconds without firing before it moves */ again: 1.2 }, nape: { cone: 0.06, range: 45, hold: 0.25, /** further round than this is outside your view, and seconds between warnings */ view: 0.9, again: 1.1 }, blackbox: { reach: 1.4, time: 3 }, machine: { range: 30 },
 } as const;
 

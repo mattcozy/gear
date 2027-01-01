@@ -26,6 +26,7 @@ npm run build    # type check and build into dist/
 - Public matches: finding a room and `Any mode` in `src/server/public.ts` and `src/net/room.ts`; the computer players' names, skill and habits in `src/net/crew.ts`, measured with `tools/feel/run.sh public 3`; checked in real browsers with `tools/net/modes.mjs` and `strangers.mjs`. Nothing there says bots, and nothing claims that everybody is a person: Settings has the one line about it, and only true counts are shown.
 - Lockout: rules in `src/sim/lockout.ts`, server places in `src/sim/sites.ts`, numbers in `LOCK` (`src/sim/tuning.ts`), what bots want in `src/sim/bot_lock.ts`, the screen in `src/client/lockview.ts`, models in `src/art/server.ts`.
 - Weapon numbers: `src/sim/weapons.ts`, the only place they exist.
+- Bullets through walls and people: `src/sim/pierce.ts`. What each gun gets through is `POWER`, how hard each material is is `HARD`, and a new map's kinds of solid go in `KINDS` (a test says which are missing).
 - Equipment, Augments and GEAR numbers: `src/sim/kit.ts`. What GEAR does: `src/sim/gear.ts`; how it looks going on: `src/art/gearview.ts`. Maps: `src/sim/maps.ts` for the rules, `src/art/worlds.ts` for the look, `src/ui/maps` for the menu pictures.
 - Points and medals: `src/sim/medals.ts`. `match.sheet(player)` sums up one player's match for levels and records.
 - Every icon, and which button does what: `src/ui/icons.ts`, and the lists above `controls()` in `src/ui/app.ts`.

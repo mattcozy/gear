@@ -61,7 +61,11 @@ export class NetClient {
   /** start a tick: move everyone else to where they are drawn now. `behind` is how many ticks late this one is being run. Returns what you should see and hear. */
   frame(behind = 0): GameEvent[] { this.ticks++; this.look(this.now - behind); const out = this.queue.filter((q) => q.tick <= this.view + 0.5).map((q) => q.e); if (out.length) this.queue = this.queue.filter((q) => q.tick > this.view + 0.5); out.forEach((e) => { this.note(e); if (e.type === 'shot') this.aimed(e); }); return out; }
   /** where a shot came from and which way each surface faces are left out of the packet: your own copy of the map knows */
-  private aimed(e: Extract<GameEvent, { type: 'shot' }>) { const p = this.match.get(e.who), from = (e.from = p ? eyeOf(p) : { ...(e.impacts[0]?.to ?? { x: 0, y: 0, z: 0 }) }); e.impacts.forEach((i, n) => { if (i.hit !== 'world' || n > 3) return; const x = i.to.x - from.x, y = i.to.y - from.y, z = i.to.z - from.z, l = Math.hypot(x, y, z); if (l < 0.01) return; const r = this.match.space.ray(from, { x: x / l, y: y / l, z: z / l }, l + 0.5); if (r.t < l + 0.5) i.normal = r.normal; else i.normal = { x: -x / l, y: -y / l, z: -z / l }; }); }
+  private aimed(e: Extract<GameEvent, { type: 'shot' }>) { const p = this.match.get(e.who), from = (e.from = p ? eyeOf(p) : { ...(e.impacts[0]?.to ?? { x: 0, y: 0, z: 0 }) }); let n = 0; for (const i of e.impacts) {
+      if (i.hit !== 'world' || n++ > 7) continue; const x = i.to.x - from.x, y = i.to.y - from.y, z = i.to.z - from.z, l = Math.hypot(x, y, z); if (l < 0.01) continue; const d = { x: x / l, y: y / l, z: z / l }, k = i.out ? -1 : 1, back = i.out ? 0.05 : Math.min(l, 0.2);
+      // the far side of a hole is found by looking back at it, and anything past the first wall can't be seen from the gun
+      const r = this.match.space.ray({ x: i.to.x - d.x * k * back, y: i.to.y - d.y * k * back, z: i.to.z - d.z * k * back }, { x: d.x * k, y: d.y * k, z: d.z * k }, 0.5); i.normal = r.t < 0.5 ? r.normal : { x: -d.x * k, y: -d.y * k, z: -d.z * k };
+    } }
   /** press the buttons for one tick. Returns what you should hear and see at once. */
   press(raw: Command): GameEvent[] {
     const c = rounded(raw), m = this.match, me = this.me; this.seq++; if (this.ran !== this.ranWas) { this.ranWas = this.ran; this.ranAt = this.seq; } this.waiting.push({ seq: this.seq, c }); if (this.waiting.length > 120) this.waiting.shift();
@@ -72,9 +76,9 @@ export class NetClient {
 
   /** Where each bullet strays to is the host's to say, and it keeps that to itself, so your own guess is often a different bullet. Only show a hit at once when the bullet could not have missed. The rest show when the host says so */
   private honest(e: Extract<GameEvent, { type: 'shot' }>) {
-    const me = this.me, s = spreadOf(me); for (const i of e.impacts) {
+    const me = this.me, s = spreadOf(me), met = new Set<Player>(); for (const i of e.impacts) {
       if (i.hit !== 'player') continue; const x = i.to.x - e.from.x, y = i.to.y - e.from.y, z = i.to.z - e.from.z, l = Math.hypot(x, y, z) || 1, yaw = Math.atan2(-x, -z), pitch = Math.asin(Math.max(-1, Math.min(1, y / l))), on = (q: Player, a: number, b: number) => !!hitPlayer(e.from, forwardOf(yaw + a, pitch + b), q);
-      const q = this.match.players.find((q) => q !== me && q.alive && q.team !== me.team && on(q, 0, 0)); if (q && !me.weapon.pellets && [[s, 0], [-s, 0], [0, s], [0, -s]].every(([a, b]) => on(q, a, b))) this.shown.set(q.id, (this.shown.get(q.id) ?? 0) + 1); else i.hit = 'sky';
+      /* one bullet can go through several people, each marked where it met them */ const off = (q: Player) => Math.hypot(q.x - i.to.x, q.z - i.to.z), q = this.match.players.filter((q) => q !== me && q.alive && q.team !== me.team && !met.has(q) && on(q, 0, 0)).sort((a, b) => off(a) - off(b))[0]; if (q) met.add(q); if (q && !me.weapon.pellets && [[s, 0], [-s, 0], [0, s], [0, -s]].every(([a, b]) => on(q, a, b))) this.shown.set(q.id, (this.shown.get(q.id) ?? 0) + 1); else i.hit = 'sky';
     }
   }
 
