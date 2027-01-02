@@ -130,8 +130,8 @@ export const LOCK = {
 
 /** Insanity: one player against everything. Seconds, metres, and minutes where it says so */
 export const INSANITY = {
-  /** what is in it so far. Sappers, elites, surges, invulnerability and the Rat Pack are written and waiting: add them here */
-  kinds: ['infantry', 'runner', 'armored', 'shield'] as readonly ('infantry' | 'armored' | 'shield' | 'runner' | 'sapper' | 'elite')[], powers: ['time', 'time', 'ammo', 'double', 'freeze', 'rage', 'turret'] as readonly ('time' | 'ammo' | 'double' | 'freeze' | 'rage' | 'guard' | 'turret' | 'rats')[], surges: false,
+  /** what is in it so far. Invulnerability and the Rat Pack are written and waiting: add them here */
+  kinds: ['infantry', 'runner', 'armored', 'shield', 'sapper', 'elite'] as readonly ('infantry' | 'armored' | 'shield' | 'runner' | 'sapper' | 'elite')[], powers: ['time', 'time', 'ammo', 'double', 'freeze', 'rage', 'turret'] as readonly ('time' | 'ammo' | 'double' | 'freeze' | 'rage' | 'guard' | 'turret' | 'rats')[], surges: true,
   clock: 120, warmup: 3, /** what kills and medals pay towards levels, next to a normal match, and the most one run can pay */ pay: 0.11, most: 4500, /** minutes that pay */ longest: 15,
   /** seconds to keep a combo: at none, at `tight` kills and past it; and what it starts with in overtime */
   hold: [8, 5], tight: 120, over: 6, mercy: 3.5,
@@ -140,13 +140,13 @@ export const INSANITY = {
   perks: [5, 10, 15, 20, 30, 40, 50, 65, 80], gear: [10, 25, 40], gearAgain: 25,
   /** loot only counts for the combo while kills have paid for it: what a kill adds, the most saved up, and what one pick-up gives the timer back */
   loot: { kill: 2, most: 6, back: 1.6 },
-  chip: { life: 10, pull: 3.4, take: 0.9, speed: 13, most: 24, points: 20, /** the share of a magazine in each */ rounds: 0.2 }, take: { points: 30, reach: 1.15, gun: 1.7 },
-  refill: { gun: 16, ammo: 18, kit: 26, gear: 70, power: 30 }, powerLife: 20, powerEvery: [25, 35], odds: 1 / 14, extra: 20,
+  chip: { life: 10, pull: 3.4, take: 0.9, speed: 13, most: 24, points: 20, /** the share of a magazine in each */ rounds: 0.4 }, take: { points: 30, reach: 1.15, gun: 1.7 },
+  /** a spot only fills up again once you have moved on from it */ away: 9, refill: { gun: 14, ammo: 14, kit: 26, gear: 70, power: 30 }, powerLife: 20, powerEvery: [24, 32], /** a supply drop: how far off it lands, how long it waits for you, and the seconds it is worth on top */ dropFar: 22, dropLife: 28, dropTime: 15, /** spare ammo, next to the usual */ pouch: 1.6, odds: 1 / 14, extra: 20,
   lasts: { double: 15, freeze: 8, rage: 12, guard: 7 },
   boost: { rage: 2 },
   /** the opening, then how many at once, how soon the next one comes, and how all of it climbs every minute. It never stops climbing */
-  calm: 20, first: 4, more: 1.6, gap: 1.3, sooner: 0.25, least: 0.2, /** the crowd all this was balanced for: with fewer bodies they come quicker */ usual: 14,
-  /** what their hits do, and how much more each minute, and each minute squared. A kill gives back `mend` health */ harm: [0.05, 0.0005, 0.0003], mend: 18, /** the wait before healing, next to the usual: short, or a stray hit every few seconds would wear anyone down */ rest: 0.4, tough: [1, 0.03], skill: 14, /** seconds a hit on a big one gives the combo back, so wearing it down never costs you */ chew: 0.12,
+  /** nobody comes at all, then only a couple, then it opens up */ quietly: 10, calm: 32, pair: 2, first: 4, more: 1.6, gap: 1.3, sooner: 0.25, least: 0.2, /** the crowd all this was balanced for: with fewer bodies they come quicker */ usual: 14,
+  /** what their hits do, and how much more each minute, and each minute squared. A kill gives back `mend` health */ harm: [0.037, 0.0005, 0.00026], mend: 18, /** the wait before healing, next to the usual: short, or a stray hit every few seconds would wear anyone down */ rest: 0.4, tough: [1, 0.03], skill: 14, /** seconds a hit on a big one gives the combo back, so wearing it down never costs you */ chew: 0.12,
   spawn: { near: 12, far: 22, lost: 30, stuck: 5, quiet: 3 }, event: 40,
   /** standing in one place: how wide that is, when you are told, and when the grenades come, and how often */
   still: { wide: 5, warn: 12, flush: 18, every: 4 },

@@ -47,7 +47,7 @@ export class Bot {
   private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private rising = true; private chaining = false;
   private marks: Map<number, number>;
   /** how many may shoot at one person at once. Insanity lets more and more */
-  crowd = CROWD;
+  crowd = CROWD; /** enough of them are shooting already */ waiting = false;
   /** nobody in sight and nowhere to go */ get idle() { return !this.foe && !this.path.length; } get target() { return this.foe; }
   /** somewhere to go and look, unless there is somebody to fight */
   send(to: Vec3) { if (!this.foe) { this.lastSeen = { x: to.x, y: to.y, z: to.z }; this.path = []; } }
@@ -111,7 +111,7 @@ export class Bot {
       }
       // knife anyone who gets right in their face
       if (bare) c.melee = flat < KNIFE.lunge && p.knife <= 0 && this.seen > this.react * 0.5; else if (flat < 1.7 && p.knife <= 0 && this.seen > this.react + 0.15) c.melee = this.random() < 0.06;
-      const wait = this.crowded(f, flat); if (wait) this.marks.delete(p.id); else this.marks.set(p.id, f.id);
+      const wait = (this.waiting = this.crowded(f, flat)); if (wait) this.marks.delete(p.id); else this.marks.set(p.id, f.id);
       if (this.seen > this.react + slow && !wait && !bare && !(v && flat < BOT_BLAST)) {
         c.aim = flat > (close ? 9 : 7);
         if (this.rest > 0) this.rest -= TICK;

@@ -41,7 +41,7 @@ const PLAIN: Boost = { reload: 1, swap: 1, move: 1, wait: 1, heal: 1, size: 1 };
 
 export interface Spot { /** place in SHELF, TOSS or HANDED. Ammo has only one kind */ item: number; /** seconds until it is back, 0 when it is there */ wait: number }
 export interface Chip extends Vec3 { id: number; age: number }
-export interface Boon extends Vec3 { id: number; kind: Power; age: number }
+export interface Boon extends Vec3 { id: number; kind: Power; age: number; /** a supply drop, the one worth crossing the map for */ far?: boolean }
 /** one enemy body: what it is now, seconds of fuse left once it has lit, and how long it has been getting nowhere */
 export interface Body { breed: Breed; fuse: number; lost: number; x: number; z: number; /** a grenade or two already went at this one's blast */ blown: boolean }
 export interface RunState {
@@ -57,7 +57,7 @@ export interface RunState {
 export interface RunResult { map: string; score: number; combo: number; kills: number; seconds: number; version: number }
 export const RUN_VERSION = 1;
 
-export type InsanityWhat = 'kill' | 'chip' | 'take' | 'refill' | 'power' | 'boon' | 'step' | 'perk' | 'gear' | 'lost' | 'overtime' | 'surge' | 'come' | 'fuse' | 'still' | 'deploy' | 'toss';
+export type InsanityWhat = 'kill' | 'chip' | 'take' | 'refill' | 'power' | 'boon' | 'step' | 'perk' | 'gear' | 'lost' | 'overtime' | 'surge' | 'come' | 'fuse' | 'still' | 'deploy' | 'toss' | 'supply' | 'dropped';
 export type InsanityEvent = { type: 'insanity'; what: InsanityWhat; /** points for kills and loot, a place in a list for the rest */ n: number; /** what it was */ id: string; at?: Vec3 };
 
 export const stepAt = (combo: number) => { let i = 0; while (i + 1 < N.steps.length && combo >= N.steps[i + 1][0]) i++; return i; };
@@ -72,7 +72,7 @@ export class Insanity {
   private n = 1; private used = false; private bag: number[] = []; private kits = new Map<Weapon, Kit>(); private places: Vec3[] = []; private from: number[] = [];
   constructor(private m: Match, cap = 12) {
     this.cap = cap; this.picks = PICKS[m.map.id] ?? m.map.spawns.slice(0, 8).map((q, i) => ({ x: q.x, y: q.y, z: q.z, kind: i % 2 ? 'ammo' : 'gun' }));
-    this.s = { seconds: 0, clock: N.clock, overtime: false, score: 0, kills: 0, combo: 0, best: 0, hold: 0, loot: 3, perks: 0, handed: 0, gears: [], held: [], double: 0, freeze: 0, rage: 0, guard: 0, spots: this.picks.map(() => ({ item: -1, wait: 0 })), chips: [], boons: [], bodies: {}, next: 1, surge: N.event, surges: [], flood: 0, due: [], drop: 30, elite: BREEDS.elite.from * 60, quiet: 0, still: 0, stillX: 0, stillY: 0, stillZ: 0, nade: 0 };
+    this.s = { seconds: 0, clock: N.clock, overtime: false, score: 0, kills: 0, combo: 0, best: 0, hold: 0, loot: 3, perks: 0, handed: 0, gears: [], held: [], double: 0, freeze: 0, rage: 0, guard: 0, spots: this.picks.map(() => ({ item: -1, wait: 0 })), chips: [], boons: [], bodies: {}, next: 1, surge: N.event, surges: [], flood: 0, due: [], drop: 20, elite: BREEDS.elite.from * 60, quiet: 0, still: 0, stillX: 0, stillY: 0, stillZ: 0, nade: 0 };
     this.picks.forEach((_, i) => this.stock(i));
   }
   get nav(): Nav { return navOf(this.m.map, this.m.space, this.m.map.spawns.slice(0, 1)); }
@@ -100,7 +100,7 @@ export class Insanity {
 
   /* ---------- how bad it is by now. Minutes in, and never level ---------- */
   /** how many are wanted at once */
-  get want() { const t = this.s.seconds; if (t < N.calm) return Math.min(this.cap, N.first); return Math.min(this.cap, Math.floor(N.first + (this.minutes - N.calm / 60) * N.more + 1) + (this.s.flood > 0 ? 4 : 0)); }
+  get want() { const t = this.s.seconds; if (t < N.quietly) return 0; if (t < N.calm) return Math.min(this.cap, N.pair + (t > 22 ? 1 : 0)); return Math.min(this.cap, Math.floor(N.first + (this.minutes - N.calm / 60) * N.more + 1) + (this.s.flood > 0 ? 4 : 0)); }
   /** seconds to the next one */
   get gap() { const g = Math.max(N.least, N.gap - this.minutes * N.sooner) * (this.s.seconds < N.calm ? 1.2 : 1) * (this.s.flood > 0 ? 0.35 : 1); return g * clampTo(this.cap / N.usual, 0.45, 1); }
   get toughness() { return N.tough[0] + N.tough[1] * Math.max(0, this.minutes - 1); }
@@ -123,10 +123,10 @@ export class Insanity {
   private learn() { const [id, name] = PERKS[this.s.perks++], p = this.me; p.kit = { ...p.kit, augments: [...p.kit.augments, id] }; this.say('perk', name, this.s.perks - 1); }
 
   /* ---------- what you carry ---------- */
-  private room(w: Weapon) { return w.reserve; }
+  private room(w: Weapon) { return Math.ceil(w.reserve * N.pouch); }
   private fill() { const p = this.me; p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], this.room(w)); if (i !== p.slot) p.mags[i] = w.magazine; }); p.ammo = Math.max(p.ammo, p.weapon.magazine); if (p.reload > 0) { p.reload = 0; p.early.reload = 0; } }
-  /** a crate is two magazines for each gun */
-  private feed(mags = 2) { const p = this.me; p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(this.room(w), p.spare[i] + Math.ceil(w.magazine * mags))); }); }
+  /** a crate is three magazines for each gun */
+  private feed(mags = 3) { const p = this.me; p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(this.room(w), p.spare[i] + Math.ceil(w.magazine * mags))); }); }
   private short() { const p = this.me; return p.carry.some((w, i) => p.spare[i] < this.room(w)); }
   /** a second gun goes beside the first. A third takes the place of the one in your hands */
   private arm(w: Weapon) {
@@ -150,7 +150,7 @@ export class Insanity {
   private collect() {
     const p = this.me, s = this.s;
     this.picks.forEach((k, i) => {
-      const q = s.spots[i]; if (q.wait > 0) { if (q.wait !== Infinity && (q.wait -= TICK) <= 0) { this.stock(i); this.say('refill', k.kind, i, k); } return; }
+      const q = s.spots[i]; if (q.wait > 0) { if (q.wait !== Infinity && Math.hypot(k.x - p.x, k.z - p.z) > N.away && (q.wait -= TICK) <= 0) { this.stock(i); this.say('refill', k.kind, i, k); } return; }
       if (Math.abs(k.y - p.y) > 1.2 || Math.hypot(k.x - p.x, k.z - p.z) > N.take.reach) return;
       if (k.kind === 'ammo') { if (this.short()) { this.feed(); this.taken(i, 'Ammo'); } }
       // one you already carry is ammo for it
@@ -162,13 +162,13 @@ export class Insanity {
       if ((c.age += TICK) > N.chip.life) return false; const dx = p.x - c.x, dz = p.z - c.z, dy = p.y - c.y, d = Math.hypot(dx, dz); if (Math.abs(dy) > 2) return true;
       if (d < N.chip.take) { /* a few rounds come with it: going in after them keeps you shooting */ this.feed(N.chip.rounds); this.say('chip', '', this.gain(N.chip.points), c); this.cheap(); return false; } if (d < N.chip.pull && c.age > 0.25) { const v = Math.min(1, (N.chip.speed * TICK) / d); c.x += dx * v; c.z += dz * v; c.y += dy * v; } return true;
     });
-    s.boons = s.boons.filter((b) => { if ((b.age += TICK) > N.powerLife) return false; if (Math.hypot(b.x - p.x, b.z - p.z) > 1.3 || Math.abs(b.y - p.y) > 1.6) return true; this.grant(b.kind, b); return false; });
+    s.boons = s.boons.filter((b) => { if ((b.age += TICK) > (b.far ? N.dropLife : N.powerLife)) return false; if (Math.hypot(b.x - p.x, b.z - p.z) > 1.3 || Math.abs(b.y - p.y) > 1.6) return true; if (b.far) { if (s.overtime) s.hold = this.full; else s.clock += N.dropTime; this.say('supply', b.kind, N.dropTime, b); } this.grant(b.kind, b); return false; });
   }
 
   /* ---------- power-ups ---------- */
   /** never the same one twice running */
   private draw(): Power { const all: readonly Power[] = N.powers; if (!this.bag.length) { this.bag = all.map((_, i) => i); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.m.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } const k = all[this.bag.pop()!]; return k === 'time' && this.s.overtime ? 'freeze' : k; }
-  place(at: Vec3, kind = this.draw()) { const b = { id: this.n++, kind, x: at.x, y: this.m.space.floor(at.x, at.y + 0.1, at.z, 0.4), z: at.z, age: 0 }; this.s.boons.push(b); if (this.s.boons.length > 5) this.s.boons.shift(); this.say('boon', kind, b.id, b); }
+  place(at: Vec3, kind = this.draw(), far = false) { const b: Boon = { far, id: this.n++, kind, x: at.x, y: this.m.space.floor(at.x, at.y + 0.1, at.z, 0.4), z: at.z, age: 0 }; this.s.boons.push(b); if (this.s.boons.length > 5) this.s.boons.shift(); this.say('boon', kind, b.id, b); }
   grant(kind: Power, at: Vec3 = this.me) {
     const s = this.s, L = N.lasts; if (kind === 'time' && s.overtime) kind = 'freeze'; if (kind === 'time') s.clock += N.extra; else if (kind === 'ammo') this.fill(); else if (kind === 'turret' || kind === 'rats') { s.held.push(HELD[kind]!); this.turnover(); } else { s[kind] = Math.max(s[kind], L[kind]); if (kind === 'freeze') s.hold = this.full; }
     this.say('power', kind, this.gain(N.take.points * 2), at); this.cheap();
@@ -221,18 +221,19 @@ export class Insanity {
     if (b === 'shield') p.guard = GUARD; this.s.bodies[p.id] = { breed: b, fuse: 0, lost: 0, x: at.x, z: at.z, blown: false }; this.m.events.push({ type: 'spawn', who: p.id }); this.say('come', b, p.id, at); return p;
   }
   private direct() {
-    const s = this.s, alive = this.foes.length; s.flood = Math.max(0, s.flood - TICK); if (N.surges && (s.surge -= TICK) <= 0) this.stir();
+    const s = this.s, alive = this.foes.length; s.flood = Math.max(0, s.flood - TICK); if (N.surges && s.seconds > 45 && (s.surge -= TICK) <= 0) this.stir();
     // elites keep their own time: every 45 seconds at first, every 20 in the end
     if (N.kinds.includes('elite') && s.seconds >= s.elite) { s.elite = s.seconds + Math.max(20, 52 - this.minutes * 2.5); if (this.count('elite') < (this.minutes > 6 ? 2 : 1)) s.due.push('elite'); }
-    if ((s.drop -= TICK) <= 0) { s.drop = N.powerEvery[0] + this.m.random() * (N.powerEvery[1] - N.powerEvery[0]); this.supply(false); }
+    if ((s.drop -= TICK) <= 0) { s.drop = N.powerEvery[0] + this.m.random() * (N.powerEvery[1] - N.powerEvery[0]); this.supply(); }
     if ((s.next -= TICK) > 0 || alive >= this.cap || (alive >= this.want && !s.due.length)) return;
     const b = s.due[0] ?? this.choose(); if (this.send(b)) { if (s.due.length) s.due.shift(); s.next = s.due.length ? 0.25 : this.gap * (0.7 + this.m.random() * 0.6); } else s.next = 0.12;
   }
-  private supply(far: boolean) { const p = this.me, all = this.picks.filter((k) => k.kind === 'power' && !this.s.boons.some((b) => Math.hypot(b.x - k.x, b.z - k.z) < 1)).sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z)); if (all.length) this.place(far ? all[0] : this.any(all)); }
+  /** always somewhere else: the best reason there is to leave where you are. Marked on the screen until it is taken or gone */
+  private supply() { const p = this.me, B = this.s.boons, all = this.picks.filter((k) => k.kind === 'power' && !B.some((b) => b.far || Math.hypot(b.x - k.x, b.z - k.z) < 1)), off = all.filter((k) => Math.hypot(k.x - p.x, k.z - p.z) > N.dropFar); if (!all.length) return; const k = off.length ? this.any(off) : all.sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z))[0]; let kind = this.draw(); if (kind === 'time') kind = 'double'; this.place(k, kind, true); this.say('dropped', kind, 0, k); }
   /** something happens every 40 seconds or so */
   private stir() {
-    const s = this.s; if (!s.surges.length) { s.surges = ['pack', 'elite', 'drop', 'flood']; for (let i = 3; i > 0; i--) { const j = Math.floor(this.m.random() * (i + 1)); [s.surges[i], s.surges[j]] = [s.surges[j], s.surges[i]]; } if (this.minutes < 1.2) s.surges.sort((a, b) => +(a === 'elite') - +(b === 'elite')); }
-    const k = s.surges.shift()!; s.surge = N.event * (0.85 + this.m.random() * 0.3); this.say('surge', k); if (k === 'pack') for (let i = 0; i < Math.min(this.cap - 1, 2 + Math.floor(this.minutes * 1.2)); i++) s.due.push('runner'); else if (k === 'elite') s.due.unshift('elite'); else if (k === 'drop') this.supply(true); else s.flood = 20;
+    const s = this.s; if (!s.surges.length) { s.surges = ['pack', 'elite', 'flood']; for (let i = 2; i > 0; i--) { const j = Math.floor(this.m.random() * (i + 1)); [s.surges[i], s.surges[j]] = [s.surges[j], s.surges[i]]; } if (this.minutes < 1.2) s.surges.sort((a, b) => +(a === 'elite') - +(b === 'elite')); }
+    const k = s.surges.shift()!; s.surge = N.event * (0.85 + this.m.random() * 0.3); this.say('surge', k); if (k === 'pack') for (let i = 0; i < Math.min(this.cap - 1, 2 + Math.floor(this.minutes * 1.2)); i++) s.due.push('runner'); else if (k === 'elite') s.due.unshift('elite'); else s.flood = 20;
   }
   /** out of sight and getting nowhere, or left far behind: brought round to somewhere useful, as hurt as they were */
   private gather() {
