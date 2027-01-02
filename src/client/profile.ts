@@ -9,7 +9,7 @@ import { PRIMARIES, SECONDARIES, WEAPONS, isCamo, withCamo, type Camo, type Weap
 
 /** no camo saved means the gun's own look */
 export interface Loadout { name: string; primary: string; secondary: string; camo1?: Camo; camo2?: Camo; /** attachments, at most three each. Only ones that fit the gun are kept */ parts1: PartId[]; parts2: PartId[]; equipment: EquipId; augments: (AugmentId | null)[]; gear: GearId }
-export interface Record_ { matches: number; wins: number; losses: number; draws: number; kills: number; deaths: number; headshots: number; shots: number; hits: number }
+export interface Record_ { matches: number; wins: number; losses: number; draws: number; kills: number; deaths: number; headshots: number; shots: number; hits: number; /** seconds spent in matches of any kind, and how many matches had already gone by when counting began */ played: number; before: number }
 export interface Profile { name: string; named: boolean; loadouts: Loadout[]; active: number; operator: OperatorId; record: Record_; /** GEAR Cases: the skin each operator wears, 1 to 8, and your name colour */ skins: Partial<Record<OperatorId, number>>; tint: string; /** a melee weapon's look in place of the knife, and the menu background, or '' */ melee: string; scene: string; /** killstreaks go with every loadout: three, at three different kill counts */ streaks: StreakId[] }
 export const CUSTOM = 5;
 /** ready-made loadouts */
@@ -17,12 +17,12 @@ export const READY: Loadout[] = [
   { name: 'Rifleman', primary: 'amx27', secondary: 'pistol', parts1: ['dot', 'barrel', 'gyro'], parts2: ['mag'], equipment: 'frag', augments: ['carbon', 'bearings', 'tracking'], gear: 'boots' }, { name: 'Runner', primary: 'ripper', secondary: 'pistol', parts1: ['dot', 'mag', 'laser'], parts2: ['silencer', 'laser'], equipment: 'flash', augments: ['evasion', 'draw', 'echo'], gear: 'stim' },
   { name: 'Breacher', primary: '769', secondary: 'pistol', parts1: ['choke', 'laser'], parts2: ['dot', 'mag'], equipment: 'thermite', augments: ['mesh', 'harness', 'nape'], gear: 'knees' }, { name: 'Marksman', primary: 'snpr67', secondary: 'pistol', parts1: ['lens', 'silencer', 'feed'], parts2: ['mag', 'laser'], equipment: 'mine', augments: ['hibernate', 'bearings', 'trace'], gear: 'stick' },
 ];
-const KEY = 'gear.profile.v1', blank = (): Record_ => ({ matches: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, headshots: 0, shots: 0, hits: 0 });
+const KEY = 'gear.profile.v1', blank = (): Record_ => ({ matches: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, headshots: 0, shots: 0, hits: 0, played: 0, before: 0 });
 /** letters, numbers and a few marks, 14 at most */
 export const cleanName = (s: unknown, fallback = '', max = 14) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max).trim() : '') || fallback;
 /** anything that was ever saved, made safe */
 export function readProfile(s: any): Profile {
-  const r = blank(); for (const k of Object.keys(r) as (keyof Record_)[]) { const v = s.record?.[k]; if (Number.isFinite(v) && v >= 0) r[k] = Math.floor(v); }
+  const r = blank(); for (const k of Object.keys(r) as (keyof Record_)[]) { const v = s.record?.[k]; if (Number.isFinite(v) && v >= 0) r[k] = Math.floor(v); } if (s.record && s.record.played === undefined) r.before = r.matches;
   const ok = (id: unknown, from: Weapon[]) => (from.some((w) => w.id === id) ? (id as string) : from[0].id), tint = (c: unknown) => (isCamo(c) ? c : undefined);
   // three slots, no repeats, nothing unknown
   const augs = cleanAugs;
@@ -46,5 +46,7 @@ export const sceneOn = () => (profile.scene && progress().got.includes('scene:' 
 export const tintOn = () => (profile.tint && progress().got.includes('name:' + profile.tint) ? profile.tint : '');
 /** your operator as everyone else is told it: 'vesper.3.amber' */
 export const wearing = () => dress(profile.operator, skinOn(), tintOn());
-export function clearRecord() { profile.record = blank(); saveProfile(); }
+export function clearRecord() { const { played, before } = profile.record; profile.record = { ...blank(), played, before }; saveProfile(); }
+/** time in a match, as it goes by, so leaving early or closing the page loses next to nothing */
+export function addTime(seconds: number) { profile.record.played += seconds; saveProfile(); }
 export function addMatch(m: { won: boolean; draw: boolean; kills: number; deaths: number; headshots: number; shots: number; hits: number }) { const r = profile.record; r.matches++; if (m.draw) r.draws++; else if (m.won) r.wins++; else r.losses++; r.kills += m.kills; r.deaths += m.deaths; r.headshots += m.headshots; r.shots += m.shots; r.hits += m.hits; saveProfile(); }

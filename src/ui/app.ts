@@ -27,7 +27,7 @@ import { gunsAhead } from '../art/gunpic';
 import { actionIcon, equipIcon, gearIcon, partIcon, streakIcon } from './icons';
 import { partOf, type PartId } from '../sim/parts';
 import { PRIMARIES, SECONDARIES, WEAPONS, camoName, withCamo, type Camo } from '../sim/weapons';
-import { active, addMatch, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile, sceneOn, skinOn, tintOn } from '../client/profile';
+import { active, addMatch, addTime, cleanName, clearRecord, fittedNow, gunOf, kit, profile, saveProfile, sceneOn, skinOn, tintOn } from '../client/profile';
 import { save, settings, type Settings } from '../client/settings';
 import { setVolume, sound } from '../client/audio';
 import { cue, music, setMusic } from '../client/music';
@@ -160,9 +160,12 @@ function ranoutScreen() {
 }
 /** its own card in Stats */
 const insaneCard = () => { const b = runs(insaneMap), line = (l: string, v: string) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, v)); return b.runs ? h('div', { class: 'lines insane-card' }, h('h3', {}, `Insanity, ${mapOf(insaneMap).name}`), line('Best score', whole(b.score)), line('Best combo', String(b.combo)), line('Longest run', clockOf(b.seconds)), line('Most kills in a run', whole(b.kills)), line('Runs', whole(b.runs)), line('Kills in all', whole(b.all))) : null; };
+/** every ten seconds of a match counts, whatever the mode, while you are there to see it */
+setInterval(() => { if (screen === 'match' && !document.hidden) addTime(10); }, 1e4);
+const hours = (s: number) => (s >= 3600 ? `${whole(Math.floor(s / 3600))}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
 function statsTab() {
   back = () => go('menu', 'play'); const r = profile.record, pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '0%'), big = (v: string, l: string) => h('div', { class: 'big' }, h('b', {}, v), h('span', {}, l)), line = (l: string, v: string | number) => h('div', { class: 'line' }, h('span', {}, l), h('b', {}, String(v)));
-  return frame({ cls: 'stats', left: career.card(host), foot: playFoot(), right: r.matches ? [h('div', { class: 'bigs' }, big(r.deaths ? (r.kills / r.deaths).toFixed(2) : String(r.kills), 'Kills per death'), big(pct(r.wins, r.matches), 'Matches won'), big(String(r.kills), 'Kills'), big(pct(r.hits, r.shots), 'Accuracy')), h('div', { class: 'lines' }, line('Matches', r.matches), line('Wins', r.wins), line('Losses', r.losses), r.draws ? line('Draws', r.draws) : null, line('Deaths', r.deaths), line('Headshot kills', r.headshots)), insaneCard(), h('button', { class: 'plain', onclick: tap(() => ask('Clear your record?', 'Your wins, kills and accuracy go back to zero. This can’t be undone. Your level and camos stay.', 'Clear it', 'Keep it', () => { clearRecord(); draw(); })) }, 'Clear record')] : [h('div', { class: 'panel' }, h('h2', {}, 'No matches yet'), h('p', {}, 'Finish one and your kills, wins and accuracy show up here.')), insaneCard()] });
+  return frame({ cls: 'stats', left: career.card(host), foot: playFoot(), right: r.matches ? [h('div', { class: 'bigs' }, big(r.deaths ? (r.kills / r.deaths).toFixed(2) : String(r.kills), 'Kills per death'), big(pct(r.wins, r.matches), 'Matches won'), big(String(r.kills), 'Kills'), big(pct(r.hits, r.shots), 'Accuracy')), h('div', { class: 'lines' }, line(r.before ? 'Time played since January 2' : 'Time played', hours(r.played)), line('Matches', r.matches), line('Wins', r.wins), line('Losses', r.losses), r.draws ? line('Draws', r.draws) : null, line('Deaths', r.deaths), line('Headshot kills', r.headshots)), insaneCard(), h('button', { class: 'plain', onclick: tap(() => ask('Clear your record?', 'Your wins, kills and accuracy go back to zero. This can’t be undone. Your level, camos and time played stay.', 'Clear it', 'Keep it', () => { clearRecord(); draw(); })) }, 'Clear record')] : [h('div', { class: 'panel' }, h('h2', {}, 'No matches yet'), h('p', {}, 'Finish one and your kills, wins and accuracy show up here.')), r.played ? h('div', { class: 'lines' }, line('Time played', hours(r.played))) : null, insaneCard()] });
 }
 function operatorTab() {
   back = () => go('menu', 'play'); const O = operatorOf(profile.operator);
