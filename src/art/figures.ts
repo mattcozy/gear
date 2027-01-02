@@ -42,7 +42,7 @@ export class Figure {
 
   pose(p: Player, x: number, y: number, z: number, yaw: number, pitch: number, dt: number) {
     if (p.climb) yaw = p.climbYaw; used = 0; const k = (r: number) => 1 - Math.exp(-r * dt), sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.hypot(p.vx, p.vz);
-    this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : p.rig >= 0 && p.kit.gear === 'ear' ? 1 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
+    this.crouch += ((p.roll > 0 || (p.crouching && p.slide <= 0) ? 1 : p.rig >= 0 && ['boots', 'stim', 'knees'].includes(p.kit.gear) ? 0.4 : 0) - this.crouch) * k(13); this.slide += ((p.slide > 0 ? 1 : 0) - this.slide) * k(16); this.run += ((p.sprinting ? 1 : 0) - this.run) * k(10); this.air += ((p.grounded ? 0 : 1) - this.air) * k(14); this.hurt *= Math.exp(-dt * 9);
     this.speed += ((p.grounded && p.roll <= 0 ? sp : 0) - this.speed) * k(p.roll > 0 ? 30 : 12);  this.fed += ((p.reload > 0 ? 0.8 : 0) - this.fed) * k(9);
     // movement direction as seen by the body, so strafing legs cross properly
     const lx = p.vx * cos - p.vz * sin, lz = p.vx * sin + p.vz * cos; if (sp > 0.3) { this.mx += (lx / sp - this.mx) * k(12); this.mz += (lz / sp - this.mz) * k(12); }
@@ -81,7 +81,7 @@ export class Figure {
     }
     // the off hand works the GEAR: down to a foot, up in a fist, or across to the other wrist
     if (p.rig >= 0 || (p.active > 0 && (p.kit.gear === 'magnet' || (p.kit.gear === 'sleeve' && p.guard > 0)))) {
-      const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : id === 'sleeve' ? [-0.03, hy - 0.36, -0.5] : id === 'double' ? [-0.07, hy - 0.2, -0.2] : id === 'hood' ? [-0.12, hy + 0.13, -0.08] : id === 'ear' ? [-0.12, 0.06, -0.5] : id === 'foam' ? [-0.34, hy + 0.02, -0.12] : id === 'arm' ? [0.14, hy - 0.16, -0.12] : id === 'winch' ? [-0.02, hy - 0.34, -0.36] : id === 'plate' ? [-0.08, hy - 0.42 + (1 - u) * 0.2, -0.3 - u * 0.32] : id === 'specs' ? [-0.07, hy + 0.17, -0.14] : [-0.12, pelvisY - 0.35, -0.3];
+      const id = p.kit.gear, u = p.rig >= 0 ? Math.sin(Math.min(1, (p.rig / gearOf(id).rig) * 1.4) * Math.PI * 0.5) : 1, to = id === 'magnet' ? [-0.2, hy + 0.12, -0.42] : id === 'kickback' ? [0.05, hy - 0.4, -0.36] : id === 'stick' ? [-0.34, hy - 0.3, -0.1] : id === 'snapback' ? [-0.04, pelvisY + 0.05, -0.2] : id === 'sleeve' ? [-0.03, hy - 0.36, -0.5] : id === 'double' ? [-0.07, hy - 0.2, -0.2] : id === 'hood' ? [-0.12, hy + 0.13, -0.08] : id === 'foam' ? [-0.34, hy + 0.02, -0.12] : id === 'arm' ? [0.14, hy - 0.16, -0.12] : id === 'winch' ? [-0.02, hy - 0.34, -0.36] : id === 'plate' ? [-0.08, hy - 0.42 + (1 - u) * 0.2, -0.3 - u * 0.32] : id === 'specs' ? [-0.07, hy + 0.17, -0.14] : [-0.12, pelvisY - 0.35, -0.3];
       hand.lerp(vec(x + to[0] * cos + to[2] * sin, y + to[1], z - to[0] * sin + to[2] * cos), u);
     }
     // hauled in: the arm with the winch on it is out straight, down the cable

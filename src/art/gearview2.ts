@@ -9,12 +9,12 @@ import { wrap } from '../sim/solid';
 const hump = (a: number, b: number, c: number, d: number, x: number) => ramp(a, b, x) * (1 - ramp(c, d, x));
 const mesh = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; }, box = (w: number, h: number, d: number, r = 0.006) => rbox(w, h, d, r) as T.BufferGeometry;
 const UP = new T.Vector3(0, 1, 0), SIDE = new T.Vector3(1, 0, 0), q0 = new T.Quaternion(), q1 = new T.Quaternion(), v0 = new T.Vector3(), v1 = new T.Vector3();
-export const isNew = (id: GearId) => ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm', 'winch', 'plate', 'specs'].includes(id);
+export const isNew = (id: GearId) => ['sleeve', 'double', 'hood', 'foam', 'arm', 'winch', 'plate', 'specs'].includes(id);
 export type Tick = (u: number, inn: number, p: Player, t: number) => void;
 
 /** the hands for each one. `L` and `R` are empty-handed arms; the machine itself, once it is on, is drawn by Worn */
 export function gesture(id: GearId, g: T.Group, L: T.Group, R: T.Group): Tick {
-  const dark = poly('#23272a', 0.7), shell = poly('#3b4144', 0.55), off = new T.Color('#3a2a12'), on = new T.Color('#ff9a2e').multiplyScalar(2.4), lamp = led('#3a2a12', 1);
+  const dark = poly('#23272a', 0.7), off = new T.Color('#3a2a12'), on = new T.Color('#ff9a2e').multiplyScalar(2.4), lamp = led('#3a2a12', 1);
   if (id === 'sleeve') return (u) => {
     // the left arm comes up across you, the right fist drives into it, and it goes on up to the grip as the panels run out
     const up = ramp(0, 0.24, u), hit = hump(0.24, 0.38, 0.42, 0.62, u), jolt = hump(0.36, 0.39, 0.42, 0.56, u), go = ramp(0.45, 0.9, u); L.position.set(-0.05 - go * 0.17, -0.58 + up * 0.43 - jolt * 0.045 - go * 0.13, -0.47); L.rotation.set(0.05 - go * 0.3, -0.5 + go * 0.3, 0.6 - go * 0.3, 'YXZ'); L.visible = u < 0.96;
@@ -29,11 +29,6 @@ export function gesture(id: GearId, g: T.Group, L: T.Group, R: T.Group): Tick {
     // both hands go back over your shoulders and come forward with the cloth
     const back = ramp(0.02, 0.32, u), pull = ramp(0.38, 0.68, u), go = ramp(0.74, 0.98, u); for (const [h, s] of [[L, -1], [R, 1]] as const) { h.position.set(s * (0.2 + back * 0.1 - pull * 0.13), -0.55 + back * 0.82 - pull * 0.11 - go * 0.7, -0.4 + back * 0.12 - pull * 0.12); h.rotation.set(0.35 + back * 0.5 - pull * 0.75, s * (0.15 + pull * 0.3), s * (0.35 - pull * 0.5), 'YXZ'); h.visible = true; }
   };
-  if (id === 'ear') {
-    // a flat disc in the heel of the glove, with one light
-    const puck = new T.Group(); puck.add(mesh(new T.CylinderGeometry(0.036, 0.04, 0.014, 20), shell), mesh(new T.CylinderGeometry(0.02, 0.02, 0.018, 16), dark), mesh(new T.CircleGeometry(0.0045, 8).rotateX(-Math.PI / 2), lamp, 0.027, 0.0078, 0)); g.add(puck);
-    return (u) => { const up = ramp(0.02, 0.3, u), slam = ramp(0.36, 0.45, u), go = ramp(0.76, 1, u), buzz = slam * (1 - go); lamp.color.lerpColors(off, on, ramp(0.46, 0.5, u)); L.position.set(-0.13 + slam * 0.1, -0.58 + up * 0.58 - slam * 0.17 - go * 0.4 + Math.sin(u * 260) * 0.0012 * buzz, -0.42 - slam * 0.13); L.rotation.set(0.4 - slam * 0.75, -0.15 - slam * 0.15, 0.2 - slam * 0.3, 'YXZ'); L.visible = true; puck.visible = up > 0.1; puck.position.set(0, 0.026, 0.028).applyEuler(L.rotation).add(L.position); puck.rotation.copy(L.rotation); };
-  }
   if (id === 'winch') {
     // the left forearm comes up across you, the right hand claps the clamp shut at a third of the way, and the drum runs up
     const W = new Winch(), was = { t: 0 };

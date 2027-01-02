@@ -71,15 +71,6 @@ describe('Chameleon Hood', () => {
   });
 });
 
-describe('Ground Ear', () => {
-  it('hears running, walking and landing, not crouch-walking, teammates or anyone out of reach', () => {
-    const hear = (c: Partial<Command>, x = 8, team = 1, crouch = false) => { const s = make('ear'), b = foe(s, x, 0, 0); b.team = team; wear(s); s.log.length = 0; if (crouch) { b.crouching = true; } go(s, 1.5, {}, () => c); return of(s, 'tremor'); };
-    const run = hear({ forward: 1, sprint: true }), walk = hear({ forward: 1 }); expect(run.length).toBeGreaterThan(2); expect(walk.length).toBeGreaterThan(1); expect(run[0].power).toBeGreaterThan(walk[0].power); expect(run[0].who).toBe(0);
-    expect(hear({ forward: 1 }, 8, 1, true)).toHaveLength(0); expect(hear({ forward: 1, sprint: true }, 8, 0)).toHaveLength(0); expect(hear({ forward: 1, sprint: true }, 40)).toHaveLength(0); expect(hear({})).toHaveLength(0);
-    const land = hear({ jump: true }); expect(land.length).toBeGreaterThan(0); expect(land[0].power).toBeGreaterThan(run[0].power);
-  });
-});
-
 describe('Hard Foam', () => {
   const place = (s: S, pitch = -0.35) => { s.a.pitch = pitch; wear(s); go(s, 2); return s.m.foams[0]; };
   it('grows across the way you face, fitted to the space, and blocks sight, bullets and people', () => {
@@ -118,8 +109,8 @@ describe('Third Arm', () => {
   });
 });
 
-describe('all six', () => {
-  const NEW: GearId[] = ['sleeve', 'double', 'hood', 'ear', 'foam', 'arm'];
+describe('all five', () => {
+  const NEW: GearId[] = ['sleeve', 'double', 'hood', 'foam', 'arm'];
   it('once a life, gone at death, back next life', () => { for (const g of NEW) { const s = make(g); wear(s); go(s, 0.8); const walls = s.m.foams.length; s.m.damage(s.a, foe(s, 30, 30), 5000, false, { x: 0, y: 0, z: -1 }, { x: 0, y: 1.6, z: 0 }, 1, 'x', true); go(s, 0.1); expect(s.a.alive, g).toBe(false); expect([s.a.active, s.a.guard, s.m.doubles.length, s.m.cans.length, s.m.foams.length], g).toEqual([0, 0, 0, 0, walls]); go(s, HEAL); expect(s.a.alive).toBe(true); expect(s.a.power).toBe(1); expect(s.a.veil).toBe(1); } });
   it('the edge of every map', () => {
     for (const map of MAPS) for (const g of ['double', 'foam'] as GearId[]) for (const side of [0, 1, 2, 3]) {
@@ -128,7 +119,7 @@ describe('all six', () => {
     }
   }, 60000);
   it('bots use all of them, and the same start gives the same match', () => {
-    const play = () => { const map = MAPS[0], r = rng(5), m = new Match(map, r, { ...TDM, limit: 60, warmup: 0 }), nav = new Nav(m.space, map.spawns.slice(0, 1)), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[i % 4], PISTOL], 'frag', [], NEW[i % 6])), m, nav, NORMAL, r)), used = new Set<string>(); let sum = 0;
+    const play = () => { const map = MAPS[0], r = rng(5), m = new Match(map, r, { ...TDM, limit: 60, warmup: 0 }), nav = new Nav(m.space, map.spawns.slice(0, 1)), bots = Array.from({ length: 8 }, (_, i) => new Bot(m.add('b' + i, i % 2, true, kitOf([PRIMARIES[i % 4], PISTOL], 'frag', [], NEW[i % 5])), m, nav, NORMAL, r)), used = new Set<string>(); let sum = 0;
       for (let t = 0; t < 60 * 230; t++) { m.step(new Map(bots.map((b) => [b.me.id, b.command()]))); for (const e of m.events) if (e.type === 'move' && e.what === 'geared') used.add(m.get(e.who)!.kit.gear); m.events = []; } for (const p of m.players) sum += p.x * 3 + p.z + p.kills * 100; return { used: [...used].sort(), sum }; };
     const a = play(); expect(a.used).toEqual([...NEW].sort()); expect(play()).toEqual(a);
   }, 120000);
@@ -138,7 +129,7 @@ describe('all six', () => {
       let t = 0; const ends = people.map(({ id }) => { const p = m.get(id)!, up: [number, Uint8Array][] = [], down: [number, Uint8Array][] = [], c = new NetClient(map, m.rules, people, id, (a) => up.push([t + 5, a])); host.join(p, (a) => down.push([t + 5, a])); return { p, c, up, down }; }), seen = new Set<string>(); let kinds = new Set<string>();
       const step = (press: (i: number) => Partial<Command>) => { t++; for (const e of ends) while (e.up[0]?.[0] <= t) host.receive(e.p, e.up.shift()![1]); host.step(new Map()); ends.forEach((e, i) => { while (e.down[0]?.[0] <= t) e.c.receive(e.down.shift()![1]); for (const v of e.c.frame()) if (i === 1) kinds.add(v.type); e.c.press({ ...idle(e.c.me.yaw, -0.3), ...press(i) }); }); };
       for (let i = 0; i < 60; i++) step(() => ({})); for (let i = 0; i < 200; i++) { step((w) => (w === 0 ? { gear: i === 0, forward: i > 120 ? 1 : 0 } : {})); const o = ends[1].c.match, q = o.get(0)!; if (q.guard > 100) seen.add('sleeve'); if (q.veil < 0.3) seen.add('hood'); if (o.doubles[0]?.body.alive) seen.add('double'); if (o.cans.length) seen.add('can'); if (o.foams[0]?.up.every(Boolean) && o.space.extra.length === m.space.extra.length) seen.add('foam'); }
-      if (g === 'ear' || g === 'arm') expect(ends[1].c.match.get(0)!.active, g).toBeGreaterThan(0); else expect([...seen], g).toContain(g); if (g === 'foam') expect([...seen]).toContain('can'); const e = ends[0]; expect(Math.hypot(e.p.x - e.c.me.x, e.p.z - e.c.me.z), g).toBeLessThan(1.2); expect(e.c.me.active > 0, g).toBe(true); expect(e.c.me.slot, g).toBe(e.p.slot);
+      if (g === 'arm') expect(ends[1].c.match.get(0)!.active, g).toBeGreaterThan(0); else expect([...seen], g).toContain(g); if (g === 'foam') expect([...seen]).toContain('can'); const e = ends[0]; expect(Math.hypot(e.p.x - e.c.me.x, e.p.z - e.c.me.z), g).toBeLessThan(1.2); expect(e.c.me.active > 0, g).toBe(true); expect(e.c.me.slot, g).toBe(e.p.slot);
     }
   });
   it('bots know every GEAR they are given', () => { for (const g of NEW) expect(BOT_GEAR).toContain(g); void GX; });

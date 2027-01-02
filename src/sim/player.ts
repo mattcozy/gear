@@ -100,7 +100,7 @@ export interface Player {
   veil: number; shown: number;
   /** Third Arm: who it is on (-1 = nobody), which way it points in the world, and the wait before it can fire */
   armFoe: number; armYaw: number; armPitch: number; armWait: number;
-  /** Ground Ear: the last step felt, for bots */
+  /** Pulse Glasses: the last place they showed someone, for bots */
   felt: (Vec3 & { time: number }) | null;
   /** thrown by someone's Magnetic Repulsion: seconds left, direction and the height you ride at */
   shove: number; shoveX: number; shoveZ: number; shoveY: number;

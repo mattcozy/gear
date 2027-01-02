@@ -62,7 +62,7 @@ export const AUG = {
 } as const;
 
 /* GEAR: one machine you wear, switched on once per life. Every number is here; what each one does is in gear.ts. */
-export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'ear' | 'foam' | 'arm' | 'winch' | 'plate' | 'specs';
+export type GearId = 'boots' | 'stim' | 'stick' | 'knees' | 'magnet' | 'kickback' | 'snapback' | 'sleeve' | 'double' | 'hood' | 'foam' | 'arm' | 'winch' | 'plate' | 'specs';
 export interface Gear { id: GearId; name: string; short: string; about: string; /** seconds to put it on, gun down */ rig: number; time: number }
 export const GEARS: Gear[] = [
   { id: 'boots', name: 'Jump Boots', short: 'BOOTS', about: 'Jump three times as high for 15 seconds.', rig: 0.95, time: 15 },
@@ -75,7 +75,6 @@ export const GEARS: Gear[] = [
   { id: 'sleeve', name: 'Riot Sleeve', short: 'SHIELD', about: 'Punch your forearm and a shield fans open for 12 seconds. It stops anything from the front until it breaks. You keep your sidearm.', rig: 0.7, time: 12 },
   { id: 'double', name: 'Body Double', short: 'DOUBLE', about: 'Tap your collar and a palm drone unfolds a sheet of screen that looks and runs like you, for 12 seconds. It shows on radar and draws fire. Press again to turn it.', rig: 0.6, time: 12 },
   { id: 'hood', name: 'Chameleon Hood', short: 'HOOD', about: 'Pull it up and tiny cameras print what is behind you on the cloth, for 14 seconds. Nearly gone when still, a shimmer when you move. Firing shows you for a moment.', rig: 0.8, time: 14 },
-  { id: 'ear', name: 'Ground Ear', short: 'EAR', about: 'Slam your palm down. For 10 seconds a sensor in the glove reads the floor, and every enemy step nearby ripples through floors and walls. Crouch-walking makes none.', rig: 0.75, time: 10 },
   { id: 'foam', name: 'Hard Foam', short: 'FOAM', about: 'Throw a canister that grows into a wall in half a second. It stops bullets and people for 20 seconds, or until it breaks.', rig: 0.55, time: 20 },
   { id: 'arm', name: 'Third Arm', short: 'ARM', about: 'A machine arm unfolds over your shoulder for 20 seconds and fires your sidearm at whoever is in front of you, while you use your own gun.', rig: 0.9, time: 20 },
   { id: 'winch', name: 'Winch Glove', short: 'WINCH', about: 'A motor on your forearm fires a steel hook and hauls you to whatever it bites, up to 28 meters away. Three hauls in 15 seconds. Jump to let go early.', rig: 0.7, time: 15 },
@@ -100,7 +99,6 @@ export const GX = {
   sleeve: { health: 140, /** half the angle it covers, in radians */ half: 0.95, move: 0.88, /** how far from your middle it stands, and from where to where it covers you standing up */ out: 0.5, low: 0.45, top: 1.42, /** the share of a blast it takes, and the most one blow (a knife) can do to it */ blast: 0.8, blow: 90, /** what a thrown piece bouncing off does to it */ knock: 12 },
   double: { speed: 6.4, health: 40, /** its pace as it sets off, and how fast it picks up */ start: 2.6, gain: 3, turn: 8, /** seconds sideways along something before that becomes its way */ lost: 1.6, /** seconds between its harmless shots */ every: [1.1, 2.6], /** a bot this near sees through it after this long */ near: 12, doubt: 1.5 },
   hood: { still: 0.06, moving: 0.38, shown: 0.9, /** seconds a shot or a hit gives you away */ time: 0.8, /** how fast the picture settles, and is lost */ settle: 5, lose: 16, /** how far off a bot could notice someone in plain view */ sight: 45 },
-  ear: { range: 28, /** metres to a step */ stride: 1.7, run: 2.3, /** slower than this is no step */ least: 1.2, walk: 0.45, sprint: 0.8, land: 1 },
   foam: { throw: 11, lift: 2, gravity: 13, grow: 0.5, wide: 3.4, high: 2.1, thick: 0.6, health: 420, life: 20, /** how wide a panel is, more or less */ panel: 0.68, /** blasts count this many times over */ blast: 3 },
   arm: { range: 24, half: 0.7, every: 0.34, damage: 12, spread: 0.035, /** seconds to swing on to someone new */ swing: 0.4, turn: 12, side: 0.28, up: 0.1 },
   /** Mag Plate: how far ahead it lands, half its width, how high off it still counts, and what it leaves you: walking pace, jump, and seconds it hangs on after you step off */
@@ -111,7 +109,7 @@ export const GX = {
 } as const;
 
 /** what bots bring */
-export const BOT_GEAR: GearId[] = ['stim', 'knees', 'magnet', 'sleeve', 'double', 'hood', 'ear', 'foam', 'arm', 'plate', 'specs'];
+export const BOT_GEAR: GearId[] = ['stim', 'knees', 'magnet', 'sleeve', 'double', 'hood', 'foam', 'arm', 'plate', 'specs'];
 
 /* Attachments whose work isn't one of the gun's own numbers. The rest are in parts.ts. */
 export const PX = {

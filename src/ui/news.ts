@@ -99,7 +99,7 @@ export const NEWS: { date: string; title: string; lines: string[] }[] = [
   ] },
   { date: 'December 25', title: 'Public matches and new GEAR', lines: [
     'Play against people you have never met.',
-    'Riot Sleeve, Body Double, Chameleon Hood, Ground Ear, Hard Foam and Third Arm.',
+    'Riot Sleeve, Body Double, Chameleon Hood, Hard Foam and Third Arm.',
   ] },
   { date: 'December 24', title: 'Eight maps rebuilt, and killstreaks', lines: [
     'Every map is bigger and more detailed.',

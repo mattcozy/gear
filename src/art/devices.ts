@@ -1,4 +1,4 @@
-// The machines behind the six newer GEAR: a folding shield, a drone that carries a screen, printing cloth, a floor sensor's ripples, builder's foam and an arm on your back.
+// The machines behind the six newer GEAR: a folding shield, a drone that carries a screen, printing cloth, builder's foam and an arm on your back.
 // Everything here is made once and shared. Nothing glows except the small lights a real one would have.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -139,23 +139,6 @@ export function hoodShape(): G {
   g.computeVertexNormals(); c.computeVertexNormals(); return (cowl = mergeGeometries([g, c]));
 }
 
-/* ---------- Ground Ear ---------- */
-const RIPPLES = 40;
-/** every step it hears, as two soft rings where the foot came down. They show through walls, and only ever where a foot was */
-export class Ripples {
-  readonly mesh: T.InstancedMesh; private list = Array.from({ length: RIPPLES }, () => ({ t: 9, size: 1, x: 0, y: 0, z: 0, k: 0, nx: 0, ny: 1, nz: 0 })); private i = 0; private o = new T.Object3D(); private c = new T.Color(); private idle = true;
-  constructor() {
-    const map = canvas(128, 128, (x) => { x.clearRect(0, 0, 128, 128); for (const [r, w, a] of [[56, 7, 0.95], [33, 6, 0.6]]) for (let k = 5; k > 0; k--) { x.strokeStyle = `rgba(255,255,255,${a * 0.24})`; x.lineWidth = (w * k) / 4; x.beginPath(); x.arc(64, 64, r, 0, 7); x.stroke(); } });
-    this.mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), RIPPLES); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.count = RIPPLES; for (let i = 0; i < RIPPLES; i++) this.mesh.setColorAt(i, this.c.set(0)); this.mesh.visible = false;
-  }
-  /** `loud` 0 to 1: a walk is about a third, a landing is one */
-  add(p: { x: number; y: number; z: number }, loud: number, n = { x: 0, y: 1, z: 0 }) { const r = this.list[(this.i = (this.i + 1) % RIPPLES)]; Object.assign(r, { t: 0, x: p.x + n.x * 0.04, y: p.y + n.y * 0.04, z: p.z + n.z * 0.04, size: 1 + loud * 1.7, k: 1 + loud * 1.1, nx: n.x, ny: n.y, nz: n.z }); this.idle = false; }
-  update(dt: number, eye: T.Vector3, calm = 1) {
-    if (this.idle) return; let any = false; this.list.forEach((r, i) => { r.t += dt / 0.85; const on = r.t < 1; if (on) any = true; const far = Math.hypot(r.x - eye.x, r.z - eye.z), k = on ? r.k * Math.min(1, r.t * 9) * (1 - r.t) ** 1.5 * (0.8 + Math.min(1, far / 18) * 0.7) : 0; this.o.position.set(r.x, r.y, r.z); this.o.lookAt(r.x + r.nx, r.y + r.ny, r.z + r.nz + 1e-5); this.o.scale.setScalar(on ? r.size * (calm < 1 ? 0.8 : 0.25 + (1 - (1 - r.t) ** 2) * 0.85) * (1 + far * 0.018) : 0.0001); this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix); this.mesh.setColorAt(i, this.c.setRGB(0.92 * k, 0.86 * k, 0.7 * k)); }); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = true; this.mesh.visible = any; this.idle = !any;
-  }
-  clear() { for (const r of this.list) r.t = 9; this.mesh.visible = false; this.idle = true; }
-}
-
 /* ---------- Hard Foam ---------- */
 let can: T.Group | null = null;
 export function canister(): T.Group { if (!can) { const m = M(), g = new T.Group(); g.add(join([at(cyl(0.045, 0.045, 0.17, 14)), at(cyl(0.03, 0.045, 0.025, 14), 0, 0.097), at(cyl(0.047, 0.047, 0.014, 14), 0, -0.08)], m.shell), join([at(cyl(0.0465, 0.0465, 0.035, 14), 0, 0.03)], m.paint), join([at(cyl(0.014, 0.018, 0.035, 8), 0, 0.125), at(box(0.014, 0.012, 0.075, 0.003), 0, 0.142, 0.02), at(cyl(0.047, 0.047, 0.008, 14), 0, 0.054)], m.steel), join([at(new T.SphereGeometry(0.007, 6, 5) as G, 0, 0.03, -0.046)], m.amber)); can = g; } return can.clone(); }
@@ -268,5 +251,5 @@ export function lie(q: T.Quaternion, to: T.Vector3, up: T.Vector3) { LZ.copy(to)
 
 /** one of each, for the hidden frame before a match. Everything they use has been seen by the graphics card after that */
 export function showpieces(): T.Object3D[] {
-  const s = new Shield(); s.hit(0, 0); s.set(1, 1, 0.01); const s2 = new Shield(); s2.set(0.8, 0, 0.01); const r = new Ripples(); r.add({ x: 0, y: 0, z: 0 }, 1); r.update(0.1, new T.Vector3()); const f = new Foam(); f.harm(1); const c = new T.Mesh(hoodShape(), cloak()); return [new Winch().root, hookModel(), s.root, s2.root, r.mesh, f.root, c, canister()];
+  const s = new Shield(); s.hit(0, 0); s.set(1, 1, 0.01); const s2 = new Shield(); s2.set(0.8, 0, 0.01); const f = new Foam(); f.harm(1); const c = new T.Mesh(hoodShape(), cloak()); return [new Winch().root, hookModel(), s.root, s2.root, f.root, c, canister()];
 }

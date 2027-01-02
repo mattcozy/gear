@@ -26,8 +26,6 @@ const P: Record<GearId, string> = {
   double: '<circle cx="12" cy="15" r="5.5" style="fill:currentColor"/><path d="M4 43V31c0-5 3-8 8-8s8 3 8 8v12"/><path d="M27 10h17M35.5 10V5M26 5h6M39 5h6" class="w"/><path d="M27 15h17v28H27z" stroke-dasharray="4 4.5"/><circle cx="35.5" cy="23" r="3.5"/><path d="M30 39c0-6 2-9 5.5-9s5.5 3 5.5 9" class="t"/>',
   // a hood breaking up into the wall behind it
   hood: '<path d="M27 4C14 6 8 16 8 28L5 44h22"/><path d="M27 14c-7 1-10 6-10 12 0 5 4 9 10 10"/><path d="M33 7h5v5h-5zM40 16h4v4h-4zM33 20h5v5h-5zM40 29h4v4h-4zM33 34h5v5h-5z" class="w" style="stroke-width:2.6"/>',
-  // a flat hand on the floor, and the floor answering
-  ear: '<path d="M7 5l3 12c1 4 3 7 7 7h25c2 0 2-5-1-5l-14-1-7-13"/><path d="M27 18l-4-6" class="t"/><path d="M4 30h40"/><path d="M14 36c5 4 15 4 20 0M9 40c8 7 22 7 30 0" class="w"/>',
   // a small can under a lumpy wall
   foam: '<path d="M7 31c-5-3-4-10 2-11 0-7 6-10 11-7 3-7 13-7 16 0 7 0 10 7 6 11 4 4 1 9-3 9"/><path d="M4 44h40M41 33v11"/><path d="M17 23h.1M27 18h.1M35 25h.1" style="stroke-width:4"/><path d="M12 30h13v14H12zM16 30v-4h5v4" class="w"/>',
   // an arm bolted behind the shoulder, holding a pistol
@@ -36,8 +34,8 @@ const P: Record<GearId, string> = {
   winch: '<path d="M4 45l9-9M12 44l8-8"/><circle cx="19" cy="29" r="9"/><circle cx="19" cy="29" r="3" class="t"/><path d="M25 22L36 11" class="t"/><path d="M33 14l4-4c4-4 8 0 6 4-1 3-5 4-8 3M31 9l3 3" class="w"/>',
   // a square of floor, lit, and the swipe that sent it
   plate: '<path d="M4 40l10-12h30L34 40z"/><path d="M9 34h30M18 28l-6 12M29 28l-4 12" class="t"/><path d="M8 18c8-9 22-11 32-5M36 8l4 5-6 2" class="w"/>',
-  // a pair of glasses, and the pulse going out from them
-  specs: '<rect x="5" y="25" width="15" height="10" rx="3"/><rect x="28" y="25" width="15" height="10" rx="3"/><path d="M20 29c2-2 6-2 8 0"/><path d="M8 17c10-7 22-7 32 0M14 10c7-4 13-4 20 0" class="w"/><path d="M14 43h20" class="t"/>',
+  // wraparound glasses with a pulse in each lens
+  specs: '<path d="M2 12h44l-2 15c-1 6-4 9-9 9h-2c-4 0-6-3-7-8l-1-4h-2l-1 4c-1 5-3 8-7 8h-2c-5 0-8-3-9-9z"/><path d="M8 23h3l2.5-6 3 10 2-4M29.5 23h3l2.5-6 3 10 2-4" class="w" style="stroke-width:2.8"/>',
 };
 const svg = (d: string) => `<svg class="gi" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 export const gearIcon = (id: GearId) => svg(P[id]);

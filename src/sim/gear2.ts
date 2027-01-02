@@ -1,7 +1,7 @@
-// The second six pieces of GEAR: Riot Sleeve, Body Double, Chameleon Hood, Ground Ear, Hard Foam and Third Arm. Numbers are in kit.ts.
+// The second five pieces of GEAR: Riot Sleeve, Body Double, Chameleon Hood, Hard Foam and Third Arm. Numbers are in kit.ts.
 import { MOVE, TICK } from './tuning';
 import { clamp, wrap, type Entry, type Solid, type Space, type Vec3 } from './solid';
-import { aimOf, eyeOf, forwardOf, has, makePlayer, type MoveEvent, type Player } from './player';
+import { aimOf, eyeOf, forwardOf, makePlayer, type MoveEvent, type Player } from './player';
 import { GX } from './kit';
 import { switchOff, wearing } from './gear';
 import { KNIFE } from './weapons';
@@ -19,8 +19,6 @@ export type Gear2Event =
   | { type: 'shield'; who: number; at: Vec3; left: number }
   /** a Body Double is out, turned, pretends to fire (from, to), was hit, or is gone. `by` is who did it, or -1 */
   | { type: 'double'; who: number; what: 'out' | 'turn' | 'shot' | 'hit' | 'down'; by: number; from: Vec3; to: Vec3 }
-  /** Ground Ear, for `who` only: a step landed there, this strong from 0 to 1 */
-  | { type: 'tremor'; who: number; at: Vec3; power: number }
   | { type: 'foam'; who: number; what: 'toss' | 'bounce' | 'grow' | 'hit' | 'down'; at: Vec3 }
   /** Third Arm fired. `foe` is who it hit, or -1 */
   | { type: 'arm'; who: number; foe: number; from: Vec3; to: Vec3 };
@@ -58,8 +56,6 @@ export const bodyOf = (by: Player): Player => { const b = makePlayer(100 + by.id
 
 export class Gear2 {
   private n = 0; readonly held: Held = new Map();
-  /** Ground Ear: how far each enemy has come since their last step, and who was in the air */
-  private gone = new Map<number, number>(); private air = new Set<number>();
   constructor(private m: Match, private random: () => number) {}
   private id() { return 60000 + (this.n++ % 5000); }
   private between([a, b]: readonly [number, number]) { return a + (b - a) * this.random(); }
@@ -70,7 +66,7 @@ export class Gear2 {
     else if (what === 'turned') for (const d of this.m.doubles) if (d.who === p.id) { d.heading = p.yaw; d.side = d.bent = 0; this.tell(d, 'turn'); }
   }
   step() {
-    this.runDoubles(); this.runFoam(); this.listen(); for (const p of this.m.players) if (p.alive && wearing(p, 'arm')) this.reach(p);
+    this.runDoubles(); this.runFoam(); for (const p of this.m.players) if (p.alive && wearing(p, 'arm')) this.reach(p);
   }
 
   /* ---------- Riot Sleeve ---------- */
@@ -131,19 +127,6 @@ export class Gear2 {
     if (open(d.heading)) { d.side = d.bent = 0; return d.heading; } const side = d.side || (this.random() < 0.5 ? 1 : -1);
     for (const s of [side, -side]) for (let k = 0.3; k < 2.2; k += 0.3) if (open(d.heading + k * s)) { d.side = s; const a = d.heading + k * s; d.bent += k > 1.3 ? TICK : 0; if (d.bent > GX.double.lost) { d.heading = wrap(a); d.side = d.bent = 0; } return a; }
     if (open(d.heading + Math.PI)) { d.heading = wrap(d.heading + Math.PI); return d.heading; } return null;
-  }
-
-  /* ---------- Ground Ear ---------- */
-  /** every enemy step in reach becomes a place and a strength. Never where they are now */
-  private listen() {
-    const m = this.m, E = GX.ear, ears = m.players.filter((p) => p.alive && wearing(p, 'ear')); if (!ears.length) { this.gone.clear(); this.air.clear(); return; }
-    for (const q of m.players) {
-      let power = 0; const v = Math.hypot(q.vx, q.vz); if (!q.alive) { this.gone.delete(q.id); this.air.delete(q.id); continue; }
-      if (!q.grounded) { this.air.add(q.id); continue; }
-      if (this.air.delete(q.id)) { if (!has(q, 'tendons')) power = E.land; this.gone.set(q.id, 0); }
-      else if (v > E.least && !(q.crouching && q.slide <= 0)) { const fast = v > MOVE.walk + 0.4, g = (this.gone.get(q.id) ?? 0) + v * TICK; if (g >= (fast ? E.run : E.stride)) { power = fast ? E.sprint : E.walk; this.gone.set(q.id, 0); } else this.gone.set(q.id, g); }
-      if (power) for (const p of ears) { const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); if (p.team === q.team || d > E.range) continue; const at = { x: q.x, y: q.y, z: q.z }; p.felt = { ...at, time: m.time }; m.events.push({ type: 'tremor', who: p.id, at, power: power * (1 - 0.6 * (d / E.range)) }); }
-    }
   }
 
   /* ---------- Hard Foam ---------- */

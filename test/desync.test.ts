@@ -12,7 +12,7 @@ describe('what online play looks like', () => {
     expect(guest['leap cm p50/p95'][1]).toBeLessThan(110); expect(guest['behind host cm p50/p95'][1]).toBeLessThan(150); expect(host['leap cm p50/p95'][1]).toBeLessThan(110);
   }, 60000);
   it('lost packets don’t freeze people or make them leap', () => { const { guest } = watch(way('3% lost'), 4); expect(guest['enemy frozen %']).toBeLessThan(0.8); expect(guest['enemy jumps/min']).toBeLessThan(3); expect(guest['pulls/min >5cm']).toBeLessThan(2); }, 60000);
-  it('a hit you are shown at once is a hit, unless they were already down', () => { let seen = 0, bad = 0; for (const n of ['40 ms', '90 ms, 20', 'host 25']) for (const g of watch(way(n), 4).raw) { seen += g.s.sawHit; bad += g.s.noCount; } expect(seen).toBeGreaterThan(200); expect(bad / seen).toBeLessThan(0.04); }, 60000);
+  it('a hit you are shown at once is a hit, unless they were already down', () => { let seen = 0, bad = 0; for (const n of ['40 ms', '90 ms, 20', 'host 25']) for (const deal of [5, 6]) /* two deals of guns and GEAR: one alone swings from 0 to 4% by luck */ for (const g of watch(way(n), 4, deal).raw) { seen += g.s.sawHit; bad += g.s.noCount; } expect(seen).toBeGreaterThan(200); expect(bad / seen).toBeLessThan(0.04); }, 60000);
 });
 describe('your own screen', () => {
   const walk = (e: Eyes, p: ReturnType<typeof body>) => { e.remember(p); p.x += 0.08; };

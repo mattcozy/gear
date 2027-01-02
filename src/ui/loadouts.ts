@@ -66,7 +66,7 @@ export const pins = (changed: () => void) => h('div', { class: 'pins' }, svg(`<s
 /** the movement that sets each piece of GEAR off */
 const SET: Record<GearId, string> = {
   boots: 'You press the button on your boot.', stim: 'You rip the knob off your ankle.', stick: 'You shrug off your jacket.', knees: 'You slap both knees.', magnet: 'You raise your fist while it charges.', kickback: 'You pull your gloves tight.', snapback: 'You punch your belt buckle.',
-  sleeve: 'You punch your own forearm.', double: 'You tap your collar.', hood: 'You pull the hood up.', ear: 'You slam your palm on the floor.', foam: 'You throw the canister.', arm: 'It unfolds over your shoulder.', winch: 'You lock the winch on your forearm and run the drum up.', plate: 'You crack your knuckles and swipe the floor forward.', specs: 'You put the glasses on.',
+  sleeve: 'You punch your own forearm.', double: 'You tap your collar.', hood: 'You pull the hood up.', foam: 'You throw the canister.', arm: 'It unfolds over your shoulder.', winch: 'You lock the winch on your forearm and run the drum up.', plate: 'You crack your knuckles and swipe the floor forward.', specs: 'You put the glasses on.',
 };
 /** `list`: which loadout, and its six slots. `pane`: the choices for the open slot */
 export function editor(changed: () => void): { list: HTMLElement; pane: HTMLElement | null } {
