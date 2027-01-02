@@ -2,6 +2,10 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'January 1', title: 'Insanity (Beta)', lines: [
+    'You against everything, alone on Mayday Raceway. Two minutes on the clock, guns on the ground, and a combo that makes every kill worth more and hands you Augments and GEAR as it climbs.',
+    'When the clock runs out, you last exactly as long as your combo does.',
+  ] },
   { date: 'January 1', title: 'Three new guns', lines: [
     'Hammer 50: a semi-auto .50 sniper that kicks like a truck. Squeaker: a very fast, very accurate SMG. 22 Arma: a full-auto shotgun that fires two shells at a time for as long as you hold on.',
   ] },
