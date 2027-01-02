@@ -2,7 +2,7 @@
 // Rules only. Everything about a run is in `s`, one plain object. Where enemies come from and what each kind does with itself is in bot_insanity.ts.
 import { INSANITY as N, MOVE, TICK } from './tuning';
 import { BLADE, PISTOL, WEAPONS, type Weapon } from './weapons';
-import { gearOf, kitOf, type EquipId, type GearId, type Kit, type StreakId } from './kit';
+import { augOf, gearOf, kitOf, type AugmentId, type EquipId, type GearId, type Kit, type StreakId } from './kit';
 import { STREAKS } from './streaks';
 import { PICKS, type PickSpot } from './insanity_spots';
 import { eyeOf, spawn, type Boost, type Command, type Player } from './player';
@@ -13,9 +13,9 @@ import type { Match } from './match';
 
 export type Breed = 'infantry' | 'armored' | 'shield' | 'runner' | 'sapper' | 'elite';
 export type Power = 'time' | 'ammo' | 'double' | 'freeze' | 'rage' | 'guard' | 'turret' | 'rats';
-export type Perk = 'reload' | 'legs' | 'damage' | 'heal' | 'skin' | 'swap' | 'pouch';
 export type Surge = 'pack' | 'elite' | 'drop' | 'flood';
-export const PERKS: [Perk, string][] = [['reload', 'Faster reload'], ['legs', 'Faster legs'], ['damage', 'More damage'], ['heal', 'Faster healing'], ['skin', 'Less damage taken'], ['swap', 'Faster swap'], ['pouch', 'More ammo']];
+/** the Augments a combo brings, in order. They are the game's own, and they stay for the rest of the run */
+export const PERKS: [AugmentId, string][] = (['bearings', 'carbon', 'draw', 'evasion', 'adrenal', 'loads', 'mesh', 'salvage', 'reflex'] as AugmentId[]).map((id) => [id, augOf(id)!.name]);
 export const POWERS: Record<Power, string> = { time: '+20 seconds', ammo: 'Full ammo', double: 'Double score', freeze: 'Combo freeze', rage: 'Double damage', guard: 'Can’t be hurt', turret: 'Turret', rats: 'Rat Pack' };
 export const SURGES: Record<Surge, string> = { pack: 'Runner pack', elite: 'Elite incoming', drop: 'Supply drop', flood: 'Flood' };
 const HELD: Partial<Record<Power, StreakId>> = { turret: 'turncoat', rats: 'rats' };
@@ -120,14 +120,10 @@ export class Insanity {
   /** loot counts for the combo only while kills have paid for it */
   private cheap() { const s = this.s; if (s.loot < 1) return; s.loot--; this.tick(N.loot.back); }
   private gain(points: number) { const n = Math.round(points * this.times * (this.s.double > 0 ? 2 : 1)); this.s.score += n; return n; }
-  private learn() {
-    const s = this.s, [id, name] = PERKS[s.perks++], B = N.boost, b = this.me.boost!; if (id === 'reload') b.reload = B.reload; else if (id === 'legs') b.move = B.legs; else if (id === 'heal') { b.wait = B.wait; b.heal = B.heal; } else if (id === 'swap') b.swap = B.swap; else if (id === 'pouch') this.fill();
-    this.say('perk', name, s.perks - 1);
-  }
-  private has(k: Perk) { return PERKS.findIndex(([id]) => id === k) < this.s.perks; }
+  private learn() { const [id, name] = PERKS[this.s.perks++], p = this.me; p.kit = { ...p.kit, augments: [...p.kit.augments, id] }; this.say('perk', name, this.s.perks - 1); }
 
   /* ---------- what you carry ---------- */
-  private room(w: Weapon) { return Math.ceil(w.reserve * (this.has('pouch') ? N.boost.pouch : 1)); }
+  private room(w: Weapon) { return w.reserve; }
   private fill() { const p = this.me; p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], this.room(w)); if (i !== p.slot) p.mags[i] = w.magazine; }); p.ammo = Math.max(p.ammo, p.weapon.magazine); if (p.reload > 0) { p.reload = 0; p.early.reload = 0; } }
   /** a crate is two magazines for each gun */
   private feed(mags = 2) { const p = this.me; p.carry.forEach((w, i) => { p.spare[i] = Math.max(p.spare[i], Math.min(this.room(w), p.spare[i] + Math.ceil(w.magazine * mags))); }); }
@@ -171,7 +167,7 @@ export class Insanity {
 
   /* ---------- power-ups ---------- */
   /** never the same one twice running */
-  private draw(): Power { const all: Power[] = ['time', 'time', 'ammo', 'double', 'freeze', 'rage', 'guard', 'turret', 'rats']; if (!this.bag.length) { this.bag = all.map((_, i) => i); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.m.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } const k = all[this.bag.pop()!]; return k === 'time' && this.s.overtime ? 'freeze' : k; }
+  private draw(): Power { const all: readonly Power[] = N.powers; if (!this.bag.length) { this.bag = all.map((_, i) => i); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.m.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } const k = all[this.bag.pop()!]; return k === 'time' && this.s.overtime ? 'freeze' : k; }
   place(at: Vec3, kind = this.draw()) { const b = { id: this.n++, kind, x: at.x, y: this.m.space.floor(at.x, at.y + 0.1, at.z, 0.4), z: at.z, age: 0 }; this.s.boons.push(b); if (this.s.boons.length > 5) this.s.boons.shift(); this.say('boon', kind, b.id, b); }
   grant(kind: Power, at: Vec3 = this.me) {
     const s = this.s, L = N.lasts; if (kind === 'time' && s.overtime) kind = 'freeze'; if (kind === 'time') s.clock += N.extra; else if (kind === 'ammo') this.fill(); else if (kind === 'turret' || kind === 'rats') { s.held.push(HELD[kind]!); this.turnover(); } else { s[kind] = Math.max(s[kind], L[kind]); if (kind === 'freeze') s.hold = this.full; }
@@ -183,12 +179,12 @@ export class Insanity {
   punches(w: Weapon) { return powerOf(w) >= 2; }
   /** what one blow really does */
   harm(q: Player, by: Player, amount: number, weapon: string): number {
-    if (q === this.me) { if (this.s.guard > 0 && weapon !== 'Fell') return 0; const soft = this.has('skin') ? N.boost.skin : 1; if (by === q) return weapon === 'Fell' ? amount : amount * 0.5 * soft; const h = this.harmful; return (weapon === BLADE.name ? 8 + 60 * h : weapon === 'Frag' || weapon === SAPPED ? amount * Math.min(1.2, 0.12 + h) : amount * h) * soft; }
+    if (q === this.me) { if (this.s.guard > 0 && weapon !== 'Fell') return 0; if (by === q) return weapon === 'Fell' ? amount : amount * 0.5; const h = this.harmful; return (weapon === BLADE.name ? 8 + 60 * h : weapon === 'Frag' || weapon === SAPPED ? amount * Math.min(1.2, 0.12 + h) : amount * h); }
     if (by !== this.me) return amount; const b = this.breed(q);
     // a knife takes an ordinary one in one go. The big ones take a few
     if (amount > 500) amount = b === 'elite' ? 260 : b === 'armored' ? 150 * this.toughness : amount;
     if (b === 'elite' || b === 'armored') this.s.hold = Math.min(this.full, this.s.hold + N.chew);
-    return amount * (this.has('damage') ? N.boost.damage : 1) * (this.s.rage > 0 ? N.boost.rage : 1);
+    return amount * (this.s.rage > 0 ? N.boost.rage : 1);
   }
   killed(q: Player, by: Player, head: boolean, weapon: string) {
     const s = this.s; if (q === this.me) { this.m.finish(); return; } const b = s.bodies[q.id], B = BREEDS[b.breed], at = { x: q.x, y: this.m.space.floor(q.x, q.y + 0.1, q.z, 0.4), z: q.z };
@@ -216,7 +212,7 @@ export class Insanity {
   }
   private kit(w: Weapon) { let k = this.kits.get(w); if (!k) this.kits.set(w, (k = { ...kitOf([w], 'frag'), augments: [] })); return k; }
   private choose(): Breed {
-    const t = this.minutes, odds = BREED_LIST.map((b) => { const B = BREEDS[b]; return t < B.from || this.count(b) >= B.most ? 0 : B.odds[0] + B.odds[1] * (t - B.from); }); let r = this.m.random() * odds.reduce((a, b) => a + b, 0); for (let i = 0; i < odds.length; i++) if ((r -= odds[i]) <= 0 && odds[i] > 0) return BREED_LIST[i]; return 'infantry';
+    const t = this.minutes, odds = BREED_LIST.map((b) => { const B = BREEDS[b]; return !N.kinds.includes(b) || t < B.from || this.count(b) >= B.most ? 0 : B.odds[0] + B.odds[1] * (t - B.from); }); let r = this.m.random() * odds.reduce((a, b) => a + b, 0); for (let i = 0; i < odds.length; i++) if ((r -= odds[i]) <= 0 && odds[i] > 0) return BREED_LIST[i]; return 'infantry';
   }
   /** put one in the world, as this kind */
   send(b: Breed, at: Vec3 | null = this.place_()): Player | null {
@@ -225,9 +221,9 @@ export class Insanity {
     if (b === 'shield') p.guard = GUARD; this.s.bodies[p.id] = { breed: b, fuse: 0, lost: 0, x: at.x, z: at.z, blown: false }; this.m.events.push({ type: 'spawn', who: p.id }); this.say('come', b, p.id, at); return p;
   }
   private direct() {
-    const s = this.s, alive = this.foes.length; s.flood = Math.max(0, s.flood - TICK); if ((s.surge -= TICK) <= 0) this.stir();
+    const s = this.s, alive = this.foes.length; s.flood = Math.max(0, s.flood - TICK); if (N.surges && (s.surge -= TICK) <= 0) this.stir();
     // elites keep their own time: every 45 seconds at first, every 20 in the end
-    if (s.seconds >= s.elite) { s.elite = s.seconds + Math.max(20, 52 - this.minutes * 2.5); if (this.count('elite') < (this.minutes > 6 ? 2 : 1)) s.due.push('elite'); }
+    if (N.kinds.includes('elite') && s.seconds >= s.elite) { s.elite = s.seconds + Math.max(20, 52 - this.minutes * 2.5); if (this.count('elite') < (this.minutes > 6 ? 2 : 1)) s.due.push('elite'); }
     if ((s.drop -= TICK) <= 0) { s.drop = N.powerEvery[0] + this.m.random() * (N.powerEvery[1] - N.powerEvery[0]); this.supply(false); }
     if ((s.next -= TICK) > 0 || alive >= this.cap || (alive >= this.want && !s.due.length)) return;
     const b = s.due[0] ?? this.choose(); if (this.send(b)) { if (s.due.length) s.due.shift(); s.next = s.due.length ? 0.25 : this.gap * (0.7 + this.m.random() * 0.6); } else s.next = 0.12;

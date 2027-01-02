@@ -131,8 +131,8 @@ const playFoot = () => [h('button', { class: 'plain', 'data-k': 'private', oncli
 const join = (code: string) => { last = null; room.join(code, online.card()); };
 function playTab() {
   back = () => go('title');
-  const way = (k: string, label: string, note: string, f: () => void, first = false) => h('button', { class: 'way ' + k, 'data-k': k, 'data-first': first, onclick: tap(f) }, h('b', {}, label), h('span', {}, note));
-  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate), way('insane', 'Insanity', insaneNote(), openInsane))], right: [partyPanel(() => { if (screen === 'menu' && tab === 'play' && !topSheet()) draw(); }), dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
+  const way = (k: string, label: string, note: string, f: () => void, first = false, tag = '') => h('button', { class: 'way ' + k, 'data-k': k, 'data-first': first, onclick: tap(f) }, h('b', {}, label, tag ? h('i', { class: 'beta' }, tag) : null), h('span', {}, note));
+  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate), way('insane', 'Insanity', insaneNote(), openInsane, false, 'Beta'))], right: [partyPanel(() => { if (screen === 'menu' && tab === 'play' && !topSheet()) draw(); }), dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
 }
 /* ---------- Insanity: one player, one map for now, and the best they ever did ---------- */
 const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`, whole = (n: number) => n.toLocaleString('en-US');

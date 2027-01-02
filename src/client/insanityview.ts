@@ -4,6 +4,7 @@ import { PERKS, POWERS, SHELF, SURGES, holdAt, nextPerk, stepAt, timesAt, type B
 import { streakOf } from '../sim/streaks';
 import { InsaneArt, powerIcon } from '../art/insanity';
 import { TAKEN } from '../art/skins';
+import { augIcon } from '../ui/icons';
 import { runs } from './runs';
 import { sound } from './audio';
 import type { Effects } from '../art/effects';
@@ -14,8 +15,6 @@ import type { Hud } from './hud';
 import type * as T from 'three';
 
 const LASTS = ['double', 'freeze', 'rage', 'guard'] as const;
-/** the small marks for perks, in the order they come */
-const GLYPH = ['M7 5h7v14H7zM17 8l3 4-3 4', 'M9 4l-2 8 5 3-1 6M13 9l5 3', 'M12 3v5M12 16v5M3 12h5M16 12h5M12 11.9v.1', 'M12 20S4 14 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5-8 11-8 11z', 'M12 3l8 3c0 8-3 12-8 15-5-3-8-7-8-15z', 'M5 9h12l-3-3M19 15H7l3 3', 'M8 20v-9l2-4 2 4v9zM14 20v-9l2-4 2 4v9z'];
 /** who wears what: a big suit for the big ones, a light one for whoever runs */
 export const bodyOf = (b: Breed) => (b === 'armored' || b === 'elite' || b === 'shield' ? 'bulwark' : b === 'runner' || b === 'sapper' ? 'cinder' : 'static') as 'bulwark' | 'cinder' | 'static';
 export { TAKEN };
@@ -26,11 +25,11 @@ export class InsanityView {
   readonly art = new InsaneArt();
   private bar = document.createElement('div'); private pills = document.createElement('div'); private grab = document.createElement('div'); private shown = ''; private lastPerks = -1; private on = false; private beat = 0; private line = 0; private pop = 0; private roll = 0; private beeps = new Map<number, number>(); private last = 99; private near = '';
   constructor(stage: T.Object3D, private fx: Effects, private hud: Hud) {
-    stage.add(this.art.root); this.art.root.visible = false; this.bar.className = 'abs ins'; this.bar.innerHTML = `<time></time><div class="x"><b>×1</b></div><div class="sc"><b>0</b><small></small></div><i class="hold"><s></s></i><p><b></b><span></span></p><div class="perks">${GLYPH.map((d, i) => `<svg viewBox="0 0 24 24" aria-label="${PERKS[i][1]}"><path d="${d}"/></svg>`).join('')}</div>`;
+    stage.add(this.art.root); this.art.root.visible = false; this.bar.className = 'abs ins'; this.bar.innerHTML = `<time></time><div class="x"><b>×1</b></div><div class="sc"><b>0</b><small></small></div><i class="hold"><s></s></i><p><b></b><span></span></p><div class="perks">${PERKS.map(([id, name]) => `<i aria-label="${name}">${augIcon(id)}</i>`).join('')}</div>`;
     this.pills.className = 'abs pills'; for (const k of LASTS) { const e = document.createElement('div'); e.dataset.k = k; e.append(powerIcon(k), document.createElement('b'), document.createElement('i')); this.pills.append(e); } this.grab.className = 'abs grab'; hud.root.append(this.bar, this.pills, this.grab);
   }
   begin(m: Match) { const I = m.insanity; this.on = !!I; this.hud.root.classList.toggle('insane', !!I); this.hud.root.classList.remove('over-time'); this.art.root.visible = !!I; this.shown = this.near = ''; this.lastPerks = -1; this.beeps.clear(); this.last = 99; this.roll = 0; this.line = 0; this.grab.classList.remove('on'); if (I) this.art.begin(I); }
-  end() { if (!this.on) return; this.on = false; this.hud.root.classList.remove('insane', 'over-time'); this.art.end(); this.art.root.visible = false; sound.drive(false); }
+  end() { if (!this.on) return; this.on = false; this.hud.root.classList.remove('insane', 'over-time'); this.art.end(); this.art.root.visible = false; }
 
   event(e: InsanityEvent, m: Match) {
     const I = m.insanity; if (!I) return; const s = I.s, H = this.hud;
@@ -42,10 +41,10 @@ export class InsanityView {
     else if (e.what === 'perk') { sound.insane('perk'); this.tell(e.id, 2.4); }
     else if (e.what === 'gear') { sound.insane('gear'); this.tell(`GEAR: ${e.id}`, 2.4); }
     else if (e.what === 'lost') { sound.insane('lost'); again(this.bar, 'lost'); H.say('Combo lost', 1.4); }
-    else if (e.what === 'overtime') { sound.insane('over'); sound.drive(true); H.root.classList.add('over-time'); H.title('Overtime', 'Lose the combo and it’s over'); }
+    else if (e.what === 'overtime') { sound.insane('over'); H.root.classList.add('over-time'); H.title('Overtime', 'Lose the combo and it’s over'); }
     else if (e.what === 'surge') { sound.insane('surge'); H.title(SURGES[e.id as Surge]); }
-    else if (e.what === 'come') { if (e.id !== 'infantry' && e.at) sound.warn(e.id as Breed, e.at); }
-    else if (e.what === 'fuse') { if (e.at) sound.warn('sapper', e.at); this.beeps.set(e.n, 0); }
+    else if (e.what === 'come') { /* quiet: you hear their boots */ }
+    else if (e.what === 'fuse') { this.beeps.set(e.n, 0); }
     else if (e.what === 'still') { H.say('Keep moving', 2.2); sound.insane('still'); }
     else if (e.what === 'deploy') H.say(`${streakOf(e.id).name} deployed`, 1.2);
     else if (e.what === 'toss' && e.at) sound.beep(e.at);

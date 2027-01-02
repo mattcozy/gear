@@ -20,8 +20,6 @@ import threeUrl from '../audio/three.m4a?url';
 import lock from '../audio/lock.json';
 import ladder from '../audio/ladder.json';
 import ladderUrl from '../audio/ladder.m4a?url';
-import insane from '../audio/insane.json';
-import insaneUrl from '../audio/insane.m4a?url';
 import lockUrl from '../audio/lock.m4a?url';
 import townTakes from '../audio/town.json';
 import townUrl from '../audio/town.m4a?url';
@@ -76,11 +74,11 @@ function place(at?: Vec3, reach = 45, wet = 0.25): Out | null {
 }
 /* ---------- the recordings. One strip, made by tools/sfx/sfx.py, cut up here ---------- */
 type Take = [at: number, long: number];
-const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder, townTakes, plates, three, insane] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
+const REELS = [strip, strip2, strip3, strip4, strip5, strip6, tubes, four, lock, blows, ladder, townTakes, plates, three] as unknown as Record<string, Take[]>[], last: Record<string, number> = {};
 const tapes: (AudioBuffer | null)[] = REELS.map(() => null), shifts = REELS.map(() => 0);
 // fetched with the page, unpacked at the first tap
-const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl, townUrl, platesUrl, threeUrl, insaneUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder', 'town', 'plate', 'three', 'insane'], /** Insanity's own are only fetched when a run begins */ LATE = NAMES.indexOf('insane'), reels: Promise<ArrayBuffer | null>[] = URLS.map((u, i) => (i === LATE ? Promise.resolve(null) : fetchTape(u, NAMES[i]).catch(() => null)));
-const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => (i === LATE ? undefined : load(c, i)))); let asked = false, looping: { s: AudioBufferSourceNode; g: GainNode } | null = null;
+const URLS = [stripUrl, strip2Url, strip3Url, strip4Url, strip5Url, strip6Url, tubesUrl, fourUrl, lockUrl, blowsUrl, ladderUrl, townUrl, platesUrl, threeUrl], NAMES = ['sfx', 'guns', 'strikes', 'gear', 'strgr', 'kit', 'tube', 'four', 'lock', 'hits', 'ladder', 'town', 'plate', 'three'], reels = URLS.map((u, i) => fetchTape(u, NAMES[i]).catch(() => null));
+const thread = (c: AudioContext) => Promise.all(URLS.map((_, i) => load(c, i)));
 async function load(c: AudioContext, k: number) {
   const b = await openTape(c, URLS[k], NAMES[k], await reels[k]).catch(() => null); if (!b) return;
   // some decoders add a sliver of silence at the front. There's a click at exactly 0.1 seconds: see where it landed
@@ -124,14 +122,10 @@ const LOCKS: Record<string, [reach: number, wet: number, gain: number]> = { key:
 export const sound = {
   /** without a place it is in your own ears. work and undo last a second: play them end to end */
   /** `k` runs from 0 at the bottom to 1 at the top: an octave of climb */
-  /** Insanity: fetch its strip. Safe to call again */
-  insaneReady() { if (asked || !ac) return; asked = true; const c = ac; reels[LATE] = fetchTape(insaneUrl, 'insane').catch(() => null); void load(c, LATE).then(() => { if (!tapes[LATE]) asked = false; }); },
-  insane(name: 'tick' | 'chip' | 'step' | 'perk' | 'gear' | 'lost' | 'time' | 'power' | 'clock' | 'still' | 'surge' | 'over', k = 0) { const up = name === 'tick' || name === 'chip' || name === 'step'; hit(near(undefined, 1, name === 'over' || name === 'surge' ? 0.3 : 0.06), 'in_' + name, { tick: 0.34, chip: 0.3, clock: 0.5, step: 0.62 }[name as string] ?? 0.72, { wander: 0, rate: up ? 2 ** (k * 1.1 - 0.2) : 1 }); },
-  /** who is coming, from where they are */
-  warn(kind: 'infantry' | 'runner' | 'armored' | 'shield' | 'sapper' | 'elite', at: Vec3) { if (kind !== 'infantry') hit(near(at, kind === 'elite' ? 90 : 48, 0.3), 'in_' + kind, kind === 'elite' ? 0.95 : 0.7, { wander: 0.05 }); },
-  /** overtime's loop, on or off */
-  drive(on: boolean) {
-    if (!on) { if (looping && ac) { looping.g.gain.setTargetAtTime(0, ac.currentTime, 0.15); looping.s.stop(ac.currentTime + 0.8); } looping = null; return; } const b = tapes[LATE], o = near(undefined, 1, 0); if (looping || !b || !ac || !o) return; const [at, long] = (insane as unknown as Record<string, Take[]>).in_drive[0], s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = at + shifts[LATE]; s.loopEnd = at + shifts[LATE] + long; g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(0.42, ac.currentTime + 0.5); s.connect(g).connect(o.node); s.start(0, at + shifts[LATE]); looping = { s, g };
+  /** Insanity, out of sounds the game already has. `k`: how far up the combo is */
+  insane(name: 'tick' | 'chip' | 'step' | 'perk' | 'gear' | 'lost' | 'time' | 'power' | 'clock' | 'still' | 'surge' | 'over', k = 0) {
+    const o = near(undefined, 1, name === 'over' ? 0.3 : 0.06); if (name === 'tick' || name === 'chip') { const f = (name === 'chip' ? 900 : 620) * 2 ** (k * 1.4); thump(o, f, f * 0.96, 0.06, name === 'chip' ? 0.07 : 0.1); } else if (name === 'clock') thump(o, 1250, 1130, 0.05, 0.16);
+    else if (name === 'step' || name === 'time') hit(o, 'ld_up', name === 'time' ? 0.7 : 0.5, { wander: 0, rate: 2 ** (k * 0.9 - 0.25) }); else if (name === 'lost') hit(o, 'ld_down', 0.72, { wander: 0 }); else if (name === 'over') { hit(o, 'alarm', 0.7, { wander: 0 }); hit(o, 'ld_knife', 0.8, { wander: 0, when: 0.2 }); } else if (name === 'still') hit(o, 'alarm', 0.35, { wander: 0, cut: 0.5 }); else if (name === 'power') hit(o, 'sweep', 0.5, { wander: 0 }); else hit(o, 'earned', name === 'perk' ? 0.6 : 0.75, { wander: 0, rate: name === 'perk' ? 1.12 : 1 });
   },
   ladder(name: 'up' | 'down' | 'knife', k = 0) { hit(near(undefined, 1, name === 'knife' ? 0.25 : 0.05), 'ld_' + name, name === 'knife' ? 0.8 : 0.72, { wander: 0, rate: 2 ** (k - 0.25) }); },
   lock(name: string, at?: Vec3, gain = 1, rate = 1) { const [reach, wet, loud] = LOCKS[name]; hit(near(at, reach, wet), 'lk_' + name, loud * gain, { wander: name === 'work' || name === 'undo' ? 0 : 0.015, rate }); },
@@ -231,4 +225,4 @@ export const sound = {
   tick() { hit(near(undefined, 1, 0), 'tick', 0.8, { wander: 0 }); }, go() { hit(near(undefined, 1, 0.1), 'go', 0.95, { wander: 0 }); }, over(won: boolean) { hit(near(undefined, 1, 0.15), won ? 'won' : 'lost', 0.95, { wander: 0 }); },
   ui() { hit(near(undefined, 1, 0), 'ui', 0.8, { wander: 0.03 }); }, nope() { hit(near(undefined, 1, 0), 'nope', 0.8); },
 };
-export const taped = () => ({ ready: tapes.every((t, i) => !!t || i === LATE), seconds: tapes.reduce((n, t) => n + (t?.duration ?? 0), 0), shift: shifts[0], names: REELS.reduce((n, r) => n + Object.keys(r).length, 0) });
+export const taped = () => ({ ready: tapes.every(Boolean), seconds: tapes.reduce((n, t) => n + (t?.duration ?? 0), 0), shift: shifts[0], names: REELS.reduce((n, r) => n + Object.keys(r).length, 0) });
