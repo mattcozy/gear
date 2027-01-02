@@ -39,6 +39,8 @@ export interface Command {
 }
 export const idle = (yaw = 0, pitch = 0): Command => ({ forward: 0, right: 0, yaw, pitch, jump: false, crouch: false, sprint: false, aim: false, fire: false, reload: false, swap: false, melee: false, equip: false, gear: false, assisted: false });
 
+/** times the usual: reload and swap seconds, moving speed, the wait before healing, healing, and how big a body is */
+export interface Boost { reload: number; swap: number; move: number; wait: number; heal: number; size: number }
 export interface Player {
   id: number; name: string; team: number; bot: boolean;
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
@@ -130,6 +132,8 @@ export interface Player {
   kills: number; deaths: number; headshots: number; shotsFired: number; shotsHit: number;
   /** Lockout: seconds spent on a server so far, and which one (-1 = none) */
   using: number; useAt: number;
+  /** Insanity: what perks, or the kind of enemy they are, do to the usual numbers. Null everywhere else */
+  boost: Boost | null;
   /** last time (match clock) this player showed on radar by firing */
   pinged: number;
 }
@@ -143,7 +147,7 @@ export function makePlayer(id: number, name: string, team: number, bot: boolean,
     crouching: false, sprinting: false, sprintOut: 0, stamina: 1, staminaWait: 0, winded: false, slide: 0, slideCooldown: 0, slideX: 0, slideZ: 0, slideRest: 0, slidePace: 0, slideAsked: false, hop: false, fireHeld: false, fireTap: 0, tapAssisted: false, early: { swap: 0, reload: 0, melee: 0, equip: 0, gear: 0 },
     mantle: null, climb: 0, climbYaw: 0, climbWait: 0, height: MOVE.height, eye: MOVE.eye, aim: 0, zoom: 0, jolt: 0, bipod: 0, fed: 99, rested: carry.map(() => 0), carry, mags: carry.map((w) => w.magazine), waits: carry.map(() => 0), slot: 0, swap: 0, kit, nextKit: null, gear: carried(kit), alt: 0, altLeft: 0, altReady: false, altHeld: false, ready: -1, tossed: 0, equipHeld: false, power: 1, rig: -1, active: 0, roll: 0, rollAll: 1, rollFar: 0, rollPush: 0, rollBend: 0, stay: 0, stayX: 0, stayZ: 0, cling: null, clingWait: 0, clingPull: 0, anchor: null, trail: [], reel: null, hooks: 0, mark: 0, guard: 0, home: 0, veil: 1, shown: 0, armFoe: -1, armYaw: 0, armPitch: 0, armWait: 0, felt: null, shove: 0, shoveX: 0, shoveZ: 0, shoveY: 0, thrust: 0, blind: 0, slowed: 0, drag: 0, rush: 0, calm: 0, radio: 0, decoy: null, reloadAll: 1, spare: carry.map((w) => w.reserve), knife: 0, knifeDone: true, blade: false, weapon: carry[0], ammo: carry[0].magazine, reload: 0, fireWait: 0, triggerHeld: false,
     shots: 0, sinceShot: 9, bloom: 0, pull: 0, owed: 0, kickUp: 0, kickRight: 0, punchUp: 0, punchRight: 0,
-    health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99, streak: 0, earned: [0, 0, 0], steer: 0, bonus: 0, top: 0, using: 0, useAt: -1,
+    health: HEALTH.max, sinceHurt: 99, alive: false, respawn: 0, protection: 0, kills: 0, deaths: 0, headshots: 0, shotsFired: 0, shotsHit: 0, pinged: -99, streak: 0, earned: [0, 0, 0], steer: 0, bonus: 0, top: 0, using: 0, useAt: -1, boost: null,
   };
 }
 
@@ -426,7 +430,7 @@ function stepLadder(p: Player, c: Command, space: Space, dt: number, on: (e: Mov
 /** put one gun away and take out another */
 export function slotTo(p: Player, slot: number) {
   if (slot === p.slot || !p.carry[slot]) return; p.mags[p.slot] = p.ammo; p.waits[p.slot] = p.fireWait; p.slot = slot; p.weapon = p.carry[p.slot]; p.ammo = p.mags[p.slot];
-  p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.shots = p.pull = p.owed = 0; p.bloom = 0; p.aim = 0; p.zoom = 0; p.fed = 99; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true;
+  p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1) * (p.boost?.swap ?? 1); p.reload = 0; p.shots = p.pull = p.owed = 0; p.bloom = 0; p.aim = 0; p.zoom = 0; p.fed = 99; p.fireWait = Math.max(0, p.waits[p.slot]); p.fireTap = 0; p.triggerHeld = true;
 }
 /** aiming, reloading and recoil. Firing itself is decided by the match. */
 function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void, busy: boolean) {
@@ -441,9 +445,9 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   if (p.swap > 0) p.swap -= dt; if (p.knife > 0) p.knife -= dt;
   if (E.melee > 0 && p.guard <= 0 && p.knife <= 0 && !busy && p.ready < 0 && !gearHands(p)) { E.melee = 0; p.knife = KNIFE.time; p.knifeDone = false; p.reload = 0; p.aim = 0; p.sprinting = false; on('knife'); }
   // the knife: one button takes it out and puts it away again, and swapping goes back to the gun you had
-  if (c.knife && p.guard <= 0 && !busy && p.ready < 0 && p.rig < 0 && p.knife <= 0 && p.weapon.id !== 'blade') { p.blade = !p.blade; p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.reload = 0; p.aim = 0; p.zoom = 0; E.swap = E.reload = 0; on('swap'); }
+  if (c.knife && p.guard <= 0 && !busy && p.ready < 0 && p.rig < 0 && p.knife <= 0 && p.weapon.id !== 'blade') { p.blade = !p.blade; p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1) * (p.boost?.swap ?? 1); p.reload = 0; p.aim = 0; p.zoom = 0; E.swap = E.reload = 0; on('swap'); }
   if (E.swap > 0 && p.guard <= 0 && (p.carry.length > 1 || p.blade) && !busy && p.ready < 0 && p.rig < 0) {
-    if (p.blade) { p.blade = false; p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1); p.triggerHeld = true; } else slotTo(p, (p.slot + 1) % p.carry.length); E.swap = E.reload = 0; on('swap');
+    if (p.blade) { p.blade = false; p.swap = SWAP_TIME * (has(p, 'bearings') ? AUG.swap : 1) * (p.boost?.swap ?? 1); p.triggerHeld = true; } else slotTo(p, (p.slot + 1) % p.carry.length); E.swap = E.reload = 0; on('swap');
   }
   const w = p.weapon, aiming = c.aim && !busy && p.reload <= 0 && p.swap <= 0 && p.knife <= 0 && !p.sprinting && handsFree(p);
   p.aim = clamp(p.aim + (aiming ? dt : -dt * 1.25) / w.aimTime, 0, 1);
@@ -456,8 +460,8 @@ function stepHands(p: Player, c: Command, dt: number, on: (e: MoveEvent) => void
   const push = ease(34, dt); p.punchUp += (p.kickUp - p.punchUp) * push; p.punchRight += (p.kickRight - p.punchRight) * push;
   // fed by hand: a pull of the trigger stops it, with what is already in
   if (p.reload > 0 && w.shells && p.ammo > 0 && c.fire && !p.triggerHeld) { p.reload = 0; E.reload = 0; }
-  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const over = p.reload; p.reload = 0; const n = Math.min(w.shells ? 1 : w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; if (w.shells && p.ammo < w.magazine && p.spare[p.slot] > 0) { p.reloadAll = w.reload * (has(p, 'bearings') ? AUG.reload : 1); p.reload = Math.max(dt, p.reloadAll + over); on('reload'); } else on('reloaded'); } }
-  else if (!busy && p.swap <= 0 && p.knife <= 0 && p.ready < 0 && !gearHands(p) && p.spare[p.slot] > 0 && p.ammo < w.magazine && (E.reload > 0 || (p.ammo === 0 && p.sinceShot > Math.max(0.25, Math.min(0.5, w.interval))))) { p.reload = p.reloadAll = (p.ammo ? w.reload : w.reloadEmpty ?? w.reload) * (has(p, 'bearings') ? AUG.reload : 1); E.reload = 0; on('reload'); } else if (p.swap <= 0 && p.ammo >= w.magazine) E.reload = 0;
+  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const over = p.reload; p.reload = 0; const n = Math.min(w.shells ? 1 : w.magazine - p.ammo, p.spare[p.slot]); p.ammo += n; p.spare[p.slot] -= n; if (w.shells && p.ammo < w.magazine && p.spare[p.slot] > 0) { p.reloadAll = w.reload * (has(p, 'bearings') ? AUG.reload : 1) * (p.boost?.reload ?? 1); p.reload = Math.max(dt, p.reloadAll + over); on('reload'); } else on('reloaded'); } }
+  else if (!busy && p.swap <= 0 && p.knife <= 0 && p.ready < 0 && !gearHands(p) && p.spare[p.slot] > 0 && p.ammo < w.magazine && (E.reload > 0 || (p.ammo === 0 && p.sinceShot > Math.max(0.25, Math.min(0.5, w.interval))))) { p.reload = p.reloadAll = (p.ammo ? w.reload : w.reloadEmpty ?? w.reload) * (has(p, 'bearings') ? AUG.reload : 1) * (p.boost?.reload ?? 1); E.reload = 0; on('reload'); } else if (p.swap <= 0 && p.ammo >= w.magazine) E.reload = 0;
   if (c.fire && p.ammo === 0 && !p.triggerHeld) on('dry');
 }
 
