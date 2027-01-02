@@ -46,6 +46,11 @@ export class Bot {
   private foe: Player | null = null; private seen = 0; private react = 0; private lastSeen: Vec3 | null = null;
   private errYaw = 0; private errPitch = 0; private burst = 0; private rest = 0; private strafe = 1; private strafeT = 0; private wasAlive = false; private wait = 0; private lob: { yaw: number; pitch: number; t: number; hold: number } | null = null; private lobWait = 6; private gearWait = 9; private dodge = 0; private chainWait = 5; private slides = 0; private rising = true; private chaining = false;
   private marks: Map<number, number>;
+  /** how many may shoot at one person at once. Insanity lets more and more */
+  crowd = CROWD;
+  /** nobody in sight and nowhere to go */ get idle() { return !this.foe && !this.path.length; } get target() { return this.foe; }
+  /** somewhere to go and look, unless there is somebody to fight */
+  send(to: Vec3) { if (!this.foe) { this.lastSeen = { x: to.x, y: to.y, z: to.z }; this.path = []; } }
   /** Body Doubles: how long each has been looked at from close by. One it has seen through, it ignores */
   private doubt = new Map<number, number>(); private built = 0; private stepped = 0;
   private slow = 0; private holding = 0; private jogs = false; private low = 0; private stepT = -1;
@@ -163,7 +168,7 @@ export class Bot {
     else if (!p.slideAsked) this.chaining = false;
   }
 
-  private crowded(f: Player, flat: number) { const p = this.me; if (flat < FACE || p.sinceHurt < 1.5) return false; let n = 0; for (const [id, on] of this.marks) if (on === f.id && id !== p.id && this.match.get(id)?.team === p.team) n++; return n >= CROWD; }
+  private crowded(f: Player, flat: number) { const p = this.me; if (flat < FACE || p.sinceHurt < 1.5) return false; let n = 0; for (const [id, on] of this.marks) if (on === f.id && id !== p.id && this.match.get(id)?.team === p.team) n++; return n >= this.crowd; }
 
   /** they just ducked out of sight: put something where they went */
   private tryLob(at: Vec3) {

@@ -122,6 +122,11 @@ const LOCKS: Record<string, [reach: number, wet: number, gain: number]> = { key:
 export const sound = {
   /** without a place it is in your own ears. work and undo last a second: play them end to end */
   /** `k` runs from 0 at the bottom to 1 at the top: an octave of climb */
+  /** Insanity, out of sounds the game already has. `k`: how far up the combo is */
+  insane(name: 'tick' | 'chip' | 'step' | 'perk' | 'gear' | 'lost' | 'time' | 'power' | 'clock' | 'still' | 'surge' | 'over', k = 0) {
+    const o = near(undefined, 1, name === 'over' ? 0.3 : 0.06); if (name === 'tick' || name === 'chip') { const f = (name === 'chip' ? 900 : 620) * 2 ** (k * 1.4); thump(o, f, f * 0.96, 0.06, name === 'chip' ? 0.07 : 0.1); } else if (name === 'clock') thump(o, 1250, 1130, 0.05, 0.16);
+    else if (name === 'step' || name === 'time') hit(o, 'ld_up', name === 'time' ? 0.7 : 0.5, { wander: 0, rate: 2 ** (k * 0.9 - 0.25) }); else if (name === 'lost') hit(o, 'ld_down', 0.72, { wander: 0 }); else if (name === 'over') { hit(o, 'alarm', 0.7, { wander: 0 }); hit(o, 'ld_knife', 0.8, { wander: 0, when: 0.2 }); } else if (name === 'still') hit(o, 'alarm', 0.35, { wander: 0, cut: 0.5 }); else if (name === 'power') hit(o, 'sweep', 0.5, { wander: 0 }); else hit(o, 'earned', name === 'perk' ? 0.6 : 0.75, { wander: 0, rate: name === 'perk' ? 1.12 : 1 });
+  },
   ladder(name: 'up' | 'down' | 'knife', k = 0) { hit(near(undefined, 1, name === 'knife' ? 0.25 : 0.05), 'ld_' + name, name === 'knife' ? 0.8 : 0.72, { wander: 0, rate: 2 ** (k - 0.25) }); },
   lock(name: string, at?: Vec3, gain = 1, rate = 1) { const [reach, wet, loud] = LOCKS[name]; hit(near(at, reach, wet), 'lk_' + name, loud * gain, { wander: name === 'work' || name === 'undo' ? 0 : 0.015, rate }); },
   device(name: string, at?: Vec3, gain = 1) { const d = DEVICES[name]; if (d) hit(near(at, d[0], d[1]), name, d[2] * gain, { wander: d[3] ?? 0.02 }); },

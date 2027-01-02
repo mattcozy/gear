@@ -91,7 +91,7 @@ export class Strikes {
   press(p: Player, i: number, yaw = p.yaw, pitch = p.pitch) {
     if (this.m.phase !== 'live' || !p.alive) return; if (p.steer) { const s = this.list.find((q) => q.id === p.steer); if (s && s.age > 0.4) { if (s.kind === 'hellfall') this.split(s, p); else if (s.kind === 'hotwire') this.wreck(s); else this.drop(s); } return; }
     const id = this.held(p, i); if (!id) return; let at: Spot | null = null; if (streakOf(id).place) { at = p.bot ? this.botSpot(p, id) : this.spot(p, id, yaw, pitch); if (!at?.ok) return; }
-    if (i === 3) p.bonus = 0; else if (i === 4) p.top = 0; else p.earned[i]--; p.protection = 0; this.say(p.id, id, 'call'); this.call(p, id, at ?? { x: p.x, y: p.y, z: p.z });
+    if (i === 3) p.bonus = 0; else if (i === 4) p.top = 0; else p.earned[i]--; p.protection = 0; this.say(p.id, id, 'call'); if (i === 3) this.m.insanity?.deployed(id); this.call(p, id, at ?? { x: p.x, y: p.y, z: p.z });
   }
   /** a clear patch of floor beside you */
   private beside(p: Player, a: number, far: number): Vec3 { const S = this.m.space; for (let k = 0; k < 8; k++) { const d = forwardOf(p.yaw + a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.8, 0), x = p.x + d.x * far, z = p.z + d.z * far; if (S.blocked(x, p.y, z, 0.8, 0.4, 0.34) || !S.clear({ x: p.x, y: p.y + 0.5, z: p.z }, { x, y: p.y + 0.5, z })) continue; return { x, y: S.floor(x, p.y, z), z }; } return { x: p.x, y: p.y, z: p.z }; }

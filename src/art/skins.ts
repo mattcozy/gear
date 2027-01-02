@@ -16,10 +16,12 @@ export const LOOKS: Record<OperatorId, Line[]> = {
   cinder: [['#2b2a28', '#161514', '#3a3836', '', 3, 0], ['#1a1a1a', '#d0661f', '#222222', '', 2, 0.3], ['#2a0e0a', '#6a1a10', '#3a1410', '#ff4a14', 4, 0.3], ['#100806', '#2a120a', '#0c0604', '#ff5a14', 5, 0.6], ['#0a0605', '#3a1206', '#060302', '#ff8a1a', 7, 0.8], ['#0c0806', '#1e100a', '#1a120e', '#ffd166', 4, 0.4, 4, '#ff3d00'], ['#0a0606', '#1c0c0a', '#140c0a', '#ff7a1a', 2, 0.6, 9, '#ff2d55'], ['#070505', '#180a0a', '#120a0a', '#ffb000', 3, 0.8, 1, '#ff3b1f']],
   wren: [['#5a5a3e', '#3c3c28', '#6a6a4c', '', 3, 0], ['#8fa4b0', '#5a6e7a', '#a4b8c4', '', 4, 0.2], ['#3a3e42', '#7a6a3a', '#5a5e62', '#f5ad3e', 4, 0.5], ['#0e1216', '#22303c', '#0a0e12', '#3ee8ff', 6, 0.5], ['#0b0d10', '#3a4a5a', '#e8eef2', '#9fdcff', 7, 1], ['#0a1014', '#14222c', '#1c2a34', '#a6f0ff', 0, 0.8, 2, '#5aa8ff'], ['#0b0d0c', '#141a16', '#1a201c', '#ffe066', 1, 0.6, 8, '#9dff7a'], ['#101216', '#1c2030', '#c8ccd8', '#ffd6f5', 4, 1, 7, '#8fd8ff']],
 };
+/** Insanity's enemies, whoever they were: near-black kit and a cold red light. Nobody can own or wear it */
+export const TAKEN = 99; const OFF: Line = ['#1a1c1e', '#101214', '#26292c', '#ff2412', 3, 0.25];
 /** twenty numbers for the shader, colours in linear light: cloth, second cloth and pattern, plates and gloss, lights, then the effect's second light and which effect. Null for the suit as it was made */
 const kept = new Map<string, Float32Array>();
 export function skinData(op: OperatorId, n: number): Float32Array | null {
-  const line = n >= 1 ? LOOKS[op]?.[n - 1] : undefined; if (!line) return null; const key = op + n; let d = kept.get(key); if (d) return d;
+  const line = n === TAKEN ? OFF : n >= 1 ? LOOKS[op]?.[n - 1] : undefined; if (!line) return null; const key = op + n; let d = kept.get(key); if (d) return d;
   const c = new T.Color(), [a, b, p, g, pat, gloss, fx = 0, g2 = ''] = line, put = (h: string, i: number, w: number) => { c.set(h || '#000000'); d![i] = c.r; d![i + 1] = c.g; d![i + 2] = c.b; d![i + 3] = w; };
   d = new Float32Array(20); put(a, 0, pat); put(b, 4, 1); put(p, 8, gloss); put(g, 12, g ? 1 : 0); put(g2, 16, fx); kept.set(key, d); return d;
 }
