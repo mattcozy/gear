@@ -130,7 +130,7 @@ export const LOCK = {
 
 /** Insanity: one player against everything. Seconds, metres, and minutes where it says so */
 export const INSANITY = {
-  clock: 120, warmup: 3, /** what kills and medals pay towards levels, next to a normal match, and the most one run can pay */ pay: 0.11, most: 4500,
+  clock: 120, warmup: 3, /** what kills and medals pay towards levels, next to a normal match, and the most one run can pay */ pay: 0.11, most: 4500, /** minutes that pay */ longest: 15,
   /** seconds to keep a combo: at none, at `tight` kills and past it; and what it starts with in overtime */
   hold: [8, 5], tight: 120, over: 6, mercy: 3.5,
   /** kills in a row, and what every point is worth from there */

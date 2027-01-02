@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { rumble } from './rumble';
 import { R, canvas, everyRenderer, renew, resize, view } from '../art/renderer';
-import { Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
+import { MAXL, Q, cine, envMap, poly, metal, uvBox, setQuality, relevel, settle, warm, forgetEnv } from '../art/materials.js';
 import { buildWorld, dropWorld, type World } from '../art/worlds';
 import { itemModel, shards } from '../art/items';
 import { Smoke } from '../art/smoke';
@@ -20,6 +20,9 @@ import { DROP_LIFE, Match, type GameEvent, type Rules } from '../sim/match';
 import { BLADE, CAMOS, PISTOL, PRIMARIES, withCamo, type Camo, type Weapon } from '../sim/weapons';
 import { Nav, navOf } from '../sim/nav';
 import { Bot, EASY, NORMAL, outfit } from '../sim/bot';
+import { Hunter } from '../sim/bot_insanity';
+import { InsanityView, TAKEN, bodyOf } from './insanityview';
+import { BREEDS, BREED_LIST, HANDED, SHELF } from '../sim/insanity';
 import { MOVE, TICK } from '../sim/tuning';
 import { aimFovOf, aimOf, forwardOf, has, idle, type Command, type Player } from '../sim/player';
 import { wrap } from '../sim/solid';
@@ -52,7 +55,7 @@ import { cue, hush, opening } from './music';
 import { fall, falls, lent, note, tell, trail } from './lent';
 import { lean, small } from './small';
 
-const FOE = 0xff5a2e, MATE = 0x6fb9d6;
+const TAKEN_RED = 0xff2412, FOE = 0xff5a2e, MATE = 0x6fb9d6;
 
 /* ---------- once, when the page opens ---------- */
 // signs are painted onto canvases, so the typeface has to be here first
@@ -72,11 +75,11 @@ const lockup = new LockView(stage, fx, hud); hud.onRadar = (g, m, p, x, z, a) =>
 /** first round, and names over the door */
 /** steel walkways underfoot. Everywhere else upstairs is wood, tile or carpet */
 const decks = (y: number) => (y > 1 && gm.id === 'dockyard') || (y > 0.7 && gm.id === 'lastcall');
-const climb = new LadderView(hud), ups = new UpgradeView(hud);
-const opened = (r: Rules) => { lockup.begin(match); climb.begin(match); ups.begin(match); if (match.ladder) hands.ready(RUNGS.slice(0, TOP).flatMap((k) => k.guns)); /* every loadout Upgrade will hand out is known before it starts: build them all now */ if (match.upgrade) { hands.ready(match.upgrade.rolls.map((u) => u.gun)); for (const g of new Set(match.upgrade.rolls.map((u) => u.gear))) hands.gear.ready(g, me); } if (match.lock) { if (!Q.lite) hands.ready(match.players.filter((p) => p !== me && p.team === me.team).flatMap((p) => p.kit.guns)); } hud.title(gm.name, r.mode === 'practice' ? 'Practice' : r.mode === 'insanity' ? 'Insanity. Keep the combo alive.' : match.ladder ? `${MODE_NAMES.ladder}. A new gun for every kill` : match.upgrade ? `${MODE_NAMES.upgrade}. A new loadout every 30 seconds. First to ${r.limit}.` : `${MODE_NAMES[r.mode]}. First to ${r.limit}${r.mode === 'lockout' ? ' rounds' : ''}.`); };
+const climb = new LadderView(hud), ups = new UpgradeView(hud), insane = new InsanityView(stage, fx, hud); hud.onRadar = (g, m, p, x, z, a) => { lockup.radar(g, m, p, x, z, a); insane.radar(g, m); };
+const opened = (r: Rules) => { lockup.begin(match); climb.begin(match); ups.begin(match); insane.begin(match); if (match.insanity) { sound.insaneReady(); hands.ready([PISTOL, ...SHELF]); for (const g of HANDED) hands.gear.ready(g, me); } if (match.ladder) hands.ready(RUNGS.slice(0, TOP).flatMap((k) => k.guns)); /* every loadout Upgrade will hand out is known before it starts: build them all now */ if (match.upgrade) { hands.ready(match.upgrade.rolls.map((u) => u.gun)); for (const g of new Set(match.upgrade.rolls.map((u) => u.gear))) hands.gear.ready(g, me); } if (match.lock) { if (!Q.lite) hands.ready(match.players.filter((p) => p !== me && p.team === me.team).flatMap((p) => p.kit.guns)); } hud.title(gm.name, r.mode === 'practice' ? 'Practice' : r.mode === 'insanity' ? 'Insanity. Keep the combo alive.' : match.ladder ? `${MODE_NAMES.ladder}. A new gun for every kill` : match.upgrade ? `${MODE_NAMES.upgrade}. A new loadout every 30 seconds. First to ${r.limit}.` : `${MODE_NAMES[r.mode]}. First to ${r.limit}${r.mode === 'lockout' ? ' rounds' : ''}.`); };
 /** set while the match is online: `match` is then this device's copy of the host's */
 let net: NetClient | null = null;
-let match = new Match(gm), me: Player = match.add('You', 0, false), bots: Bot[] = [];
+let match = new Match(gm), me: Player = match.add('You', 0, false), bots: (Bot | Hunter)[] = [];
 
 /* ---------- people on screen ---------- */
 interface Ghost { op: OperatorId; /** from GEAR Cases: which of the operator's skins, and their name colour */ skin: number; tint: string; fig: Figure; gun: T.Group; /** Dual wield: the one in their left hand, and which fired last */ gun2: T.Group | null; side: number; gunId: string; px: number; py: number; pz: number; pyaw: number; ppitch: number; step: number; beam?: LaserLine; bipod?: number }
@@ -87,6 +90,8 @@ const dropGun = (g: T.Group) => { stage.remove(g); }, twinOf = (w: { id: string;
 const beams: LaserLine[] = Array.from({ length: 8 }, () => { const b = new LaserLine(true); b.hide(); return b; });
 const ghostOf = (p: Player, op: OperatorId, skin = 0, tint = ''): Ghost => ({ op, skin, tint, fig: new Figure(), gun: makeGun(p.weapon), gun2: twinOf(p.weapon), side: 1, gunId: gunKey(p.weapon), px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0, step: 0 });
 
+/** how many enemies this device can carry in Insanity. The lightest setting never holds more soldiers than a normal match */
+export const crowdFor = () => (Q.lite ? 7 : MAXL < 2 ? 10 : Q.level > 1 ? 16 : 14);
 /** who is playing, on which side, and by which rules */
 export interface Setup { map: string; rules: Rules; you: { name: string; team: number; kit: Kit }; others: { name: string; team: number }[]; skill: 'easy' | 'normal'; targets: boolean }
 export let onOver: (m: Match, me: Player) => void = () => {}; export const whenOver = (f: typeof onOver) => { onOver = f; };
@@ -111,6 +116,7 @@ export function begin(s: Setup) {
   relevel(); loadMap(s.map); end(); net = null; const nav = navFor(gm); match = new Match(gm, Math.random, s.rules); me = match.add(s.you.name, s.you.team, false, s.you.kit); bots = [];
   // everyone in a match gets someone different until the six run out
   const cast: OperatorId[] = []; while (cast.length < s.others.length) cast.push(...(here().length ? here() : OPERATORS).map((o) => o.id).sort(() => Math.random() - 0.5)); for (const o of OPERATORS) crowd.ready(o.id);
+  if (match.insanity) for (let i = 0; i < match.insanity.cap; i++) { const p = match.add('Enemy', 1, true); bots.push(new Hunter(p, match, nav)); ghosts.set(p.id, ghostOf(p, 'static', TAKEN)); }
   for (const o of s.others) { const p = match.add(o.name, o.team, true, outfit(botKit(), s.skill, match.random)); bots.push(new Bot(p, match, nav, s.skill === 'easy' ? EASY : NORMAL)); /* computer players dress up too, now and then */ ghosts.set(p.id, ghostOf(p, cast.pop()!, Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 5) : 0)); }
   match.setTargets(s.targets); match.events = []; hud.reset(me.team, s.rules); gunKills = {}; yaw = me.yaw; pitch = 0; hurt = shake = 0; pace.reset(); tapFire = tapJump = false; killer = null; shownOver = false; remember(); eyes.reset(me); playing = true; hands.ready(s.you.kit.guns); hands.melee(meleeOn()); hands.forget(); hands.gear.ready(s.you.kit.gear, me); hands.draw(); opened(s.rules); rehearse(); resume(); closing = false; if (match.phase === 'warmup' || match.lock) opening(match.clock);
 }
@@ -128,7 +134,7 @@ export function people(seats: Seat[]) {
 room.onSeats = people;
 /** the host has called time */
 export function finish() { if (net && playing) handle({ type: 'phase', phase: 'over' }); }
-export function end() { lockup.end(); climb.end(); ups.end(); for (const b of beams) b.hide(); if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGuns(g); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); forgetGuns(); }
+export function end() { lockup.end(); climb.end(); ups.end(); insane.end(); for (const b of beams) b.hide(); if (playing && match.phase !== 'over') hush(); playing = false; paused = true; input.active = false; input.release(true); input.unlock(); input.pad.classList.remove('live'); hud.show(false); for (const g of ghosts.values()) dropGuns(g); ghosts.clear(); corpses.length = 0; for (const g of lying.values()) dropGun(g); lying.clear(); for (const o of litter.values()) stage.remove(o); litter.clear(); clearGear(); fx.rounds([], 0); forgetGuns(); }
 /** a loadout picked mid-match arrives with your next life */
 export function kitNext(k: Kit) { if (!net) me.nextKit = k; hands.ready(k.guns); hands.gear.ready(k.gear, { ...me, kit: k }); rehearse(); hands.hold(me.weapon.id, me.weapon.camo, me.weapon.parts ?? []); }
 /** the host's choices saved on this device */
@@ -151,14 +157,14 @@ const placePlates = () => plates.forEach((p, i) => { const t = gm.targets[i]; if
 let closing = false, streakPress = 0, splitHeld = false, fireLock = false, playing = false, shownOver = false, swapPress = false, meleePress = false, gearPress = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; let tipR = 0, slideR = 0;
 /** your eyes, and the clock the rules run on, between one tick and the next */
-const pace = new Pace(), eyes = new Eyes(); /** pressed since the last tick, even if it was let go again before one came */ let tapFire = false, tapJump = false;
+let padHeld = 0; const pace = new Pace(), eyes = new Eyes(); /** pressed since the last tick, even if it was let go again before one came */ let tapFire = false, tapJump = false;
 let yaw = me.yaw, pitch = 0, hurt = 0, hurtX = 0, hurtY = 0, shake = 0, stepped = 0, killer: Player | null = null, deathT = 0, auto = false, knifePress = false, crouchPress = false, reloadPress = false, wasAim = false, clock = 0, paused = true;
 const remember = () => { for (const s of match.strikes.list) { const g = flown.get(s.id); if (g) Object.assign(g, { x: s.x, y: s.y, z: s.z }); } eyes.remember(me); for (const p of match.players) { const g = ghosts.get(p.id); if (g) Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: p.pitch }); } };
 
 /** the six newer GEAR, on everybody */
 const kitfx = new GearFx(stage, fx, crowd), seenBy = () => ({ match, me, body: (id: number) => ghosts.get(id), op: (id: number) => ghosts.get(id)?.op ?? (operatorOf(profile.operator).id as OperatorId), colour: (p: Player) => (p.team === me.team ? MATE : FOE), cam, hands, clock, calm, shake: (n: number) => { shake = Math.min(2.2, shake + n); } }); hands.calm = calm;
 function handle(e: GameEvent) {
-  kitfx.event(e, seenBy()); if (e.type === 'lock') return lockup.event(e, match, me); if (e.type === 'ladder') return climb.event(e, match, me); if (e.type === 'upgrade') return ups.event(e, match); if (e.type === 'medal') { if (e.who === me.id) hud.paid([e.medal], e.points); return; }
+  kitfx.event(e, seenBy()); if (e.type === 'lock') return lockup.event(e, match, me); if (e.type === 'ladder') return climb.event(e, match, me); if (e.type === 'upgrade') return ups.event(e, match); if (e.type === 'insanity') return insane.event(e, match); if (e.type === 'medal') { if (e.who === me.id && !match.insanity) hud.paid([e.medal], e.points); return; }
   if (e.type === 'smoke') sound.device('smoke_pop', e.at);
   if (e.type === 'arm') { const p = match.get(e.who); if (p && p.team !== me.team) heardAt(p); }
   else if (e.type === 'double' && e.what === 'shot') { const p = match.get(e.who); if (p && p.team !== me.team) hud.ping({ ...p, id: 1000 + p.id, x: e.from.x, z: e.from.z }, match.time); }
@@ -211,11 +217,11 @@ function handle(e: GameEvent) {
   else if (e.type === 'hurt' && e.who === me.id) { sound.hurt(); hurt = Math.min(1, hurt + 0.3 + e.amount / 90); const a = Math.atan2(-(e.from.x - me.x), -(e.from.z - me.z)) - yaw; hurtX = -Math.sin(a); hurtY = Math.cos(a) * 0.75; shake = Math.min(1, shake + 0.35); }
   else if (e.type === 'hurt') { const q = match.get(e.who), f = ghosts.get(e.who)?.fig; if (e.by === me.id) struckFig = f; if (q && f) f.flinch(dirTo({ ...e.from, y: 0 }, { x: q.x, y: 0, z: q.z })); }
   else if (e.type === 'kill') {
-    const who = match.get(e.who), by = match.get(e.by); if (!who || !by) return; if (who !== me && by !== who && Math.hypot(e.dir.x, e.dir.y, e.dir.z) < 1.5) fx.flesh(e.at, e.dir, e.head, true); hud.kill(by, who, e.weapon, e.head, me); if (by === me && who !== me) { hud.paid(e.medals, undefined, e.head); const w = (/* the kill has already put the next one in your hands */ match.ladder ? RUNGS.slice(0, TOP).flatMap((k) => k.guns) : me.kit.guns).find((w) => w.name === e.weapon); if (w) gunKills[w.id] = (gunKills[w.id] ?? 0) + 1; }
+    const who = match.get(e.who), by = match.get(e.by); if (!who || !by) return; if (who !== me && by !== who && Math.hypot(e.dir.x, e.dir.y, e.dir.z) < 1.5) fx.flesh(e.at, e.dir, e.head, true); if (!match.insanity) hud.kill(by, who, e.weapon, e.head, me); if (by === me && who !== me && !match.insanity) { hud.paid(e.medals, undefined, e.head); const w = (/* the kill has already put the next one in your hands */ match.ladder ? RUNGS.slice(0, TOP).flatMap((k) => k.guns) : me.kit.guns).find((w) => w.name === e.weapon); if (w) gunKills[w.id] = (gunKills[w.id] ?? 0) + 1; }
     if (who === me) { killer = by; deathT = 0; sound.died(); input.stopAiming(); hud.say('', 0); hud.died(by, me, e.weapon); }
-    else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head), skin: g.skin }); g.gun.visible = false; if (g.gun2) g.gun2.visible = false; while (corpses.length > 6) corpses.shift(); } }
+    else { const g = ghosts.get(who.id); if (g) { corpses.push({ body: new Corpse(g.fig.joints, match.insanity ? TAKEN_RED : who.team === me.team ? MATE : FOE, g.op, { x: who.vx, y: who.vy, z: who.vz }, e.dir, e.head), skin: g.skin }); g.gun.visible = false; if (g.gun2) g.gun2.visible = false; while (corpses.length > 6) corpses.shift(); } }
   } else if (e.type === 'spawn') {
-    const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; killer = null; input.stopAiming(); assist.reset(); thumbs.reset(); hands.draw(); eyes.reset(me); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; if (g.gun2) g.gun2.visible = true; g.fig = new Figure(); Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
+    const p = match.get(e.who); if (!p) return; if (p === me) { yaw = me.yaw; pitch = 0; hurt = 0; killer = null; input.stopAiming(); assist.reset(); thumbs.reset(); hands.draw(); eyes.reset(me); } else { const g = ghosts.get(p.id); if (g) { g.gun.visible = true; if (g.gun2) g.gun2.visible = true; g.fig = new Figure(); if (match.insanity) { g.op = bodyOf(match.insanity.breed(p)); g.skin = TAKEN; } Object.assign(g, { px: p.x, py: p.y, pz: p.z, pyaw: p.yaw, ppitch: 0 }); } }
   } else if (e.type === 'streak') {
     const by = match.get(e.who), S = STREAKS.find((s) => s.id === e.kind); if (!by || !S) return; const mine = by === me, ours = by.team === me.team;
     if (e.what === 'ready') { if (mine) { sound.ready(); if (input.device === 'touch') navigator.vibrate?.([40, 60, 90]); const i = me.kit.streaks.indexOf(S.id); hud.offer(S.free ? 4 : i >= 0 && me.earned[i] > 0 ? i : 3); } }
@@ -227,7 +233,7 @@ function handle(e: GameEvent) {
     fx.tracer(e.from, e.to); if (!mine) fx.smoke(e.from, S === 'stray' ? 0.15 : 0.3, S === 'stray' ? 0.4 : 0.9, 0.05, '#ffd9a0', 1, 0);
     if (S === 'overwatch' || S === 'gunner') sound.cannon(e.from); else if (S === 'stray') sound.stray_shot(e.from); else if (S === 'turncoat') sound.turret(e.from); else if (S === 'hotwire') sound.robot_cannon(mine ? undefined : e.from); else if (S === 'nest') { sound.rail(mine ? undefined : e.from); fx.smoke(e.to, 0.2, 1, 0.5, '#cfc9bc', 0.5, 0.4); } if (mine) shake = Math.min(1.6, shake + (S === 'nest' ? 1 : 0.35));
     if (e.to.y < match.space.ground(e.to.x, e.to.z) + 0.15) fx.impact(e.to, { x: 0, y: 1, z: 0 }, 'ground'); if (me.alive && !mine && passes(e.from, e.to, cam.position) < 1.6) { sound.whiz(); shake = Math.min(1, shake + 0.25); }
-  } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); void cue(w === me.team ? 'won' : 'lost'); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
+  } else if (e.type === 'phase') { if (e.phase === 'live') { sound.go(); hud.count(0); } else if (!shownOver && match.insanity) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); sound.over(false); sound.drive(false); void cue('lost'); onOver(match, me); } else if (!shownOver) { shownOver = true; input.active = false; input.release(true); input.pad.classList.remove('live'); const w = match.winner; sound.over(w === me.team); void cue(w === me.team ? 'won' : 'lost'); hud.result(w < 0 ? 'Draw' : w === me.team ? 'Victory' : 'Defeat', match, me); onOver(match, me); } }
 }
 /** how much of a broken edge fits round a hole before it would hang over a corner: 1 is all of it */
 const roomFor = (at: { x: number; y: number; z: number }, n: { x: number; y: number; z: number }) => { const flat = Math.abs(n.y) > 0.5, ax = flat ? 1 : n.z, az = flat ? 0 : -n.x, on = (a: number, b: number) => !!match.space.inside({ x: at.x - n.x * 0.02 + ax * a, y: at.y - n.y * 0.02 + (flat ? 0 : b), z: at.z - n.z * 0.02 + az * a + (flat ? b : 0) }); for (const k of [1, 0.55]) { const r = 0.16 * k; if (on(r, 0) && on(-r, 0) && on(0, r) && on(0, -r)) return k; } return 0.35; };
@@ -265,7 +271,8 @@ export function advance(dt: number) {
   if (spot4 && (input.take('melee') || (wish.aim && !wasAim && input.device !== 'touch'))) { spot4 = null; dropAim = true; } if (!wish.aim) dropAim = false; if (spot4 || dropAim) wish.aim = false;
   // hands on a server: the button that also reloads or knifes means only one thing here
   const next = input.take('next'), eyes = input.take('eyes'); if (match.lock && !me.alive && !paused) { if (next) lockup.next(match, me); if (eyes) lockup.eyesOn(); }
-  const atServer = wish.use && !!match.lock && me.alive && match.lock.offer(me) >= 0; if (atServer) { if (input.device === 'pad') input.take('reload'); else input.take('melee'); }
+  /* and a gun on the ground: a controller has to hold it, because the same button reloads */ if (match.insanity) { padHeld = wish.use && input.device === 'pad' ? padHeld + dt : 0; if (input.device === 'pad' && padHeld < 0.25) wish.use = false; }
+  const atServer = wish.use && ((!!match.lock && me.alive && match.lock.offer(me) >= 0) || (!!match.insanity && match.insanity.offer(me) >= 0)); if (atServer) { if (input.device === 'pad') input.take('reload'); else input.take('melee'); }
   if (input.take('crouch')) crouchPress = true; if (input.take('reload')) reloadPress = true; if (input.take('swap')) swapPress = true; if (input.take('melee')) meleePress = true; if (input.take('knife')) knifePress = true; if (input.take('inspect') && me.alive) hands.inspect(); if (input.take('gear')) { /* Purist: the button throws the piece of equipment that stands in for GEAR, while there is one left */ const spent = me.alt ? me.altLeft <= 0 : me.power <= 0 && me.active <= 0 && me.rig < 0 && !me.reel; if (me.alive && match.phase === 'live' && spent) { hud.empty(!!me.alt); sound.nope(); } else gearPress = true; }
   for (const [k, i] of [['s1', 0], ['s2', 1], ['s3', 2], ['s4', 3], ['s5', 4], ['cheap', me.earned.findIndex((n) => n > 0) < 0 ? (me.bonus ? 3 : me.top ? 4 : -1) : me.earned.findIndex((n) => n > 0)], ['best', me.top ? 4 : me.bonus && !me.earned.some((n) => n > 0) ? 3 : me.earned.reduce((a, n, i) => (n > 0 ? i : a), -1)]] as const) if (input.take(k)) callIn(i);
   // the one-button set steps aside while you are placing, calling in or flying something: there, fire is just fire
@@ -286,7 +293,7 @@ export function advance(dt: number) {
   if (wish.aim && !wasAim) sound.aim(); wasAim = wish.aim; if (!me.alive) deathT += dt;
   // the last half minute, or the last five kills
   if (!closing && playing && match.phase === 'live' && match.rules.mode !== 'practice' && !match.lock && (match.clock < 30 || (match.rules.limit >= 15 && match.rules.limit - Math.max(...match.scores) <= 5))) { closing = true; void cue('last', match.clock < 30 ? Math.max(0, 30 - match.clock) : 0); }
-  if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); climb.update(match, me, dt); ups.update(match, me, dt); draw(dt, wish.lookX, wish.lookY);
+  if (match.phase === 'warmup') hud.count(Math.ceil(match.clock)); climb.update(match, me, dt); ups.update(match, me, dt); insane.update(match, me, cam, input.device, paused ? 0 : dt); draw(dt, wish.lookX, wish.lookY);
 }
 
 const splash = (p: Player) => { world.ripple?.(p.x, p.z, p.sprinting ? 1.2 : 0.7); fx.spray({ x: p.x, y: -0.12, z: p.z }, p.sprinting ? 9 : 5, '#b9d4d8', 1.8, 0.4, { x: 0, y: 1, z: 0 }); };
@@ -304,7 +311,7 @@ function rehearse() {
   note('ready ' + gm.id); fx.ready(stage);
   match.strikes.ready(); senses.parade(true); lockup.parade(true);
   hud.rehearse(match.players.filter((p) => p.team !== me.team), match.players);
-  const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : []), ...(match.upgrade?.rolls.map((u) => ({ guns: [u.gun] })) ?? [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [anchorModel(), jacketModel(), (mark ??= coverMark()), /* and the places it can go are found now, not at the first scan */ ...(match.covers() && []), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), worldGun(BLADE.id, BLADE.camo), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
+  const guns = [...match.players.map((p) => p.kit), ...(match.ladder ? RUNGS : []), ...(match.insanity ? [{ guns: [...SHELF, ...BREED_LIST.flatMap((b) => BREEDS[b].guns)] }] : []), ...(match.upgrade?.rolls.map((u) => ({ guns: [u.gun] })) ?? [])].flatMap((k) => k.guns.map((w) => worldGun(w.id, w.camo, w.parts))), extra: T.Object3D[] = [...(match.insanity ? insane.art.parade() : []), anchorModel(), jacketModel(), (mark ??= coverMark()), /* and the places it can go are found now, not at the first scan */ ...(match.covers() && []), ...STRIKE_KINDS.map((k) => strikeModel(k)), ...[0, 5, 8].map(markOf), (heat ??= heatMark(FOE)), shards(), ...kitfx.rehearse(seenBy(), scene, (p) => worldGun(p.kit.guns[0].id, p.kit.guns[0].camo, p.kit.guns[0].parts)), ...EQUIPMENT.map((e) => itemModel(e.id)), worldGun(BLADE.id, BLADE.camo), ...guns, ...beams.map((b) => b.group)], was: [T.Object3D, boolean, boolean][] = [];
   extra.forEach((g, i) => { g.position.set(cam.position.x + (i % 6) * 0.3, cam.position.y, cam.position.z - 2); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); stage.add(g); });
   smoke.parade(true, cam); hands.gear.parade(true); hands.parade(true); scene.traverse((o) => { if ((o as T.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; }); stage.traverse((o) => { if (!(o as T.Light).isLight) o.visible = true; });
   warm(scene, cam); cam.updateMatrixWorld(); /* a console never draws all of it in one frame: its shaders are built a few at a time instead (warm) */ if (!small) cine(scene, cam, 0, 0, view.w, view.h, { time: 0, expo: world.expo });
@@ -449,10 +456,10 @@ function draw(dt: number, lookX: number, lookY: number) {
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   const eyeAt = { x, y: y + eye, z }, wall = match.space.ray(eyeAt, forwardOf(a.yaw, a.pitch), 2).t; partsWork(eyeAt, a); { const real = me.aim; if (seer === me) me.aim = E.aim; hands.update(seer, dt, { x: lookX, y: lookY }, wall); me.aim = real; } if (watch && !watch.first) hands.root.visible = false; if (ride) hands.root.visible = false;
 
-  crowd.begin(); let lit = 0;
+  crowd.begin(); insane.art.start(); let lit = 0;
   for (const p of match.players) {
     const g = ghosts.get(p.id); if (!g || !p.alive) continue; const px = g.px + (p.x - g.px) * f, py = g.py + (p.y - g.py) * f, pz = g.pz + (p.z - g.pz) * f, pw = g.pyaw + wrap(p.yaw - g.pyaw) * f, pp = g.ppitch + (p.pitch - g.ppitch) * f;
-    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); if (seer !== p) crowd.draw(g.fig.joints, p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id, kitfx.hide(p), g.skin); g.gun.visible = seer !== p; if (g.gun2) g.gun2.visible = seer !== p; const inHand = p.blade ? BLADE : p.weapon, key = gunKey(inHand); if (g.gunId !== key) { dropGuns(g); g.gun = makeGun(inHand); g.gun2 = twinOf(inHand); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat); if (g.gun2) { g.gun2.position.copy(g.fig.gun2Pos); g.gun2.quaternion.copy(g.fig.gun2Quat); } kitfx.person(p, g, px, py, pz, pw, paused ? 0 : dt, seenBy()); const box = lit < beams.length && p.aim < 0.35 && !p.sprinting && p.reload <= 0 && p.knife <= 0 && p.swap <= 0 && !p.blade && laserAt(p.weapon); if (box) shine(beams[lit++], p, box, g.fig, { x: px, y: py + p.eye, z: pz }, pw, pp);
+    g.fig.pose(p, px, py, pz, pw, pp, paused ? 0 : dt); const big = p.boost?.size ?? 1; if (big > 1) { for (const j of g.fig.joints) j.set(px + (j.x - px) * big, py + (j.y - py) * big, pz + (j.z - pz) * big); g.fig.gunPos.set(px + (g.fig.gunPos.x - px) * big, py + (g.fig.gunPos.y - py) * big, pz + (g.fig.gunPos.z - pz) * big); } if (seer !== p) crowd.draw(g.fig.joints, match.insanity ? TAKEN_RED : p.team === me.team ? MATE : FOE, g.op, new T.Vector3(-Math.sin(pw), 0, -Math.cos(pw)), { x: p.vx, y: p.vy, z: p.vz }, clock + p.id, kitfx.hide(p), g.skin); if (match.insanity) insane.dress(match, p, crowd.last); g.gun.visible = seer !== p; if (g.gun2) g.gun2.visible = seer !== p; const inHand = p.blade ? BLADE : p.weapon, key = gunKey(inHand); if (g.gunId !== key) { dropGuns(g); g.gun = makeGun(inHand); g.gun2 = twinOf(inHand); g.gunId = key; } g.gun.position.copy(g.fig.gunPos); g.gun.quaternion.copy(g.fig.gunQuat); if (g.gun2) { g.gun2.position.copy(g.fig.gun2Pos); g.gun2.quaternion.copy(g.fig.gun2Quat); } kitfx.person(p, g, px, py, pz, pw, paused ? 0 : dt, seenBy()); const box = lit < beams.length && p.aim < 0.35 && !p.sprinting && p.reload <= 0 && p.knife <= 0 && p.swap <= 0 && !p.blade && laserAt(p.weapon); if (box) shine(beams[lit++], p, box, g.fig, { x: px, y: py + p.eye, z: pz }, pw, pp);
     if (fitted(p.weapon, 'bipod')) { if (p.bipod >= 1 !== (g.bipod ?? 0) >= 1) sound.legs(p.bipod >= 1, p); g.bipod = p.bipod; }
     if (p.grounded && p.slide <= 0 && p.roll <= 0 && !p.crouching && !paused) { const far = p.sprinting ? 2.35 : 1.75, was = g.step, heel = (l: boolean) => { if (p.team !== me.team && has(me, 'tracking')) fx.print(p.x, p.y, p.z, Math.atan2(-p.vx, -p.vz), l); }; g.step += Math.hypot(p.vx, p.vz) * dt; if (was < far / 2 && g.step >= far / 2) heel(true); if (g.step > far) { g.step = 0; if (gm.wet?.(p.x, p.z)) { sound.splash(p.sprinting, p); splash(p); } else sound.step(p.sprinting, decks(p.y), p, p.team === me.team && match.rules.mode !== 'ffa'); heel(false); } }
   }
@@ -463,7 +470,7 @@ function draw(dt: number, lookX: number, lookY: number) {
   // guns on the ground: walk over one for ammo
   for (const d of match.drops) { let g = lying.get(d.id); if (!g) { g = makeGun({ id: d.weapon, camo: d.camo as Camo, parts: d.parts }); g.position.set(d.x, d.y + 0.05, d.z); g.rotation.set(0, d.id * 2.4, Math.PI / 2 - 0.08, 'YXZ'); lying.set(d.id, g); } g.visible = d.age < DROP_LIFE - 3 || Math.sin(d.age * 14) > -0.2; }
   for (const [id, g] of lying) if (!match.drops.some((d) => d.id === id)) { dropGun(g); lying.delete(id); }
-  crowd.end();
+  crowd.end(); insane.art.finish();
   plates.forEach((p, i) => { const t = match.targets[i]; p.g.visible = !!t; const to = t && t.down > 0 ? Math.PI / 2 - 0.06 : 0; p.angle += (to - p.angle) * Math.min(1, dt * (to ? 16 : 7)); p.hinge.rotation.x = p.angle; });
 
   drawStrikes(dt, f); drawThings(dt); drawGear(dt, x, y, z, eye); kitfx.update(paused ? 0 : dt, seenBy()); fx.rounds(match.rounds, paused ? 0 : dt); fx.update(paused ? 0 : dt); smoke.update(match.clouds, cam, match.space, scene.fog); world.update(clock, paused ? 0 : dt); setEar(watch ? cam.position : eyeAt, watch ? watch.yaw : yaw);
