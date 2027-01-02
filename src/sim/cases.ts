@@ -82,7 +82,7 @@ const spent = (s: Save) => Object.entries(s.cases).reduce((a, [k, n]) => a + Mat
 /** what you can spend now. Two devices opening cases while apart can only ever bring this to zero */
 export const tokens = (s: Save) => Math.max(0, earnedTokens(s) - spent(s));
 export const missing = (s: Save) => ITEMS.filter((i) => !s.got.includes(i.id));
-export const canOpen = (s: Save) => tokens(s) >= TOKENS.price;
+export const canOpen = (s: Save, price: number = TOKENS.price) => tokens(s) >= price;
 /** the chance of each rarity in a case */
 export const odds = (_s?: Save) => { const sum = TIERS.reduce((a, t) => a + t.weight, 0); return TIERS.map((t) => t.weight / sum); };
 /** what a case gives: a rarity first, then anything of that rarity, duplicates included. `a` and `b` run from 0 to 1 */

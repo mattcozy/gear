@@ -4,10 +4,11 @@ import { modal, tap } from './parts';
 import { camoPicture } from '../art/guns.js';
 import { skinColours } from '../art/skins';
 import { OPERATORS, operatorOf, type OperatorId } from '../art/operators';
-import { ITEMS, MELEE, NAMES, SCENES, SKINS, TIERS, TOKENS, canOpen, itemOf, missing, odds, opened, type Item, type Kind } from '../sim/cases';
+import { ITEMS, MELEE, NAMES, SCENES, SKINS, TIERS, TOKENS, itemOf, missing, odds, opened, type Item, type Kind } from '../sim/cases';
+import { left, priceAt, saleAt } from '../sim/sale';
 import { PICS } from './pics';
 import { isDrop, type Camo } from '../sim/weapons';
-import { openCase, progress, redeem, tokens } from '../client/progress';
+import { caseReady, openCase, progress, redeem, tokens } from '../client/progress';
 import { backUp } from '../client/backup';
 import { meleeOn, profile, saveProfile, sceneOn, skinOn, tintOn, CUSTOM } from '../client/profile';
 import { paintName } from '../client/tint';
@@ -67,16 +68,28 @@ function redeemSheet(draw: () => void) {
   modal('Redeem a code', [i, go, say], draw, { done: 'Close', plain: true }); setTimeout(() => i.focus(), 30);
 }
 
+/* ---------- a sale ---------- */
+const ends = (t: number) => new Date(t - 6e4).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** what is on, when it ends and how long that is from now, and it keeps time while you look at it. `go` makes it a button */
+export function saleBanner(go?: () => void): HTMLElement | null {
+  const s = saleAt(Date.now()); if (!s) return null; const time = h('small', {}, ''), tick = () => { time.textContent = `Ends ${ends(s.to)}. ${left(s.to - Date.now())} left`; }; tick();
+  const inside = [h('strong', {}, `${Math.round(s.off * 100)}% off`), h('b', {}, s.name), time], el = go ? h('button', { class: 'sale', 'data-k': 'sale', onclick: tap(go) }, ...inside) : h('div', { class: 'sale' }, ...inside);
+  const beat = setInterval(() => { if (!el.isConnected) clearInterval(beat); else if (Date.now() < s.to) tick(); else { clearInterval(beat); el.remove(); dispatchEvent(new Event('sale-over')); } }, 1e4); return el;
+}
+export const onSale = () => !!saleAt(Date.now());
+/** the price on a button, with the old one struck through beside it */
+const priceTag = () => { const now = priceAt(Date.now()); return now < TOKENS.price ? h('small', { 'aria-label': `${n(now)} tokens, was ${n(TOKENS.price)}` }, h('s', {}, n(TOKENS.price)), ` ${n(now)} tokens`) : h('small', {}, `${n(now)} tokens`); };
+
 /* ---------- the tab ---------- */
 let show: Kind = 'skin';
 /** what the Cases tab shows. `draw` paints the whole menu again */
 export function casesTab(draw: () => void): { left: HTMLElement[]; right: HTMLElement[] } {
-  const s = progress(), have = tokens(), ready = canOpen(s), all = ITEMS.length, found = all - missing(s).length, p = odds(s);
-  const left = [h('div', { class: 'case-shop' },
+  const s = progress(), have = tokens(), ready = caseReady(), cost = priceAt(Date.now()), all = ITEMS.length, found = all - missing(s).length, p = odds(s);
+  const left = [h('div', { class: 'case-shop' }, saleBanner(),
     h('div', { class: 'crate-pic', 'aria-hidden': 'true' }, h('i', { class: 'lid' }), h('i', { class: 'seam' }), h('b', {}, 'GEAR')),
     h('div', { class: 'tokens' }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, n(have)), h('span', {}, 'Crypto Tokens')),
-    h('p', { class: 'help' }, ready ? `A case costs ${n(TOKENS.price)}. Anything can come out, repeats included.` : `A case costs ${n(TOKENS.price)}. Play to earn ${n(TOKENS.price - have)} more: every ${TOKENS.points} points you score brings a token, and daily challenges pay extra.`),
-    h('button', { class: 'go', 'data-first': true, 'data-k': 'open case', disabled: !ready, onclick: tap(() => openSequence(draw)) }, h('span', {}, ready ? 'Open a GEAR Case' : 'Not enough tokens yet'), h('small', {}, `${n(TOKENS.price)} tokens`)),
+    h('p', { class: 'help' }, 'A case costs ', cost < TOKENS.price ? h('s', {}, n(TOKENS.price)) : null, cost < TOKENS.price ? ' ' : null, h('b', { class: cost < TOKENS.price ? 'now' : '' }, n(cost)), ready ? '. Anything can come out, repeats included.' : `. Play to earn ${n(cost - have)} more: every ${TOKENS.points} points you score brings a token, and daily challenges pay extra.`),
+    h('button', { class: 'go', 'data-first': true, 'data-k': 'open case', disabled: !ready, onclick: tap(() => openSequence(draw, cost)) }, h('span', {}, ready ? 'Open a GEAR Case' : 'Not enough tokens yet'), priceTag()),
     h('div', { class: 'odds', 'aria-label': 'What the next case can hold' }, ...TIERS.map((t, i) => (p[i] > 0 ? h('span', { style: `--tier:${t.hue}` }, h('i', {}), `${t.name} ${p[i] < 0.01 ? '<1' : Math.round(p[i] * 100)}%`) : null))),
     h('p', { class: 'help' }, `${found} of ${all} found${opened(s) ? `, ${opened(s)} ${opened(s) === 1 ? 'case' : 'cases'} opened` : ''}. Tokens are earned by playing, never bought.`), h('button', { class: 'plain', 'data-k': 'redeem code', onclick: tap(() => redeemSheet(draw)) }, 'Redeem a code')), dailyPanel()];
   const tabsEl = h('div', { class: 'tabs', role: 'tablist' }, ...(['skin', 'camo', 'name', 'melee', 'scene'] as const).map((k) => h('button', { role: 'tab', class: k === show ? 'on' : '', 'aria-selected': String(k === show), 'data-k': 'tab ' + k, onclick: tap(() => { show = k; draw(); }) }, { skin: 'Skins', camo: 'Camos', name: 'Names', melee: 'Melee', scene: 'Scenes' }[k])));
@@ -91,8 +104,8 @@ const CARDS = 64, WIN = 56;
 const filler = (most = 4) => { let x = Math.random() * TIERS.slice(0, most + 1).reduce((a, t) => a + t.weight, 0), k = 0; while (k < most && x >= TIERS[k].weight) { x -= TIERS[k].weight; k++; } const pool = ITEMS.filter((i) => i.tier === k); return pool[Math.floor(Math.random() * pool.length)]; };
 const rare = () => { const pool = ITEMS.filter((i) => i.tier >= 3); return pool[Math.floor(Math.random() * pool.length)]; };
 let busy = false;
-export function openSequence(draw: () => void) {
-  if (busy) return; unlock(); const got = openCase(); if (!got) { draw(); return; } const it = itemOf(got.id)!, dup = got.dup; busy = true; void backUp();
+export function openSequence(draw: () => void, said = priceAt(Date.now())) {
+  if (busy) return; unlock(); const got = openCase(Math.random, said); if (!got) { draw(); return; } const it = itemOf(got.id)!, dup = got.dup, back = got.back; busy = true; void backUp();
   const quick = calm.matches, root = document.getElementById('ui')!, title = h('h2', { class: 'glitch', 'data-t': 'Decrypting case' }, 'Decrypting case');
   const locks = [0, 1, 2].map(() => h('i', { class: 'lock' })), meter = h('i', {}), pct = h('span', {}, '0%');
   const crate = h('div', { class: 'crate' }, h('i', { class: 'half l' }), h('i', { class: 'half r' }), h('i', { class: 'seam' }), h('i', { class: 'band' }), h('div', { class: 'locks' }, ...locks), h('b', {}, 'GEAR'), h('div', { class: 'decrypt' }, meter, pct));
@@ -129,10 +142,11 @@ export function openSequence(draw: () => void) {
   function finish() { if (over) return; cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = []; land(); }
   function land() {
     if (over) return; over = true; sound.caseWon(it.tier); box.className = `modal case-open won t${it.tier}`; box.style.setProperty('--tier', TIERS[it.tier].hue);
-    const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' || it.kind === 'scene' || it.kind === 'melee' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = canOpen(progress());
+    const next = priceAt(Date.now());
+    const wear = it.kind === 'skin' ? 'Wear it' : it.kind === 'name' || it.kind === 'scene' || it.kind === 'melee' ? 'Use it' : profile.active < CUSTOM ? 'Put it on your primary' : '', again = caseReady();
     const put = () => { if (it.kind === 'skin') { profile.operator = it.op as OperatorId; profile.skins[it.op as OperatorId] = it.n; } else if (it.kind === 'name') profile.tint = it.id.slice(5); else if (it.kind === 'melee') profile.melee = it.id.slice(6); else if (it.kind === 'scene') profile.scene = it.id.slice(6); else if (isDrop(it.id.slice(5))) profile.loadouts[profile.active].camo1 = it.id.slice(5) as Camo; saveProfile(); onWear(); };
-    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${TOKENS.back} tokens back`) : null, it.about ? h('p', { class: 'about' }, it.about) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A color for your name, in menus and in matches'));
-    const foot = h('div', { class: 'case-foot' }, wear && !dup ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: dup ? 'go' : 'plain', 'data-first': dup, 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw); }) }, 'Open another') : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !(wear && !dup) && !again, onclick: tap(close) }, 'Done'));
+    const shown = h('div', { class: 'reveal' }, h('div', { class: 'rays', 'aria-hidden': 'true' }), cardOf(it), h('em', {}, TIERS[it.tier].name), h('h3', {}, it.name), dup ? h('strong', { class: 'dup' }, `Duplicate, +${back} tokens back`) : null, it.about ? h('p', { class: 'about' }, it.about) : null, h('p', {}, it.kind === 'skin' ? `A skin for ${operatorOf(it.op).name}` : it.kind === 'camo' ? 'A camo for every gun' : it.kind === 'melee' ? 'A new look for your knife' : it.kind === 'scene' ? 'A background for your menus' : 'A color for your name, in menus and in matches'));
+    const foot = h('div', { class: 'case-foot' }, wear && !dup ? h('button', { class: 'go', 'data-first': true, 'data-k': 'wear', onclick: tap(() => { put(); close(); }) }, wear) : null, again ? h('button', { class: dup ? 'go' : 'plain', 'data-first': dup, 'data-k': 'again', onclick: tap(() => { close(); openSequence(draw, next); }) }, 'Open another ', priceTag()) : null, h('button', { class: 'plain', 'data-k': 'done', 'data-first': !(wear && !dup) && !again, onclick: tap(close) }, 'Done'));
     reel.after(shown); box.querySelector('.case-foot')!.replaceWith(foot); title.textContent = title.dataset.t = dup ? 'Duplicate' : 'New'; (foot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
 }

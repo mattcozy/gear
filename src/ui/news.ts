@@ -2,6 +2,9 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'January 2', title: 'Half-price cases until January 4', lines: [
+    'GEAR Cases are 250 tokens instead of 500 through the end of Monday, January 4, Eastern time.',
+  ] },
   { date: 'January 1', title: 'Insanity (Beta)', lines: [
     'You against everything, alone on Mayday Raceway. Two minutes on the clock, guns on the ground, and a combo that makes every kill worth more and hands you Augments and GEAR as it climbs.',
     'When the clock runs out, you last exactly as long as your combo does.',

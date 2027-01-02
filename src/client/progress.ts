@@ -3,6 +3,7 @@ import { blank, canPick, marksOwned, merge, pack, partsOwned, rankOf, recordWort
 import type { Camo } from '../sim/weapons';
 import { checkIn as dailyIn, play as dailyPlay, type Challenge, type Played } from '../sim/daily';
 import { GIFTS, canOpen, giftText, prestigeGift, roll, tokens as tokensIn, TOKENS } from '../sim/cases';
+import { backAt, discount, priceAt } from '../sim/sale';
 
 const A = 'gear.progress.a', B = 'gear.progress.b', DEV = 'gear.device', OWED = 'gear.progress.owed', OLD = 'gear.progress.old', FITTED = 'gear.parts.kept';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -80,10 +81,12 @@ export async function redeem(typed: string): Promise<number | 'used' | null> {
 }
 export const tokens = () => tokensIn(save);
 /** open one: the tokens go and what came out is kept in the same write, before anything is shown, so closing the page mid-animation can never lose it. `dup` if it was already yours, which hands back TOKENS.back in the same write. Null if it can't be opened */
-export function openCase(r: () => number = Math.random): { id: string; dup: boolean } | null {
-  sync(); if (frozen || !canOpen(save)) return null; const it = roll(save, r(), r()), dup = save.got.includes(it.id);
-  save = { ...save, cases: { ...save.cases, [dev]: (save.cases[dev] ?? 0) + 1 }, got: [...new Set([...save.got, it.id])].sort(), dupes: dup ? { ...save.dupes, [dev]: (save.dupes[dev] ?? 0) + 1 } : save.dupes }; write(true); return { id: it.id, dup };
+export function openCase(r: () => number = Math.random, /** what the button said. If a sale has ended since, nothing is taken */ said?: number): { id: string; dup: boolean; back: number } | null {
+  const now = Date.now(), price = priceAt(now); sync(); if (frozen || !canOpen(save, price) || (said !== undefined && said !== price)) return null; const it = roll(save, r(), r()), dup = save.got.includes(it.id);
+  save = { ...save, cases: { ...save.cases, [dev]: (save.cases[dev] ?? 0) + 1 }, got: [...new Set([...save.got, it.id])].sort(), dupes: dup ? { ...save.dupes, [dev]: (save.dupes[dev] ?? 0) + 1 } : save.dupes, gifts: discount(save, dev, dup, now) }; write(true); return { id: it.id, dup, back: backAt(now) };
 }
+/** enough for a case at today's price */
+export const caseReady = () => canOpen(save, priceAt(Date.now()));
 /* ---------- daily challenges and the login streak ---------- */
 /** today, by this device's own clock, counted in days */
 export const dayNow = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5); };

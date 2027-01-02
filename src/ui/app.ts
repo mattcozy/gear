@@ -36,10 +36,10 @@ import { room } from '../net/room';
 import { plain } from '../net/people';
 import * as online from './online';
 import { newsBody, reportBody, unread } from './news';
-import { casesTab, dressing, nameColours, whenWorn } from './cases';
+import { casesTab, dressing, nameColours, onSale, saleBanner, whenWorn } from './cases';
 import { PICS } from './pics';
-import { canOpen, worn } from '../sim/cases';
-import { dailyMatch, progress } from '../client/progress';
+import { worn } from '../sim/cases';
+import { dailyMatch, caseReady } from '../client/progress';
 import { dailyChip, greet } from './daily';
 import type { Challenge } from '../sim/daily';
 import { paintName } from '../client/tint';
@@ -110,7 +110,7 @@ const subject = () => { if (screen === 'rank') { const t = career.trying(), w = 
 type Kids = (HTMLElement | null)[];
 interface Look { cls?: string; /** a tab has none. Any other screen says what it is, and how to get out */ title?: string; out?: string; left: Kids; right?: Kids; /** the yellow button, always in the same place */ foot?: Kids }
 function frame(o: Look) {
-  const menu = h('nav', {}, ...TABS.map(([t, label]) => h('button', { class: (tab === t ? 'on' : '') + (t === 'cases' && canOpen(progress()) ? ' ready' : ''), 'data-k': 'nav ' + t, 'aria-current': tab === t ? 'page' : false, onclick: tap(() => go('menu', t)) }, label))), r = career.climb();
+  const menu = h('nav', {}, ...TABS.map(([t, label]) => h('button', { class: (tab === t ? 'on' : '') + (t === 'cases' && caseReady() ? ' ready' : ''), 'data-k': 'nav ' + t, 'aria-current': tab === t ? 'page' : false, onclick: tap(() => go('menu', t)) }, label, t === 'cases' && onSale() ? h('i', { class: 'off', 'aria-label': 'Sale on' }, 'Sale') : null))), r = career.climb();
   const me = h('button', { class: 'me', 'data-k': 'me', title: 'Change your name and its color', 'aria-label': `${profile.name}, level ${r.level}. Change your name and its color`, onclick: tap(() => nameSheet()) }, svg(career.myBadge(), 'mark-rank'), h('div', {}, paintName(h('b', {}, profile.name), tintOn()), h('i', { class: 'thin', style: `--v:${r.share}%` })));
   return h('div', { class: 'frame ' + (o.cls ?? '') }, h('header', {}, ...(o.title ? [h('button', { class: 'back', 'data-k': 'out', onclick: tap(() => back()) }, o.out ?? 'Back'), h('h1', {}, o.title)] : [h('b', { class: 'logo' }, 'GEAR'), menu]), h('div', { class: 'who' }, me, h('button', { class: 'cog', 'data-k': 'cog', onclick: tap(settingsSheet) }, 'Settings'))),
     h('div', { class: 'stage', onpointerdown: spin }), h('div', { class: 'body' }, h('section', { class: 'left' }, ...o.left), h('section', { class: 'right' }, ...(o.right ?? []))), o.foot?.length ? h('div', { class: 'foot' }, ...o.foot) : null);
@@ -132,7 +132,7 @@ const join = (code: string) => { last = null; room.join(code, online.card()); };
 function playTab() {
   back = () => go('title');
   const way = (k: string, label: string, note: string, f: () => void, first = false, tag = '') => h('button', { class: 'way ' + k, 'data-k': k, 'data-first': first, onclick: tap(f) }, h('b', {}, label, tag ? h('i', { class: 'beta' }, tag) : null), h('span', {}, note));
-  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate), way('insane', 'Insanity', insaneNote(), openInsane, false, 'Beta'))], right: [partyPanel(() => { if (screen === 'menu' && tab === 'play' && !topSheet()) draw(); }), dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
+  return frame({ cls: 'home', left: [h('div', { class: 'ways' }, way('public', 'Public match', online.publicNote(), openPublic, true), way('private', 'Private match', 'Your map and rules. Play bots, or invite friends.', openPrivate), way('insane', 'Insanity', insaneNote(), openInsane, false, 'Beta'))], right: [saleBanner(() => go('menu', 'cases')), partyPanel(() => { if (screen === 'menu' && tab === 'play' && !topSheet()) draw(); }), dailyChip(() => go('menu', 'cases')), extras(), online.countEl()] });
 }
 /* ---------- Insanity: one player, one map for now, and the best they ever did ---------- */
 const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`, whole = (n: number) => n.toLocaleString('en-US');
@@ -192,7 +192,7 @@ function rankPage() { const done = () => (lobby || ran ? go(rest()) : go('menu',
 const dailyDone = (d?: { paid: number; done: Challenge[] } | null) => (d?.done.length ? h('div', { class: 'panel daily-done' }, h('h3', {}, d.done.length === 1 ? 'Daily challenge done' : 'Daily challenges done'), ...d.done.map((c) => h('p', {}, h('span', {}, c.text), h('b', {}, `+${c.pay}`)))) : null);
 function resultsScreen() {
   const R = last!, home = () => { lobby = null; last = null; go('menu', 'play'); }, n = (v: number, l: string) => h('div', { class: 'big' }, h('b', {}, v.toLocaleString('en-US')), h('span', {}, l)); back = home;
-  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.tokens ? h('button', { class: 'tokens-won', 'data-k': 'cases', onclick: tap(() => { lobby = null; last = null; go('menu', 'cases'); }) }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, `+${R.tokens.toLocaleString('en-US')} Crypto Tokens`), h('small', {}, canOpen(progress()) ? 'A GEAR Case is ready to open' : 'See GEAR Cases')) : null, dailyDone(R.daily), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
+  return frame({ cls: 'results', title: 'Match over', out: 'Home', left: [h('div', { class: 'panel won-' + R.word.toLowerCase() }, h('h2', {}, R.word), h('p', {}, R.score)), h('div', { class: 'bigs' }, n(R.kills, 'Kills'), n(R.deaths, 'Deaths'), n(R.points, 'Points')), R.tokens ? h('button', { class: 'tokens-won', 'data-k': 'cases', onclick: tap(() => { lobby = null; last = null; go('menu', 'cases'); }) }, h('i', { class: 'coin', 'aria-hidden': 'true' }), h('b', {}, `+${R.tokens.toLocaleString('en-US')} Crypto Tokens`), h('small', {}, caseReady() ? 'A GEAR Case is ready to open' : 'See GEAR Cases')) : null, dailyDone(R.daily), R.parts.length ? h('div', { class: 'panel earned' }, h('h3', {}, 'Earned this match'), ...R.parts.slice(0, R.parts.length > 4 ? 3 : 4).map((k) => { const c = k.split(':')[1]; return h('p', {}, partOf(c) ? svg(partIcon(c as PartId)) : career.chip(c as Camo), h('span', {}, partName(k))); }), R.parts.length > 4 ? h('p', {}, h('span', {}, `And ${R.parts.length - 3} more`)) : null) : null, career.bar(), mapCard(S.map, rulesLine(S), matchSheet)], right: [h('div', { class: 'teams' }, ...sides(lobby!, true))], foot: [h('button', { class: 'plain', 'data-k': 'home', onclick: tap(home) }, 'Home'), main('Play again', playNow)] });
 }
 
 /* ---------- the private match lobby. The host picks everything ---------- */
@@ -313,6 +313,7 @@ game.hud.onScoreTap = () => { game.input.tapBoard = !game.input.tapBoard; };
 
 online.setup({ modal, item, tap, alone: (title, why) => ask(title, why, 'Private match', 'Back', playNow), lobby: () => lobby, setLobby: (l) => { lobby = l; }, screen: () => screen, draw, go: (s) => go(s), home, menu: (why) => { risen = false; lobby = null; last = null; go('menu', 'play'); modal('Back at the menu', [h('p', {}, why)], () => {}, { done: 'OK', cls: 'ask' }); }, bank: () => { if (game.state().match.phase === 'live') bank(); }, begun: (ticket) => { risen = false; matchBegin(ticket); game.hud.badge = career.myBadge(); }, redraw: () => { if ((screen === 'lobby' || (screen === 'menu' && tab === 'play')) && !topSheet()) draw(); }, stopLeaving: () => clearTimeout(leaving), loading: (map, then) => { screen = 'loading'; showLoading(map); const mine = ++loads; setTimeout(() => { void game.soldiers().then(() => { if (screen === 'loading' && loads === mine) { screen = 'match'; root.replaceChildren(); root.className = ''; then(); } }); }, 120); } });
 addEventListener('pagehide', () => { if (screen === 'match' || screen === 'paused') bank(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'match' || screen === 'paused')) bank(); });
+addEventListener('sale-over', () => { if (screen === 'menu' && !topSheet()) draw(); });
 whenChanged(() => { listKey = ''; if (screen === 'menu' && (tab === 'stats' || tab === 'cases') && !topSheet()) draw(); });
 whenWorn(() => { room.update(online.card()); if (standing()) subject(); });
 const wearing = () => profile.loadouts.flatMap((l) => [[l.primary, l.camo1], [l.secondary, l.camo2]] as const).filter(([id, c]) => c && c !== WEAPONS[id].camo).map(([id, c]) => `${id}:${c}`);
