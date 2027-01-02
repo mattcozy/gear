@@ -244,7 +244,7 @@ export class Match {
   /** the last throw each player took, for `fell` */
   private launched = new Map<number, { by: Player; time: number }>();
   /** over the edge. It counts for whoever threw them in the last few seconds, or else against themselves */
-  private fell(q: Player) { const t = this.launched.get(q.id), by = t && this.time - t.time <= FELL.window && this.players.includes(t.by) && !this.lock?.calm ? t.by : q; q.protection = 0; this.damage(q, by, q.health + 1, false, { x: 0, y: -1, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, by === q ? FELL.name : gearOf('magnet').name); }
+  private fell(q: Player) { if (this.insanity?.caught(q)) return; const t = this.launched.get(q.id), by = t && this.time - t.time <= FELL.window && this.players.includes(t.by) && !this.lock?.calm ? t.by : q; q.protection = 0; this.damage(q, by, q.health + 1, false, { x: 0, y: -1, z: 0 }, { x: q.x, y: q.y + 1, z: q.z }, 0, by === q ? FELL.name : gearOf('magnet').name); }
   /** a thrown player met something solid */
   private slammed(q: Player) { const t = this.thrown.get(q.id); this.thrown.delete(q.id); if (t && q.alive && Math.hypot(q.x - t.x, q.z - t.z) >= GX.magnet.far) this.damage(q, t.by, GX.magnet.wall, false, { x: q.shoveX, y: 0, z: q.shoveZ }, { x: q.x, y: q.y + 1, z: q.z }, 0, gearOf('magnet').name); }
   /** Magnetic Repulsion: whoever is closest to your crosshair goes flying, hurt. One try. */
@@ -472,7 +472,7 @@ export class Match {
     if (!this.insanity && (this.rules.mode !== 'practice' || q.bot) && q.weapon !== BLADE && q.y > (this.map.fall ?? -Infinity)) this.drops.push({ id: this.nextId++, x: q.x, y: this.space.floor(q.x, q.y + 0.1, q.z, 0.3), z: q.z, weapon: q.weapon.id, camo: q.weapon.camo, parts: q.weapon.parts ?? [], age: 0 });
     this.events.push({ type: 'kill', who: q.id, by: by.id, head, weapon, dir, at, distance: far, ...pay });
     if (this.phase === 'live' && this.ladder) this.ladder.killed(q, by, weapon);
-    this.insanity?.killed(q, by, head, weapon);
+    this.insanity?.killed(q, by, head, weapon, { far, through, two });
   }
 }
 

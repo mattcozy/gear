@@ -2,6 +2,11 @@
 import { h } from './dom';
 
 export const NEWS: { date: string; title: string; lines: string[] }[] = [
+  { date: 'January 2', title: 'Insanity: two new maps and Overdrive', lines: [
+    'Insanity now runs on Operation 55 and Rise too, each with its own best score.',
+    'Kill with style to add time and fill the new meter. Full, it sets off Overdrive: free ammo, double points, and kills that jump from one enemy to the next.',
+    'The enemies come sooner, in bigger numbers, and hit harder.',
+  ] },
   { date: 'January 2', title: 'Half-price cases until January 4', lines: [
     'GEAR Cases are 250 tokens instead of 500 through the end of Monday, January 4, Eastern time.',
   ] },

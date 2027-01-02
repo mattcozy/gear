@@ -17,6 +17,14 @@ export type Surge = 'pack' | 'elite' | 'drop' | 'flood';
 /** the Augments a combo brings, in order. They are the game's own, and they stay for the rest of the run */
 export const PERKS: [AugmentId, string][] = (['bearings', 'carbon', 'draw', 'evasion', 'adrenal', 'loads', 'mesh', 'salvage', 'reflex'] as AugmentId[]).map((id) => [id, augOf(id)!.name]);
 export const POWERS: Record<Power, string> = { time: '+20 seconds', ammo: 'Full ammo', double: 'Double score', freeze: 'Combo freeze', rage: 'Double damage', guard: 'Can’t be hurt', turret: 'Turret', rats: 'Rat Pack' };
+/** ways to kill that take some doing, easiest to read first. `pay`: points before the multiplier */
+export const STYLES = {
+  head: ['Headshot', 50], knife: ['Knife', 50], far: ['Long shot', 70], air: ['Airborne', 80], slide: ['Sliding', 70], wall: ['Through the wall', 90], one: ['Collateral', 120], blast: ['Blast', 50], throw: ['Throwing knife', 90], triple: ['Triple', 100], thread: ['Close call', 80], last: ['Last round', 90], gear: ['In GEAR', 50],
+} as const satisfies Record<string, readonly [string, number]>;
+export type Style = keyof typeof STYLES;
+const BLASTS = ['Frag', 'Digi-Charge', 'Thermite', 'Landmine'];
+/** what Overdrive's jump is called in the kill feed */
+export const ARC = 'Overdrive';
 export const SURGES: Record<Surge, string> = { pack: 'Runner pack', elite: 'Elite incoming', drop: 'Supply drop', flood: 'Flood' };
 const HELD: Partial<Record<Power, StreakId>> = { turret: 'turncoat', rats: 'rats' };
 
@@ -51,13 +59,15 @@ export interface RunState {
   double: number; freeze: number; rage: number; guard: number;
   spots: Spot[]; chips: Chip[]; boons: Boon[]; bodies: Record<number, Body>;
   next: number; surge: number; surges: Surge[]; flood: number; due: Breed[]; drop: number; elite: number; quiet: number;
+  /** Overdrive: how full the meter is, how many times it has gone off, seconds left of it, how long it has run and its kills so far */ charge: number; drives: number; drive: number; driven: number; spree: number; /** the last few styles, and when the last few kills were */ styles: Style[]; times: number[];
+  /** the last good footing, for a map you can fall off */ foot: Vec3 | null;
   still: number; stillX: number; stillY: number; stillZ: number; nade: number;
 }
 /** one finished run, as it is kept and compared */
 export interface RunResult { map: string; score: number; combo: number; kills: number; seconds: number; version: number }
-export const RUN_VERSION = 1;
+export const RUN_VERSION = 2;
 
-export type InsanityWhat = 'kill' | 'chip' | 'take' | 'refill' | 'power' | 'boon' | 'step' | 'perk' | 'gear' | 'lost' | 'overtime' | 'surge' | 'come' | 'fuse' | 'still' | 'deploy' | 'toss' | 'supply' | 'dropped';
+export type InsanityWhat = 'kill' | 'chip' | 'take' | 'refill' | 'power' | 'boon' | 'step' | 'perk' | 'gear' | 'lost' | 'overtime' | 'surge' | 'come' | 'fuse' | 'still' | 'deploy' | 'toss' | 'supply' | 'dropped' | 'style' | 'drive' | 'arc' | 'driven' | 'caught';
 export type InsanityEvent = { type: 'insanity'; what: InsanityWhat; /** points for kills and loot, a place in a list for the rest */ n: number; /** what it was */ id: string; at?: Vec3 };
 
 export const stepAt = (combo: number) => { let i = 0; while (i + 1 < N.steps.length && combo >= N.steps[i + 1][0]) i++; return i; };
@@ -72,7 +82,7 @@ export class Insanity {
   private n = 1; private used = false; private bag: number[] = []; private kits = new Map<Weapon, Kit>(); private places: Vec3[] = []; private from: number[] = [];
   constructor(private m: Match, cap = 12) {
     this.cap = cap; this.picks = PICKS[m.map.id] ?? m.map.spawns.slice(0, 8).map((q, i) => ({ x: q.x, y: q.y, z: q.z, kind: i % 2 ? 'ammo' : 'gun' }));
-    this.s = { seconds: 0, clock: N.clock, overtime: false, score: 0, kills: 0, combo: 0, best: 0, hold: 0, loot: 3, perks: 0, handed: 0, gears: [], held: [], double: 0, freeze: 0, rage: 0, guard: 0, spots: this.picks.map(() => ({ item: -1, wait: 0 })), chips: [], boons: [], bodies: {}, next: 1, surge: N.event, surges: [], flood: 0, due: [], drop: 20, elite: BREEDS.elite.from * 60, quiet: 0, still: 0, stillX: 0, stillY: 0, stillZ: 0, nade: 0 };
+    this.s = { seconds: 0, clock: N.clock, overtime: false, score: 0, kills: 0, combo: 0, best: 0, hold: 0, loot: 3, perks: 0, handed: 0, gears: [], held: [], double: 0, freeze: 0, rage: 0, guard: 0, spots: this.picks.map(() => ({ item: -1, wait: 0 })), chips: [], boons: [], bodies: {}, next: 1, surge: N.event, surges: [], flood: 0, due: [], drop: 20, elite: BREEDS.elite.from * 60, quiet: 0, charge: 0, drives: 0, drive: 0, driven: 0, spree: 0, styles: [], times: [], foot: null, still: 0, stillX: 0, stillY: 0, stillZ: 0, nade: 0 };
     this.picks.forEach((_, i) => this.stock(i));
   }
   get nav(): Nav { return navOf(this.m.map, this.m.space, this.m.map.spawns.slice(0, 1)); }
@@ -100,9 +110,9 @@ export class Insanity {
 
   /* ---------- how bad it is by now. Minutes in, and never level ---------- */
   /** how many are wanted at once */
-  get want() { const t = this.s.seconds; if (t < N.quietly) return 0; if (t < N.calm) return Math.min(this.cap, N.pair + (t > 22 ? 1 : 0)); return Math.min(this.cap, Math.floor(N.first + (this.minutes - N.calm / 60) * N.more + 1) + (this.s.flood > 0 ? 4 : 0)); }
+  get want() { const t = this.s.seconds; if (t < N.quietly) return 0; if (t < N.calm) return Math.min(this.cap, N.pair + (t > 22 ? 1 : 0)); return Math.min(this.cap, Math.floor(N.first + (this.minutes - N.calm / 60) * N.more + 1) + (this.s.flood > 0 ? 4 : 0) + (this.s.drive > 0 ? N.drive.crowd : 0)); }
   /** seconds to the next one */
-  get gap() { const g = Math.max(N.least, N.gap - this.minutes * N.sooner) * (this.s.seconds < N.calm ? 1.2 : 1) * (this.s.flood > 0 ? 0.35 : 1); return g * clampTo(this.cap / N.usual, 0.45, 1); }
+  get gap() { const g = Math.max(N.least, N.gap - this.minutes * N.sooner) * (this.s.seconds < N.calm ? 1.2 : 1) * (this.s.flood > 0 || this.s.drive > 0 ? 0.35 : 1); return g * clampTo(this.cap / N.usual, 0.45, 1); }
   get toughness() { return N.tough[0] + N.tough[1] * Math.max(0, this.minutes - 1); }
   get harmful() { const t = this.minutes; return N.harm[0] + N.harm[1] * t + N.harm[2] * t * t; }
   /** 0 to 1: how well they shoot */
@@ -119,7 +129,7 @@ export class Insanity {
   gearAt(n: number) { return n < N.gear.length ? N.gear[n] : N.gear[N.gear.length - 1] + (n - N.gear.length + 1) * N.gearAgain; }
   /** loot counts for the combo only while kills have paid for it */
   private cheap() { const s = this.s; if (s.loot < 1) return; s.loot--; this.tick(N.loot.back); }
-  private gain(points: number) { const n = Math.round(points * this.times * (this.s.double > 0 ? 2 : 1)); this.s.score += n; return n; }
+  private gain(points: number) { const n = Math.round(points * this.times * (this.s.double > 0 ? 2 : 1) * (this.s.drive > 0 ? N.drive.points : 1)); this.s.score += n; return n; }
   private learn() { const [id, name] = PERKS[this.s.perks++], p = this.me; p.kit = { ...p.kit, augments: [...p.kit.augments, id] }; this.say('perk', name, this.s.perks - 1); }
 
   /* ---------- what you carry ---------- */
@@ -184,16 +194,42 @@ export class Insanity {
     // a knife takes an ordinary one in one go. The big ones take a few
     if (amount > 500) amount = b === 'elite' ? 260 : b === 'armored' ? 150 * this.toughness : amount;
     if (b === 'elite' || b === 'armored') this.s.hold = Math.min(this.full, this.s.hold + N.chew);
-    return amount * (this.s.rage > 0 ? N.boost.rage : 1);
+    return amount * (this.s.rage > 0 ? N.boost.rage : 1) * (this.s.drive > 0 ? N.drive.damage : 1);
   }
-  killed(q: Player, by: Player, head: boolean, weapon: string) {
+  killed(q: Player, by: Player, head: boolean, weapon: string, how: { far: number; through: boolean; two: boolean } = { far: 0, through: false, two: false }) {
     const s = this.s; if (q === this.me) { this.m.finish(); return; } const b = s.bodies[q.id], B = BREEDS[b.breed], at = { x: q.x, y: this.m.space.floor(q.x, q.y + 0.1, q.z, 0.4), z: q.z };
     if (b.breed === 'sapper' && !b.blown && !(this.m.map.fall !== undefined && q.y < this.m.map.fall)) { b.blown = true; this.burst(q, by === this.me ? by : q); }
     if (by !== this.me) return; s.kills++; s.loot = Math.min(N.loot.most, s.loot + N.loot.kill); this.tick(99); this.me.health = Math.min(100, this.me.health + N.mend);
-    const n = this.gain(B.points + (head ? 50 : 0) + (weapon === BLADE.name ? 50 : 0)); this.say('kill', b.breed, n, { ...at, y: at.y + 1 });
+    const n = this.gain(B.points) + this.flair(head, weapon, how); this.say('kill', b.breed, n, { ...at, y: at.y + 1 }); if (s.drive > 0) this.arc(q);
     if (this.m.map.fall !== undefined && at.y < this.m.map.fall + 1) return; s.chips.push({ id: this.n++, ...at, age: 0 }); if (s.chips.length > N.chip.most) s.chips.shift();
     if (b.breed === 'elite' || this.m.random() < N.odds) this.place(at);
   }
+  /** how it was done: what that pays, what it adds to the meter and to the clock */
+  private flair(head: boolean, weapon: string, how: { far: number; through: boolean; two: boolean }): number {
+    const s = this.s, p = this.me, A = N.style, now = s.seconds, got: Style[] = []; s.times = [...s.times.filter((t) => now - t <= A.quick), now]; if (s.drive > 0) { s.spree++; s.drive = Math.min(N.drive.longest - s.driven, s.drive + N.drive.kill); } if (weapon === ARC) return 0; const shot = p.carry.some((w) => w.name === weapon && w !== BLADE), hand = shot || weapon === 'Knife';
+    if (head) got.push('head'); if (weapon === 'Knife') got.push('knife'); if (weapon === 'Throwing knife') got.push('throw'); if (shot && how.far >= A.far) got.push('far'); if (hand && !p.grounded) got.push('air'); if (hand && p.slide > 0) got.push('slide'); if (how.through) got.push('wall'); if (how.two) got.push('one'); if (BLASTS.includes(weapon) || weapon === SAPPED) got.push('blast');
+    if (shot && p.ammo === 0 && s.drive <= 0) got.push('last'); if (hand && p.alive && p.health - N.mend < A.thread) got.push('thread'); if (p.active > 0) got.push('gear'); if (s.times.length >= 3) { got.push('triple'); s.times = []; }
+    let points = 0, charge = A.plain, fresh = 0; for (const k of got) { const old = s.styles.includes(k), v = old ? A.again : 1; points += STYLES[k][1] * v; charge += v; if (!old) fresh++; } for (const k of got) s.styles = [...s.styles.filter((o) => o !== k), k].slice(-A.stale);
+    if (fresh && !s.overtime) s.clock += Math.max(A.time[2], A.time[0] - A.time[1] * this.minutes); if (got.length) this.say('style', got.join(), fresh); if (s.drive <= 0 && (s.charge += charge) >= this.need) this.go(); return points ? this.gain(points) : 0;
+  }
+  /** styles it takes to set off the next Overdrive */
+  get need() { return Math.min(N.drive.most, N.drive.first + N.drive.more * this.s.drives); }
+  private go() { const s = this.s, p = this.me; s.charge = 0; s.drives++; s.drive = N.drive.lasts; s.driven = s.spree = 0; s.hold = this.full; p.health = 100; this.say('drive', '', s.drives, p); }
+  /** a kill in Overdrive jumps to everyone standing near it, and on from them */
+  private arc(q: Player) {
+    for (const o of this.foes) { if (this.m.phase !== 'live') break; const d = Math.hypot(o.x - q.x, o.z - q.z); if (!o.alive || d > N.drive.arc || Math.abs(o.y - q.y) > 2.2) continue; this.say('arc', `${q.x.toFixed(2)},${(q.y + 1.1).toFixed(2)},${q.z.toFixed(2)}`, o.id, { x: o.x, y: o.y + 1.1, z: o.z }); this.m.damage(o, this.me, N.drive.shock, false, { x: (o.x - q.x) / (d || 1), y: 0.3, z: (o.z - q.z) / (d || 1) }, { x: o.x, y: o.y + 1.1, z: o.z }, d, ARC, true); }
+  }
+  private overdrive() {
+    const s = this.s, p = this.me, D = N.drive; if (s.drive <= 0) return; s.driven += TICK; s.hold = this.full; p.ammo = Math.max(p.ammo, p.weapon.magazine); if (p.reload > 0) { p.reload = 0; p.early.reload = 0; } p.fireWait -= TICK * D.fire; p.stamina = Math.max(p.stamina, 1);
+    if ((s.drive -= TICK) <= 0) { s.drive = 0; const n = s.spree; this.say('driven', String(n), n > 1 ? this.gain(D.pay * n * Math.min(n, 15)) : 0, p); }
+  }
+  /** over the edge: back on your feet where you last stood well, hurt, with nothing left of the combo. True if it was you */
+  caught(q: Player): boolean {
+    if (q !== this.me) return false; const s = this.s, F = N.fall, at = s.foot ?? { x: s.stillX, y: s.stillY, z: s.stillZ }; if (s.overtime) { this.m.finish(); return true; }
+    Object.assign(q, { x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, mantle: null, climb: 0, slide: 0, shove: 0, reel: null, cling: null, protection: F.safe }); q.health = Math.max(F.least, q.health - F.hurt); q.sinceHurt = 0; s.drive = 0; s.combo = 0; s.hold = 0; s.charge = 0; this.say('caught', '', 0, at); return true;
+  }
+  /** firm ground all round, a good step in from any edge */
+  private footing() { const p = this.me, S = this.m.space; if (this.m.map.fall === undefined || !p.grounded || p.slide > 0 || Math.floor(this.s.seconds / TICK) % 15) return; for (let k = 0; k < 8; k++) if (Math.abs(S.floor(p.x + Math.cos(k * 0.785) * 1.5, p.y + 0.4, p.z + Math.sin(k * 0.785) * 1.5, 0.3) - p.y) > 0.7) return; this.s.foot = { x: p.x, y: p.y, z: p.z }; }
   /** a sapper goes off. Shot by you, it is your blast and your kills. Reaching you, it is theirs, and it takes its friends with it all the same */
   private burst(q: Player, by: Player) {
     const F = N.fuse, at = { x: q.x, y: q.y + 0.9, z: q.z }; if (by === this.me) { this.m.explode(at, by, { damage: F.damage * 1.5, radius: F.radius, self: F.self, name: SAPPED }); return; }
@@ -265,10 +301,10 @@ export class Insanity {
   }
   step() {
     const s = this.s, m = this.m, p = this.me; if (m.phase !== 'live' || !p) return; if (!p.alive) { m.finish(); return; }
-    s.seconds += TICK; this.turnover();
+    s.seconds += TICK; this.turnover(); this.overdrive(); this.footing(); if (p.boost) p.boost.move = s.drive > 0 ? N.drive.move : 1;
     for (const k of ['double', 'freeze', 'rage', 'guard'] as const) s[k] = Math.max(0, s[k] - TICK);
     if (!s.overtime && (s.clock -= TICK) <= 0) { s.clock = 0; s.overtime = true; s.hold = Math.max(s.hold, N.over); this.say('overtime'); }
-    if (s.freeze <= 0 && (s.combo > 0 || s.overtime) && (s.hold -= TICK) <= 0) { s.hold = 0; if (s.overtime) { m.finish(); return; } if (s.combo > 0) this.say('lost', '', s.combo); s.combo = 0; }
+    if (s.freeze <= 0 && s.drive <= 0 && (s.combo > 0 || s.overtime) && (s.hold -= TICK) <= 0) { s.hold = 0; if (s.overtime) { m.finish(); return; } if (s.combo > 0) this.say('lost', '', s.combo); s.combo = 0; }
     this.collect(); this.direct(); this.gather(); this.fuses(); if (m.phase === 'live') this.unsettle();
   }
   /** combat support went out: that counts like a kill does, without the points for one */

@@ -134,7 +134,7 @@ export const INSANITY = {
   kinds: ['infantry', 'runner', 'armored', 'shield', 'sapper', 'elite'] as readonly ('infantry' | 'armored' | 'shield' | 'runner' | 'sapper' | 'elite')[], powers: ['time', 'time', 'ammo', 'double', 'freeze', 'rage', 'turret'] as readonly ('time' | 'ammo' | 'double' | 'freeze' | 'rage' | 'guard' | 'turret' | 'rats')[], surges: true,
   clock: 120, warmup: 3, /** what kills and medals pay towards levels, next to a normal match, and the most one run can pay */ pay: 0.11, most: 4500, /** minutes that pay */ longest: 15,
   /** seconds to keep a combo: at none, at `tight` kills and past it; and what it starts with in overtime */
-  hold: [8, 5], tight: 120, over: 6, mercy: 3.5,
+  hold: [7.5, 4.4], tight: 110, over: 6, mercy: 3.5,
   /** kills in a row, and what every point is worth from there */
   steps: [[0, 1], [3, 2], [6, 3], [10, 5], [15, 8], [20, 10], [30, 15], [40, 20], [55, 25], [70, 30], [90, 40], [120, 50]],
   perks: [5, 10, 15, 20, 30, 40, 50, 65, 80], gear: [10, 25, 40], gearAgain: 25,
@@ -145,10 +145,16 @@ export const INSANITY = {
   lasts: { double: 15, freeze: 8, rage: 12, guard: 7 },
   boost: { rage: 2 },
   /** the opening, then how many at once, how soon the next one comes, and how all of it climbs every minute. It never stops climbing */
-  /** nobody comes at all, then only a couple, then it opens up */ quietly: 10, calm: 32, pair: 2, first: 4, more: 1.6, gap: 1.3, sooner: 0.25, least: 0.2, /** the crowd all this was balanced for: with fewer bodies they come quicker */ usual: 14,
-  /** what their hits do, and how much more each minute, and each minute squared. A kill gives back `mend` health */ harm: [0.037, 0.0005, 0.00026], mend: 18, /** the wait before healing, next to the usual: short, or a stray hit every few seconds would wear anyone down */ rest: 0.4, tough: [1, 0.03], skill: 14, /** seconds a hit on a big one gives the combo back, so wearing it down never costs you */ chew: 0.12,
+  /** nobody comes at all, then only a couple, then it opens up */ quietly: 8, calm: 28, pair: 2, first: 5, more: 2, gap: 1.2, sooner: 0.28, least: 0.18, /** the crowd all this was balanced for: with fewer bodies they come quicker */ usual: 14,
+  /** what their hits do, and how much more each minute, and each minute squared. A kill gives back `mend` health */ harm: [0.041, 0.001, 0.0003], mend: 18, /** the wait before healing, next to the usual: short, or a stray hit every few seconds would wear anyone down */ rest: 0.4, tough: [1, 0.03], skill: 14, /** seconds a hit on a big one gives the combo back, so wearing it down never costs you */ chew: 0.12,
   spawn: { near: 12, far: 22, lost: 30, stuck: 5, quiet: 3 }, event: 40,
   /** standing in one place: how wide that is, when you are told, and when the grenades come, and how often */
   still: { wide: 5, warn: 12, flush: 18, every: 4 },
+  /** Killing with style. Each style on a kill pays points and fills the Overdrive meter, a lot less if it was one of your last `stale` styles. A fresh one also puts seconds on the clock, fewer as the run goes on */
+  style: { stale: 3, again: 0.3, plain: 0.12, time: [1.2, 0.12, 0.35], far: 24, thread: 30, quick: 2.2 },
+  /** Overdrive: styles to fill it, and how many more each time. Then for a few seconds ammo is free, everything is faster and harder, and every kill jumps to whoever stands near. Kills make it last, and pay out together at the end */
+  drive: { first: 9, more: 1.5, most: 18, lasts: 8, kill: 0.45, longest: 16, damage: 1.6, move: 1.14, fire: 0.3, points: 2, arc: 4.5, shock: 75, pay: 60, crowd: 4 },
+  /** going over the edge of Rise: what it costs, and how long you are safe once you are back */
+  fall: { hurt: 40, least: 15, safe: 2 },
   fuse: { near: 2.3, time: 0.75, damage: 165, radius: 4.6, self: 0.2 }, dull: 0.35,
 } as const;
